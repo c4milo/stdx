@@ -76,14 +76,28 @@ The sessions and their options are stdx's. `tls.ClientOptions` and `tls.ServerOp
 field of chapulin's options but `cpu` and `random`, which stdx fills from the value. A session
 starts with that value and stdx's options, and no program names chapulin's description of the CPU:
 
-- `client.init(crypto, &options)` for a `tls.Client(receive_len, limits)`, and
-  `server.init(crypto, &options, sni_buf)` for a `tls.Server`.
+- `client.init(crypto, &options, handshake_buf)` for a `tls.Client(limits)`, and
+  `server.init(crypto, &options, sni_buf, handshake_buf)` for a `tls.Server`. The handshake alone
+  uses `handshake_buf`. The session wipes it and gives it back when it connects, fails or closes,
+  so a server lends one buffer to one handshake at a time.
 - `client.init(crypto, &options, transport_params, peer_params)` for a `quic.Client`, and the
   server's with `sni_buf` last.
 - `options.check(crypto)` checks a server's keys before a session takes them.
 
-Every other call of a session is chapulin's, which stdx's session forwards. `tls.init_from_pem`
-reads a PEM key, and `jws.sign` draws its noise from the value's random source.
+Every other call of a session is chapulin's, which stdx's session forwards. A TCP session holds no
+receive buffer and no send callback, as chapulin 0.11.0 gives it:
+
+- `read(input, reply)` opens one record where it lies in `input`, and returns its plaintext as a
+  slice of `input`. The caller drops the `consumed` bytes and calls again until `consumed` is 0.
+- `seal(buf, pt_len, side_buf)` seals the plaintext that the caller wrote at
+  `buf[tls.plaintext_offset..]`, and returns the records as a slice at the front of `buf`. A
+  KeyUpdate goes into `side_buf`, and the caller sends it before the records.
+- `end`, `fail` and `input_end` write their alert into the caller's buffer. A program calls
+  `input_end` once, when its transport's input ends.
+- A connected session refuses each of these calls at an address other than the one its `init`
+  got (chapulin's decision 251). So a program does not copy or move a session after `init`.
+
+`tls.init_from_pem` reads a PEM key, and `jws.sign` draws its noise from the value's random source.
 
 stdx maps the features to chapulin's description of the CPU, so a program names no type of
 chapulin's. Each call states whether the calling thread runs AES, the carry-less multiply and the

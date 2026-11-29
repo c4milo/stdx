@@ -13011,6 +13011,42 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     length; base reports over the archive; the notes and the page each silent on the same jobs;
     the release's own reports taken as the base.
 
+- **Step 35: chapulin v0.11.0, whose TCP sessions read and seal in place (decision 87 as amended
+  an eleventh time).** stdx pins chapulin at v0.11.0, 8f4615ea, with the URL and hash that `zig
+  fetch --save` wrote. Zig 0.16.0's HTTP client sends its request in clear text after a proxy's
+  CONNECT. So on a host behind a proxy, the fetch ran through a local relay that sent each
+  request over TLS. The request of `build/crypto.zig` does not change.
+  Changed public names: `tls.Client` and `tls.Server` take `limits` alone, and each `init` takes
+  `handshake_buf` last. `read` takes `input` and `reply`, and returns the plaintext as a slice of
+  `input`. New: each session's `seal`, `side_len` and `input_end`, and `tls.Sealed`,
+  `tls.plaintext_offset`, `tls.SealError` and `tls.InputEndError`. Removed: `write`,
+  `write_parts`, `tls.parts_max` and `tls.WriteError`. colibri's TLS endpoints call them, and
+  colibri bumps stdx after this step.
+  **Check:**
+  - `zig build test-crypto` runs five TCP handshakes through stdx's sessions:
+    - The first moves a record each way. Each record is sealed and opened where it lies. A seal
+      one byte short is refused whole, and the next record still opens. Both ends export one
+      secret. The client ends, the server reads the close_notify, and `input_end` then passes on
+      both sides.
+    - In the second, the server's input ends with no close_notify. The server fails with
+      decode_error in `reply`, and the client reads it as the peer's fatal alert.
+    - In the third, the server's `fail` writes internal_error, which the client reads.
+    - In the fourth, a copy of the connected client refuses `seal`, `read`, `end`, `fail` and
+      `input_end`, and the client itself still seals.
+    - In the fifth, the client seals 2^24 - 1 records of one byte under AES-GCM. The next seal
+      writes the KeyUpdate into `side_buf`. The test takes about 3 s, and a host that runs
+      ChaCha20 skips it.
+  - `zig build test-crypto` holds each session and each namespace to chapulin's names both ways.
+    A name that stdx keeps and chapulin lacks fails the test.
+  - Mutations, 13, each `CAUGHT` against `zig build test-crypto`: `read`'s two buffers swapped;
+    `read` and `seal` each through a copy of the session; `seal`'s two buffers swapped; the
+    server's `sni_buf` and `handshake_buf` swapped; `writable_len` answering `cap`; `side_len`
+    answering 0; `end` writing no alert; `fail` sending decode_error; `input_end` not forwarded;
+    `reply_len` answering 0; a `write` kept that forwards to a call chapulin removed; `tls`
+    keeping `parts_max`. The first run of `side_len` was `NOT CAUGHT`, so the fifth handshake
+    was added.
+  - `zig build test` passed on x86-64 Linux, with Zig 0.16.0.
+
 ## 9. Performance
 
 Decision 10 fixes the method before the first measurement, so the numbers cannot be shaped
