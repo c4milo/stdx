@@ -31,17 +31,19 @@ pub const tls = struct {
     // The session module's names.
     pub const Progress = chapulin.tcp.tcp.Progress;
     pub const Read = chapulin.tcp.tcp.Read;
+    pub const Sealed = chapulin.tcp.tcp.Sealed;
     pub const alert_record_len = chapulin.tcp.tcp.alert_record_len;
     pub const key_update_record_len = chapulin.tcp.tcp.key_update_record_len;
-    pub const parts_max = chapulin.tcp.tcp.parts_max;
+    pub const plaintext_offset = chapulin.tcp.tcp.plaintext_offset;
     pub const InitError = chapulin.tcp.tcp.InitError;
     pub const RecordInError = chapulin.tcp.tcp.RecordInError;
     pub const ServerRecordInError = chapulin.tcp.tcp.ServerRecordInError;
     pub const RecordOutError = chapulin.tcp.tcp.RecordOutError;
     pub const ReadError = chapulin.tcp.tcp.ReadError;
-    pub const WriteError = chapulin.tcp.tcp.WriteError;
+    pub const SealError = chapulin.tcp.tcp.SealError;
     pub const EndError = chapulin.tcp.tcp.EndError;
     pub const FailError = chapulin.tcp.tcp.FailError;
+    pub const InputEndError = chapulin.tcp.tcp.InputEndError;
     pub const ExportError = chapulin.tcp.tcp.ExportError;
     // The object's names: its options, keys, identities, negotiated values and checks.
     pub const c = chapulin.tcp.c;
@@ -237,11 +239,35 @@ test {
 
 test "each session names every call of chapulin's session" {
     // A call chapulin adds fails this test, which prints it, until stdx's session forwards it.
+    try std.testing.expectEqualStrings("", first_missing(tls.Client(.{}), chapulin.tcp.tcp.Client(.{})));
+    try std.testing.expectEqualStrings("", first_missing(tls.Server(.{}), chapulin.tcp.tcp.Server(.{})));
     const receive_len = 4096;
-    try std.testing.expectEqualStrings("", first_missing(tls.Client(receive_len, .{}), chapulin.tcp.tcp.Client(receive_len, .{})));
-    try std.testing.expectEqualStrings("", first_missing(tls.Server(receive_len, .{}), chapulin.tcp.tcp.Server(receive_len, .{})));
     try std.testing.expectEqualStrings("", first_missing(quic.Client(receive_len, .{}), chapulin.quic.quic.Client(receive_len, .{})));
     try std.testing.expectEqualStrings("", first_missing(quic.Server(receive_len, .{}), chapulin.quic.quic.Server(receive_len, .{})));
+}
+
+/// The first public declaration of `namespace` that neither `object` nor its session module
+/// `sessions` names, but `init_from_pem`, which is stdx's own, or an empty name when there is
+/// none.
+fn first_stale(comptime namespace: type, comptime object: type, comptime sessions: type) []const u8 {
+    inline for (@typeInfo(namespace).@"struct".decls) |decl| {
+        const own = std.mem.eql(u8, decl.name, "init_from_pem");
+        if (!own and !@hasDecl(object, decl.name) and !@hasDecl(sessions, decl.name)) return decl.name;
+    }
+    return "";
+}
+
+test "no session and no namespace names what chapulin removed" {
+    // Zig analyzes no declaration that nothing references, so a call or a name that forwards to
+    // one chapulin removed compiles until a program uses it. This test fails, and prints the name,
+    // while stdx keeps such a declaration.
+    try std.testing.expectEqualStrings("", first_missing(chapulin.tcp.tcp.Client(.{}), tls.Client(.{})));
+    try std.testing.expectEqualStrings("", first_missing(chapulin.tcp.tcp.Server(.{}), tls.Server(.{})));
+    const receive_len = 4096;
+    try std.testing.expectEqualStrings("", first_missing(chapulin.quic.quic.Client(receive_len, .{}), quic.Client(receive_len, .{})));
+    try std.testing.expectEqualStrings("", first_missing(chapulin.quic.quic.Server(receive_len, .{}), quic.Server(receive_len, .{})));
+    try std.testing.expectEqualStrings("", first_stale(tls, chapulin.tcp, chapulin.tcp.tcp));
+    try std.testing.expectEqualStrings("", first_stale(quic, chapulin.quic, chapulin.quic.quic));
 }
 
 test "the module names each part of chapulin's API" {

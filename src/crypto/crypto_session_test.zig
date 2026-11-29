@@ -22,6 +22,11 @@ const leaf_pem = @embedFile("testdata/leaf.pem");
 const key_pem = @embedFile("testdata/leaf.key.pem");
 const pin_hex = @embedFile("testdata/leaf.spki.sha256");
 
+/// The room of a TCP session's handshake buffer, the length chapulin's docs/zig.md gives.
+const handshake_len = 20_480;
+/// The room for the server_name the client sends, which the server's session copies.
+const server_name_len_max = 255;
+/// The room of a QUIC session's receive buffer.
 const receive_len = 20_480;
 const alpn = [_][]const u8{"h2"};
 const server_name = "localhost";
@@ -29,8 +34,10 @@ const server_name = "localhost";
 const der_len_max = 2048;
 /// The room of each direction's pipe, which holds a whole flight.
 const pipe_len = 32_768;
-/// The room for one record's plaintext and for a read's reply.
-const transfer_len_max = 256;
+/// The room for one record of a test's plaintext, with the record's header and tag.
+const record_len_max = 256;
+/// The rounds of a TCP handshake: the ClientHello, then the client's Finished.
+const handshake_rounds_max = 4;
 /// The room for one test packet, its header and its tag.
 const packet_len_max = 64;
 /// A 1-RTT packet's first byte with the fixed bit and a 2-byte packet number (RFC 9000 §17.3.1).
@@ -52,6 +59,10 @@ const Counter = struct {
             byte.* = counter.count;
             counter.count +%= 1;
         }
+    }
+
+    fn context(self: *Counter) crypto.Context {
+        return crypto.init(platform.CpuFeatures.detect(), .{ .ptr = self, .fillFn = fill });
     }
 };
 
@@ -95,87 +106,236 @@ const Pipe = struct {
 
 const cookie_key = [_]u8{cookie_byte} ** tls.c.CH_SRV_COOKIE_KEY_LEN;
 
+/// A TCP client and server, the handshake buffer each `init` takes, and a pipe each way. A
+/// connected session answers at the address its `init` got alone, so a test makes one `Pair`
+/// and passes its address.
+const Pair = struct {
+    server: tls.Server(.{}) = undefined,
+    client: tls.Client(.{}) = undefined,
+    server_handshake: [handshake_len]u8 = undefined,
+    client_handshake: [handshake_len]u8 = undefined,
+    sni_buf: [server_name_len_max]u8 = undefined,
+    to_server: Pipe = .{},
+    to_client: Pipe = .{},
+
+    /// Starts both sessions on `identity` and runs the handshake until both are connected.
+    fn connect(self: *Pair, context: crypto.Context, identity: *Identity) !void {
+        const server_options: tls.ServerOptions = .{
+            .ecdsa_p256 = .{ .chain = identity.chain.certs, .public_key = &identity.key.public_key, .private_key = &identity.key.private_key },
+            .cookie_key = &cookie_key,
+            .alpn = &alpn,
+        };
+        try server_options.check(context);
+        const client_options: tls.ClientOptions = .{ .trust = .{ .pins = .{ .pins = &identity.pins, .server_name = server_name } }, .alpn = &alpn };
+        try self.server.init(context, &server_options, &self.sni_buf, &self.server_handshake);
+        try self.client.init(context, &client_options, &self.client_handshake);
+        for (0..handshake_rounds_max) |_| {
+            self.to_server.push(try self.client.record_out(self.to_server.free()));
+            if (self.to_server.pending().len > 0) {
+                const progress = try self.server.record_in(self.to_server.pending(), self.to_client.free());
+                self.to_server.pop(progress.consumed);
+                self.to_client.push(progress.written);
+            }
+            if (self.client.state() == .connected) break;
+            if (self.to_client.pending().len > 0) self.to_client.pop(try self.client.record_in(self.to_client.pending()));
+        }
+        try testing.expectEqual(tls.State.connected, self.client.state());
+        try testing.expectEqual(tls.State.connected, self.server.state());
+    }
+};
+
 test "a TCP client and server run a handshake through stdx's sessions and move data both ways" {
     var counter: Counter = .{};
-    const context = crypto.init(platform.CpuFeatures.detect(), .{ .ptr = &counter, .fillFn = Counter.fill });
+    const context = counter.context();
     var identity: Identity = .{};
     try identity.load(context);
     defer identity.key.wipe();
-    const server_options: tls.ServerOptions = .{
-        .ecdsa_p256 = .{ .chain = identity.chain.certs, .public_key = &identity.key.public_key, .private_key = &identity.key.private_key },
-        .cookie_key = &cookie_key,
-        .alpn = &alpn,
-    };
-    try server_options.check(context);
-    const client_options: tls.ClientOptions = .{ .trust = .{ .pins = .{ .pins = &identity.pins, .server_name = server_name } }, .alpn = &alpn };
-
-    var server: tls.Server(receive_len, .{}) = undefined;
-    var client: tls.Client(receive_len, .{}) = undefined;
-    var sni_buf: [255]u8 = undefined;
-    try server.init(context, &server_options, &sni_buf);
-    try client.init(context, &client_options);
-    var to_server: Pipe = .{};
-    var to_client: Pipe = .{};
-    for (0..4) |_| {
-        to_server.push(try client.record_out(to_server.free()));
-        if (to_server.pending().len > 0) {
-            const progress = try server.record_in(to_server.pending(), to_client.free());
-            to_server.pop(progress.consumed);
-            to_client.push(progress.written);
-        }
-        if (client.state() == .connected) break;
-        if (to_client.pending().len > 0) to_client.pop(try client.record_in(to_client.pending()));
-    }
-    try testing.expectEqual(tls.State.connected, client.state());
-    try testing.expectEqual(tls.State.connected, server.state());
-    try testing.expectEqualStrings("h2", client.alpn_selected().?);
-    try testing.expectEqualStrings(server_name, server.sni().?);
-    try testing.expect(client.suite() != null and client.group() != null and !client.psk_selected());
-    try expect_transfer(&client, &server, &to_server, "a request");
-    try expect_transfer(&server, &client, &to_client, "a response");
-    try expect_connected_calls(&client, &server, &to_server);
+    var pair: Pair = .{};
+    try pair.connect(context, &identity);
+    try testing.expectEqualStrings("h2", pair.client.alpn_selected().?);
+    try testing.expectEqualStrings(server_name, pair.server.sni().?);
+    try testing.expect(pair.client.suite() != null and pair.client.group() != null and !pair.client.psk_selected());
+    try expect_transfer(&pair.client, &pair.server, &pair.to_server, "a request");
+    try expect_transfer(&pair.server, &pair.client, &pair.to_client, "a response");
+    try expect_connected_calls(&pair);
+    try expect_end(&pair);
 }
 
-/// The calls of two connected TCP sessions: a write in parts, the limits, an exported secret, and
-/// the end, which the server reads as the peer's close.
-fn expect_connected_calls(client: anytype, server: anytype, to_server: *Pipe) !void {
-    to_server.push(try client.write_parts(&.{ "two ", "parts" }, to_server.free()));
-    var plaintext: [transfer_len_max]u8 = undefined;
-    var reply: [transfer_len_max]u8 = undefined;
-    var read = try server.read(to_server.pending(), &plaintext, &reply);
-    to_server.pop(read.consumed);
-    try testing.expectEqualStrings("two parts", plaintext[0..read.pt_len]);
-    try testing.expect(client.writable_len(transfer_len_max) > 0 and client.peer_limit() > 0);
+/// The calls of two connected TCP sessions: a seal that does not fit, the limits, and an exported
+/// secret.
+fn expect_connected_calls(pair: *Pair) !void {
+    const message = "one record";
+    const records_len = try seal_into(&pair.client, &pair.to_server, message);
+    try testing.expect(pair.client.writable_len(records_len) == message.len and pair.client.writable_len(records_len - 1) < message.len);
+    // A seal into one byte less than its records seals nothing and leaves the session connected.
+    var buffer: [record_len_max]u8 = undefined;
+    @memcpy(buffer[tls.plaintext_offset..][0..message.len], message);
+    var side: [tls.key_update_record_len]u8 = undefined;
+    try testing.expectError(error.Cap, pair.client.seal(buffer[0 .. records_len - 1], message.len, &side));
+    try testing.expectEqual(tls.State.connected, pair.client.state());
+    // The refused seal took no sequence number, so the server opens the record after it too.
+    _ = try seal_into(&pair.client, &pair.to_server, message);
+    try expect_read(&pair.server, &pair.to_server, message);
+    try expect_read(&pair.server, &pair.to_server, message);
+    try expect_drained(&pair.server, &pair.to_server);
+    try testing.expect(pair.client.peer_limit() > 0);
     var client_secret: [secret_len]u8 = undefined;
     var server_secret: [secret_len]u8 = undefined;
-    try client.export_keying_material("EXPORTER-stdx", "", &client_secret);
-    try server.export_keying_material("EXPORTER-stdx", "", &server_secret);
+    try pair.client.export_keying_material("EXPORTER-stdx", "", &client_secret);
+    try pair.server.export_keying_material("EXPORTER-stdx", "", &server_secret);
     try testing.expectEqualSlices(u8, &client_secret, &server_secret);
     // Another label gives another secret, so the two ends agree on chapulin's secret, not on a
     // fixed value.
-    try client.export_keying_material("EXPORTER-stdx-other", "", &server_secret);
+    try pair.client.export_keying_material("EXPORTER-stdx-other", "", &server_secret);
     try testing.expect(!std.mem.eql(u8, &client_secret, &server_secret));
-    try testing.expect(client.alert_sent() == null and server.alert_received() == null);
-    to_server.push(try client.end(to_server.free()));
-    read = try server.read(to_server.pending(), &plaintext, &reply);
-    try testing.expect(read.peer_closed and server.read_closed() and server.reply_len() == read.reply_len);
-    // close_notify is no fatal alert, which alert_received alone reports.
-    try testing.expect(server.alert_received() == null);
+    try testing.expect(pair.client.alert_sent() == null and pair.server.alert_received() == null);
 }
 
-/// `data` from `writer` to `reader` through `wire`, which arrives whole.
-fn expect_transfer(writer: anytype, reader: anytype, wire: *Pipe, data: []const u8) !void {
-    wire.push(try writer.write(data, wire.free()));
-    var plaintext: [transfer_len_max]u8 = undefined;
-    var reply: [transfer_len_max]u8 = undefined;
-    const read = try reader.read(wire.pending(), &plaintext, &reply);
+/// The client's end, which the server reads as the peer's close. Then each transport ends, and
+/// neither side fails: the server read the close_notify, and the client sent it.
+fn expect_end(pair: *Pair) !void {
+    const end_len = try pair.client.end(pair.to_server.free());
+    try testing.expectEqual(tls.alert_record_len, end_len);
+    pair.to_server.push(end_len);
+    var reply: [tls.alert_record_len]u8 = undefined;
+    const read = try pair.server.read(pair.to_server.pending(), &reply);
+    try testing.expect(read.peer_closed and read.consumed == end_len and pair.server.read_closed());
+    // close_notify is no fatal alert, which alert_received alone reports.
+    try testing.expect(pair.server.alert_received() == null);
+    try pair.server.input_end(&reply);
+    try pair.client.input_end(&reply);
+    try testing.expect(pair.server.reply_len() == 0 and pair.server.state() != .failed);
+}
+
+/// Seals `data` from `writer` into the free room of `wire`, where `seal` reads it at
+/// `plaintext_offset`, and returns the length of the records. No KeyUpdate is owed in these
+/// tests, so `seal` writes none into `side`.
+fn seal_into(writer: anytype, wire: *Pipe, data: []const u8) !usize {
+    const room = wire.free();
+    @memcpy(room[tls.plaintext_offset..][0..data.len], data);
+    var side: [tls.key_update_record_len]u8 = undefined;
+    const sealed = try writer.seal(room, data.len, &side);
+    try testing.expect(sealed.side.len == 0 and writer.side_len() == 0);
+    try testing.expectEqual(@intFromPtr(room.ptr), @intFromPtr(sealed.records.ptr));
+    wire.push(sealed.records.len);
+    return sealed.records.len;
+}
+
+/// Opens the next record of `wire` through `reader`, which holds `data`, and drops the record.
+fn expect_read(reader: anytype, wire: *Pipe, data: []const u8) !void {
+    var reply: [tls.alert_record_len]u8 = undefined;
+    const read = try reader.read(wire.pending(), &reply);
+    try testing.expectEqualStrings(data, read.plaintext);
+    // read opened the record where it lies in the pipe, past the record's header.
+    try testing.expectEqual(@intFromPtr(wire.pending().ptr) + tls.plaintext_offset, @intFromPtr(read.plaintext.ptr));
+    try testing.expectEqual(@as(usize, 0), reader.reply_len());
     wire.pop(read.consumed);
-    try testing.expectEqualStrings(data, plaintext[0..read.pt_len]);
+}
+
+/// `wire` holds no more bytes, and a read of none opens nothing.
+fn expect_drained(reader: anytype, wire: *Pipe) !void {
+    try testing.expectEqual(@as(usize, 0), wire.pending().len);
+    var reply: [tls.alert_record_len]u8 = undefined;
+    const read = try reader.read(wire.pending(), &reply);
+    try testing.expect(read.consumed == 0 and read.plaintext.len == 0);
+}
+
+/// `data` from `writer` to `reader` through `wire`, in one record, which `reader` opens in one
+/// read.
+fn expect_transfer(writer: anytype, reader: anytype, wire: *Pipe, data: []const u8) !void {
+    _ = try seal_into(writer, wire, data);
+    try expect_read(reader, wire, data);
+    try expect_drained(reader, wire);
+}
+
+test "a TCP server whose input ends with no close_notify fails, and the client reads its alert" {
+    var counter: Counter = .{};
+    const context = counter.context();
+    var identity: Identity = .{};
+    try identity.load(context);
+    defer identity.key.wipe();
+    var pair: Pair = .{};
+    try pair.connect(context, &identity);
+    // The stream may have been cut short, so the server fails with decode_error (RFC 9846 §6.1).
+    var alert: [tls.alert_record_len]u8 = undefined;
+    try testing.expectError(error.Io, pair.server.input_end(&alert));
+    try testing.expectEqual(tls.alert_record_len, pair.server.reply_len());
+    try testing.expectEqual(tls.State.failed, pair.server.state());
+    try testing.expectEqual(tls.AlertDescription.decode_error, pair.server.alert_sent().?);
+    // The client reads the peer's fatal alert, and answers none (RFC 9846 §6.2).
+    var reply: [tls.alert_record_len]u8 = undefined;
+    try testing.expectError(error.Proto, pair.client.read(&alert, &reply));
+    try testing.expectEqual(tls.AlertDescription.decode_error, pair.client.alert_received().?);
+    try testing.expectEqual(@as(usize, 0), pair.client.reply_len());
+}
+
+test "a TCP server that fails a connected session writes the alert the client reads" {
+    var counter: Counter = .{};
+    const context = counter.context();
+    var identity: Identity = .{};
+    try identity.load(context);
+    defer identity.key.wipe();
+    var pair: Pair = .{};
+    try pair.connect(context, &identity);
+    const alert_len = try pair.server.fail(.internal_error, pair.to_client.free());
+    try testing.expectEqual(tls.alert_record_len, alert_len);
+    pair.to_client.push(alert_len);
+    try testing.expectEqual(tls.State.failed, pair.server.state());
+    var reply: [tls.alert_record_len]u8 = undefined;
+    try testing.expectError(error.Proto, pair.client.read(pair.to_client.pending(), &reply));
+    try testing.expectEqual(tls.AlertDescription.internal_error, pair.client.alert_received().?);
+}
+
+test "a copy of a connected TCP session refuses each call that seals, opens or ends" {
+    var counter: Counter = .{};
+    const context = counter.context();
+    var identity: Identity = .{};
+    try identity.load(context);
+    defer identity.key.wipe();
+    var pair: Pair = .{};
+    try pair.connect(context, &identity);
+    // A copy holds the write key and its sequence number, so a seal from it would use a nonce
+    // that the session uses too (chapulin's decision 251).
+    var copy = pair.client;
+    defer copy.close();
+    var buffer: [record_len_max]u8 = @splat(0);
+    var side: [tls.key_update_record_len]u8 = undefined;
+    var reply: [tls.alert_record_len]u8 = undefined;
+    try testing.expectError(error.Invalid, copy.seal(&buffer, 1, &side));
+    try testing.expectError(error.Invalid, copy.read(&buffer, &reply));
+    try testing.expectError(error.Invalid, copy.end(&reply));
+    try testing.expectError(error.Invalid, copy.fail(.internal_error, &reply));
+    try testing.expectError(error.Invalid, copy.input_end(&reply));
+    // The session at its own address still seals, and the server opens what it sealed.
+    try expect_transfer(&pair.client, &pair.server, &pair.to_server, "after the copy");
+}
+
+test "a TCP seal past the AES-GCM write key's last record writes the KeyUpdate into side_buf" {
+    var counter: Counter = .{};
+    const context = counter.context();
+    var identity: Identity = .{};
+    try identity.load(context);
+    defer identity.key.wipe();
+    var pair: Pair = .{};
+    try pair.connect(context, &identity);
+    if (pair.client.suite() == .chacha20_poly1305_sha256) return error.SkipZigTest;
+    // An AES-GCM write key seals sequence numbers 0 to REC_AES_GCM_RECORDS_MAX - 1, and the last
+    // goes to the KeyUpdate that seal writes into side_buf (public_sizes.h).
+    var buffer: [record_len_max]u8 = @splat(0);
+    var side: [tls.key_update_record_len]u8 = undefined;
+    for (0..tls.c.REC_AES_GCM_RECORDS_MAX - 1) |_| {
+        const sealed = try pair.client.seal(&buffer, 1, &side);
+        if (sealed.side.len != 0) return error.TestUnexpectedResult;
+    }
+    const sealed = try pair.client.seal(&buffer, 1, &side);
+    try testing.expectEqual(tls.key_update_record_len, sealed.side.len);
+    try testing.expectEqual(tls.key_update_record_len, pair.client.side_len());
+    try testing.expect(pair.client.state() == .connected and pair.client.alert_sent() == null);
 }
 
 test "a QUIC client and server run a handshake through stdx's sessions and seal a packet each way" {
     var counter: Counter = .{};
-    const context = crypto.init(platform.CpuFeatures.detect(), .{ .ptr = &counter, .fillFn = Counter.fill });
+    const context = counter.context();
     var identity: Identity = .{};
     try identity.load(context);
     defer identity.key.wipe();
@@ -189,7 +349,7 @@ test "a QUIC client and server run a handshake through stdx's sessions and seal 
 
     var server: quic.Server(receive_len, .{}) = undefined;
     var client: quic.Client(receive_len, .{}) = undefined;
-    var sni_buf: [255]u8 = undefined;
+    var sni_buf: [server_name_len_max]u8 = undefined;
     var client_peer: [64]u8 = undefined;
     var server_peer: [64]u8 = undefined;
     const client_params = [_]u8{ 0x01, 0x02, 0x03 };

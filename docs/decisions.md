@@ -7565,6 +7565,27 @@ last part lists what still waits on a ruling.
           map they replaced. The value holds no type of chapulin's.
         - Flat methods, as `crypto.sha256`. They lose the grouping the namespaces give.
         - The functions kept, with the value named `context`. The owner chose methods.
+    - Amended an eleventh time on 2026-11-29: stdx pins chapulin v0.11.0, whose TCP sessions read
+      and seal in the caller's buffers (design §8 step 35). The owner asked for the bump, and
+      colibri bumps stdx after it.
+      - `tls.Client(limits)` and `tls.Server(limits)` hold no receive buffer. Each `init` takes the
+        handshake buffer as a slice. chapulin wipes it and gives it back when the session
+        connects, fails or closes (chapulin's decision 247).
+      - `read(input, reply)` opens one record a call where it lies, and returns its plaintext as a
+        slice of `input` (chapulin's decision 250). `seal(buf, pt_len, side_buf)` seals the
+        plaintext at `buf[plaintext_offset..]` where it lies (chapulin's decision 248).
+      - `end`, `fail` and `input_end` write their alert into the caller's buffer. A program calls
+        `input_end` when its transport's input ends (chapulin's decision 252).
+      - A connected session refuses every call at an address other than its `init`'s (chapulin's
+        decision 251). Each call of stdx's session passes the address of its field `session`.
+        No call copies the session or returns it by value.
+      - A test fails when stdx's session or namespace keeps a name that chapulin's lacks. Zig
+        analyzes no declaration that nothing references, so a stale forward would compile.
+      - The alternatives refused:
+        - A `write` of stdx's own, which copies the plaintext into `buf` and seals it. It adds
+          the copy that chapulin's change removes, and a rule that chapulin's calls do not hold.
+        - A handshake buffer inside stdx's session. Each connection would keep 20,480 bytes for
+          its whole life, where a server can lend one buffer to one handshake at a time.
     - **owner** Still open (https://github.com/c4milo/stdx/issues/42): AEGIS, which stompy's
       checksum runs on through `std.crypto`, and which chapulin does not hold: chapulin adds it, or
       stompy keeps Zig's.
