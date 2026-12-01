@@ -7340,6 +7340,10 @@ last part lists what still waits on a ruling.
       - `utf8` imports `platform` for `CpuFeatures`. The ruling adds that edge to the module
         graph. `utf8` needs no `codec`.
       - The owner named the call `is_valid`: `utf8.is_utf8` repeats the module's name.
+      - `is_valid` makes the split by length that such a program made itself: a slice shorter
+        than 32 octets is checked by words and octets (design §8 step 37).
+      - `utf8.character_count` counts the characters of a slice that is UTF-8 whole, or gives
+        null. The owner named it, as the module names one character's octets `character_len`.
 
     **What waits on the owner.**
     - `cache_words_default`: 2^19 words, 4 MiB, by the owner's ruling of 2026-11-22. Rust's

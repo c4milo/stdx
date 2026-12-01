@@ -81,6 +81,11 @@ pub const group_len: usize = group_blocks * vector_len;
 /// does not on an Intel Xeon Platinum 8370C, so a shorter buffer saves less than it costs.
 pub const aligned_len_min: usize = 1024;
 
+/// The shortest slice `is_valid` gives the vector check. A shorter one is tested for ASCII a word at
+/// a time, and any other is checked an octet at a time: below this length the vector check's setup
+/// and its call cost more than they save (design §8 step 37).
+pub const short_len_max: usize = 32;
+
 /// The alignment of each variant kernel: a 64-octet line, so that its loop sits where its own code
 /// puts it, and not where the linker puts it (json's `kernel_alignment` gives the runs that showed
 /// the cost).
@@ -101,6 +106,7 @@ comptime {
     assert(reaching_lead_min.len == utf8_len_max);
     for (1..utf8_len_max) |back| assert(reaching_lead_min[back] == lead_marks[back + 1]);
     assert(nibble_mask + 1 == 1 << nibble_bits);
+    assert(short_len_max == 2 * vector_len);
     assert(vector_len % (1 << nibble_bits) == 0 and avx512_vector_len == 2 * avx2_vector_len);
     // The surrogates are the code points that 0xED starts with a second octet past
     // `lead_3_surrogate_second_max`.

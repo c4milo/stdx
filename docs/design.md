@@ -13078,6 +13078,40 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
   - `zig build test` passed on x86-64 Linux with AVX-512, with Zig 0.16.0. `bench-json` calls
     `utf8.is_valid` and was not built here, since it needs `-Doracles`.
 
+- **Step 37: `utf8.is_valid` checks a short slice by words, and `utf8.character_count` (decision
+  86 as amended on 2026-12-01).** A program split short slices from long ones itself, because the
+  vector check costs more than it saves on a short one. `is_valid` now makes that split once.
+  Below `short_len_max`, 32 octets, it tests the slice for ASCII 8 octets at a time, and checks any
+  other slice an octet at a time through `Validator` (`valid_short.zig`). From 32 octets up it runs
+  the vector check of step 36. `character_count` checks the slice with `is_valid`, then counts the
+  octets that are no continuation octet, 16 at a time. The owner named it.
+  New public names: `utf8.character_count`, `utf8.constants.short_len_max`.
+  **The bound.** A program outside the tree timed `is_valid` with the short path at every length
+  and with none, at each level. The machine was this session's x86-64 Linux VM with AVX-512, which
+  is no judge, so the times only order the two paths. Each figure is the best of 7 rounds of 2
+  million calls on one core, in ns a call, for no features, AVX2 and AVX-512:
+
+  | Text | Octets | By words, then octets | Vector check |
+  |---|---|---|---|
+  | ASCII | 8 | 2.0 to 2.1 | 9.9 to 23.6 |
+  | ASCII | 31 | 3.8 to 4.4 | 13.2 to 28.3 |
+  | `café ` repeated | 8 | 10.3 to 10.7 | 17.9 to 26.7 |
+  | `café ` repeated | 12 | 13.5 to 19.9 | 24.3 to 34.5 |
+  | `café ` repeated | 31 | 28.6 to 28.9 | 22.0 to 44.3 |
+  | `café ` repeated | 48 | 43.6 to 60.2 | 11.8 to 16.0 |
+
+  ASCII takes the words at every length up to 31. Other text takes octets below 16 and either path
+  from 16 to 31, and the vector check from 32 up.
+  **Check:**
+  - `zig build test-utf8` holds `valid_short` to `Validator` at every length below 32, with two
+    edge octets at every place. It holds `character_count` to a count by `character_len`, from
+    every character's start of a text that crosses blocks, with no features and with the CPU's.
+  - Mutations, 6, each `CAUGHT` against `zig build test-utf8`: the ASCII test without its last
+    word; `valid_short` taking any slice that is not ASCII; a slice shorter than a word taking
+    0x80 as ASCII; the blocks counting continuation octets; the count without its tail; and
+    `character_count` counting what is not UTF-8.
+  - `zig build test` passed on x86-64 Linux with AVX-512, with Zig 0.16.0.
+
 ## 9. Performance
 
 Decision 10 fixes the method before the first measurement, so the numbers cannot be shaped

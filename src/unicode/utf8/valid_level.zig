@@ -6,7 +6,9 @@
 const std = @import("std");
 const builtin = @import("builtin");
 const platform = @import("platform");
+const constants = @import("constants.zig");
 const valid = @import("valid.zig").valid;
+const valid_short = @import("valid_short.zig").valid_short;
 
 /// Whether this target has the wider levels' kernels: x86-64 alone builds their objects.
 const has_kernels = builtin.cpu.arch == .x86_64;
@@ -44,8 +46,10 @@ pub fn valid_at(level: Level, octets: []const u8) bool {
     };
 }
 
-/// Whether `octets` is UTF-8 whole (RFC 3629 §4), at the widest level `features` allow.
+/// Whether `octets` is UTF-8 whole (RFC 3629 §4): a slice shorter than `short_len_max` by its words
+/// and then an octet at a time, and a longer one at the widest level `features` allow.
 pub fn is_valid(octets: []const u8, features: platform.CpuFeatures) bool {
+    if (octets.len < constants.short_len_max) return valid_short(octets);
     return valid_at(Level.of(features), octets);
 }
 
