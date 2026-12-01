@@ -13068,6 +13068,9 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     `is_valid` with no features and with the CPU's.
   - `zig build test-json` runs the string walk's tests over `utf8.block`.
   - `zig build checkfree-check` counts 6 check sites in each of the two kernels, as before.
+  - `tools/fuzz.sh 20K <report> utf8` ran the fuzz property that moved 20,181 times, with no
+    failure. The move first left `utf8` out of the script's list of fuzzed modules, and the script
+    refused to run, so a commit after it adds `utf8`.
   - `zig build lint`: the module-graph rule holds the new edge from `utf8` to `platform`.
   - Mutations, 9, each `CAUGHT`: `Level.of` taking AVX2 on a CPU with AVX-512, and `is_valid`
     answering the opposite, against `zig build test-utf8`. The compares and the lookup's table
