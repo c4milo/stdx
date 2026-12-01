@@ -13182,6 +13182,23 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     again, against `zig build lint`.
   - `zig build test` passed on x86-64 Linux with AVX-512, with Zig 0.16.0.
 
+- **Step 40: Zstandard's fast path checks the reach of a sequence it did not decode (INV-10,
+  INV-13).** The fuzz run of 2026-12-01, the first from the seeds of step 39, found a frame of 30
+  octets whose split reached an assertion in the window's copy. The checked path decoded a
+  sequence, compared its offset with Window_Size alone, and left it when the output filled in its
+  literals: it compares the offset with the reach when the match starts. The next call started
+  in the fast path, which compares the reach when it decodes a sequence, and copied the match
+  from 4 back where the window and the output held 3 octets. The fast path now compares the
+  offset of a sequence in progress with the reach when it starts, and leaves one that passes it
+  to the checked path, which refuses it as `OffsetTooFar`.
+  **Check:**
+  - The frame and the seed of its split are a named test of `decoder_fuzz_test.zig`, which
+    asserted before the fix and passes after it.
+  - Mutations, 2, each `CAUGHT` against `zig build test-zstd`: the comparison deleted, and the
+    comparison one octet loose.
+  - `zig build test-zstd`, `zig build lint` and `zig build checkfree-check` passed on x86-64 Linux
+    with AVX-512, with Zig 0.16.0.
+
 ## 9. Performance
 
 Decision 10 fixes the method before the first measurement, so the numbers cannot be shaped

@@ -116,6 +116,15 @@ test "every seeded corruption of a valid frame decodes alike in one call and spl
     }
 }
 
+/// A frame the fuzz run of 2026-12-01 found, and the seed of its split: a match whose offset
+/// passes the octets the window holds, which the fast path's copy reached as an assertion.
+const window_offset_frame = "\x28\xb5\x2f\xfd\x24\x2d\x7d\x00\x00\x40abcdefgh\x02\x54\x03\x01\x18\x53\x3d\x3a\x28\x7b\x8d\x87";
+const window_offset_seed: u64 = 0x1f17c2296df26d5e;
+
+test "a match past the window ends the frame in an error, whole and split" {
+    try check_split(window_offset_frame, window_offset_seed);
+}
+
 test "fuzz the decoder's split property" {
     var standard: FrameWriter = .{};
     var marker: FrameWriter = .{};

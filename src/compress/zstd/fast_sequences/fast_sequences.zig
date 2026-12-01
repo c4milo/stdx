@@ -52,6 +52,11 @@ const codes = [_]sequences.Code{ .literals_length, .offset, .match_length };
 pub fn execute(comptime Window: type, comptime claims: Claims, run: *block.Run, context: block.Context, sink: *block.Sink(Window)) void {
     // A block of no sequences, or none left, has no tables to find.
     if (run.stream.left == 0) return;
+    // A sequence the checked path decoded and left when the output filled was checked against
+    // Window_Size alone: the checked path checks the reach when the match starts (invariant 10,
+    // RFC 8878 §3.1.1.3). The loop copies a sequence it did not decode, so it leaves one whose
+    // match reaches past the window and the literals still to come to the checked path.
+    if (run.match_left > 0 and run.offset > sink.reach() + run.literals_left) return;
     const start = sink.written;
     defer sink.frame_len.* += sink.written - start;
     const stream_octets = context.block[run.stream_offset..][0..run.stream_len];
