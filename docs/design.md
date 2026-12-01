@@ -13080,6 +13080,18 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     build lint`.
   - `zig build test` passed on x86-64 Linux with AVX-512, with Zig 0.16.0. `bench-json` calls
     `utf8.is_valid` and was not built here, since it needs `-Doracles`.
+  - The pair: two runs of the `bench` workflow's `json` with `base` 3f506bc, 46605070270 and
+    46605075830, each with a job on x86-64 and on arm64. No row of stdx won or lost in every job.
+  - Two rows of stdx moved the same way in both jobs of one architecture:
+    - On x86-64, the UTF-8 check of `silesia/xml` ran at 0.914 of the base on an EPYC 7763 and at
+      0.838 on an EPYC 9V45, where simdutf ran at 0.953 and 0.910.
+    - On the N2, four rows ran 1.3% to 2.1% slower in both jobs, and one ran 1% to 2% faster.
+  - Each is placement, by decision 20. A program built at both commits, which writes a text of
+    4.6 MB with `TextWriter` and reads it back with `TextReader`, runs json's code identical apart
+    from its addresses, for x86-64's baseline CPU and for aarch64. Each of json's functions starts
+    at the same place on its 64-octet line. The check's AVX-512 kernel is the same. The AVX2
+    kernel differs only in the panic stub that one cold call names, each a trap, and in the
+    padding after its last instruction.
 
 - **Step 37: `utf8.is_valid` checks a short slice by words, and `utf8.character_count` (decision
   86 as amended on 2026-12-01).** A program split short slices from long ones itself, because the
