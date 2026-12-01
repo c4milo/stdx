@@ -36,6 +36,9 @@ that `zig build test` builds against this tree and runs.
 - `is_valid`: checks a whole slice at the widest vector the program's `CpuFeatures` allow: 16
   bytes a step on every target, and on x86-64 32 with AVX2 and 64 with AVX-512
   ([decisions 38 and 39](../../../docs/decisions.md)).
+  A slice shorter than 32 bytes is tested for ASCII 8 bytes at a time, and any other one byte at
+  a time: below that length the vector check costs more than it saves.
+- `character_count`: the characters of a slice, its code points, when it is UTF-8 whole, or null.
 - `Validator`: checks a text one byte at a time, and keeps a character that two calls split.
   [`spec/lean/Stdx/Utf8.lean`](../../../spec/lean/Stdx/Utf8.lean) proves it against RFC 3629 §4's
   syntax ([decision 28](../../../docs/decisions.md)).

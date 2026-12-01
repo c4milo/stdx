@@ -1,7 +1,9 @@
 //! utf8: RFC 3629's UTF-8, for the modules that read or write characters (decision 86, design §3).
 //!
 //! - `is_valid` checks a whole slice at the widest vector the caller's features allow: 16 lanes
-//!   on every target, and on x86-64 32 with AVX2 and 64 with AVX-512 (decisions 38 and 39).
+//!   on every target, and on x86-64 32 with AVX2 and 64 with AVX-512 (decisions 38 and 39). A
+//!   slice shorter than `constants.short_len_max` is checked by words and octets instead.
+//! - `character_count` counts the characters of a slice that is UTF-8 whole.
 //! - `Validator` checks a text one octet at a time, and keeps a character that two calls split.
 //!   `spec/lean/Stdx/Utf8.lean` proves it against RFC 3629 §4's syntax (decision 28).
 //! - `block` judges a block of octets in a vector loop of the caller's, given the block before it,
@@ -31,6 +33,10 @@ const valid_level = @import("valid_level.zig");
 /// Whether a slice is UTF-8 whole (RFC 3629 §4), at the widest vector the caller's
 /// `platform.CpuFeatures` allow (decisions 38 and 39).
 pub const is_valid = valid_level.is_valid;
+
+const count = @import("count.zig");
+/// The characters of a slice, its code points, when it is UTF-8 whole; null when it is not.
+pub const character_count = count.character_count;
 
 const validator = @import("validator.zig");
 /// Where a check of UTF-8 stands between octets: `accept` takes the next octet, and
@@ -72,6 +78,8 @@ pub const cut_character_len = block_file.cut_character_len;
 test {
     _ = constants;
     _ = valid_level;
+    _ = @import("valid_short.zig");
+    _ = count;
     _ = @import("valid.zig");
     _ = @import("valid_test.zig");
     _ = block_file;
