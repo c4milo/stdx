@@ -75,9 +75,9 @@ threads, and formats that are not the four HTTP codings, but for JSON (decision 
 | `gzip` | The gzip container | `codec`, `checksum`, `deflate`, `platform` | 1952 |
 | `zstd` | Zstandard | `codec`, `checksum`, `platform` | 8878, 9659 |
 | `brotli` | brotli | `codec`, `platform` | 7932 |
-| `utf8` | UTF-8: a validator that takes one octet at a time, and the octets of one code point (decisions 28 and 86) | nothing | 3629 |
+| `utf8` | UTF-8: the check of a whole slice at the widest vector a caller's features allow, and of one block for a vector loop (decisions 37 to 39); a validator that takes one octet at a time; and the octets of one code point (decisions 28 and 86 as amended on 2026-12-01) | `platform` | 3629 |
 | `unicode` | Unicode 17.0.0's general categories, scripts and simple case folding, from tables a tool writes from the Unicode Character Database, and `utf8` as `unicode.utf8` (decision 86 as amended) | `utf8` | none |
-| `json` | JSON's encoder and decoder, and its text sequences (decision 27) | `codec`, `base64`, `utf8`, `platform` | 8259, 7464 |
+| `json` | JSON's encoder and decoder, and its text sequences (decision 27); its string walk judges UTF-8 with `utf8`'s block check | `codec`, `base64`, `utf8`, `platform` | 8259, 7464 |
 | `base64` | Base 64's encoder and decoder, in both of its alphabets (decision 68) | `codec`, `platform` | 4648 §4, §5 |
 | `platform` | What the CPU a program runs on offers, read once when the program starts: `probe`'s answers, the one call that may make a syscall (decision 40), and `CpuFeatures`, the CPU features each codec's `init` takes (decision 21 as amended); the vector `memset` a program exports on Linux under Zig 0.16 (decision 41 as amended) | nothing | none |
 | `regex` | Regular expressions matched in time linear in the text: a compiler, a matcher for a text in pieces and a searcher for a text in one slice (decision 86) | `codec`, `utf8`, `unicode`, `platform` | 9485 |
@@ -87,7 +87,8 @@ threads, and formats that are not the four HTTP codings, but for JSON (decision 
 The wrappers build on `deflate`, and `deflate` never reaches them. No codec reaches another codec,
 and none reaches `json`. `json` reaches `base64` for the letters of `TextWriter.base64` (decision
 73). `json` and `regex` reach `utf8`, which holds RFC 3629 once for both (decision 86), and no codec
-reaches it. `unicode` reaches `utf8` to name it as `unicode.utf8`, and no codec reaches `unicode`.
+reaches it. `utf8` reaches `platform` for the features its `is_valid` takes (decision 86 as
+amended on 2026-12-01). `unicode` reaches `utf8` to name it as `unicode.utf8`, and no codec reaches `unicode`.
 Each module whose calls take the CPU features a caller detected reaches `platform`, for the type
 `platform.CpuFeatures` alone (decisions 21 and 40 as amended on 2026-11-24). `crypto` reaches
 `platform` for `platform.Cpu`, the probe's answers that its `init` takes (decision 87 as amended
@@ -13046,6 +13047,36 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     keeping `parts_max`. The first run of `side_len` was `NOT CAUGHT`, so the fifth handshake
     was added.
   - `zig build test` passed on x86-64 Linux, with Zig 0.16.0.
+
+- **Step 36: `utf8.is_valid`, the check over a whole slice, moves out of `json` (decision 86 as
+  amended on 2026-12-01).** The owner ruled that `json.is_utf8` moves into `utf8` with the CPU's
+  features. `utf8` now imports `platform` for `CpuFeatures`. It links the variant objects of AVX2
+  and AVX-512 that held the check in `json`, and their kernels are now
+  `stdx_utf8_is_valid_x86_64_avx2` and `stdx_utf8_is_valid_x86_64_avx512`. `json` keeps the AVX2
+  object of claim J7 alone. The block check that the whole-buffer check and json's string walk
+  share moves with it, from `json/scan_utf8.zig` to `utf8/block.zig`, and `json` reads it through
+  `utf8.block`. `json` keeps its own `lookup` and `loaded` for its escapes, in `json/lookup.zig`.
+  New public names: `utf8.is_valid`, `utf8.block` with `Form`, `has_lookup`, `error_lanes` and
+  `error_octets`, and `utf8.cut_character_len`. Removed: `json.is_utf8`. `json.constants` loses
+  `utf8_group_blocks`, `utf8_group_len`, `avx512_vector_len`, `utf8_aligned_len_min`,
+  `overlong_lead_2_min` and `reaching_lead_min`. `utf8.constants` holds them now, without the
+  `utf8_` prefix.
+  **Check:**
+  - `zig build test-utf8` runs the tests that moved. They hold the block check's tables to
+    `Validator` over every pair of octets. They hold the whole-buffer check to `Validator` at
+    every offset, at 32 and 64 lanes, and at each level this CPU runs. A new test calls
+    `is_valid` with no features and with the CPU's.
+  - `zig build test-json` runs the string walk's tests over `utf8.block`.
+  - `zig build checkfree-check` counts 6 check sites in each of the two kernels, as before.
+  - `zig build lint`: the module-graph rule holds the new edge from `utf8` to `platform`.
+  - Mutations, 9, each `CAUGHT`: `Level.of` taking AVX2 on a CPU with AVX-512, and `is_valid`
+    answering the opposite, against `zig build test-utf8`. The compares and the lookup's table
+    each without the surrogate rule, the tail and an ASCII group each losing a cut character, and
+    `cut_character_len` answering 0, against `zig build test-utf8`. json's `lookup` answering its
+    table, against `zig build test-json`. `utf8`'s edge left out of the lint's graph, against `zig
+    build lint`.
+  - `zig build test` passed on x86-64 Linux with AVX-512, with Zig 0.16.0. `bench-json` calls
+    `utf8.is_valid` and was not built here, since it needs `-Doracles`.
 
 ## 9. Performance
 

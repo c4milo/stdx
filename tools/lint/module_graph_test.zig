@@ -40,6 +40,7 @@ const passing_build: [:0]const u8 =
     \\    base64.addImport("codec", codec);
     \\    base64.addImport("platform", platform);
     \\    const utf8 = library(b, "utf8", target, optimize);
+    \\    utf8.addImport("platform", platform);
     \\    const unicode = library(b, "unicode", target, optimize);
     \\    unicode.addImport("utf8", utf8);
     \\    const json = library(b, "json", target, optimize);
@@ -214,7 +215,7 @@ test "module-graph reads the created modules and the edges of every receiver" {
     var tree = try Ast.parse(arena, passing_build, .zig);
     const calls = try module_graph.collect_calls(arena, &tree);
     try testing.expectEqual(15, calls.modules.len);
-    try testing.expectEqual(44, calls.edges.len);
+    try testing.expectEqual(45, calls.edges.len);
     try testing.expectEqualStrings("codec", calls.edges[0].module);
     try testing.expectEqualStrings("platform", calls.edges[0].name);
     try testing.expectEqual(4, calls.edges[0].line);
@@ -272,6 +273,7 @@ test "the expected graph is design §3's table" {
         .{ "regex", "unicode" },
         .{ "regex", "platform" },
         .{ "unicode", "utf8" },
+        .{ "utf8", "platform" },
         .{ "stdx", "codec" },
         .{ "stdx", "hash" },
         .{ "stdx", "deflate" },
@@ -300,9 +302,10 @@ test "the expected graph is design §3's table" {
 test "platform imports nothing, and only the modules whose calls take its types import it" {
     // Decisions 21 and 40 as amended on 2026-11-24: a codec imports `platform` for the type
     // `CpuFeatures`, and the cpu-probe rule, not the graph, keeps the probe out of its reach.
-    // `crypto` imports it for `Cpu`, which `init` takes (decision 87 as amended on 2026-11-25). A
-    // module that takes neither does not import it, and no module imports the root.
-    const takes_features = [_][]const u8{ "codec", "deflate", "zlib", "gzip", "zstd", "brotli", "json", "base64", "regex", "crypto", "stdx" };
+    // `crypto` imports it for `Cpu`, which `init` takes (decision 87 as amended on 2026-11-25), and
+    // `utf8` for the features `is_valid` takes (decision 86 as amended on 2026-12-01). A module
+    // that takes neither does not import it, and no module imports the root.
+    const takes_features = [_][]const u8{ "codec", "deflate", "zlib", "gzip", "zstd", "brotli", "utf8", "json", "base64", "regex", "crypto", "stdx" };
     for (module_graph.expected_graph) |module| {
         if (std.mem.eql(u8, module.name, "platform")) try testing.expectEqual(0, module.imports.len);
         try testing.expect(!expected_edge(module.name, "stdx"));

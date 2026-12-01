@@ -17,14 +17,6 @@ pub const depth_max: u16 = 1024;
 /// are claim J7's, which the caller's features pick at run time (decision 30).
 pub const vector_len: usize = 16;
 
-/// The blocks `scan_utf8.valid_by` judges as one group: four, 64 octets at 16 lanes, 128 at AVX2's
-/// 32 and 256 at AVX-512's 64, so that a group of ASCII costs one test and a group of other text one
-/// transfer of its verdict to a scalar. `is_utf8` runs alone, outside the loops, so the group is its
-/// own limit and not the loops'.
-pub const utf8_group_blocks: usize = 4;
-/// The octets of one group of `scan_utf8.valid`: `utf8_group_blocks` blocks of `vector_len`.
-pub const utf8_group_len: usize = utf8_group_blocks * vector_len;
-
 /// The octets claim J7's paths take at once on x86-64: AVX2's 32, in a variant object compiled for
 /// that level (decision 21), which the module calls when the caller's features name it (decision
 /// 30); and the octets of a block of the walks past a run's ASCII in that object
@@ -42,17 +34,6 @@ pub const ascii_pass_len: usize = 2 * avx2_vector_len;
 /// test. Restarted at each escape, the passes alone decoded text of short runs, such as
 /// silesia/nci and http/json-1m, 6% to 16% slower than the 16-octet loop (decision 80).
 pub const ascii_first_len: usize = avx2_vector_len;
-
-/// The octets `is_utf8`'s check takes at once on x86-64 with AVX-512: 64, in the variant object's
-/// AVX-512 level, which the module calls when the caller's features name AVX-512 (decision 39). The
-/// loops keep AVX2's 32 on such a CPU (decision 30, wide.zig).
-pub const avx512_vector_len: usize = 64;
-
-/// The octets a wider copy of the UTF-8 check takes before it starts its loads on a line of its
-/// width (decision 39). Aligning costs one unaligned block and the three octets it places, about 30
-/// instructions; a 64-lane load that crosses a line cost about a nanosecond more than one that
-/// does not on an Intel Xeon Platinum 8370C, so a shorter buffer saves less than it costs.
-pub const utf8_aligned_len_min: usize = 1024;
 
 /// The alignment of each of the string loops, of the functions that scan and copy a long plain run,
 /// and of each variant kernel: a 64-octet line, so that their loops sit where their own code puts
@@ -207,14 +188,6 @@ pub const three_octets_max = utf8.constants.three_octets_max;
 pub const code_point_max = utf8.constants.code_point_max;
 pub const utf8_len_max = utf8.constants.utf8_len_max;
 
-/// The first of the two octets that would start an overlong form of a character of one octet,
-/// 0xC0 and 0xC1, which cannot appear in UTF-8 (RFC 3629 §4).
-pub const overlong_lead_2_min: u8 = 0xc0;
-
-/// The least first octet of a character that reaches a given number of octets past itself, indexed
-/// by that number: 0xC0 up reaches 1, 0xE0 up 2, and 0xF0 up 3 (RFC 3629 §3). Index 0 is unused.
-pub const reaching_lead_min = [_]u8{ 0, 0xc0, 0xe0, 0xf0 };
-
 /// UTF-16's surrogates, which a `\u` escape may name (RFC 8259 §7): a high surrogate from
 /// `high_surrogate_min` and a low one from `low_surrogate_min` to `surrogate_max`. A pair names
 /// the code point `supplementary_min` plus the high one's 10 bits and then the low one's.
@@ -299,9 +272,6 @@ comptime {
     assert(std.math.maxInt(u64) / std.math.pow(u64, 10, unsigned_digits_max - 1) < 10);
     assert(std.math.pow(u64, 10, fraction_digits_max) - 1 <= std.math.maxInt(u64));
     assert(lead_marks.len == utf8_len_max + 1);
-    assert(reaching_lead_min.len == utf8_len_max);
-    for (1..utf8_len_max) |back| assert(reaching_lead_min[back] == lead_marks[back + 1]);
     assert(hex_digits_per_octet * nibble_bits == @bitSizeOf(u8));
-    assert(lead_marks[2] == overlong_lead_2_min and lead_marks[3] == lead_3_min and lead_marks[4] == lead_4_min);
     assert(high_surrogate_min + (1 << surrogate_bits) == low_surrogate_min);
 }

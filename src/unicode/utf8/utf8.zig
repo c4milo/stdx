@@ -1,15 +1,23 @@
 //! utf8: RFC 3629's UTF-8, for the modules that read or write characters (decision 86, design §3).
 //!
+//! - `is_valid` checks a whole slice at the widest vector the caller's features allow: 16 lanes
+//!   on every target, and on x86-64 32 with AVX2 and 64 with AVX-512 (decisions 38 and 39).
 //! - `Validator` checks a text one octet at a time, and keeps a character that two calls split.
 //!   `spec/lean/Stdx/Utf8.lean` proves it against RFC 3629 §4's syntax (decision 28).
+//! - `block` judges a block of octets in a vector loop of the caller's, given the block before it,
+//!   and `cut_character_len` gives the octets of a character that a slice's end cuts.
 //! - `character_len` gives the octets of the one character that starts a slice.
 //! - `encoded_len`, `encode` and `encoded` write a code point as octets, and `decode` reads the
 //!   code point of one checked character (RFC 3629 §3).
 //!
-//! The module imports nothing. `json` checks its strings with it and writes its `\u` escapes, and
-//! `regex` reads a pattern's characters and writes the octets its programs take.
+//! The module imports `platform` alone, for the type `CpuFeatures` that `is_valid` takes (decision
+//! 86 as amended on 2026-12-01). The wider copies of the check run in its variant objects
+//! (variants.zig, decision 21). `json` checks its strings with `block` and writes its `\u`
+//! escapes, and `regex` reads a pattern's characters and writes the octets its programs take.
 //!
 //! ```zig
+//! if (!utf8.is_valid(text, features)) return error.InvalidUtf8;
+//!
 //! var validator: utf8.Validator = .{};
 //! for (piece) |octet| {
 //!     if (!validator.accept(octet)) return error.InvalidUtf8;
@@ -18,6 +26,11 @@
 //! ```
 
 pub const constants = @import("constants.zig");
+
+const valid_level = @import("valid_level.zig");
+/// Whether a slice is UTF-8 whole (RFC 3629 §4), at the widest vector the caller's
+/// `platform.CpuFeatures` allow (decisions 38 and 39).
+pub const is_valid = valid_level.is_valid;
 
 const validator = @import("validator.zig");
 /// Where a check of UTF-8 stands between octets: `accept` takes the next octet, and
@@ -37,8 +50,31 @@ pub const encoded = encoding.encoded;
 /// The code point of one whole character that the caller checked.
 pub const decode = encoding.decode;
 
+const block_file = @import("block.zig");
+/// The check of one block of 16, 32 or 64 octets, for a vector loop of the caller's: the lanes on
+/// which a block's octets break RFC 3629 §4, given the block before it (decision 37).
+pub const block = struct {
+    /// How a block is judged: by compares, on every target, or by the lookup, where `has_lookup`
+    /// holds at 16 lanes and in a variant object of x86-64 at 32 and 64.
+    pub const Form = block_file.Form;
+    /// Whether this target looks 16 lanes up in a table of 16 in one instruction.
+    pub const has_lookup = block_file.has_lookup;
+    /// The lanes of a block that UTF-8 rules out there, as bools, by the lookup where the target has
+    /// it at 16 lanes and by the compares otherwise.
+    pub const error_lanes = block_file.error_lanes;
+    /// The same verdict as octets, nonzero on a lane the check flags, by the form the caller names.
+    pub const error_octets = block_file.error_octets;
+};
+/// The octets at the end of a slice that start a character it cuts, when all before them is whole
+/// UTF-8.
+pub const cut_character_len = block_file.cut_character_len;
+
 test {
     _ = constants;
+    _ = valid_level;
+    _ = @import("valid.zig");
+    _ = @import("valid_test.zig");
+    _ = block_file;
     _ = validator;
     _ = encoding;
 }

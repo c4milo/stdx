@@ -29,14 +29,14 @@ const builtin = @import("builtin");
 const assert = std.debug.assert;
 const constants = @import("../../constants.zig");
 const scan = @import("../../scan.zig");
-const scan_utf8 = @import("../../scan_utf8.zig");
+const lookup_file = @import("../../lookup.zig");
 const claims_file = @import("../../claims.zig");
 const Claims = claims_file.Claims;
 const runtime_safety_kept = claims_file.runtime_safety_kept;
 const loop_string = @import("encoder_loop_string.zig");
 
 /// Whether this compilation has the lookup the blocks take.
-pub const available = scan_utf8.has_lookup;
+pub const available = lookup_file.has_lookup;
 
 pub const width = constants.vector_len;
 const Block = Lanes(width);
@@ -110,7 +110,7 @@ fn splat(comptime lanes: usize, octet: u8) Lanes(lanes) {
 }
 
 /// `table`'s 16 entries once for each 16 lanes, as VPSHUFB looks each 16 lanes up in their own
-/// 16 entries (scan_utf8.zig's `lookup`).
+/// 16 entries (lookup.zig's `lookup`).
 fn repeated(comptime lanes: usize, comptime table: [width]u8) [lanes]u8 {
     return table ** (lanes / width);
 }
@@ -242,8 +242,8 @@ fn Parts(comptime lanes: usize) type {
 
 inline fn parts_of(comptime lanes: usize, block: Lanes(lanes)) Parts(lanes) {
     const slots = slots_of(lanes, block);
-    const characters = scan_utf8.lookup(lanes, comptime repeated(lanes, character_by_slot), slots);
-    const differences = scan_utf8.lookup(lanes, comptime repeated(lanes, difference_by_slot), slots);
+    const characters = lookup_file.lookup(lanes, comptime repeated(lanes, character_by_slot), slots);
+    const differences = lookup_file.lookup(lanes, comptime repeated(lanes, difference_by_slot), slots);
     // A string escapes these characters by a letter (RFC 8259 §7).
     const escaped = octets_of(lanes, characters == block);
     // A string must escape U+0000 through U+001F, by `\u` and four digits where no letter does
@@ -280,8 +280,8 @@ inline fn write_escaped(comptime claims: Claims, room: *[half_len * letter_escap
     const high: u8 = @truncate(escaped_bits >> half_len);
     const low_lanes: Block = written_lanes[low];
     const high_lanes: Block = written_lanes[high];
-    const low_written: [width]u8 = scan_utf8.lookup(width, half_then_solidi(text, true), low_lanes);
-    const high_written: [width]u8 = scan_utf8.lookup(width, half_then_solidi(text, false), high_lanes);
+    const low_written: [width]u8 = lookup_file.lookup(width, half_then_solidi(text, true), low_lanes);
+    const high_written: [width]u8 = lookup_file.lookup(width, half_then_solidi(text, false), high_lanes);
     const low_count: usize = written_counts[low];
     room[0..width].* = low_written;
     room[low_count..][0..width].* = high_written;
@@ -365,8 +365,8 @@ inline fn write_pair(comptime claims: Claims, room: *[pair_room_len]u8, text: Pa
     inline for (&entries, 0..) |*entry, half| entry.* = entry_of(escaped_bits, half);
     const first_lanes = joined(written_entries[entries[0]..][0..width].*, written_entries[entries[halves]..][0..width].*);
     const second_lanes = joined(written_entries[entries[1]..][0..width].*, written_entries[entries[halves + 1]..][0..width].*);
-    const firsts: [pair_blocks][width]u8 = @bitCast(scan_utf8.lookup(pair_len, halves_then_solidi(text, true), first_lanes));
-    const seconds: [pair_blocks][width]u8 = @bitCast(scan_utf8.lookup(pair_len, halves_then_solidi(text, false), second_lanes));
+    const firsts: [pair_blocks][width]u8 = @bitCast(lookup_file.lookup(pair_len, halves_then_solidi(text, true), first_lanes));
+    const seconds: [pair_blocks][width]u8 = @bitCast(lookup_file.lookup(pair_len, halves_then_solidi(text, false), second_lanes));
     // Where each half starts, after the octets of the halves before it.
     var starts: [pair_halves + 1]usize = undefined;
     starts[0] = 0;
@@ -440,7 +440,7 @@ inline fn take_blocks(comptime claims: Claims, input: []const u8, output: []u8) 
     var input_left = input;
     var output_left = output;
     while (input_left.len >= input_len and output_left.len >= room_len) {
-        const block = scan_utf8.loaded(width, input_left[0..width].*);
+        const block = lookup_file.loaded(width, input_left[0..width].*);
         const stops = scan.ascii_stops(block);
         if (stops == 0) {
             output_left[0..width].* = block;

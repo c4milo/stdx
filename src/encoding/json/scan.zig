@@ -13,7 +13,7 @@ const builtin = @import("builtin");
 const assert = std.debug.assert;
 const constants = @import("constants.zig");
 const utf8 = @import("utf8");
-const scan_utf8 = @import("scan_utf8.zig");
+const lookup_file = @import("lookup.zig");
 
 /// True for an octet a string carries as it is that is ASCII: U+0020 to U+007F, but for quotation
 /// mark and reverse solidus, which a string must escape (RFC 8259 §7).
@@ -223,7 +223,7 @@ pub inline fn string_stop(previous: Block(constants.vector_len), block: Block(co
         ascii_so_far.* = false;
     }
     const escapes = escape_lanes(width, block);
-    const errors = scan_utf8.error_lanes(width, previous, block);
+    const errors = utf8.block.error_lanes(width, previous, block);
     const stops = escapes | errors;
     if (!any(width, stops)) return null;
     const lane = first_lane(width, stops);
@@ -346,8 +346,8 @@ inline fn halves_stop(comptime half: usize, octets: []const u8) usize {
     return if (lane < half) lane else len + lane - halves_len;
 }
 
-/// `scan_utf8.cut_character_len`, for the callers that reach it through this file.
-pub const cut_character_len = scan_utf8.cut_character_len;
+/// `utf8.cut_character_len`, for the callers that reach it through this file.
+pub const cut_character_len = utf8.cut_character_len;
 
 /// `content_len_scalar`, `width` octets at a time (claim J5). Plain ASCII takes
 /// `plain_len_vector`'s loop, so text of ASCII costs what it costs without the claim. At a
@@ -375,13 +375,13 @@ const Run = struct { len: usize, ascii_next: bool };
 /// on a character's end. A block that fails ends the run at its first lane that fails, less a
 /// character that lane cuts: ended at the block's start, each line of a text ended by an escape
 /// left up to 15 octets to the scalar path (design §8 step 18). Each block goes through
-/// `scan_utf8.loaded`: LLVM split its load for the check's shuffles, as it did in `valid`.
+/// lookup.zig's `loaded`: LLVM split its load for the check's shuffles, as it did in utf8's `valid`.
 fn utf8_run(comptime width: usize, octets: []const u8) Run {
     var previous = splat(width, 0);
     var index: usize = 0;
     for (0..octets.len / width) |_| {
-        const block = scan_utf8.loaded(width, load(width, octets[index..]));
-        const stops = escape_lanes(width, block) | scan_utf8.error_lanes(width, previous, block);
+        const block = lookup_file.loaded(width, load(width, octets[index..]));
+        const stops = escape_lanes(width, block) | utf8.block.error_lanes(width, previous, block);
         if (any(width, stops)) {
             const end = index + first_lane(width, stops);
             return .{ .len = end - cut_character_len(octets[0..end]), .ascii_next = false };
@@ -489,6 +489,6 @@ test "a UTF-8 run takes whole blocks itself, up to a block of ASCII, a stop or t
 }
 
 test {
-    _ = scan_utf8;
+    _ = lookup_file;
     _ = @import("scan_test.zig");
 }

@@ -16,6 +16,7 @@ pub fn add(b: *std.Build, tool_module: *std.Build.Module) *std.Build.Step {
         const target = b.resolveTargetQuery(.{ .cpu_arch = arch, .os_tag = .linux });
         add_levels(b, run, "hash", target, &variants.checksum_levels);
         add_levels(b, run, "encoding/json", target, &variants.json_levels);
+        add_levels(b, run, "unicode/utf8", target, &variants.utf8_levels);
     }
     const step = b.step(
         "checkfree-check",

@@ -1,7 +1,7 @@
-//! bench-json's UTF-8 section (decisions 38 and 39): the json module's `is_utf8`, the check every
-//! string's octets go through in the loops, run alone over each string workload's octets, beside
+//! bench-json's UTF-8 section (decisions 38 and 39): the utf8 module's `is_valid`, the check every
+//! string's octets go through in json's loops, run alone over each string workload's octets, beside
 //! simdutf's `validate_utf8`, the way decisions 10, 20 and 21 fix: every candidate interleaved in
-//! one run, five runs each, the median and the spread, and the losses listed. `is_utf8` runs at the
+//! one run, five runs each, the median and the spread, and the losses listed. `is_valid` runs at the
 //! width the host's features pick; on a host with AVX-512 it runs a second time with AVX2 alone, so
 //! one job compares the two widths. Before any is timed, every copy of the check this CPU runs and
 //! simdutf must judge seeded buffers and each workload, whole and with an octet changed, alike: on a
@@ -10,6 +10,7 @@
 const std = @import("std");
 const timing = @import("timing");
 const json = @import("json");
+const utf8 = @import("utf8");
 const codec = @import("codec");
 const platform = @import("platform");
 const baselines = @import("baselines/baselines.zig");
@@ -34,12 +35,12 @@ const Validate = struct {
     fn verdict(self: *const Validate, octets: []const u8) bool {
         return switch (self.candidate) {
             .simdutf => baselines.simdutf_validate_utf8(octets),
-            .stdx, .stdx_avx2 => json.is_utf8(octets, self.features),
+            .stdx, .stdx_avx2 => utf8.is_valid(octets, self.features),
         };
     }
 };
 
-/// The host's features, and the same with AVX-512 off: `is_utf8`'s copy at AVX2's width.
+/// The host's features, and the same with AVX-512 off: `is_valid`'s copy at AVX2's width.
 fn features_of(candidate: Candidate) platform.CpuFeatures {
     var features = platform.CpuFeatures.detect();
     if (candidate == .stdx_avx2) features.avx512 = false;
@@ -76,10 +77,10 @@ fn draw(random: std.Random, random_octets: bool, out: []u8) usize {
     return std.unicode.utf8Encode(code_point, out) catch unreachable;
 }
 
-/// Requires every candidate this host runs, and `is_utf8` with no features, the module's own 16
+/// Requires every candidate this host runs, and `is_valid` with no features, the module's own 16
 /// lanes, to judge `octets` alike.
 fn expect_alike(octets: []const u8) !void {
-    const reference = json.is_utf8(octets, platform.CpuFeatures.none());
+    const reference = utf8.is_valid(octets, platform.CpuFeatures.none());
     for (candidates_run()) |candidate| {
         if (candidate == .simdutf and !baselines.simdutf_built()) continue;
         const validate: Validate = .{ .octets = octets, .candidate = candidate, .features = features_of(candidate) };
@@ -128,7 +129,7 @@ fn strings_of(arena: std.mem.Allocator, all: []const Workload) ![]const []const 
 /// Prints the section: every string workload's octets, the raw UTF-8 of each, validated whole.
 pub fn report(arena: std.mem.Allocator, io: std.Io, out: *std.Io.Writer, all: []const Workload) !void {
     try out.print("\n## UTF-8 validation against simdutf\n\n", .{});
-    try out.print("stdx's `is_utf8`, the check the loops apply to every string's octets, run alone over each string workload's octets at the width the host's features pick (16 lanes on aarch64, AVX2's 32 or AVX-512's 64 on x86-64, decision 39), beside simdutf 9.3.3's `validate_utf8` in the same run; on a host with AVX-512, again with AVX2 alone. Each ratio is stdx's throughput over the other's. simdutf picks its kernel at run time. Before timing, every copy of the check and simdutf judged {d} seeded buffers and each workload, whole and changed, alike.\n\n", .{cross_check_buffers});
+    try out.print("stdx's `utf8.is_valid`, the check json's loops apply to every string's octets, run alone over each string workload's octets at the width the host's features pick (16 lanes on aarch64, AVX2's 32 or AVX-512's 64 on x86-64, decision 39), beside simdutf 9.3.3's `validate_utf8` in the same run; on a host with AVX-512, again with AVX2 alone. Each ratio is stdx's throughput over the other's. simdutf picks its kernel at run time. Before timing, every copy of the check and simdutf judged {d} seeded buffers and each workload, whole and changed, alike.\n\n", .{cross_check_buffers});
     if (!baselines.simdutf_built()) {
         try out.print("simdutf is not built on this host (decision 10).\n", .{});
         return;

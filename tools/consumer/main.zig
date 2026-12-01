@@ -153,11 +153,18 @@ fn string_member(features: stdx.platform.CpuFeatures, json: []const u8, name: []
     return null;
 }
 
-/// True when `bytes` is UTF-8 whole.
-fn is_utf8(bytes: []const u8) bool {
+/// True when `bytes` is UTF-8 whole, checked at the widest vector `features` allow.
+fn is_utf8(features: stdx.platform.CpuFeatures, bytes: []const u8) bool {
+    return stdx.unicode.utf8.is_valid(bytes, features);
+}
+
+/// True when the pieces of a text, which arrive one after another, are UTF-8 whole together.
+fn pieces_are_utf8(pieces: []const []const u8) bool {
     var validator: stdx.unicode.utf8.Validator = .{};
-    for (bytes) |byte| {
-        if (!validator.accept(byte)) return false;
+    for (pieces) |piece| {
+        for (piece) |byte| {
+            if (!validator.accept(byte)) return false;
+        }
     }
     return validator.between_characters();
 }
@@ -213,6 +220,9 @@ const han_one = 0x4E00;
 /// (RFC 3629 §4).
 const not_utf8 = [_]u8{0xFF};
 const cut_character = [_]u8{0xC3};
+
+/// A text in two pieces: the first ends inside the character U+00E9, and the second finishes it.
+const accented_pieces = [_][]const u8{ "caf\xC3", "\xA9 au lait" };
 
 /// A JSON text whose member `message` holds an array, and no string.
 const event_with_array = "{\"message\":[1,\"x\"]}";
@@ -278,7 +288,8 @@ fn check_data(features: stdx.platform.CpuFeatures) !void {
 }
 
 fn check_text(gpa: std.mem.Allocator, features: stdx.platform.CpuFeatures) !void {
-    if (!is_utf8(text) or is_utf8(&not_utf8) or is_utf8(&cut_character)) return error.Utf8VerdictDiffers;
+    if (!is_utf8(features, text) or is_utf8(features, &not_utf8) or is_utf8(features, &cut_character)) return error.Utf8VerdictDiffers;
+    if (!pieces_are_utf8(&accented_pieces) or pieces_are_utf8(&.{&cut_character})) return error.Utf8VerdictDiffers;
     if (!has_property("Greek", greek_alpha)) return error.ScriptDiffers;
     if (has_property("Greek", latin_a) or has_property("Greek", han_one)) return error.ScriptDiffers;
     if (has_property("NoSuchScript", greek_alpha)) return error.ScriptDiffers;

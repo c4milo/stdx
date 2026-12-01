@@ -1,19 +1,19 @@
-//! The UTF-8 check of claim J5 a block at a time (RFC 3629 §4), split from scan.zig: the lanes of a
-//! block whose octet UTF-8 rules out there, given the block before it. Two forms give the same
-//! verdict on every block: `error_lanes_compares`, each rule as a compare against a splat, the
-//! reference; and `error_octets_lookup`, three lookups of 16 entries by the nibbles of each octet
-//! and the one before it, in one instruction each where the target has one (decision 37).
-//! `error_lanes` takes the lookup where it can, and `error_octets` gives a form's verdict as
-//! octets, before any compare to bools, for `valid_by`, the check over a whole buffer (decision
-//! 38, scan_utf8_valid.zig), which the x86-64 variant object runs at 32 and 64 lanes as well
-//! (decision 39). The tables are built here from RFC 3629 §4's rules, and the tests require the
-//! lookup to judge every pair of octets as `utf8.Validator` does.
+//! The UTF-8 check a block at a time (RFC 3629 §4), the module's `block`: the lanes of a block
+//! whose octet UTF-8 rules out there, given the block before it. Two forms give the same verdict on
+//! every block: `error_lanes_compares`, each rule as a compare against a splat, the reference; and
+//! `error_octets_lookup`, three lookups of 16 entries by the nibbles of each octet and the one
+//! before it, in one instruction each where the target has one (decision 37). `error_lanes` takes
+//! the lookup where it can, and `error_octets` gives a form's verdict as octets, before any compare
+//! to bools, for `valid_by`, the check over a whole buffer (decision 38, valid.zig), which the
+//! x86-64 variant object runs at 32 and 64 lanes as well (decision 39). json's string walk judges
+//! each block of a run with them (claim J5). The tables are built here from RFC 3629 §4's rules,
+//! and the tests require the lookup to judge every pair of octets as `Validator` does.
 
 const std = @import("std");
 const builtin = @import("builtin");
 const assert = std.debug.assert;
 const constants = @import("constants.zig");
-const utf8 = @import("utf8");
+const Validator = @import("validator.zig").Validator;
 
 fn Block(comptime width: usize) type {
     return @Vector(width, u8);
@@ -29,7 +29,7 @@ fn splat(comptime width: usize, octet: u8) Block(width) {
 
 /// Whether this target looks 16 lanes up in a table of 16 in one instruction: NEON's TBL on
 /// aarch64, and VPSHUFB on x86-64 with AVX2, which the module's baseline target lacks and its AVX2
-/// variant object has (decision 37, string_walk.zig).
+/// variant object has (decision 37).
 pub const has_lookup = builtin.cpu.arch == .aarch64 or (builtin.cpu.arch == .x86_64 and std.Target.x86.featureSetHas(builtin.cpu.features, .avx2));
 
 /// How a block is judged: by `error_lanes_compares`, the reference every target runs; or by
@@ -112,8 +112,8 @@ pub fn cut_character_len(octets: []const u8) usize {
 /// split each block's load into a load of 13 lanes and three loads of one lane, with a copy of the
 /// register between them: 24 loads and 12 copies a group of four blocks in place of 4 loads. An
 /// empty assembly statement that takes the block in a vector register and gives it back makes the
-/// whole register the value the shuffles read. scan.zig's `utf8_run` and scan_utf8_valid.zig's
-/// `valid_by` at 16 lanes take each block through it; a wider block passes as it is.
+/// whole register the value the shuffles read. valid.zig's `valid_by` at 16 lanes takes each block
+/// through it, as json's `utf8_run` does through its own copy; a wider block passes as it is.
 pub inline fn loaded(comptime width: usize, block: Block(width)) Block(width) {
     if (comptime width != constants.vector_len) return block;
     return switch (builtin.cpu.arch) {
@@ -128,12 +128,6 @@ pub inline fn loaded(comptime width: usize, block: Block(width)) Block(width) {
         else => block,
     };
 }
-
-/// The check over a whole buffer (decision 38), at 16 lanes and at any width (decision 39):
-/// scan_utf8_valid.zig, split from this file.
-const scan_utf8_valid = @import("scan_utf8_valid.zig");
-pub const valid = scan_utf8_valid.valid;
-pub const valid_by = scan_utf8_valid.valid_by;
 
 // The lookup (decision 37).
 
@@ -293,9 +287,9 @@ inline fn error_octets_lookup(comptime width: usize, previous: Block(width), blo
 
 const testing = std.testing;
 
-/// The states `utf8.Validator` reaches from between characters, over every octet.
-fn reachable_states() [constants.utf8_len_max * constants.utf8_len_max]?utf8.Validator {
-    var states: [constants.utf8_len_max * constants.utf8_len_max]?utf8.Validator = @splat(null);
+/// The states `Validator` reaches from between characters, over every octet.
+fn reachable_states() [constants.utf8_len_max * constants.utf8_len_max]?Validator {
+    var states: [constants.utf8_len_max * constants.utf8_len_max]?Validator = @splat(null);
     states[0] = .{};
     var count: usize = 1;
     var next: usize = 0;
@@ -316,7 +310,7 @@ fn reachable_states() [constants.utf8_len_max * constants.utf8_len_max]?utf8.Val
 /// Whether some UTF-8 holds `before` and then `octet` next to each other, by the machine. An octet
 /// UTF-8 never holds, C0, C1 or F5 up, is judged by its place alone, as the octet before the next
 /// lane's: the tables flag it there, whatever follows.
-fn pair_possible(states: []const ?utf8.Validator, before: u8, octet: u8) bool {
+fn pair_possible(states: []const ?Validator, before: u8, octet: u8) bool {
     const never = (octet >= constants.overlong_lead_2_min and octet < constants.lead_2_min) or octet >= constants.invalid_min;
     for (states) |maybe| {
         var state = maybe orelse break;
@@ -340,7 +334,7 @@ test "the tables judge every pair of octets as the machine of RFC 3629 §4 does"
 const edge_octets = "\x00\x41\x7f\x80\x9f\xa0\xbf\xc0\xc1\xc2\xdf\xe0\xe1\xec\xed\xee\xef\xf0\xf1\xf3\xf4\xf5\xf7\xf8\xff";
 
 fn is_utf8(octets: []const u8) bool {
-    var machine: utf8.Validator = .{};
+    var machine: Validator = .{};
     for (octets) |octet| {
         if (!machine.accept(octet)) return false;
     }
@@ -354,7 +348,7 @@ const sequence_len = 3;
 /// lane of zeros after it: both forms must flag a lane of the block exactly when the octets are
 /// not UTF-8. A lane follows the sequence because an octet UTF-8 never holds, or a first octet the
 /// block cuts, on the last lane is flagged on the next block's first lane, or stepped back over by
-/// `cut_character_len`; scan_test.zig checks the runs across blocks.
+/// `cut_character_len`; json's scan_test.zig checks the runs across blocks.
 fn expect_triples_judged(comptime start: usize) !void {
     for (edge_octets) |first| for (0..std.math.maxInt(u8) + 1) |second| for (0..std.math.maxInt(u8) + 1) |third| {
         try expect_triple_judged(start, .{ first, @intCast(second), @intCast(third) });
@@ -375,8 +369,4 @@ fn expect_triple_judged(comptime start: usize, sequence: [sequence_len]u8) !void
 test "the lookup and the compares flag a block exactly when its sequence is not UTF-8" {
     try expect_triples_judged(0);
     try expect_triples_judged(constants.vector_len - sequence_len - 1);
-}
-
-test {
-    _ = @import("scan_utf8_test.zig");
 }

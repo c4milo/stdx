@@ -1,5 +1,5 @@
 //! The octets and the code points of UTF-8 (RFC 3629 §3 and §4), which the `utf8` module and the
-//! modules that import it read (decision 86).
+//! modules that import it read (decision 86), and the widths of the block check (block.zig).
 const std = @import("std");
 const assert = std.debug.assert;
 
@@ -50,6 +50,46 @@ pub const surrogate_max: u21 = 0xdfff;
 /// The most octets one character takes in UTF-8 (RFC 3629 §3).
 pub const utf8_len_max = 4;
 
+/// The first of the two octets that would start an overlong form of a character of one octet,
+/// 0xC0 and 0xC1, which cannot appear in UTF-8 (RFC 3629 §4).
+pub const overlong_lead_2_min: u8 = 0xc0;
+
+/// The least first octet of a character that reaches a given number of octets past itself, indexed
+/// by that number: 0xC0 up reaches 1, 0xE0 up 2, and 0xF0 up 3 (RFC 3629 §3). Index 0 is unused.
+pub const reaching_lead_min = [_]u8{ 0, 0xc0, 0xe0, 0xf0 };
+
+/// The octets the block check takes at once: 16, the width of SSE2's and NEON's registers, which
+/// every x86-64 and aarch64 CPU has, so no feature detection chooses this width (decision 27).
+pub const vector_len: usize = 16;
+
+/// The octets the check takes at once on x86-64 with AVX2, 32, and with AVX-512, 64, each in a
+/// variant object of its level (decisions 21 and 39). `is_valid` calls one when the caller's
+/// features name its level.
+pub const avx2_vector_len: usize = 32;
+pub const avx512_vector_len: usize = 64;
+
+/// The blocks `valid_by` judges as one group: four, 64 octets at 16 lanes, 128 at AVX2's 32 and 256
+/// at AVX-512's 64, so that a group of ASCII costs one test and a group of other text one transfer
+/// of its verdict to a scalar (decision 38).
+pub const group_blocks: usize = 4;
+/// The octets of one group of `valid`: `group_blocks` blocks of `vector_len`.
+pub const group_len: usize = group_blocks * vector_len;
+
+/// The octets a wider copy of the check takes before it starts its loads on a line of its width
+/// (decision 39). Aligning costs one unaligned block and the three octets it places, about 30
+/// instructions; a 64-lane load that crosses a line cost about a nanosecond more than one that
+/// does not on an Intel Xeon Platinum 8370C, so a shorter buffer saves less than it costs.
+pub const aligned_len_min: usize = 1024;
+
+/// The alignment of each variant kernel: a 64-octet line, so that its loop sits where its own code
+/// puts it, and not where the linker puts it (json's `kernel_alignment` gives the runs that showed
+/// the cost).
+pub const kernel_alignment: usize = 64;
+
+/// The bits of one nibble, which the block check's lookups index by (decision 37).
+pub const nibble_bits = 4;
+pub const nibble_mask: u8 = 0x0f;
+
 comptime {
     assert(lead_marks.len == utf8_len_max + 1);
     assert(lead_marks[3] == lead_3_min and lead_marks[4] == lead_4_min);
@@ -57,6 +97,11 @@ comptime {
     assert(continuation_max - continuation_min == continuation_mask);
     assert(one_octet_max + 1 == non_ascii_min);
     assert(lead_4_max + 1 == invalid_min);
+    assert(overlong_lead_2_min == lead_marks[2]);
+    assert(reaching_lead_min.len == utf8_len_max);
+    for (1..utf8_len_max) |back| assert(reaching_lead_min[back] == lead_marks[back + 1]);
+    assert(nibble_mask + 1 == 1 << nibble_bits);
+    assert(vector_len % (1 << nibble_bits) == 0 and avx512_vector_len == 2 * avx2_vector_len);
     // The surrogates are the code points that 0xED starts with a second octet past
     // `lead_3_surrogate_second_max`.
     const surrogate_lead = lead_marks[3] | (surrogate_min >> 2 * continuation_bits);

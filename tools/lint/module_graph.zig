@@ -65,8 +65,9 @@ pub const Module = struct {
 };
 
 /// The graph of docs/design.md §3, with `codec` as decision 11 rules it, `json` as decisions 27 and
-/// 73 do, `platform` as decision 40 does, `regex`, `utf8` and `unicode` as decision 86 does, and
-/// `stdx` as decision 6 as amended does, and `crypto` over chapulin's module as decision 87 does.
+/// 73 do, `platform` as decision 40 does, `regex`, `utf8` and `unicode` as decision 86 and its
+/// amendment of 2026-12-01 do, `stdx` as decision 6 as amended does, and `crypto` over chapulin's
+/// module as decision 87 does.
 /// `platform` imports nothing. Each module whose calls take `platform.CpuFeatures` imports
 /// `platform` for that type (decisions 21 and 40 as amended on 2026-11-24), `crypto` among them,
 /// whose `init` takes it (decision 87 as amended on 2026-11-26), and the `cpu-probe` rule holds
@@ -79,7 +80,7 @@ pub const expected_graph = [_]Module{
     .{ .name = "gzip", .imports = &.{ "codec", "hash", "deflate", "platform" }, .directory = "compress/gzip" },
     .{ .name = "zstd", .imports = &.{ "codec", "hash", "platform" }, .directory = "compress/zstd" },
     .{ .name = "brotli", .imports = &.{ "codec", "platform" }, .directory = "compress/brotli" },
-    .{ .name = "utf8", .imports = &.{}, .directory = "unicode/utf8" },
+    .{ .name = "utf8", .imports = &.{"platform"}, .directory = "unicode/utf8" },
     .{ .name = "unicode", .imports = &.{"utf8"} },
     .{ .name = "json", .imports = &.{ "codec", "base64", "utf8", "platform" }, .directory = "encoding/json" },
     .{ .name = "base64", .imports = &.{ "codec", "platform" }, .directory = "encoding/base64" },
