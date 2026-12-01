@@ -4,6 +4,9 @@
 //! CPU once when a program starts (decision 40). A module can `@import` only what this file gives
 //! it, so the dependency direction is enforced by the build and not by review (CLAUDE.md, Layout).
 //!
+//! `fuzz_input` imports nothing, and each module that holds a fuzz property imports it, for the
+//! seeds its tests give the fuzzer (decision 90). The library's own code never calls it.
+//!
 //! `platform` imports nothing, and every module whose calls take the CPU features a caller detected
 //! imports it for the type `platform.CpuFeatures` (decisions 21 and 40 as amended on 2026-11-24).
 //! No library code calls its `CpuFeatures.detect`; the `cpu-probe` rule of tools/lint holds that,
@@ -58,6 +61,9 @@ pub const Modules = struct {
     /// `CpuFeatures` the codecs take: the one module that may make a syscall (decision 40).
     /// Imports nothing.
     platform: *std.Build.Module,
+    /// The entries of a fuzz property's corpus, in the form `std.testing.Smith` reads (decision 90).
+    /// Imports nothing. Only the tests of the modules that hold a fuzz property call it.
+    fuzz_input: *std.Build.Module,
     /// Regular expressions that match in linear time, RFC 9485's grammar and RE2's additions
     /// (decision 86).
     regex: *std.Build.Module,
@@ -85,47 +91,58 @@ pub const Settings = struct {
 pub fn add(b: *std.Build, settings: Settings) Modules {
     // `CpuFeatures`, which every codec's `init` takes (decision 21 as amended on 2026-11-24).
     const platform = library(b, "platform", "platform", settings);
+    // The seeds of each fuzz property, which only tests read (decision 90).
+    const fuzz_input = library(b, "fuzz_input", "fuzz_input", settings);
 
     const codec = library(b, "codec", "codec", settings);
     // The type `IoReader.init` and `IoWriter.init` take and hand to their codec (decision 56).
     codec.addImport("platform", platform);
+    codec.addImport("fuzz_input", fuzz_input);
     const hash = library(b, "hash", "hash", settings);
     variants.add_levels(b, hash, "hash", settings.target, settings.optimize, &variants.checksum_levels);
+    hash.addImport("fuzz_input", fuzz_input);
 
     const deflate = library(b, "deflate", "compress/deflate", settings);
     deflate.addImport("codec", codec);
     deflate.addImport("platform", platform);
+    deflate.addImport("fuzz_input", fuzz_input);
 
     const zlib = library(b, "zlib", "compress/zlib", settings);
     zlib.addImport("codec", codec);
     zlib.addImport("hash", hash);
     zlib.addImport("deflate", deflate);
     zlib.addImport("platform", platform);
+    zlib.addImport("fuzz_input", fuzz_input);
 
     const gzip = library(b, "gzip", "compress/gzip", settings);
     gzip.addImport("codec", codec);
     gzip.addImport("hash", hash);
     gzip.addImport("deflate", deflate);
     gzip.addImport("platform", platform);
+    gzip.addImport("fuzz_input", fuzz_input);
 
     const zstd = library(b, "zstd", "compress/zstd", settings);
     zstd.addImport("codec", codec);
     zstd.addImport("hash", hash);
     zstd.addImport("platform", platform);
+    zstd.addImport("fuzz_input", fuzz_input);
 
     const brotli = library(b, "brotli", "compress/brotli", settings);
     brotli.addImport("codec", codec);
     brotli.addImport("platform", platform);
+    brotli.addImport("fuzz_input", fuzz_input);
 
     const base64 = library(b, "base64", "encoding/base64", settings);
     base64.addImport("codec", codec);
     base64.addImport("platform", platform);
+    base64.addImport("fuzz_input", fuzz_input);
     // Decision 68's AVX2 kernels: the nibble tables through vpshufb, and the encoder's shuffles.
     variants.add_levels(b, base64, "encoding/base64", settings.target, settings.optimize, &variants.base64_levels);
 
     const utf8 = library(b, "utf8", "unicode/utf8", settings);
     // The type `is_valid` takes (decision 86 as amended on 2026-12-01).
     utf8.addImport("platform", platform);
+    utf8.addImport("fuzz_input", fuzz_input);
     // Decision 39's check over a whole buffer: AVX2's and AVX-512's widths of the lookup.
     variants.add_levels(b, utf8, "unicode/utf8", settings.target, settings.optimize, &variants.utf8_levels);
 
@@ -140,6 +157,7 @@ pub fn add(b: *std.Build, settings: Settings) Modules {
     // The check of a string's UTF-8, and the octets of a `\u` escape (decision 86).
     json.addImport("utf8", utf8);
     json.addImport("platform", platform);
+    json.addImport("fuzz_input", fuzz_input);
     // Claim J7's kernels: AVX2's width of the scans (decision 30).
     variants.add_levels(b, json, "encoding/json", settings.target, settings.optimize, &variants.json_levels);
 
@@ -151,6 +169,7 @@ pub fn add(b: *std.Build, settings: Settings) Modules {
     // The properties `\p{...}` names, and the case orbits `(?i)` folds by (decision 86 as amended).
     regex.addImport("unicode", unicode);
     regex.addImport("platform", platform);
+    regex.addImport("fuzz_input", fuzz_input);
     variants.add_levels(b, regex, "regex", settings.target, settings.optimize, &variants.regex_levels);
 
     // chapulin's cryptography (decision 87). No other module imports it, and no codec reaches it.
@@ -191,6 +210,7 @@ pub fn add(b: *std.Build, settings: Settings) Modules {
         .json = json,
         .base64 = base64,
         .platform = platform,
+        .fuzz_input = fuzz_input,
         .regex = regex,
         .crypto = crypto,
         .stdx = stdx,

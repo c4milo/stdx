@@ -7,6 +7,7 @@
 
 const std = @import("std");
 const testing = std.testing;
+const fuzz_input = @import("fuzz_input");
 const codec = @import("codec");
 const platform = @import("platform");
 const claims = @import("../../claims.zig");
@@ -236,7 +237,7 @@ test "every seeded corruption of the texts reads alike through the loop in place
 }
 
 test "fuzz the loop in place against the checked path" {
-    try testing.fuzz({}, fuzz_one, .{ .corpus = &loop_test.texts });
+    try testing.fuzz({}, fuzz_one, .{ .corpus = fuzz_input.slices(&loop_test.texts) });
 }
 
 fn fuzz_one(_: void, smith: *testing.Smith) anyerror!void {

@@ -68,21 +68,22 @@ threads, and formats that are not the four HTTP codings, but for JSON (decision 
 
 | Module | Holds | Imports | RFCs |
 |---|---|---|---|
-| `codec` | The status, counts and flush modes of every call; the checked reader, writer and bit readers (decision 11) | `platform` | none |
-| `checksum` | CRC-32, Adler-32, XXH64 | nothing | 1952 §8, 1950 §9, 8878 §3.1.1 |
-| `deflate` | Raw DEFLATE, decoder and encoder | `codec`, `platform` | 1951 |
-| `zlib` | The zlib container | `codec`, `checksum`, `deflate`, `platform` | 1950 |
-| `gzip` | The gzip container | `codec`, `checksum`, `deflate`, `platform` | 1952 |
-| `zstd` | Zstandard | `codec`, `checksum`, `platform` | 8878, 9659 |
-| `brotli` | brotli | `codec`, `platform` | 7932 |
-| `utf8` | UTF-8: the check of a whole slice at the widest vector a caller's features allow, and of one block for a vector loop (decisions 37 to 39); a validator that takes one octet at a time; and the octets of one code point (decisions 28 and 86 as amended on 2026-12-01) | `platform` | 3629 |
+| `codec` | The status, counts and flush modes of every call; the checked reader, writer and bit readers (decision 11) | `platform`, `fuzz_input` | none |
+| `checksum` | CRC-32, Adler-32, XXH64 | `fuzz_input` | 1952 §8, 1950 §9, 8878 §3.1.1 |
+| `deflate` | Raw DEFLATE, decoder and encoder | `codec`, `platform`, `fuzz_input` | 1951 |
+| `zlib` | The zlib container | `codec`, `checksum`, `deflate`, `platform`, `fuzz_input` | 1950 |
+| `gzip` | The gzip container | `codec`, `checksum`, `deflate`, `platform`, `fuzz_input` | 1952 |
+| `zstd` | Zstandard | `codec`, `checksum`, `platform`, `fuzz_input` | 8878, 9659 |
+| `brotli` | brotli | `codec`, `platform`, `fuzz_input` | 7932 |
+| `utf8` | UTF-8: the check of a whole slice at the widest vector a caller's features allow, and of one block for a vector loop (decisions 37 to 39); a validator that takes one octet at a time; and the octets of one code point (decisions 28 and 86 as amended on 2026-12-01) | `platform`, `fuzz_input` | 3629 |
 | `unicode` | Unicode 17.0.0's general categories, scripts and simple case folding, from tables a tool writes from the Unicode Character Database, and `utf8` as `unicode.utf8` (decision 86 as amended) | `utf8` | none |
-| `json` | JSON's encoder and decoder, and its text sequences (decision 27); its string walk judges UTF-8 with `utf8`'s block check | `codec`, `base64`, `utf8`, `platform` | 8259, 7464 |
-| `base64` | Base 64's encoder and decoder, in both of its alphabets (decision 68) | `codec`, `platform` | 4648 §4, §5 |
+| `json` | JSON's encoder and decoder, and its text sequences (decision 27); its string walk judges UTF-8 with `utf8`'s block check | `codec`, `base64`, `utf8`, `platform`, `fuzz_input` | 8259, 7464 |
+| `base64` | Base 64's encoder and decoder, in both of its alphabets (decision 68) | `codec`, `platform`, `fuzz_input` | 4648 §4, §5 |
 | `platform` | What the CPU a program runs on offers, read once when the program starts: `probe`'s answers, the one call that may make a syscall (decision 40), and `CpuFeatures`, the CPU features each codec's `init` takes (decision 21 as amended); the vector `memset` a program exports on Linux under Zig 0.16 (decision 41 as amended) | nothing | none |
-| `regex` | Regular expressions matched in time linear in the text: a compiler, a matcher for a text in pieces and a searcher for a text in one slice (decision 86) | `codec`, `utf8`, `unicode`, `platform` | 9485 |
+| `fuzz_input` | The entries of a fuzz property's corpus, in the form `std.testing.Smith` reads; only tests call it (decision 90) | nothing | none |
+| `regex` | Regular expressions matched in time linear in the text: a compiler, a matcher for a text in pieces and a searcher for a text in one slice (decision 86) | `codec`, `utf8`, `unicode`, `platform`, `fuzz_input` | 9485 |
 | `crypto` | chapulin's Zig module under stdx's names: TLS 1.3 over TCP and QUIC, JSON Web Signatures, DNSSEC, SCRAM's calls, and the hashes, HMAC and HKDF of chapulin's key schedule, and `init`, the value of the CPU and the random source each call takes, for a dependent that passes `.crypto = true` (decision 87) | the package chapulin, `platform` | none |
-| `stdx` | The root a program imports: every module above under its category, `compress`, `hash`, `unicode`, `json`, `base64`, `regex`, `platform`, `codec` and `crypto`, as `std` groups its own (decision 6 as amended) | every module above, and the build's options | none |
+| `stdx` | The root a program imports: every module above under its category, `compress`, `hash`, `unicode`, `json`, `base64`, `regex`, `platform`, `codec` and `crypto`, as `std` groups its own (decision 6 as amended) | every module above but `fuzz_input`, and the build's options | none |
 
 The wrappers build on `deflate`, and `deflate` never reaches them. No codec reaches another codec,
 and none reaches `json`. `json` reaches `base64` for the letters of `TextWriter.base64` (decision
@@ -92,7 +93,8 @@ amended on 2026-12-01). `unicode` reaches `utf8` to name it as `unicode.utf8`, a
 Each module whose calls take the CPU features a caller detected reaches `platform`, for the type
 `platform.CpuFeatures` alone (decisions 21 and 40 as amended on 2026-11-24). `crypto` reaches
 `platform` for `platform.Cpu`, the probe's answers that its `init` takes (decision 87 as amended
-on 2026-11-25). `platform` reaches nothing. The graph cannot keep its `probe` and `CpuFeatures.detect` out of a codec's reach, so the
+on 2026-11-25). `platform` reaches nothing. Each module that holds a fuzz property reaches `fuzz_input`, which
+reaches nothing, for its tests' seeds alone (decision 90). The graph cannot keep its `probe` and `CpuFeatures.detect` out of a codec's reach, so the
 lint rule `cpu-probe` does: outside `platform`, only a test under `src/` calls either (invariant
 14). No module reaches `regex`, `crypto` or `stdx`. One library module receives a package:
 `crypto` receives chapulin's module, and only when a build passes `.crypto = true` (decision 87).
@@ -13160,6 +13162,25 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     slice's count counting octets.
   - `zig build test` and `zig build test-self-hosted` passed on x86-64 Linux with AVX-512, with
     Zig 0.16.0.
+
+- **Step 39: each fuzz seed is written in the form `std.testing.Smith` reads (decision 90).** A
+  Smith reads a slice as its length, in four bytes, and then that many bytes. The 32 corpora held
+  plain text, so each seed reached its property without its first four bytes, or as an empty
+  slice. The module `fuzz_input` writes each entry, and the eleven modules that hold a fuzz
+  property import it. Each corpus is written with it, and each of regex's patterns now has a text
+  beside it. The lint rule `fuzz-seeds` refuses a corpus entry of plain text. No public name
+  changes.
+  **Check:**
+  - A probe made each property fail when its first slice equals one of its seed texts. On the tree
+    before this step no property failed. On this step each of the 31 properties that run on
+    x86-64 failed. The 32nd checks the arm64 assembly of `deflate` and skips on x86-64.
+  - With the seeds as written, the tests of the eleven modules pass.
+  - Mutations, 10, each `CAUGHT`: `slice` and `value` big-endian, `slice_into` with no copy, and
+    `slices` with plain text, against `zig build test-fuzz_input`; `fuzz-seeds` passing a string
+    literal, a bare name, or a corpus outside a list, against `zig build test-tools`; and the
+    canary with no violation, `hash` with no `fuzz_input`, and base64's corpus written plain
+    again, against `zig build lint`.
+  - `zig build test` passed on x86-64 Linux with AVX-512, with Zig 0.16.0.
 
 ## 9. Performance
 

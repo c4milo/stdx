@@ -860,7 +860,8 @@ last part lists what still waits on a ruling.
     - In `tools/oracle/`, with the oracles linked: arbitrary input through stdx and every oracle,
       judged by the rules above.
     - The seed corpus is the committed fixtures of each module. A crash or a disagreement the
-      fuzzer finds becomes a fixture and a named test.
+      fuzzer finds becomes a fixture and a named test. Entry 90 amends this item: each seed is
+      written with the module `fuzz_input`, in the form `std.testing.Smith` reads.
     - Zig's fuzzer runs on Linux, so fuzzing runs there, and each step's entry in design §8
       records how long it ran and what it found. Entry 26 amends this item: fuzzing runs on macOS
       arm64 too.
@@ -7687,3 +7688,30 @@ last part lists what still waits on a ruling.
     2002), whose chapter on regular expressions simulates Glushkov's automaton with bits; and
     Navarro and Raffinot, "Fast and flexible string matching by combining bit-parallelism and
     suffix automata", ACM Journal of Experimental Algorithmics, 2000, the method BNDM.
+
+90. **Each fuzz seed is written in the form `std.testing.Smith` reads, by a module of its own.**
+    Ruled by the owner on 2026-12-01, who chose the module and the place of its lint rule.
+    - The fault: every fuzz property of stdx reads its first slice with `smith.slice`. A Smith
+      reads a slice as its length, in four bytes, little-endian, and then that many bytes, cut at
+      the end of the input. Each of the 32 corpora held plain text. So a Smith read the first four
+      bytes of each seed as a length, which for most text passes the end. The property got the
+      seed without its first four bytes, and a seed of four bytes or fewer as an empty slice:
+      "Wikipedia" ran as "pedia", and gzip's valid stream ran without its magic bytes. `zig build
+      test` ran each property over those bytes, and the fuzzer started from them. No seed reached
+      its property as written, and no test failed. connect-zig found the same fault in its seeds,
+      in its decision 54 as amended.
+    - The module `fuzz_input` writes each entry: `slice` and `slices` at compile time,
+      `slice_into` for a seed that a test builds as it runs, and `value` for an integer. It imports
+      nothing. Each of the eleven modules that hold a fuzz property imports it, and only their
+      tests call it. `stdx` does not name it, so a dependent cannot reach it.
+    - The lint rule `fuzz-seeds` refuses a corpus entry of plain text. It is stdx's own copy of
+      connect-zig's rule, and the canary tree of `build/lint.zig` holds one violation of it.
+
+    The alternatives refused:
+    - The writer in `codec.testing`, which holds what stdx's tests share (decision 64). Nine of
+      the eleven modules reach `codec`, but `hash` imports nothing and `utf8` imports `platform`
+      alone. Each of the two would take an edge to `codec` for its tests alone.
+    - `codec.testing` for nine modules, and a copy of the writer in `hash` and in `utf8`: three
+      copies of one function, with no change to the graph.
+    - The rule in pepegrillo, for connect-zig and stdx both. That takes a pepegrillo change and a
+      bump of its pin in each project. The rule can move there later.

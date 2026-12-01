@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const testing = std.testing;
+const fuzz_input = @import("fuzz_input");
 const codec = @import("codec");
 const platform = @import("platform");
 const Framing = @import("../framing.zig").Framing;
@@ -142,7 +143,7 @@ test "every seeded corruption of the texts reads alike through next and next_ite
 }
 
 test "fuzz next_items against next" {
-    try testing.fuzz({}, fuzz_one, .{ .corpus = &reader_test.texts });
+    try testing.fuzz({}, fuzz_one, .{ .corpus = fuzz_input.slices(&reader_test.texts) });
 }
 
 fn fuzz_one(_: void, smith: *testing.Smith) anyerror!void {

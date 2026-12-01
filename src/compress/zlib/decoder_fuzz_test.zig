@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const testing = std.testing;
+const fuzz_input = @import("fuzz_input");
 const codec = @import("codec");
 const deflate = @import("deflate");
 const zlib = @import("decoder.zig");
@@ -86,7 +87,12 @@ test "every seeded corruption of a valid stream decodes alike in one call and sp
 test "fuzz the decoder's split property" {
     var stream: Stream = .{};
     valid_stream(&stream);
-    try testing.fuzz({}, fuzz_one, .{ .corpus = &.{ "", "\x78\x9c", stream.slice() } });
+    var stream_entry: [fuzz_input.slice_len_len + input_len_max]u8 = undefined;
+    try testing.fuzz({}, fuzz_one, .{ .corpus = &.{
+        fuzz_input.slice(""),
+        fuzz_input.slice("\x78\x9c"),
+        fuzz_input.slice_into(&stream_entry, stream.slice()),
+    } });
 }
 
 fn fuzz_one(_: void, smith: *testing.Smith) anyerror!void {

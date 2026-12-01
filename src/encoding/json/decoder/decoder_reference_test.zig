@@ -12,6 +12,7 @@
 
 const std = @import("std");
 const testing = std.testing;
+const fuzz_input = @import("fuzz_input");
 const codec = @import("codec");
 const constants = @import("../constants.zig");
 const utf8 = @import("utf8");
@@ -405,7 +406,7 @@ fn draw_jsonish(generator: *codec.testing.split.Generator, buffer: []u8) usize {
 }
 
 test "fuzz the decoder against the parser" {
-    try testing.fuzz({}, fuzz_one, .{ .corpus = &.{ "{\"a\":[1,\"b\",null,true]}", "\x1e{\"n\":1}\n", "\"\\uD834\\uDD1E\"", "-0.5e-3" } });
+    try testing.fuzz({}, fuzz_one, .{ .corpus = fuzz_input.slices(&.{ "{\"a\":[1,\"b\",null,true]}", "\x1e{\"n\":1}\n", "\"\\uD834\\uDD1E\"", "-0.5e-3" }) });
 }
 
 fn fuzz_one(_: void, smith: *testing.Smith) anyerror!void {

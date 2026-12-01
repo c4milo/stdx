@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const testing = std.testing;
+const fuzz_input = @import("fuzz_input");
 const constants = @import("constants.zig");
 const adler32 = @import("adler32.zig");
 const adler32_vector = @import("adler32_vector.zig");
@@ -160,7 +161,7 @@ test "the tests run every path the target's CPU model has" {
 }
 
 test "fuzz every path against the scalar path" {
-    try testing.fuzz({}, fuzz_one, .{ .corpus = &.{ "", "Wikipedia", &sample } });
+    try testing.fuzz({}, fuzz_one, .{ .corpus = fuzz_input.slices(&.{ "", "Wikipedia", &sample }) });
 }
 
 fn fuzz_one(_: void, smith: *testing.Smith) anyerror!void {

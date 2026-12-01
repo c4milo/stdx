@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const testing = std.testing;
+const fuzz_input = @import("fuzz_input");
 const constants = @import("constants.zig");
 const crc32 = @import("crc32.zig");
 const crc32_table = @import("crc32_table.zig");
@@ -177,7 +178,7 @@ test "the tests run every path the target's CPU model has" {
 }
 
 test "fuzz every path against the table path" {
-    try testing.fuzz({}, fuzz_one, .{ .corpus = &.{ "", "123456789", &sample } });
+    try testing.fuzz({}, fuzz_one, .{ .corpus = fuzz_input.slices(&.{ "", "123456789", &sample }) });
 }
 
 fn fuzz_one(_: void, smith: *testing.Smith) anyerror!void {

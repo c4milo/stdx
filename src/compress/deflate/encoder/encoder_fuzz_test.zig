@@ -4,6 +4,7 @@
 
 const std = @import("std");
 const testing = std.testing;
+const fuzz_input = @import("fuzz_input");
 const codec = @import("codec");
 const platform = @import("platform");
 const constants = @import("../constants.zig");
@@ -72,7 +73,7 @@ test "every seeded input round-trips at every level, and splits agree" {
 }
 
 test "fuzz the encoder's round trip" {
-    try testing.fuzz({}, fuzz_one, .{ .corpus = &.{ "", "a", "abcabcabcabcabcabcabc", "\x00" ** 300 } });
+    try testing.fuzz({}, fuzz_one, .{ .corpus = fuzz_input.slices(&.{ "", "a", "abcabcabcabcabcabcabc", "\x00" ** 300 }) });
 }
 
 fn fuzz_one(_: void, smith: *testing.Smith) anyerror!void {

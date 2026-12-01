@@ -17,7 +17,8 @@
 //! 2 on a usage error.
 //!
 //! Eleven rules are pepegrillo's, configured in the file named after each. `module-graph`,
-//! `rfc-citation` and `input-index` are stdx's own, written against pepegrillo's readers.
+//! `rfc-citation`, `input-index` and `fuzz-seeds` are stdx's own, written against pepegrillo's
+//! readers.
 //!
 //! This tool is developer tooling. It is never linked into the library, so it allocates, reads the
 //! filesystem, and is exempt from the rules it enforces over `src/` (CLAUDE.md, Layout).
@@ -42,6 +43,7 @@ const rules = .{
     @import("magic_numbers.zig"),
     @import("rfc_citation.zig"),
     @import("input_index.zig"),
+    @import("fuzz_seeds.zig"),
 };
 
 const Linter = pepegrillo.lint.Linter(rules);
@@ -70,6 +72,7 @@ test "the registered rules are exactly the rules CLAUDE.md names" {
         "magic-numbers",
         "rfc-citation",
         "input-index",
+        "fuzz-seeds",
     };
     try testing.expectEqual(expected.len, Linter.count);
     inline for (rules, 0..) |rule, index| {

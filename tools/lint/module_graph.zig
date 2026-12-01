@@ -71,21 +71,23 @@ pub const Module = struct {
 /// `platform` imports nothing. Each module whose calls take `platform.CpuFeatures` imports
 /// `platform` for that type (decisions 21 and 40 as amended on 2026-11-24), `crypto` among them,
 /// whose `init` takes it (decision 87 as amended on 2026-11-26), and the `cpu-probe` rule holds
-/// that none of them calls its detection.
+/// that none of them calls its detection. `fuzz_input` imports nothing, and each module that holds a
+/// fuzz property imports it for its tests' seeds (decision 90).
 pub const expected_graph = [_]Module{
-    .{ .name = "codec", .imports = &.{"platform"} },
-    .{ .name = "hash", .imports = &.{} },
-    .{ .name = "deflate", .imports = &.{ "codec", "platform" }, .directory = "compress/deflate" },
-    .{ .name = "zlib", .imports = &.{ "codec", "hash", "deflate", "platform" }, .directory = "compress/zlib" },
-    .{ .name = "gzip", .imports = &.{ "codec", "hash", "deflate", "platform" }, .directory = "compress/gzip" },
-    .{ .name = "zstd", .imports = &.{ "codec", "hash", "platform" }, .directory = "compress/zstd" },
-    .{ .name = "brotli", .imports = &.{ "codec", "platform" }, .directory = "compress/brotli" },
-    .{ .name = "utf8", .imports = &.{"platform"}, .directory = "unicode/utf8" },
+    .{ .name = "codec", .imports = &.{ "platform", "fuzz_input" } },
+    .{ .name = "hash", .imports = &.{"fuzz_input"} },
+    .{ .name = "deflate", .imports = &.{ "codec", "platform", "fuzz_input" }, .directory = "compress/deflate" },
+    .{ .name = "zlib", .imports = &.{ "codec", "hash", "deflate", "platform", "fuzz_input" }, .directory = "compress/zlib" },
+    .{ .name = "gzip", .imports = &.{ "codec", "hash", "deflate", "platform", "fuzz_input" }, .directory = "compress/gzip" },
+    .{ .name = "zstd", .imports = &.{ "codec", "hash", "platform", "fuzz_input" }, .directory = "compress/zstd" },
+    .{ .name = "brotli", .imports = &.{ "codec", "platform", "fuzz_input" }, .directory = "compress/brotli" },
+    .{ .name = "utf8", .imports = &.{ "platform", "fuzz_input" }, .directory = "unicode/utf8" },
     .{ .name = "unicode", .imports = &.{"utf8"} },
-    .{ .name = "json", .imports = &.{ "codec", "base64", "utf8", "platform" }, .directory = "encoding/json" },
-    .{ .name = "base64", .imports = &.{ "codec", "platform" }, .directory = "encoding/base64" },
+    .{ .name = "json", .imports = &.{ "codec", "base64", "utf8", "platform", "fuzz_input" }, .directory = "encoding/json" },
+    .{ .name = "base64", .imports = &.{ "codec", "platform", "fuzz_input" }, .directory = "encoding/base64" },
     .{ .name = "platform", .imports = &.{} },
-    .{ .name = "regex", .imports = &.{ "codec", "utf8", "unicode", "platform" } },
+    .{ .name = "fuzz_input", .imports = &.{} },
+    .{ .name = "regex", .imports = &.{ "codec", "utf8", "unicode", "platform", "fuzz_input" } },
     .{ .name = "crypto", .imports = &.{ "chapulin", "platform" } },
     .{ .name = "stdx", .imports = &.{ "codec", "hash", "deflate", "zlib", "gzip", "zstd", "brotli", "utf8", "unicode", "json", "base64", "platform", "regex", "stdx_options", "crypto" } },
 };
