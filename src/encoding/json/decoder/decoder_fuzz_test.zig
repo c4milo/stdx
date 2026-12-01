@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const testing = std.testing;
+const fuzz_input = @import("fuzz_input");
 const codec = @import("codec");
 const decoder_test = @import("decoder_test.zig");
 
@@ -60,7 +61,7 @@ test "every seeded corruption of a valid text decodes alike every way" {
 }
 
 test "fuzz the decoder's split property" {
-    try testing.fuzz({}, fuzz_one, .{ .corpus = &texts });
+    try testing.fuzz({}, fuzz_one, .{ .corpus = fuzz_input.slices(&texts) });
 }
 
 fn fuzz_one(_: void, smith: *testing.Smith) anyerror!void {

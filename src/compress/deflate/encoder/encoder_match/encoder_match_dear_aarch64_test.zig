@@ -4,6 +4,7 @@
 
 const std = @import("std");
 const testing = std.testing;
+const fuzz_input = @import("fuzz_input");
 const codec = @import("codec");
 const constants = @import("../../constants.zig");
 const Block = @import("../encoder_block.zig").Block;
@@ -179,7 +180,7 @@ test "the dear assembly stops at a full block as the Zig loop does" {
 }
 
 test "fuzz the dear assembly against the Zig loop" {
-    try testing.fuzz({}, fuzz_one, .{ .corpus = &.{ "", "abcabcabcabcabcabcabc", "\x00" ** 600 } });
+    try testing.fuzz({}, fuzz_one, .{ .corpus = fuzz_input.slices(&.{ "", "abcabcabcabcabcabcabc", "\x00" ** 600 }) });
 }
 
 /// The octets of a fuzzed input at most: a window's, so the loop reaches its end.

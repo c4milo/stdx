@@ -5,6 +5,7 @@
 const std = @import("std");
 const builtin = @import("builtin");
 const testing = std.testing;
+const fuzz_input = @import("fuzz_input");
 const platform = @import("platform");
 const constants = @import("constants.zig");
 const Validator = @import("validator.zig").Validator;
@@ -76,7 +77,7 @@ test "valid takes a group of ASCII in one test, and finds the character the bloc
 const fuzz_input_len_max = placed_buffer_len(constants.avx512_vector_len);
 
 test "fuzz valid against the machine" {
-    try testing.fuzz({}, fuzz_valid, .{ .corpus = &.{ "", "a" ** constants.group_len, "\xe2\x82\xac", "a" ** (constants.group_len - 2) ++ "\xe2\x82" ++ "b" ** constants.group_len, "\x00" ** (constants.group_len - 1) ++ "\x80" } });
+    try testing.fuzz({}, fuzz_valid, .{ .corpus = fuzz_input.slices(&.{ "", "a" ** constants.group_len, "\xe2\x82\xac", "a" ** (constants.group_len - 2) ++ "\xe2\x82" ++ "b" ** constants.group_len, "\x00" ** (constants.group_len - 1) ++ "\x80" }) });
 }
 
 fn fuzz_valid(_: void, smith: *testing.Smith) anyerror!void {

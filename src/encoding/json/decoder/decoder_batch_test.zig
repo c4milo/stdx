@@ -4,6 +4,7 @@
 
 const std = @import("std");
 const testing = std.testing;
+const fuzz_input = @import("fuzz_input");
 const codec = @import("codec");
 const platform = @import("platform");
 const framing_file = @import("../framing.zig");
@@ -194,7 +195,7 @@ test "every seeded corruption of the texts decodes alike in batches" {
 }
 
 test "fuzz batches against one token a call" {
-    try testing.fuzz({}, fuzz_one, .{ .corpus = &texts });
+    try testing.fuzz({}, fuzz_one, .{ .corpus = fuzz_input.slices(&texts) });
 }
 
 fn fuzz_one(_: void, smith: *testing.Smith) anyerror!void {

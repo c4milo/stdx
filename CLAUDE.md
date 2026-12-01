@@ -84,10 +84,12 @@ The architecture depends on every rule in this section.
    Hostile input returns an error value and fails closed; no input reaches an assertion.
 8. **One module per codec, plus the checksums, JSON, `platform`, `regex`, `unicode`, `utf8` and
    `crypto`.** The package exports one module, `stdx`, with `b.addModule`. It names each module under
-   its category, as `stdx.compress.gzip`, and no other module imports it. A dependent imports
-   `dependency.module("stdx")` alone, and the build refuses a second export (decision 6 as amended
-   on 2026-11-25). Each module stays a module of its own inside the build. The library keeps no
-   process-wide mutable state, so a dependent may run codecs on as many threads as it likes.
+   its category, as `stdx.compress.gzip`, and no other module imports it. One more module,
+   `fuzz_input`, writes the seeds of the fuzz properties: only tests call it, and `stdx` does not
+   name it (decision 90). A dependent imports `dependency.module("stdx")` alone, and the build
+   refuses a second export (decision 6 as amended on 2026-11-25). Each module stays a module of its
+   own inside the build. The library keeps no process-wide mutable state, so a dependent may run
+   codecs on as many threads as it likes.
 9. **Invariants are code.** Every numbered invariant in `docs/invariants.md` names the check that
    proves it: a comptime assert, a runtime assertion, a lint rule or a seeded check.
 
@@ -278,8 +280,9 @@ Change this section when a step adds or renames a command.
   `CpuFeatures.detect` or sets a thread's timing), determinism, unbounded-loop, relative-import,
   global-state, denied-words (no consumer's name in any `.zig` file; chapulin, the library's
   dependency, is not one), module-graph, markdown,
-  file-length, magic-numbers, rfc-citation and input-index (no slice or index bound read from the
-  input outside the checked reader and writer, decision 16). Every rule `tools/lint/main.zig`
+  file-length, magic-numbers, rfc-citation, input-index (no slice or index bound read from the
+  input outside the checked reader and writer, decision 16) and fuzz-seeds (each entry of a fuzz
+  property's corpus written with `fuzz_input`, decision 90). Every rule `tools/lint/main.zig`
   registers runs, and a canary tree in `build/lint.zig` proves it.
 - Test: `zig build test`: the lint, then every module's unit tests, the tools' own tests,
   `graph-check`, `platform-check`, `hook-check`, `readme-check`, `brotli-tables-check`,
@@ -340,8 +343,8 @@ Change this section when a step adds or renames a command.
   the table the build gives.
 - Module graph: `zig build graph-check` compiles fixtures that import a wrapper, another codec,
   `json`, `base64`, `regex`, `utf8`, `crypto`, chapulin, a package or the oracle bindings from inside `src/compress/deflate/`,
-  and requires each compile to fail. It first compiles the controls, which import `codec` and
-  `platform`, the two modules `deflate` has, and requires each to compile. A module that
+  and requires each compile to fail. It first compiles the controls, which import `codec`,
+  `platform` and `fuzz_input`, the three modules `deflate` has, and requires each to compile. A module that
   `deflate` must not reach has a fixture in `tools/fixtures/`, and the check fails when one is
   missing.
 - Platform: `zig build platform-check` requires `platform.CpuFeatures.detect()` to give the

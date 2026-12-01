@@ -7,6 +7,7 @@
 
 const std = @import("std");
 const testing = std.testing;
+const fuzz_input = @import("fuzz_input");
 const codec = @import("codec");
 const platform = @import("platform");
 const constants = @import("constants.zig");
@@ -207,7 +208,7 @@ fn expect_stop(input: []const u8, stop: usize) !void {
 }
 
 test "fuzz the vector paths against the scalar paths" {
-    try testing.fuzz({}, fuzz_one, .{ .corpus = &.{ "", "\"", "\xe2\x82\xac\"", "  \n\t{" } });
+    try testing.fuzz({}, fuzz_one, .{ .corpus = fuzz_input.slices(&.{ "", "\"", "\xe2\x82\xac\"", "  \n\t{" }) });
 }
 
 fn fuzz_one(_: void, smith: *testing.Smith) anyerror!void {

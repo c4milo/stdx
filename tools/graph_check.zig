@@ -11,8 +11,8 @@
 //! It runs positive controls in the same pass, and those controls are what stop the check from
 //! being vacuous. A check that only requires a failure passes when the failure has nothing to do
 //! with the rule: a mistyped fixture path, a missing source, a broken `zig` invocation. So each
-//! module `deflate` does have, `codec` and `platform`, has a fixture that imports it and must
-//! compile clean. A run in which a control fails is reported as a broken check, not as a pass.
+//! module `deflate` does have, `codec`, `platform` and `fuzz_input`, has a fixture that imports it
+//! and must compile clean. A run in which a control fails is reported as a broken check, not as a pass.
 //!
 //! `deflate` imports `platform` for the type `CpuFeatures` alone (decisions 21 and 40 as amended
 //! on 2026-11-24). The graph cannot keep `platform.CpuFeatures.detect` out of a codec's reach, so
@@ -28,6 +28,7 @@ const std = @import("std");
 const deflate_imports = [_]Import{
     .{ .name = "codec", .root = "codec/codec.zig", .imports = &.{"platform"} },
     .{ .name = "platform", .root = "platform/platform.zig" },
+    .{ .name = "fuzz_input", .root = "fuzz_input/fuzz_input.zig" },
 };
 
 /// Every module name `deflate` must not be able to import. Each gets a fixture and each must fail.
@@ -134,10 +135,10 @@ fn compile(
 }
 
 test "the forbidden list names every module of the graph deflate does not import, and a package" {
-    // docs/design.md §3: every library module but `deflate` itself, `codec` and `platform`, then
-    // chapulin, which only `crypto` receives (decision 87), and pepegrillo and the oracle bindings
-    // of tools/oracle/, which only tools and benchmarks may import. `stdx`, the root, has no
-    // fixture: no module imports it.
+    // docs/design.md §3: every library module but `deflate` itself, `codec`, `platform` and
+    // `fuzz_input`, then chapulin, which only `crypto` receives (decision 87), and pepegrillo and
+    // the oracle bindings of tools/oracle/, which only tools and benchmarks may import. `stdx`, the
+    // root, has no fixture: no module imports it.
     const expected = [_][]const u8{ "hash", "zlib", "gzip", "zstd", "brotli", "json", "base64", "regex", "utf8", "unicode", "crypto", "chapulin", "pepegrillo", "oracle" };
     try std.testing.expectEqual(expected.len, forbidden.len);
     for (expected, forbidden) |want, got| {
@@ -160,7 +161,7 @@ fn holds_import(name: []const u8) bool {
 }
 
 test "deflate's import set is the one design §3 states" {
-    const expected = [_][]const u8{ "codec", "platform" };
+    const expected = [_][]const u8{ "codec", "platform", "fuzz_input" };
     try std.testing.expectEqual(expected.len, deflate_imports.len);
     for (expected, deflate_imports) |want, got| {
         try std.testing.expectEqualStrings(want, got.name);

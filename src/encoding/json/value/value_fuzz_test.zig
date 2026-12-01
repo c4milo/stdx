@@ -4,6 +4,7 @@
 
 const std = @import("std");
 const testing = std.testing;
+const fuzz_input = @import("fuzz_input");
 const codec = @import("codec");
 const platform = @import("platform");
 const Decimal = @import("../format.zig").Decimal;
@@ -104,7 +105,7 @@ test "every seeded corruption of a valid text decodes alike whole and split" {
 }
 
 test "fuzz the value decoder's split property" {
-    try testing.fuzz({}, fuzz_one, .{ .corpus = &texts });
+    try testing.fuzz({}, fuzz_one, .{ .corpus = fuzz_input.slices(&texts) });
 }
 
 fn fuzz_one(_: void, smith: *testing.Smith) anyerror!void {

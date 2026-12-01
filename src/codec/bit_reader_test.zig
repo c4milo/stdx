@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const testing = std.testing;
+const fuzz_input = @import("fuzz_input");
 const constants = @import("constants.zig");
 const split = @import("split.zig");
 const BitReader = @import("bit_reader.zig").BitReader;
@@ -99,7 +100,7 @@ test "every seeded case reads the reference's values, as many as the input holds
 }
 
 test "fuzz the bit reader against the reference" {
-    try testing.fuzz({}, fuzz_one, .{ .corpus = &.{ "", "\x00", "\xff\x01\x80\x7f" } });
+    try testing.fuzz({}, fuzz_one, .{ .corpus = fuzz_input.slices(&.{ "", "\x00", "\xff\x01\x80\x7f" }) });
 }
 
 fn fuzz_one(_: void, smith: *testing.Smith) anyerror!void {

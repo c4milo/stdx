@@ -119,6 +119,7 @@ pub fn build(b: *std.Build) void {
         .{ .name = "json", .module = graph.json },
         .{ .name = "base64", .module = graph.base64 },
         .{ .name = "platform", .module = graph.platform },
+        .{ .name = "fuzz_input", .module = graph.fuzz_input },
         .{ .name = "regex", .module = graph.regex },
         .{ .name = "utf8", .module = graph.utf8 },
         .{ .name = "unicode", .module = graph.unicode },

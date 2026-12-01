@@ -7,6 +7,7 @@
 
 const std = @import("std");
 const testing = std.testing;
+const fuzz_input = @import("fuzz_input");
 const codec = @import("codec");
 const platform = @import("platform");
 const base64 = @import("base64");
@@ -312,7 +313,7 @@ test "seeded lists of tokens write alike through the member methods and the chec
 }
 
 test "fuzz TextWriter's member methods against the checked path" {
-    try testing.fuzz({}, fuzz_one, .{ .corpus = &.{ "", "\x00\x00\x00\x00", "\x00\x00\x00\x01\x00\x00\x00\x05" } });
+    try testing.fuzz({}, fuzz_one, .{ .corpus = fuzz_input.slices(&.{ "", "\x00\x00\x00\x00", "\x00\x00\x00\x01\x00\x00\x00\x05" }) });
 }
 
 fn fuzz_one(_: void, smith: *testing.Smith) anyerror!void {

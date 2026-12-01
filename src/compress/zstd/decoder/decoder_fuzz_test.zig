@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const testing = std.testing;
+const fuzz_input = @import("fuzz_input");
 const codec = @import("codec");
 const platform = @import("platform");
 const decoder_module = @import("decoder.zig");
@@ -119,7 +120,15 @@ test "fuzz the decoder's split property" {
     var standard: FrameWriter = .{};
     var marker: FrameWriter = .{};
     try valid_frames(&standard, &marker);
-    try testing.fuzz({}, fuzz_one, .{ .corpus = &.{ "", "\x28\xb5\x2f\xfd", standard.written(), marker.written(), skippable_frame } });
+    var standard_entry: [fuzz_input.slice_len_len + input_len_max]u8 = undefined;
+    var marker_entry: [fuzz_input.slice_len_len + input_len_max]u8 = undefined;
+    try testing.fuzz({}, fuzz_one, .{ .corpus = &.{
+        fuzz_input.slice(""),
+        fuzz_input.slice("\x28\xb5\x2f\xfd"),
+        fuzz_input.slice_into(&standard_entry, standard.written()),
+        fuzz_input.slice_into(&marker_entry, marker.written()),
+        fuzz_input.slice(skippable_frame),
+    } });
 }
 
 fn fuzz_one(_: void, smith: *testing.Smith) anyerror!void {

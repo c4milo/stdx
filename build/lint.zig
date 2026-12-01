@@ -30,6 +30,7 @@ const canary_rules = [_][]const u8{
     "magic-numbers",
     "rfc-citation",
     "input-index",
+    "fuzz-seeds",
 };
 
 /// The most lines a hand-written file may hold (tools/lint/file_length.zig).
@@ -53,6 +54,7 @@ const canary_source =
     \\    var buffer: [4096]u8 = undefined;
     \\    _ = &buffer;
     \\    if (buffer.len == 0) return error.Empty;
+    \\    _ = .{ .corpus = &texts };
     \\}
     \\pub fn parse(reader: *Reader, buffer: []u8) !void {
     \\    _ = buffer[0..try reader.take_octet()];

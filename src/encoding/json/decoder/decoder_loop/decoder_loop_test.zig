@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const testing = std.testing;
+const fuzz_input = @import("fuzz_input");
 const codec = @import("codec");
 const platform = @import("platform");
 const constants = @import("../../constants.zig");
@@ -322,7 +323,7 @@ test "every seeded corruption of the texts decodes alike with the loop on and of
 }
 
 test "fuzz the token loop against the checked path" {
-    try testing.fuzz({}, fuzz_one, .{ .corpus = &texts });
+    try testing.fuzz({}, fuzz_one, .{ .corpus = fuzz_input.slices(&texts) });
 }
 
 fn fuzz_one(_: void, smith: *testing.Smith) anyerror!void {

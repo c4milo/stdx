@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const testing = std.testing;
+const fuzz_input = @import("fuzz_input");
 const codec = @import("codec");
 const platform = @import("platform");
 const Encoder = @import("encoder.zig").Encoder;
@@ -22,7 +23,7 @@ const text_len_max = Encoder.encoded_len(input_len_max, true);
 const paths_len_max = 512;
 
 test "fuzz base 64 against std.base64 and its own round trip" {
-    try testing.fuzz({}, fuzz_one, .{ .corpus = &.{ "", "Zm9vYmFy", "Zg==", "a-b_", "a+b/", "Zh==", "-_" } });
+    try testing.fuzz({}, fuzz_one, .{ .corpus = fuzz_input.slices(&.{ "", "Zm9vYmFy", "Zg==", "a-b_", "a+b/", "Zh==", "-_" }) });
 }
 
 fn fuzz_one(_: void, smith: *testing.Smith) anyerror!void {
