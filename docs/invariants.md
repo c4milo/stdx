@@ -167,6 +167,10 @@ check lands with its step.
     window.
   - Every copy path makes the comparison: the checked path, and each fast path of decision 16,
     whose deliberate overrun writes past the match but never reads before the output's start.
+    Zstandard's fast path makes it for a sequence the checked path decoded too: the checked path
+    compares an offset with Window_Size when it decodes the sequence, and with the reach when the
+    match starts. So the fast path compares the offset with the reach when it takes a sequence in
+    progress (design §8 step 40).
 - **Check.** Runtime assertion in each copy, after the comparison that refuses the input. And a
   seeded check at the codec's step, proposed by the colibri session, with a mutation that removes
   the comparison:
@@ -180,7 +184,8 @@ check lands with its step.
      must write the dictionary word. The marker must appear in no output octet.
 
   It runs through the checked path and through every fast path, across a gzip member boundary,
-  and across a Zstandard frame boundary. Steps 5, 6, 7, 11 and 12.
+  and across a Zstandard frame boundary. Steps 5, 6, 7, 11 and 12. The fuzzer's frame of step 40
+  is a named test: a split that ends a call between a sequence's literals and its match.
 - **Violation.** A distance checked against the window's size instead of the octets written since
   `init`, which lets a stream read the previous message's octets.
 
