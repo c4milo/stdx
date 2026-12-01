@@ -16,6 +16,8 @@ pub fn add_bench_json(b: *std.Build, timing: *std.Build.Module, graph: modules.M
     });
     module.addImport("timing", timing);
     module.addImport("json", graph.json);
+    // The check over a whole buffer that the UTF-8 section times (decision 86 as amended).
+    module.addImport("utf8", graph.utf8);
     module.addImport("codec", graph.codec);
     module.addImport("platform", graph.platform);
     // The baselines of decision 27: simdjson and yyjson from C and C++, and Zig's std.json, each

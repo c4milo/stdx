@@ -242,7 +242,7 @@ const run_len = sequence_len * constants.vector_len;
 const sequence_len = 3;
 
 test "a run of UTF-8 ends where the machine says, wherever a sequence lies across blocks" {
-    // The edge octets of RFC 3629 §4's ranges, with one inside each, as scan_utf8.zig lists them.
+    // The edge octets of RFC 3629 §4's ranges, with one inside each, as utf8's block.zig lists them.
     const edge_octets = "\x00\x41\x7f\x80\x9f\xa0\xbf\xc0\xc1\xc2\xdf\xe0\xe1\xec\xed\xee\xef\xf0\xf1\xf3\xf4\xf5\xf7\xf8\xff";
     for (sequence_offsets) |offset| for (edge_octets) |first| for (0..std.math.maxInt(u8) + 1) |second| for (0..std.math.maxInt(u8) + 1) |third| {
         var octets: [run_len]u8 = @splat('A');

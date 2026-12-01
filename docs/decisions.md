@@ -7327,6 +7327,19 @@ last part lists what still waits on a ruling.
         letter out of both and kept one rule for its case: it read `A(?i)b|a` as
         `A(?i:B|(?:))` and found no match in `a`. Go 1.27.4 reads it as `A(?i:B)|(?i:A)`, and
         the check has no entry for the fault.
+    - The check over a whole buffer moves from `json` into `utf8`, with the CPU's features: the
+      owner's ruling of 2026-12-01. `json.is_utf8` was the only call that checked a whole slice.
+      So a program that checked text it did not write as JSON called the JSON module, and split
+      short texts from long ones itself. Built (design §8 step 36):
+      - `utf8.is_valid(octets, features)` checks at the widest level the features allow. The
+        variant objects of AVX2 and AVX-512 move into `utf8` (entries 21 and 39).
+      - The block check that `valid_by` and json's string walk share moves with it. The owner
+        chose one namespace for a vector loop: `utf8.block` holds `Form`, `has_lookup`,
+        `error_lanes` and `error_octets`, and `utf8.cut_character_len` sits beside it.
+      - `json` keeps its own `lookup` and `loaded` for its escapes, as `regex` keeps its own.
+      - `utf8` imports `platform` for `CpuFeatures`. The ruling adds that edge to the module
+        graph. `utf8` needs no `codec`.
+      - The owner named the call `is_valid`: `utf8.is_utf8` repeats the module's name.
 
     **What waits on the owner.**
     - `cache_words_default`: 2^19 words, 4 MiB, by the owner's ruling of 2026-11-22. Rust's
@@ -7338,10 +7351,6 @@ last part lists what still waits on a ruling.
       - 2^20 words, 8 MiB, by the owner's ruling of 2026-11-26 (design §8 part 22q). At 4 MiB the
         reverse DFA of `overlapping-words/russian` and the forward DFA of `wild/url/search` did
         not both fit under either division, and the DFAs of `\p{L}{256}` did not start.
-    - **owner** The vector check `json.is_utf8` stays in `json`. The `utf8` module holds the
-      validator that Lean proves and the octets of one code point. To move the vector check
-      there, `utf8` must import `codec` for the CPU's features and join the variant objects of
-      `build/variants.zig`: a new edge of the module graph.
     - **owner** Non-negotiable 3 asks that a whole-buffer helper be built on the streaming call.
       `Searcher` is not: a reverse scan needs the whole text. It is held to the streaming call by
       checks instead, as a fast path is held to its checked path (entry 16).

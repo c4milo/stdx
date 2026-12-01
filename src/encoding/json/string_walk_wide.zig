@@ -15,7 +15,7 @@ const std = @import("std");
 const builtin = @import("builtin");
 const constants = @import("constants.zig");
 const scan = @import("scan.zig");
-const scan_utf8 = @import("scan_utf8.zig");
+const utf8_block = @import("utf8").block;
 const string_walk = @import("string_walk.zig");
 const Stop = string_walk.Stop;
 
@@ -25,7 +25,7 @@ const Block = @Vector(block_len, u8);
 
 /// How a block's UTF-8 is judged: by the lookup where x86-64 has VPSHUFB for 32 lanes (decision
 /// 39), and by the compares on every other target, where the tests run the walk at this width.
-const form: scan_utf8.Form = if (builtin.cpu.arch == .x86_64 and scan_utf8.has_lookup) .lookup else .compares;
+const form: utf8_block.Form = if (builtin.cpu.arch == .x86_64 and utf8_block.has_lookup) .lookup else .compares;
 
 /// The lanes of `block` that end a run of plain ASCII, one bit a lane, the lowest lane lowest:
 /// `scan.ascii_stops` at 32 lanes, for the first block and the passes of the decoder's
@@ -75,7 +75,7 @@ pub noinline fn take_blocks(input: []const u8, output: []u8) align(constants.ker
         output_left[0..block_len].* = block;
         // A string escapes U+0000 to U+001F, the quotation mark and the reverse solidus (RFC 8259
         // §7), and holds UTF-8 alone (RFC 3629 §4).
-        const errors = scan_utf8.error_octets(block_len, form, previous, block) != @as(Block, @splat(0));
+        const errors = utf8_block.error_octets(block_len, form, previous, block) != @as(Block, @splat(0));
         const stops = scan.escape_lanes(block_len, block) | errors;
         if (scan.any(block_len, stops)) {
             const lane = scan.first_lane(block_len, stops);

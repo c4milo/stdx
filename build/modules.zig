@@ -124,6 +124,10 @@ pub fn add(b: *std.Build, settings: Settings) Modules {
     variants.add_levels(b, base64, "encoding/base64", settings.target, settings.optimize, &variants.base64_levels);
 
     const utf8 = library(b, "utf8", "unicode/utf8", settings);
+    // The type `is_valid` takes (decision 86 as amended on 2026-12-01).
+    utf8.addImport("platform", platform);
+    // Decision 39's check over a whole buffer: AVX2's and AVX-512's widths of the lookup.
+    variants.add_levels(b, utf8, "unicode/utf8", settings.target, settings.optimize, &variants.utf8_levels);
 
     const unicode = library(b, "unicode", "unicode", settings);
     // `unicode.utf8`, so a program finds UTF-8 under `stdx.unicode` (decision 6 as amended).
@@ -136,7 +140,7 @@ pub fn add(b: *std.Build, settings: Settings) Modules {
     // The check of a string's UTF-8, and the octets of a `\u` escape (decision 86).
     json.addImport("utf8", utf8);
     json.addImport("platform", platform);
-    // Claim J7's kernels: AVX2's and AVX-512's widths of the scans (decision 30).
+    // Claim J7's kernels: AVX2's width of the scans (decision 30).
     variants.add_levels(b, json, "encoding/json", settings.target, settings.optimize, &variants.json_levels);
 
     const regex = library(b, "regex", "regex", settings);

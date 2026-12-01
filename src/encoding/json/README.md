@@ -57,7 +57,6 @@ that `zig build test` builds against this tree and runs.
 - `Framing`: one text (`.text`), or a text of a sequence (`.sequence`).
 - `encode_value` and `decode_value`: a text from a Zig value, and a Zig value from a text
   ([decision 61](../../../docs/decisions.md)).
-- `is_utf8`: whether a buffer is UTF-8 whole.
 
 A text may hold 1,024 objects and arrays open at once. A deeper text is `error.DepthTooLarge`.
 

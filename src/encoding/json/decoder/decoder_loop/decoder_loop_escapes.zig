@@ -27,11 +27,11 @@ const std = @import("std");
 const assert = std.debug.assert;
 const constants = @import("../../constants.zig");
 const scan = @import("../../scan.zig");
-const scan_utf8 = @import("../../scan_utf8.zig");
+const lookup_file = @import("../../lookup.zig");
 const Walk = @import("../../string_walk.zig").Walk;
 
 /// Whether this compilation has the lookup the blocks take.
-pub const available = scan_utf8.has_lookup;
+pub const available = lookup_file.has_lookup;
 
 const width = constants.vector_len;
 const Block = @Vector(width, u8);
@@ -153,8 +153,8 @@ const Parts = struct { text: Block, bad: Block };
 inline fn parts_of(before: Block, block: Block, solidi: Block) Parts {
     const escaped = shifted(before, solidi);
     const slots = slots_of(block);
-    const differences = scan_utf8.lookup(width, difference_by_slot, slots);
-    const letters = scan_utf8.lookup(width, letter_by_slot, slots);
+    const differences = lookup_file.lookup(width, difference_by_slot, slots);
+    const letters = lookup_file.lookup(width, letter_by_slot, slots);
     // An escape names a character by one of these letters alone, or by `u` (RFC 8259 §7).
     const named = octets_of(letters == block);
     // A string ends at a quotation mark no reverse solidus escapes (RFC 8259 §7).
@@ -177,8 +177,8 @@ inline fn write_kept(room: *[width]u8, text: Block, left_out: usize) usize {
     const unused: [half_len]u8 = @splat(0);
     const low_lanes: Block = kept_lanes[low] ++ unused;
     const high_lanes: Block = kept_lanes[high] ++ unused;
-    const low_text: [width]u8 = scan_utf8.lookup(width, text, low_lanes);
-    const high_text: [width]u8 = scan_utf8.lookup(width, text, high_lanes | splat(half_len));
+    const low_text: [width]u8 = lookup_file.lookup(width, text, low_lanes);
+    const high_text: [width]u8 = lookup_file.lookup(width, text, high_lanes | splat(half_len));
     const low_count: usize = kept_counts[low];
     room[0..half_len].* = low_text[0..half_len].*;
     room[low_count..][0..half_len].* = high_text[0..half_len].*;
@@ -207,7 +207,7 @@ pub inline fn take_blocks(walk: *Walk, start: []const u8, quiet_max: usize) void
     var quiet: usize = 0;
     // A carry clears `quiet`, so the loop never ends for the quiet blocks with one left.
     while (quiet < quiet_max and walk.input.len >= width and walk.output.len >= width) {
-        const block = scan_utf8.loaded(width, walk.input[0..width].*);
+        const block = lookup_file.loaded(width, walk.input[0..width].*);
         const stops = scan.ascii_stops(block);
         if (stops == 0 and carry == 0) {
             walk.output[0..width].* = block;

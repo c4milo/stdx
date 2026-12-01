@@ -10,8 +10,12 @@ const std = @import("std");
 /// The feature levels, as `src/<module>/variants.zig` names them.
 pub const Level = enum { x86_64_ssse3, x86_64_pclmul, x86_64_avx2, x86_64_vpclmul, x86_64_avx512, x86_64_avx512_vnni, aarch64_crc_pmull, aarch64_dotprod };
 
-/// The levels the json module builds: claim J7's AVX2, and AVX-512 for decision 39's check alone.
-pub const json_levels = [_]Level{ .x86_64_avx2, .x86_64_avx512 };
+/// The levels the json module builds: claim J7's AVX2.
+pub const json_levels = [_]Level{.x86_64_avx2};
+
+/// The levels of utf8's variant objects: decision 39's check over a whole buffer at AVX2's 32 lanes
+/// and AVX-512's 64 (decision 86 as amended on 2026-12-01).
+pub const utf8_levels = [_]Level{ .x86_64_avx2, .x86_64_avx512 };
 
 /// The levels of base64's variant object (decision 68): its decoding step takes AVX2's `vpshufb`.
 pub const base64_levels = [_]Level{.x86_64_avx2};
@@ -81,9 +85,9 @@ pub fn add_levels(
 }
 
 /// Gives a variant object's root the library modules its kernels import, each built for the
-/// level's target as the object is. `json`'s kernels check UTF-8 with the `utf8` module, and
-/// `regex`'s constants name UTF-8's limits from it (decision 86). The other modules' kernels
-/// import none.
+/// level's target as the object is. `json`'s kernels check UTF-8 with the `utf8` module's `block`,
+/// and `regex`'s constants name UTF-8's limits from it (decision 86). The other modules' kernels,
+/// utf8's own among them, import none.
 fn add_imports(
     b: *std.Build,
     root: *std.Build.Module,
