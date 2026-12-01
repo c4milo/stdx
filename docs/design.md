@@ -13127,6 +13127,40 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     `character_count` counting what is not UTF-8.
   - `zig build test` passed on x86-64 Linux with AVX-512, with Zig 0.16.0.
 
+- **Step 38: a short slice is checked a character at a time through a table, and the check
+  compiles into its caller (decision 86 as amended on 2026-12-01).** A dependent counted step 37's
+  short path under callgrind, and found it slower than the standard library's check on short text
+  that is not ASCII. `Validator` takes an octet a step through a state machine. `valid_short` now
+  takes a character a step. `leads`, a table of the 256 octets built from RFC 3629 §4 at compile
+  time, gives a first octet's length and the range of the octet after it. `count_short` counts in
+  the same pass, so `character_count` checks and counts a short slice once. `is_valid` and
+  `character_count` are `inline`: a caller that held its features behind a pointer copied them
+  into each call that the compiler left out of line. No public name changes.
+  **The counts.** A program decoded a message of eleven strings, built for x86-64-v3 and counted
+  under callgrind on this session's x86-64 VM. Nine strings are ASCII. Two are short and not
+  ASCII: `données, ünïcode` and `日本語のテキスト`. Instructions a decode, by the short path:
+
+  | The short path | Instructions |
+  |---|---|
+  | The standard library's `utf8ValidateSlice` | 2,152 |
+  | `Validator`, an octet a step (step 37) | 2,515 |
+  | A character a step, its length and range by branches | 2,437 |
+  | A character a step through `leads` | 2,166 |
+
+  In the same program a call of `is_valid` that the compiler left out of line took 44
+  instructions, and a check of CEL's `size()` 12 more for the copy of the features. With `inline`
+  neither costs more than the standard library's check did.
+  **Check:**
+  - `zig build test-utf8` holds `valid_short` and `count_short` to `Validator` with three edge
+    octets at every place and with four at the start, and `count_short` to a count of first
+    octets.
+  - Mutations, 8, each `CAUGHT` against `zig build test-utf8`: C0 and C1 taken as first octets;
+    `leads` without ED's, F4's, or E0's range; the octets after the second unchecked; a character
+    that the slice's end cuts taken; `count_short` counting ASCII as one character; and a short
+    slice's count counting octets.
+  - `zig build test` and `zig build test-self-hosted` passed on x86-64 Linux with AVX-512, with
+    Zig 0.16.0.
+
 ## 9. Performance
 
 Decision 10 fixes the method before the first measurement, so the numbers cannot be shaped
