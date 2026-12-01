@@ -1,12 +1,14 @@
 //! `character_count`: the characters of a slice, its code points, when the slice is UTF-8 whole.
-//! `is_valid` checks the slice first. Each character then starts with one octet that is no
-//! continuation octet (RFC 3629 §3), so the count is the count of those octets, 16 a step.
+//! A slice shorter than `short_len_max` is checked and counted in one pass (valid_short.zig). A
+//! longer one is checked with `is_valid` first. Each character then starts with one octet that is
+//! no continuation octet (RFC 3629 §3), so the count is the count of those octets, 16 a step.
 
 const std = @import("std");
 const assert = std.debug.assert;
 const platform = @import("platform");
 const constants = @import("constants.zig");
 const is_valid = @import("valid_level.zig").is_valid;
+const count_short = @import("valid_short.zig").count_short;
 
 const Block = @Vector(constants.vector_len, u8);
 
@@ -14,8 +16,10 @@ const Block = @Vector(constants.vector_len, u8);
 const lead_mask: u8 = ~constants.continuation_mask;
 
 /// The characters of `octets`, when it is UTF-8 whole (RFC 3629 §4), at the widest check `features`
-/// allow; null when it is not.
-pub fn character_count(octets: []const u8, features: platform.CpuFeatures) ?usize {
+/// allow; null when it is not. Inline, as `is_valid` is.
+pub inline fn character_count(octets: []const u8, features: platform.CpuFeatures) ?usize {
+    // A short slice is checked and counted in one pass, as `is_valid` checks it (valid_short.zig).
+    if (octets.len < constants.short_len_max) return count_short(octets);
     if (!is_valid(octets, features)) return null;
     const count = first_octets(octets);
     assert(count <= octets.len);

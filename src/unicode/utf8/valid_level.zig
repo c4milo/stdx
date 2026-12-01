@@ -47,8 +47,10 @@ pub fn valid_at(level: Level, octets: []const u8) bool {
 }
 
 /// Whether `octets` is UTF-8 whole (RFC 3629 §4): a slice shorter than `short_len_max` by its words
-/// and then an octet at a time, and a longer one at the widest level `features` allow.
-pub fn is_valid(octets: []const u8, features: platform.CpuFeatures) bool {
+/// and then a character at a time, and a longer one at the widest level `features` allow. Inline,
+/// so the test of the length compiles into the caller, and a caller that holds its features behind
+/// a pointer copies none of them for a short slice (design §8 step 38).
+pub inline fn is_valid(octets: []const u8, features: platform.CpuFeatures) bool {
     if (octets.len < constants.short_len_max) return valid_short(octets);
     return valid_at(Level.of(features), octets);
 }
