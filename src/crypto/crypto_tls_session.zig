@@ -133,6 +133,13 @@ fn Session(comptime side: Side, comptime limits: tcp.Limits) type {
             return self.session.writable_len(cap);
         }
 
+        /// The most plaintext one `seal` seals when its records and the KeyUpdate record it
+        /// writes into `side_buf` take at most `cap` bytes together. A caller asks after its reads
+        /// and right before the seal (chapulin's decision 253).
+        pub fn seal_room(self: *const Self, cap: usize) usize {
+            return self.session.seal_room(cap);
+        }
+
         pub fn side_len(self: *const Self) usize {
             return self.session.side_len();
         }
