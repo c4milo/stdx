@@ -17,8 +17,8 @@
         // Developer tooling only, never linked into the library (decision 7). Lazy, and requested
         // only when stdx is the root build, so a project that depends on stdx never fetches it.
         .pepegrillo = .{
-            .url = "git+https://github.com/c4milo/pepegrillo#10841b3e4a7050730334a03fd8fa3ea8cbe8b23c",
-            .hash = "pepegrillo-0.0.0-axiFUAQ9DQDyuz8t0MXI7z-d_B9u6EB3JeryxYFZ6_fS",
+            .url = "git+https://github.com/c4milo/pepegrillo#2afa7963decf464033d8279d7e548d76d50deb94",
+            .hash = "pepegrillo-0.0.0-axiFUKPcDQC2IQGzXfCagOe2KdcB_Ad8t8Gb63yQCBsf",
             .lazy = true,
         },
         // The oracles of decision 8, compiled in tools/ and bench/ only and never into the library.

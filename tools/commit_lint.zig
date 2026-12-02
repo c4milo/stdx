@@ -54,6 +54,10 @@ pub const config: pepegrillo.commit.Config = .{
     .unknown_scope_reason = "is not a module of the graph",
     .third_person_forms = &third_person_forms,
     .imperative_exceptions = &imperative_exceptions,
+    // CLAUDE.md's limits, which pepegrillo's defaults passed when they rose to 150 words and 4
+    // paragraphs.
+    .body_words_max = 100,
+    .body_paragraphs_max = 3,
 };
 
 pub fn main(init: std.process.Init) !void {
@@ -110,6 +114,20 @@ test "a scope with a digit is refused, because no scope stdx names holds one" {
     try expect_findings("feat(zstd2): add the frame reader\n", &.{
         "error: subject-format: the scope holds a byte that is not a lowercase letter or a " ++
             "hyphen: \"feat(zstd2): add the frame reader\"",
+    });
+}
+
+test "a body over 100 words or 3 paragraphs is refused, and one at both limits passes" {
+    const subject = "feat(deflate): add the frame reader\n\n";
+    // Ten lines of ten words: 100 words, each line under the 100-column limit.
+    const words = ("word " ** 9 ++ "word\n") ** 10;
+    try expect_findings(subject ++ words, &.{});
+    try expect_findings(subject ++ words ++ "\nword\n", &.{
+        "error: body-size: the body has 101 words, over the limit of 100",
+    });
+    try expect_findings(subject ++ "one\n\ntwo\n\nthree\n", &.{});
+    try expect_findings(subject ++ "one\n\ntwo\n\nthree\n\nfour\n", &.{
+        "error: body-size: the body has 4 paragraphs, over the limit of 3",
     });
 }
 
