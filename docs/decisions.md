@@ -2482,10 +2482,11 @@ last part lists what still waits on a ruling.
       machine, entry 28's reference, over the character the last block cuts and the octets after
       it. It is a function of its input alone, keeps no state, and follows the module's rules: no
       heap, no I/O, a loop bounded by the input.
-    - simdutf 9.2.1, and 9.3.3 since 2026-11-10 when the owner asked for each baseline's latest
-      release, joins bench-json's baselines as a lazy package pinned by hash (entry 8), built
-      from its sources with Zig's clang as simdjson is, its AVX-512 kernel left out on an x86-64
-      host without `evex512` for entry 27's reason, and absent on macOS with simdjson (entry 10).
+    - simdutf 9.2.1, 9.3.3 since 2026-11-10 when the owner asked for each baseline's latest
+      release, and 9.5.1 since 2026-12-02 for the same reason, joins bench-json's baselines as a
+      lazy package pinned by hash (entry 8), built from its sources with Zig's clang as simdjson
+      is, its AVX-512 kernel left out on an x86-64 host without `evex512` for entry 27's reason,
+      and absent on macOS with simdjson (entry 10).
       Its binding calls `validate_utf8` and nothing else (`bench/json/baselines/`).
       Beside both releases in one job (run
       [42766046990](https://github.com/c4milo/stdx/actions/runs/42766046990)), 9.3.3 validated at
