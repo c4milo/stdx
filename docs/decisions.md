@@ -7601,6 +7601,18 @@ last part lists what still waits on a ruling.
           the copy that chapulin's change removes, and a rule that chapulin's calls do not hold.
         - A handshake buffer inside stdx's session. Each connection would keep 20,480 bytes for
           its whole life, where a server can lend one buffer to one handshake at a time.
+    - Amended a twelfth time on 2026-12-02: stdx pins chapulin v0.12.0, whose TCP sessions say
+      how much one seal takes with its KeyUpdate (design §8 step 41). The owner asked for the
+      bump, and colibri bumps stdx after it.
+      - Each session forwards `seal_room(cap)`: the most plaintext one `seal` seals when its
+        records and the KeyUpdate record it writes into `side_buf` take at most `cap` bytes
+        together (chapulin's decision 253). `writable_len` counts the records alone.
+      - A caller that sends the record in `side_buf` and the records from one buffer asks
+        `seal_room` after its reads and right before the seal. A record that `read` opens can
+        make the session owe a KeyUpdate.
+      - The alternative refused: a rule of the caller's own that keeps
+        `tls.key_update_record_len` bytes free in each seal. It gives up that room on each seal
+        that writes no KeyUpdate, and it repeats a rule that chapulin's seal keeps.
     - **owner** Still open (https://github.com/c4milo/stdx/issues/42): AEGIS, which stompy's
       checksum runs on through `std.crypto`, and which chapulin does not hold: chapulin adds it, or
       stompy keeps Zig's.

@@ -167,6 +167,8 @@ fn expect_connected_calls(pair: *Pair) !void {
     const message = "one record";
     const records_len = try seal_into(&pair.client, &pair.to_server, message);
     try testing.expect(pair.client.writable_len(records_len) == message.len and pair.client.writable_len(records_len - 1) < message.len);
+    // With no KeyUpdate due, the seal writes none, and seal_room answers what writable_len does.
+    try testing.expect(pair.client.seal_room(records_len) == message.len and pair.client.seal_room(records_len - 1) < message.len);
     // A seal into one byte less than its records seals nothing and leaves the session connected.
     var buffer: [record_len_max]u8 = undefined;
     @memcpy(buffer[tls.plaintext_offset..][0..message.len], message);
@@ -323,10 +325,18 @@ test "a TCP seal past the AES-GCM write key's last record writes the KeyUpdate i
     // goes to the KeyUpdate that seal writes into side_buf (public_sizes.h).
     var buffer: [record_len_max]u8 = @splat(0);
     var side: [tls.key_update_record_len]u8 = undefined;
+    var record_len: usize = 0;
     for (0..tls.c.REC_AES_GCM_RECORDS_MAX - 1) |_| {
         const sealed = try pair.client.seal(&buffer, 1, &side);
         if (sealed.side.len != 0) return error.TestUnexpectedResult;
+        record_len = sealed.records.len;
     }
+    // The next seal writes the KeyUpdate too, so seal_room counts its record, and writable_len
+    // counts the records alone (chapulin's decision 253).
+    const room = record_len + tls.key_update_record_len;
+    try testing.expectEqual(1, pair.client.seal_room(room));
+    try testing.expectEqual(0, pair.client.seal_room(room - 1));
+    try testing.expect(pair.client.writable_len(room - 1) > 0);
     const sealed = try pair.client.seal(&buffer, 1, &side);
     try testing.expectEqual(tls.key_update_record_len, sealed.side.len);
     try testing.expectEqual(tls.key_update_record_len, pair.client.side_len());
