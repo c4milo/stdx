@@ -101,10 +101,10 @@
             .hash = "N-V-__8AABFlbgB11C3wOoHo9lqDatPMvTuIdHI0vwVxDpTe",
             .lazy = true,
         },
-        // The UTF-8 check's baseline of decision 38, from design §8 step 18: simdutf 9.3.3.
+        // The UTF-8 check's baseline of decision 38, from design §8 step 18: simdutf 9.5.1.
         .simdutf = .{
-            .url = "https://github.com/simdutf/simdutf/archive/refs/tags/v9.3.3.tar.gz",
-            .hash = "N-V-__8AAEuWnACu_YLYnbCzGt41OTK34vylcz3Iv-gk7WsW",
+            .url = "https://github.com/simdutf/simdutf/archive/refs/tags/v9.5.1.tar.gz",
+            .hash = "N-V-__8AAI3BngBIVynAkMxu8F1G3ym1qmS85NMAolU9Vw9F",
             .lazy = true,
         },
         // bench-regex's Zig baselines of decision 86, from design §8 step 22: zig-regex 0.1.3, at
