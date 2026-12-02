@@ -16,9 +16,8 @@
 //! Exit status: 0 when nothing was found, 1 when any finding was reported or a file failed to read,
 //! 2 on a usage error.
 //!
-//! Eleven rules are pepegrillo's, configured in the file named after each. `module-graph`,
-//! `rfc-citation`, `input-index` and `fuzz-seeds` are stdx's own, written against pepegrillo's
-//! readers.
+//! Twelve rules are pepegrillo's, configured in the file named after each. `module-graph`,
+//! `rfc-citation` and `input-index` are stdx's own, written against pepegrillo's readers.
 //!
 //! This tool is developer tooling. It is never linked into the library, so it allocates, reads the
 //! filesystem, and is exempt from the rules it enforces over `src/` (CLAUDE.md, Layout).

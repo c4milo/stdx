@@ -7715,3 +7715,7 @@ last part lists what still waits on a ruling.
       copies of one function, with no change to the graph.
     - The rule in pepegrillo, for connect-zig and stdx both. That takes a pepegrillo change and a
       bump of its pin in each project. The rule can move there later.
+
+    Amended on 2026-12-02: `fuzz-seeds` is pepegrillo's rule, and `tools/lint/fuzz_seeds.zig`
+    holds stdx's configuration of it, with the same files and the same finding. connect-zig holds
+    the same rule, so the two copies became one.
