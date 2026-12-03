@@ -34,6 +34,7 @@ CHART_MODULES = {
     "compress/deflate": "deflate",
     "encoding/json": "json",
     "regex": "regex-rebar-others",
+    "unicode/utf8": "utf8",
     "compress/zstd": "zstd",
 }
 # The page that shows every chart.
@@ -44,6 +45,7 @@ SUBJECTS = {
     "zstd": "stdx's Zstandard against its baselines",
     "brotli": "stdx's brotli against its baselines",
     "json": "stdx's JSON against its baselines",
+    "utf8": "stdx's UTF-8 check against simdutf",
     "checksum": "stdx's checksums against its baselines",
     "base64": "stdx's base64 against its baselines",
     "regex": "stdx's regular expressions against libraries in Rust, Go and Zig",

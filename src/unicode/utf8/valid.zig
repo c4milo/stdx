@@ -106,50 +106,55 @@ fn tail_valid(octets: []const u8, index: usize) bool {
 }
 
 /// ORs into `errors` the verdict on the groups of `octets` from `start` to its end, a whole number
-/// of groups, nonzero on a lane the check flags, and returns that end. Each pass takes a run of
-/// groups of ASCII, at one test a group, and then a group of other text, which `or_group_errors`
-/// judges a block at a time; each pass takes a group at least.
+/// of groups, nonzero on a lane the check flags, and returns that end. A group of other text costs
+/// one test and `or_group_errors`. A group of ASCII starts a run, which `ascii_groups_rest` takes at
+/// one test a group.
 ///
-/// A run of ASCII breaks nothing but a character `previous` cuts, whose first octets `cut` flags,
-/// and leaves `previous` as it is. Where `cut` is zero and no block so far was flagged, `previous`
-/// ends between characters, as a block of ASCII does. The check reads its last three lanes alone,
-/// so it judges the next block alike after either; elsewhere the buffer is refused whatever comes
-/// next. A run's groups change no vector: an OR or a copy a group cost each group of ASCII a
+/// A run of ASCII breaks nothing but a character `previous` cuts, which `incomplete_octets` flags
+/// once for the run, and leaves `previous` as it is. Where no block so far was flagged, `previous`
+/// then ends between characters, as a block of ASCII does. The check reads its last three lanes
+/// alone, so it judges the next block alike after either; elsewhere the buffer is refused whatever
+/// comes next. A run's groups change no vector: an OR or a copy a group cost each group of ASCII a
 /// third more cycles on llvm-mca's Neoverse N2 model (https://github.com/c4milo/stdx/issues/25).
 fn groups_errors(comptime width: usize, comptime form: Form, octets: []const u8, start: usize, previous: *Block(width), errors: *Block(width)) usize {
     const group_len = constants.group_blocks * width;
     assert((octets.len - start) % group_len == 0);
-    var cut = incomplete_octets(width, previous.*);
-    var index = start;
-    for (0..(octets.len - start) / group_len) |_| {
-        const ascii_end = ascii_groups_end(width, form, octets, index);
-        if (ascii_end != index) errors.* |= cut;
-        index = ascii_end;
-        if (index == octets.len) break;
-        or_group_errors(width, form, errors, previous, octets[index..][0..group_len]);
-        cut = incomplete_octets(width, previous.*);
-        index += group_len;
-    }
-    assert(index == octets.len);
-    return index;
-}
-
-/// Where the run of groups of ASCII from `index` ends in `octets`, whose end is a whole number of
-/// groups from `index`: one test a group, on the OR of its blocks.
-fn ascii_groups_end(comptime width: usize, comptime form: Form, octets: []const u8, index: usize) usize {
-    const group_len = constants.group_blocks * width;
-    // The groups left, as a slice that drops a group a pass: an index that grows a group a pass
-    // cost the loop a fourth branch, ReleaseSafe's check of the sum, which held an AVX2 group
-    // to two cycles on llvm-mca's Zen 3 model, a third more than the loop before it.
-    var rest = octets[index..];
+    var rest = octets[start..];
     for (0..rest.len / group_len) |_| {
-        const group = rest[0..group_len];
-        var all: Block(width) = @splat(0);
-        inline for (0..constants.group_blocks) |block_index| all |= loaded_by(width, form, group[block_index * width ..][0..width].*);
-        if (has_non_ascii(width, all)) break;
+        if (rest.len == 0) break;
+        var group = rest[0..group_len];
+        if (!has_non_ascii(width, group_or(width, form, group))) {
+            errors.* |= incomplete_octets(width, previous.*);
+            rest = ascii_groups_rest(width, form, rest[group_len..]);
+            if (rest.len == 0) break;
+            group = rest[0..group_len];
+        }
+        or_group_errors(width, form, errors, previous, group);
         rest = rest[group_len..];
     }
-    return octets.len - rest.len;
+    assert(rest.len == 0);
+    return octets.len;
+}
+
+/// The groups of `octets`, a whole number of groups, from the first that holds an octet from 0x80
+/// up: one test a group, on the OR of its blocks.
+fn ascii_groups_rest(comptime width: usize, comptime form: Form, octets: []const u8) []const u8 {
+    const group_len = constants.group_blocks * width;
+    // The groups left, as a slice: an index that grows a group a pass adds ReleaseSafe's check of
+    // the sum, a fourth branch a group.
+    var rest = octets;
+    for (0..octets.len / group_len) |_| {
+        if (has_non_ascii(width, group_or(width, form, rest[0..group_len]))) break;
+        rest = rest[group_len..];
+    }
+    return rest;
+}
+
+/// The OR of a group's blocks.
+inline fn group_or(comptime width: usize, comptime form: Form, group: *const [constants.group_blocks * width]u8) Block(width) {
+    var all: Block(width) = @splat(0);
+    inline for (0..constants.group_blocks) |block_index| all |= loaded_by(width, form, group[block_index * width ..][0..width].*);
+    return all;
 }
 
 /// ORs into `errors` the verdict on a group, `error_octets` a block at a time, and moves `previous`

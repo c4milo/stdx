@@ -2494,6 +2494,14 @@ last part lists what still waits on a ruling.
       median 1.021. So on the N2 stdx's check, at 1.010 to 1.066 of 9.2.1 in that job, runs at
       0.879 to 1.014 of 9.3.3, median 0.939, below it in 17 of 18 rows
       ([issue 25](https://github.com/c4milo/stdx/issues/25)).
+      Beside 9.3.3 in one job (run
+      [46995678762](https://github.com/c4milo/stdx/actions/runs/46995678762)), 9.5.1 validated at
+      0.996 to 1.060 of 9.3.3 on the N2, median 1.016, and at 0.965 to 1.076 on an Intel Xeon
+      6975P-C, median 1.026. Each ratio divides simdutf's change by that of stdx's check, the same
+      code in both trees, so the noise between the job's two runs drops out. So on the N2 stdx's
+      check runs at 0.829 to 1.015 of 9.5.1, median 0.911, below it in 17 of 18 rows. On the Xeon
+      6975P-C, which has AVX-512, the 64-lane copy runs at 1.104 to 1.338 of 9.5.1, median 1.275,
+      above it in every row.
     - bench-json's section "UTF-8 validation against simdutf" (`bench/json/json_utf8.zig`) runs
       both over each string workload's octets, the ASCII texts and the non-ASCII one, interleaved
       in one run, the median of five with the spread, and lists the losses under entry 20's floor.
@@ -2559,21 +2567,32 @@ last part lists what still waits on a ruling.
     [46962349391](https://github.com/c4milo/stdx/actions/runs/46962349391). A group of ASCII cost
     eight vector instructions where simdutf's costs six. The two more were the test of the block
     before the group (`incomplete_octets`) and a copy of the group's last block into `previous`.
-    `groups_errors` now takes a run of groups of ASCII in a loop of its own, whose groups change
-    no vector. It holds the cut of the last group of other text in `cut`, ORs it into the
-    verdicts once at the start of a run, and leaves `previous` behind, which the equivalence above
-    allows. llvm-mca 18 puts a group of ASCII at 3.0 cycles on its Neoverse N2 model, from 4.0,
-    and simdutf 9.5.1's own loop at 3.0. The AVX-512 copy goes from 1.5 to 1.0 cycles a group of
-    256 octets on the Ice Lake and Zen 4 models. The AVX2 copy stays at 1.5 cycles a group on the
-    Zen 3 and Ice Lake models, where three branches a group bound it. Two forms cost more on the
-    models and were left. A group's verdict returned from both paths made LLVM copy `cut` between
-    registers on aarch64. An index that grows a group a pass added ReleaseSafe's overflow check, a
-    fourth branch a group, which held the AVX2 copy to 2.0 cycles on Zen 3. Tests: a sequence at
-    the end of a group and one after a group of ASCII, at each width and level, and
-    `groups_errors` alone after a block that cuts a character. Seven mutations were CAUGHT: the
-    run's OR of `cut` dropped, `cut` not moved to the last group of other text, `cut` ORed after
-    every pass, `cut` started at zero, the ASCII test on a group's first block alone, `previous`
-    not moved, and a run that reaches the end not ending the pass.
+    `groups_errors` now tests each group once. A group of other text goes to the lookup, as
+    before. A group of ASCII starts a run, which `ascii_groups_rest` takes in a loop of its own,
+    whose groups change no vector. The run ORs `incomplete_octets` of `previous` into the
+    verdicts once, and leaves `previous` behind, which the equivalence above allows.
+    - On llvm-mca 18's models, with each loop's lines chosen by hand, a group of ASCII costs 3.0
+      cycles on the Neoverse N2, from 4.0; simdutf 9.5.1's own loop costs 3.0. The AVX2 copy's
+      group costs 2.7 cycles on Zen 3 and 3.0 on Ice Lake, from 3.9 and 4.8. The AVX-512 copy's
+      costs 2.5 on Zen 4 and 3.8 on Ice Lake, from 3.4 and 5.0.
+    - A group of other text costs what it cost before: 36.5 cycles on the N2, from 37.0. The
+      AVX2 copy's costs 24.0 on Zen 3 and 31.0 on Ice Lake, from 25.0 and 31.5. The AVX-512
+      copy's costs 33.4 on Zen 4 and 40.0 on Ice Lake, from 34.5 and 40.0.
+    - The first form, which run
+      [46999714535](https://github.com/c4milo/stdx/actions/runs/46999714535) measured, took
+      every group through the run's loop. It ran the ASCII files at 1.145 of the old loop on the
+      N2, median, and 1.030 of simdutf 9.5.1. It also ran the non-ASCII text at 0.904 of the old
+      loop there, and at 0.935 in the AVX2 copy on an AMD EPYC 9V74. A group of other text took 11
+      branches in place of 3, and a move from a general register to a vector one. It cost 39.5
+      cycles on the N2 model and 32.0 on Zen 3 with AVX2.
+    - An index that grows a group a pass added ReleaseSafe's overflow check, a fourth branch a
+      group of ASCII, so each loop takes the groups left as a slice.
+    - Tests: a sequence at the end of a group and one after a group of ASCII, at each width and
+      level, and `groups_errors` alone after a block that cuts a character. Six mutations were
+      CAUGHT: the run's OR of `incomplete_octets` dropped, that OR made for every group, the
+      ASCII test on a group's first block alone, `previous` not moved, a run that reaches the end
+      not ending the pass, and the group after a run not taken. One is equivalent: a run that
+      keeps its last group of ASCII sends that group to the lookup, which gives the same verdict.
 
     The alternatives:
     - No measurement of the check alone: entry 37's rows against simdjson and yyjson stand for it.
@@ -5921,6 +5940,18 @@ last part lists what still waits on a ruling.
         main, and costs a merge for each release.
       - 6 or 10 regex jobs. The x86-64 chart needs 5 jobs on one model, and the runners split the
         jobs over models.
+
+    - Amended by the owner on 2026-12-03: the `utf8` module's README shows a chart of its own,
+      `utf8`, as the README of each other module with a benchmark shows one. The owner asked for
+      it after the charts of run 46995678762, which entry 38 records.
+      - It draws the section "UTF-8 validation against simdutf" of bench-json's reports: `is_valid`
+        at the width the runner's features pick, in multiples of simdutf's `validate_utf8`, a row
+        for each file.
+      - The release's json job writes that section, so the chart costs no job. The json chart
+        leaves the section out.
+      - `bench/charts.txt` names the chart, and `tools/charts.py` draws it as a panel of files.
+        `tools/chart_docs.py` requires its images in the module's README and in
+        `docs/benchmarks.md`.
 
     The alternatives refused:
     - A Zig program, which the owner judged too large for the task.

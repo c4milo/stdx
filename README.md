@@ -95,7 +95,8 @@ slower than at the previous release, where both ran on one CPU model.
 
 Each module's README shows its chart: [brotli](src/compress/brotli/README.md#performance),
 [gzip](src/compress/deflate/README.md#performance), [Zstandard](src/compress/zstd/README.md#performance),
-[`json`](src/encoding/json/README.md#performance), [`base64`](src/encoding/base64/README.md#performance),
+[`json`](src/encoding/json/README.md#performance),
+[`utf8`](src/unicode/utf8/README.md#performance), [`base64`](src/encoding/base64/README.md#performance),
 [`hash`](src/hash/README.md#performance) and [`regex`](src/regex/README.md#performance).
 [The page of the branch `charts`](https://github.com/c4milo/stdx/blob/charts/benchmarks.md) lists
 the counts of each chart, the losses included, and each release's notes list the rows that
