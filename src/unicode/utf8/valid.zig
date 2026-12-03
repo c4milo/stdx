@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const builtin = @import("builtin");
+const assert = std.debug.assert;
 const constants = @import("constants.zig");
 const Validator = @import("validator.zig").Validator;
 const block_file = @import("block.zig");
@@ -71,20 +72,17 @@ fn last_lanes(comptime width: usize) @Vector(width, i32) {
     return mask;
 }
 
-/// Judges `octets` from `start`, a group of blocks and then a block at a time, with the octets
+/// Judges `octets` from `start`, groups of blocks and then a block at a time, with the octets
 /// before `start` as the block before the first. Returns where the blocks end, or null where one
 /// breaks RFC 3629 §4.
 fn blocks_valid(comptime width: usize, comptime form: Form, octets: []const u8, start: usize) ?usize {
     const group_len = constants.group_blocks * width;
+    const groups_end = start + (octets.len - start) / group_len * group_len;
     var previous = block_before(width, octets, start);
-    var index = start;
     // The verdicts are ORed and read once: a group's verdict read as a scalar would cost the ASCII
     // path a second transfer out of the vector unit, and the verdict is the same at the end.
     var errors: Block(width) = @splat(0);
-    for (0..(octets.len - start) / group_len) |_| {
-        errors |= group_error_octets(width, form, &previous, octets[index..][0..group_len]);
-        index += group_len;
-    }
+    var index = groups_errors(width, form, octets[0..groups_end], start, &previous, &errors);
     for (0..(octets.len - index) / width) |_| {
         const block = loaded_by(width, form, octets[index..][0..width].*);
         errors |= error_octets(width, form, previous, block);
@@ -107,28 +105,61 @@ fn tail_valid(octets: []const u8, index: usize) bool {
     return machine.between_characters();
 }
 
-/// The verdict on a group of `group_blocks` blocks as octets, nonzero on a lane the check
-/// flags, with `previous` moved to the group's last block. A group of ASCII costs one test, and
-/// breaks nothing but a character the block before it cut, whose first octets `incomplete_octets`
-/// flags; any other group runs `error_octets` a block at a time and ORs the verdicts.
-fn group_error_octets(comptime width: usize, comptime form: Form, previous: *Block(width), group: *const [constants.group_blocks * width]u8) Block(width) {
-    var blocks: [constants.group_blocks]Block(width) = undefined;
-    var all: Block(width) = @splat(0);
-    inline for (&blocks, 0..) |*block, block_index| {
-        block.* = loaded_by(width, form, group[block_index * width ..][0..width].*);
-        all |= block.*;
+/// ORs into `errors` the verdict on the groups of `octets` from `start` to its end, a whole number
+/// of groups, nonzero on a lane the check flags, and returns that end. Each pass takes a run of
+/// groups of ASCII, at one test a group, and then a group of other text, which `or_group_errors`
+/// judges a block at a time; each pass takes a group at least.
+///
+/// A run of ASCII breaks nothing but a character `previous` cuts, whose first octets `cut` flags,
+/// and leaves `previous` as it is. Where `cut` is zero and no block so far was flagged, `previous`
+/// ends between characters, as a block of ASCII does. The check reads its last three lanes alone,
+/// so it judges the next block alike after either; elsewhere the buffer is refused whatever comes
+/// next. A run's groups change no vector: an OR or a copy a group cost each group of ASCII a
+/// third more cycles on llvm-mca's Neoverse N2 model (https://github.com/c4milo/stdx/issues/25).
+fn groups_errors(comptime width: usize, comptime form: Form, octets: []const u8, start: usize, previous: *Block(width), errors: *Block(width)) usize {
+    const group_len = constants.group_blocks * width;
+    assert((octets.len - start) % group_len == 0);
+    var cut = incomplete_octets(width, previous.*);
+    var index = start;
+    for (0..(octets.len - start) / group_len) |_| {
+        const ascii_end = ascii_groups_end(width, form, octets, index);
+        if (ascii_end != index) errors.* |= cut;
+        index = ascii_end;
+        if (index == octets.len) break;
+        or_group_errors(width, form, errors, previous, octets[index..][0..group_len]);
+        cut = incomplete_octets(width, previous.*);
+        index += group_len;
     }
-    if (!has_non_ascii(width, all)) {
-        const errors = incomplete_octets(width, previous.*);
-        previous.* = blocks[constants.group_blocks - 1];
-        return errors;
+    assert(index == octets.len);
+    return index;
+}
+
+/// Where the run of groups of ASCII from `index` ends in `octets`, whose end is a whole number of
+/// groups from `index`: one test a group, on the OR of its blocks.
+fn ascii_groups_end(comptime width: usize, comptime form: Form, octets: []const u8, index: usize) usize {
+    const group_len = constants.group_blocks * width;
+    // The groups left, as a slice that drops a group a pass: an index that grows a group a pass
+    // cost the loop a fourth branch, ReleaseSafe's check of the sum, which held an AVX2 group
+    // to two cycles on llvm-mca's Zen 3 model, a third more than the loop before it.
+    var rest = octets[index..];
+    for (0..rest.len / group_len) |_| {
+        const group = rest[0..group_len];
+        var all: Block(width) = @splat(0);
+        inline for (0..constants.group_blocks) |block_index| all |= loaded_by(width, form, group[block_index * width ..][0..width].*);
+        if (has_non_ascii(width, all)) break;
+        rest = rest[group_len..];
     }
-    var errors: Block(width) = @splat(0);
-    inline for (blocks) |block| {
-        errors |= error_octets(width, form, previous.*, block);
+    return octets.len - rest.len;
+}
+
+/// ORs into `errors` the verdict on a group, `error_octets` a block at a time, and moves `previous`
+/// to its last block.
+fn or_group_errors(comptime width: usize, comptime form: Form, errors: *Block(width), previous: *Block(width), group: *const [constants.group_blocks * width]u8) void {
+    inline for (0..constants.group_blocks) |block_index| {
+        const block = loaded_by(width, form, group[block_index * width ..][0..width].*);
+        errors.* |= error_octets(width, form, previous.*, block);
         previous.* = block;
     }
-    return errors;
 }
 
 /// `block` as one register, as block.zig's `loaded` gives it at 16 lanes, and at a wider width
@@ -171,4 +202,24 @@ fn incomplete_max(comptime width: usize) Block(width) {
     var lanes: [width]u8 = @splat(std.math.maxInt(u8));
     for (1..constants.utf8_len_max) |back| lanes[width - back] = constants.reaching_lead_min[back] - 1;
     return lanes;
+}
+
+// Tests. valid_test.zig tests the check through `valid`; this one tests `groups_errors` alone, at
+// a start whose block before cuts a character, which `valid` never gives it before a group of
+// ASCII: a wider copy's unaligned first block judges that character first.
+
+test "groups_errors flags a character the block before cuts, where a group of ASCII follows" {
+    var previous: Block(constants.vector_len) = @splat('a');
+    previous[constants.vector_len - 1] = 0xc3;
+    var errors: Block(constants.vector_len) = @splat(0);
+    const group = "a" ** constants.group_len;
+    try std.testing.expectEqual(group.len, groups_errors(constants.vector_len, form_16, group, 0, &previous, &errors));
+    try std.testing.expect(@reduce(.Max, errors) != 0);
+    // A group of other text that goes on with the character breaks nothing.
+    previous = @splat('a');
+    previous[constants.vector_len - 1] = 0xc3;
+    errors = @splat(0);
+    const going_on = "\xa9" ++ "a" ** (constants.group_len - 1);
+    try std.testing.expectEqual(going_on.len, groups_errors(constants.vector_len, form_16, going_on, 0, &previous, &errors));
+    try std.testing.expectEqual(0, @reduce(.Max, errors));
 }

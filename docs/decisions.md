@@ -2554,6 +2554,27 @@ last part lists what still waits on a ruling.
     x86-64 gap wants, a copy of the check at 32 lanes for AVX2 and 64 for AVX-512, is a width the
     json module's variant object does not build (wide.zig), and is left to the owner.
 
+    **What changed, 2026-12-03 ([issue 25](https://github.com/c4milo/stdx/issues/25)).** On the
+    N2, `utf8.is_valid` ran the ASCII files at 0.879 to 0.983 of simdutf 9.3.3 in run
+    [46962349391](https://github.com/c4milo/stdx/actions/runs/46962349391). A group of ASCII cost
+    eight vector instructions where simdutf's costs six. The two more were the test of the block
+    before the group (`incomplete_octets`) and a copy of the group's last block into `previous`.
+    `groups_errors` now takes a run of groups of ASCII in a loop of its own, whose groups change
+    no vector. It holds the cut of the last group of other text in `cut`, ORs it into the
+    verdicts once at the start of a run, and leaves `previous` behind, which the equivalence above
+    allows. llvm-mca 18 puts a group of ASCII at 3.0 cycles on its Neoverse N2 model, from 4.0,
+    and simdutf 9.5.1's own loop at 3.0. The AVX-512 copy goes from 1.5 to 1.0 cycles a group of
+    256 octets on the Ice Lake and Zen 4 models. The AVX2 copy stays at 1.5 cycles a group on the
+    Zen 3 and Ice Lake models, where three branches a group bound it. Two forms cost more on the
+    models and were left. A group's verdict returned from both paths made LLVM copy `cut` between
+    registers on aarch64. An index that grows a group a pass added ReleaseSafe's overflow check, a
+    fourth branch a group, which held the AVX2 copy to 2.0 cycles on Zen 3. Tests: a sequence at
+    the end of a group and one after a group of ASCII, at each width and level, and
+    `groups_errors` alone after a block that cuts a character. Seven mutations were CAUGHT: the
+    run's OR of `cut` dropped, `cut` not moved to the last group of other text, `cut` ORed after
+    every pass, `cut` started at zero, the ASCII test on a group's first block alone, `previous`
+    not moved, and a run that reaches the end not ending the pass.
+
     The alternatives:
     - No measurement of the check alone: entry 37's rows against simdjson and yyjson stand for it.
       Refused because they mix the check with the rest of the loop, and a check slower than the
