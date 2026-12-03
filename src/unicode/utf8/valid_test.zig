@@ -200,6 +200,41 @@ test "valid_at judges a sequence on every lane as the machine does at every leve
     for (levels_run()) |level| try expect_placed(constants.avx512_vector_len, AtLevel{ .level = level });
 }
 
+/// `valid` as a judge, beside `By` and `AtLevel`.
+const Sixteen = struct {
+    fn valid(_: Sixteen, octets: []const u8) bool {
+        return valid_file.valid(octets);
+    }
+};
+
+/// Requires `judge.valid` to judge two of `placed_sequences` as the machine does: the first at the
+/// end of a group at `width`, the second on the first lanes after a group of ASCII, in a group or in
+/// a block. A group of ASCII leaves the block before it in place, so the check judges the second
+/// sequence after the first one's block (valid.zig's `groups_errors`).
+fn expect_after_ascii_group(comptime width: usize, judge: anytype) !void {
+    const group_len = constants.group_blocks * width;
+    const after_start = after_group * group_len;
+    var buffer: [after_groups * group_len]u8 = undefined;
+    for (placed_sequences) |before| for (placed_sequences) |after| for (0..constants.utf8_len_max) |offset| {
+        buffer = @splat('a');
+        @memcpy(buffer[group_len - before.len ..][0..before.len], before);
+        @memcpy(buffer[after_start + offset ..][0..after.len], after);
+        for ([_]usize{ after_start + width, buffer.len }) |len| try testing.expectEqual(valid_scalar(buffer[0..len]), judge.valid(buffer[0..len]));
+    };
+}
+
+/// The groups of a buffer of `expect_after_ascii_group`: one that ends with a sequence, one of
+/// ASCII, and one that starts with a sequence, which is group `after_group` from the first.
+const after_groups = 3;
+const after_group = after_groups - 1;
+
+test "valid judges a sequence after a group of ASCII as the machine does, whatever the group before held" {
+    try expect_after_ascii_group(constants.vector_len, Sixteen{});
+    try expect_after_ascii_group(constants.avx2_vector_len, By(constants.avx2_vector_len, .compares){});
+    try expect_after_ascii_group(constants.avx512_vector_len, By(constants.avx512_vector_len, .compares){});
+    for (levels_run()) |level| try expect_after_ascii_group(constants.avx512_vector_len, AtLevel{ .level = level });
+}
+
 test "cut_character_len takes a cut character's first octets and nothing of a whole one" {
     try testing.expectEqual(0, cut_character_len("abc"));
     try testing.expectEqual(0, cut_character_len("caf\xc3\xa9"));

@@ -2562,6 +2562,38 @@ last part lists what still waits on a ruling.
     x86-64 gap wants, a copy of the check at 32 lanes for AVX2 and 64 for AVX-512, is a width the
     json module's variant object does not build (wide.zig), and is left to the owner.
 
+    **What changed, 2026-12-03 ([issue 25](https://github.com/c4milo/stdx/issues/25)).** On the
+    N2, `utf8.is_valid` ran the ASCII files at 0.879 to 0.983 of simdutf 9.3.3 in run
+    [46962349391](https://github.com/c4milo/stdx/actions/runs/46962349391). A group of ASCII cost
+    eight vector instructions where simdutf's costs six. The two more were the test of the block
+    before the group (`incomplete_octets`) and a copy of the group's last block into `previous`.
+    `groups_errors` now tests each group once. A group of other text goes to the lookup, as
+    before. A group of ASCII starts a run, which `ascii_groups_rest` takes in a loop of its own,
+    whose groups change no vector. The run ORs `incomplete_octets` of `previous` into the
+    verdicts once, and leaves `previous` behind, which the equivalence above allows.
+    - On llvm-mca 18's models, with each loop's lines chosen by hand, a group of ASCII costs 3.0
+      cycles on the Neoverse N2, from 4.0; simdutf 9.5.1's own loop costs 3.0. The AVX2 copy's
+      group costs 2.7 cycles on Zen 3 and 3.0 on Ice Lake, from 3.9 and 4.8. The AVX-512 copy's
+      costs 2.5 on Zen 4 and 3.8 on Ice Lake, from 3.4 and 5.0.
+    - A group of other text costs what it cost before: 36.5 cycles on the N2, from 37.0. The
+      AVX2 copy's costs 24.0 on Zen 3 and 31.0 on Ice Lake, from 25.0 and 31.5. The AVX-512
+      copy's costs 33.4 on Zen 4 and 40.0 on Ice Lake, from 34.5 and 40.0.
+    - The first form, which run
+      [46999714535](https://github.com/c4milo/stdx/actions/runs/46999714535) measured, took
+      every group through the run's loop. It ran the ASCII files at 1.145 of the old loop on the
+      N2, median, and 1.030 of simdutf 9.5.1. It also ran the non-ASCII text at 0.904 of the old
+      loop there, and at 0.935 in the AVX2 copy on an AMD EPYC 9V74. A group of other text took 11
+      branches in place of 3, and a move from a general register to a vector one. It cost 39.5
+      cycles on the N2 model and 32.0 on Zen 3 with AVX2.
+    - An index that grows a group a pass added ReleaseSafe's overflow check, a fourth branch a
+      group of ASCII, so each loop takes the groups left as a slice.
+    - Tests: a sequence at the end of a group and one after a group of ASCII, at each width and
+      level, and `groups_errors` alone after a block that cuts a character. Six mutations were
+      CAUGHT: the run's OR of `incomplete_octets` dropped, that OR made for every group, the
+      ASCII test on a group's first block alone, `previous` not moved, a run that reaches the end
+      not ending the pass, and the group after a run not taken. One is equivalent: a run that
+      keeps its last group of ASCII sends that group to the lookup, which gives the same verdict.
+
     The alternatives:
     - No measurement of the check alone: entry 37's rows against simdjson and yyjson stand for it.
       Refused because they mix the check with the rest of the loop, and a check slower than the
