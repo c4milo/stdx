@@ -45,6 +45,10 @@ def test_expected():
     assert pages["src/compress/zstd/README.md"] == [("zstd", "aarch64")]
     # A module's README shows its own chart alone.
     assert pages["src/regex/README.md"] == [("regex-rebar-others", "x86_64")]
+    # The utf8 chart, which the json job draws, stands in the utf8 module's README and not in json's.
+    pages = chart_docs.expected([("json", "aarch64", "json", 1), ("utf8", "aarch64", "json", 1)])
+    assert pages["src/unicode/utf8/README.md"] == [("utf8", "aarch64")]
+    assert pages["src/encoding/json/README.md"] == [("json", "aarch64")]
 
 
 def run(root, arguments):

@@ -149,7 +149,12 @@ def test_release():
     with tempfile.TemporaryDirectory() as folder:
         out = release(folder, slower_then)
         svgs = sorted(name for name in os.listdir(out) if name.endswith(".svg"))
-        assert len(svgs) == 18 and "regex-rebar-others-x86_64.svg" in svgs, svgs
+        assert len(svgs) == 20 and "regex-rebar-others-x86_64.svg" in svgs, svgs
+        # The utf8 chart draws the json job's section of the UTF-8 check, which the json chart leaves out.
+        utf8 = open(os.path.join(out, "utf8-aarch64.svg")).read()
+        assert "UTF-8 validation, in multiples of simdutf's speed" in utf8, utf8
+        assert "ahead on 1, level on 2, behind on 15 of 18 files" in utf8, "stdx's bar over simdutf's"
+        assert "simdutf" not in open(os.path.join(out, "json-aarch64.svg")).read()
         assert len(os.listdir(os.path.join(out, "reports"))) == 48
         chart = open(os.path.join(out, "deflate-aarch64.svg")).read()
         marks = chart.split("</style>")[1]

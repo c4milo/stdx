@@ -21,7 +21,7 @@ verdicts of each panel, and each release's notes list the rows that changed.
 
 The charts are of two kinds ([decision 85](decisions.md)).
 
-- The compression, JSON, checksum and base 64 charts each draw one job.
+- The compression, JSON, UTF-8, checksum and base 64 charts each draw one job.
   - A bar is stdx's speed in multiples of the baseline that the panel's title names.
   - A blue bar is ahead, a gray bar is level, and an orange bar is behind. A row is level when
     its ratio is inside the noise: the spread of the two cells, combined.
@@ -87,6 +87,18 @@ yyjson, Zig's std.json, serde_json and Go's jsontext.
 
 
 ![stdx's JSON against its baselines, at the latest release, on GitHub's x86-64 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/json-x86_64.svg)
+
+
+## UTF-8
+
+`zig build bench-json -Doracles` also times the `utf8` module's `is_valid` alone, at the width the
+runner's features pick, beside simdutf's `validate_utf8`
+([decisions 38 and 39](decisions.md)).
+
+![stdx's UTF-8 check against simdutf, at the latest release, on GitHub's Arm Neoverse N2 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/utf8-aarch64.svg)
+
+
+![stdx's UTF-8 check against simdutf, at the latest release, on GitHub's x86-64 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/utf8-x86_64.svg)
 
 
 ## Checksums

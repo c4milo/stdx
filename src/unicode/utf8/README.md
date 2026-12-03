@@ -52,3 +52,24 @@ that `zig build test` builds against this tree and runs.
 The module imports `platform` alone, for the type `CpuFeatures` that `is_valid` takes. On x86-64
 the wider copies of the check run in variant objects of their own, which the module links
 ([decision 21](../../../docs/decisions.md)).
+
+## Performance
+
+The chart is the latest release's: one job on each of GitHub's runners, which the `bench` workflow
+runs on each release tag. It times `is_valid` over each file whole, at the width the runner's
+features pick, beside simdutf's `validate_utf8` in the same job
+([decision 38](../../../docs/decisions.md)). A blue bar is ahead, a gray bar is level inside the
+noise, and an orange bar is behind. A green ▲ or a red ▼ after a row's name marks a row 5% or more
+faster or slower than at the previous release, where both ran on one CPU model.
+[The page of the branch `charts`](https://github.com/c4milo/stdx/blob/charts/benchmarks.md) lists the counts of each panel, and
+[`docs/benchmarks.md`](../../../docs/benchmarks.md#utf-8) says how to read the chart and run the
+benchmark again.
+
+![stdx's UTF-8 check against simdutf, at the latest release, on GitHub's Arm Neoverse N2 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/utf8-aarch64.svg)
+
+<details>
+<summary>x86-64: the CPU model of the release's job</summary>
+
+![stdx's UTF-8 check against simdutf, at the latest release, on GitHub's x86-64 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/utf8-x86_64.svg)
+
+</details>

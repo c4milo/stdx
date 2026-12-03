@@ -315,6 +315,10 @@ SPECS = {
         Grouped("TextWriter's methods against the baselines", "stdx, MB/s", "serde_json, MB/s", ["Go jsontext, MB/s"],
                 "TextWriter's methods, in multiples of serde_json's speed", JSON_GROUPS),
     ]),
+    "utf8": ("UTF-8 check", [
+        Files("UTF-8 validation against simdutf", "stdx, MB/s", "simdutf, MB/s", [],
+              "UTF-8 validation, in multiples of simdutf's speed"),
+    ]),
     "base64": ("base64", [
         Files("base 64 encode, GB/s of octets", "stdx", "Rust base64", ["Go encoding/base64", "std.base64"],
               "base64 encoding by octets a call, in multiples of Rust's base64 crate's speed"),

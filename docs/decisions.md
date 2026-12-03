@@ -5909,6 +5909,18 @@ last part lists what still waits on a ruling.
       - 6 or 10 regex jobs. The x86-64 chart needs 5 jobs on one model, and the runners split the
         jobs over models.
 
+    - Amended by the owner on 2026-12-03: the `utf8` module's README shows a chart of its own,
+      `utf8`, as the README of each other module with a benchmark shows one. The owner asked for
+      it after the charts of run 46995678762, which entry 38 records.
+      - It draws the section "UTF-8 validation against simdutf" of bench-json's reports: `is_valid`
+        at the width the runner's features pick, in multiples of simdutf's `validate_utf8`, a row
+        for each file.
+      - The release's json job writes that section, so the chart costs no job. The json chart
+        leaves the section out.
+      - `bench/charts.txt` names the chart, and `tools/charts.py` draws it as a panel of files.
+        `tools/chart_docs.py` requires its images in the module's README and in
+        `docs/benchmarks.md`.
+
     The alternatives refused:
     - A Zig program, which the owner judged too large for the task.
     - One axis for each panel, which makes two panels of one chart look alike at different scales.
