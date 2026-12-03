@@ -2494,6 +2494,14 @@ last part lists what still waits on a ruling.
       median 1.021. So on the N2 stdx's check, at 1.010 to 1.066 of 9.2.1 in that job, runs at
       0.879 to 1.014 of 9.3.3, median 0.939, below it in 17 of 18 rows
       ([issue 25](https://github.com/c4milo/stdx/issues/25)).
+      Beside 9.3.3 in one job (run
+      [46995678762](https://github.com/c4milo/stdx/actions/runs/46995678762)), 9.5.1 validated at
+      0.996 to 1.060 of 9.3.3 on the N2, median 1.016, and at 0.965 to 1.076 on an Intel Xeon
+      6975P-C, median 1.026. Each ratio divides simdutf's change by that of stdx's check, the same
+      code in both trees, so the noise between the job's two runs drops out. So on the N2 stdx's
+      check runs at 0.829 to 1.015 of 9.5.1, median 0.911, below it in 17 of 18 rows. On the Xeon
+      6975P-C, which has AVX-512, the 64-lane copy runs at 1.104 to 1.338 of 9.5.1, median 1.275,
+      above it in every row.
     - bench-json's section "UTF-8 validation against simdutf" (`bench/json/json_utf8.zig`) runs
       both over each string workload's octets, the ASCII texts and the non-ASCII one, interleaved
       in one run, the median of five with the spread, and lists the losses under entry 20's floor.
