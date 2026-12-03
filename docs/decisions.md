@@ -2578,6 +2578,15 @@ last part lists what still waits on a ruling.
     - A group of other text costs what it cost before: 36.5 cycles on the N2, from 37.0. The
       AVX2 copy's costs 24.0 on Zen 3 and 31.0 on Ice Lake, from 25.0 and 31.5. The AVX-512
       copy's costs 33.4 on Zen 4 and 40.0 on Ice Lake, from 34.5 and 40.0.
+    - Run [47013226023](https://github.com/c4milo/stdx/actions/runs/47013226023) measured this
+      form against c2fa7fe, the loop before it, in one job on each runner. simdutf 9.5.1's ratio
+      between the two trees is the control for the runner's drift.
+      - On the Neoverse N2 the 18 files ran at 1.151 of the old loop, median, from 0.996 to
+        1.308. The non-ASCII text ran at 0.996. stdx ran at 1.005 to 1.085 of simdutf, median
+        1.04, where the old loop ran below simdutf on 17 of the 18 files.
+      - On an AMD EPYC 9V74 the 64-lane copy ran at 1.031 of the old loop, median, from 0.996 to
+        1.064. The AVX2 copy ran at 1.061, from 0.997 to 1.105. The non-ASCII text ran at 1.031
+        and 0.998. The 64-lane copy ran at 1.110 to 1.303 of simdutf, median 1.24.
     - The first form, which run
       [46999714535](https://github.com/c4milo/stdx/actions/runs/46999714535) measured, took
       every group through the run's loop. It ran the ASCII files at 1.145 of the old loop on the
