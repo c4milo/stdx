@@ -290,7 +290,8 @@ test "io refuses sysctlbyname everywhere, and getauxval in every module but plat
     for (module_graph.expected_graph) |module| {
         if (std.mem.eql(u8, module.name, "platform")) continue;
         const directory = module.directory orelse module.name;
-        const path = try std.fmt.allocPrint(arena, "src/{s}/{s}.zig", .{ directory, module.name });
+        const separator = if (directory.len == 0) "" else "/";
+        const path = try std.fmt.allocPrint(arena, "src/{s}{s}{s}.zig", .{ directory, separator, module.name });
         try harness.expect_messages(try findings_of(arena, path, syscall_fixture), &.{
             "reference to std.c.sysctlbyname: " ++ reason,
             "reference to std.os.linux.getauxval: " ++ reason,

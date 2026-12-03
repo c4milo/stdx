@@ -38,7 +38,7 @@ const module_readmes = [_]Document{
 };
 
 /// The root of the module `stdx`, which names each module that a program imports through it.
-const stdx_root = @embedFile("src/stdx/stdx.zig");
+const stdx_root = @embedFile("src/stdx.zig");
 
 fn embedded(comptime name: []const u8) Document {
     return .{ .name = name, .text = @embedFile(name) };

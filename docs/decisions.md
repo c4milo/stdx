@@ -144,6 +144,12 @@ last part lists what still waits on a ruling.
      amendment planned. A pin already holds a dependent to its commit, so the names protect no
      build, and while they stay, a new dependent can still import past `stdx`.
 
+   Amended by the owner on 2026-12-03: the root of the module `stdx` is `src/stdx.zig`, from
+   `src/stdx/stdx.zig`. The repository is stdx, so a folder `stdx` inside it named the project a
+   second time. The root is the one file at the top of `src/`, and decision 88's folder
+   `src/stdx`, which held no README, is gone. The coverage engine sums folders, so it counts no
+   line of the root, which names the other modules and holds one test.
+
 ## Tooling and checks
 
 7. **stdx's developer tooling comes from pepegrillo, a lazy Zig package pinned by hash.** Ruled by

@@ -62,7 +62,7 @@ pub const Module = struct {
     imports: []const []const u8,
     /// The module's folder under `src/`, when it is not the module's name: a category's folder
     /// holds it (decision 6 as amended), or `testing`, which holds the test-only modules (decision
-    /// 90 as amended).
+    /// 90 as amended). It is empty for `stdx`, whose root is `src/stdx.zig`.
     directory: ?[]const u8 = null,
 };
 
@@ -91,7 +91,7 @@ pub const expected_graph = [_]Module{
     .{ .name = "fuzz_input", .imports = &.{}, .directory = "testing/fuzz_input" },
     .{ .name = "regex", .imports = &.{ "codec", "utf8", "unicode", "platform", "fuzz_input" } },
     .{ .name = "crypto", .imports = &.{ "chapulin", "platform" } },
-    .{ .name = "stdx", .imports = &.{ "codec", "hash", "deflate", "zlib", "gzip", "zstd", "brotli", "utf8", "unicode", "json", "base64", "platform", "regex", "stdx_options", "crypto" } },
+    .{ .name = "stdx", .imports = &.{ "codec", "hash", "deflate", "zlib", "gzip", "zstd", "brotli", "utf8", "unicode", "json", "base64", "platform", "regex", "stdx_options", "crypto" }, .directory = "" },
 };
 
 /// Longest path the rule builds for the file it reads beside build/modules.zig.
@@ -111,8 +111,8 @@ const messages = struct {
     const edge_absent = "{s} does not receive \"{s}\", which design §3 gives it";
     const check_extra = "{s} names \"{s}\", which build/modules.zig does not give {s}";
     const check_absent = "{s} lacks \"{s}\", which build/modules.zig gives {s}";
-    const directory_differs = "build/modules.zig roots \"{s}\" in src/{s}/, where the graph" ++
-        " table names src/{s}/";
+    const directory_differs = "build/modules.zig roots \"{s}\" in src/{s}{s}, where the graph" ++
+        " table names src/{s}{s}";
 };
 
 /// A module name one of the two files spells, with where it was written. `module` is the module
@@ -319,9 +319,14 @@ fn report_directories(findings: *report.Findings, path: []const u8, directories:
         const module = expected_module(entry.module) orelse continue;
         const directory = module.directory orelse module.name;
         if (std.mem.eql(u8, directory, entry.name)) continue;
-        const arguments = .{ entry.module, entry.name, directory };
+        const arguments = .{ entry.module, entry.name, separator(entry.name), directory, separator(directory) };
         try findings.add(path, entry.line, entry.column, name, messages.directory_differs, arguments);
     }
+}
+
+/// The `/` that ends a folder under `src/` in a finding, or nothing for `src/` itself.
+fn separator(directory: []const u8) []const u8 {
+    return if (directory.len == 0) "" else "/";
 }
 
 fn expected_module(module_name: []const u8) ?Module {

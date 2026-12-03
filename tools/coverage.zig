@@ -10,7 +10,9 @@ const pepegrillo = @import("pepegrillo");
 
 /// The library's modules, one directory each, as build/modules.zig declares them. `src/unicode`
 /// holds the `utf8` module's directory, and the engine refuses a directory inside another, as a
-/// line would count twice, so `src/unicode` counts both modules' lines.
+/// line would count twice, so `src/unicode` counts both modules' lines. The engine sums
+/// directories, so it counts no line of `src/stdx.zig`, the root, which holds no folder of its own
+/// and names the other modules (decision 6 as amended).
 const directories = [_][]const u8{
     "src/codec",
     "src/hash",
@@ -24,7 +26,6 @@ const directories = [_][]const u8{
     "src/platform",
     "src/regex",
     "src/unicode",
-    "src/stdx",
 };
 
 pub fn main(init: std.process.Init) !void {

@@ -178,7 +178,7 @@ pub fn add(b: *std.Build, settings: Settings) Modules {
 
     // The root a program imports, which names each module under its category (decision 6 as
     // amended). No codec imports it.
-    const stdx = library(b, "stdx", "stdx", settings);
+    const stdx = library(b, "stdx", "", settings);
     const stdx_options = b.addOptions();
     stdx_options.addOption(bool, "crypto", crypto != null);
     // Whether the root names `crypto`, or a compile error that names the option.
@@ -231,11 +231,13 @@ fn crypto_module(b: *std.Build, settings: Settings, chapulin: *std.Build.Module,
 const exported_module = "stdx";
 
 /// A library module. The package exports `stdx` alone, and every other module is this build's own.
-/// `directory` is its folder under `src/`, which its category's folder holds.
+/// `directory` is its folder under `src/`, which its category's folder holds. It is empty for
+/// `stdx`, whose root is `src/stdx.zig`, since the repository is stdx (decision 6 as amended).
 fn library(b: *std.Build, comptime name: []const u8, comptime directory: []const u8, settings: Settings) *std.Build.Module {
-    comptime std.debug.assert(std.mem.endsWith(u8, directory, name));
+    comptime std.debug.assert(directory.len == 0 or std.mem.endsWith(u8, directory, name));
+    const folder = if (directory.len == 0) "src/" else "src/" ++ directory ++ "/";
     const options: std.Build.Module.CreateOptions = .{
-        .root_source_file = b.path("src/" ++ directory ++ "/" ++ name ++ ".zig"),
+        .root_source_file = b.path(folder ++ name ++ ".zig"),
         .target = settings.target,
         .optimize = settings.optimize,
     };

@@ -175,8 +175,9 @@ body or in the step's entry in design §8. A `NOT CAUGHT` means a test is missin
   listed. A module's folder sits under its category's, as its name under the module `stdx` does:
   `src/compress/gzip/`, `src/encoding/json/`, `src/unicode/utf8/`. A module with no category
   sits at `src/<module>/`, as `src/regex/` (decision 6 as amended). A module that only tests
-  import sits under `src/testing/`, as `src/testing/fuzz_input/` (decision 90 as amended). A
-  module can only `@import` what the build gives it, so the dependency direction is enforced by
+  import sits under `src/testing/`, as `src/testing/fuzz_input/` (decision 90 as amended). The
+  root of the module `stdx` is the one file at the top of `src/`, `src/stdx.zig` (decision 6 as
+  amended). A module can only `@import` what the build gives it, so the dependency direction is enforced by
   the build and not by review. The graph is design §3; `tools/lint/module_graph.zig` pins it and
   `zig build graph-check` proves the compiler holds it.
 - Each module owns its `constants.zig`. A comptime assert stays with the constant it pins.
