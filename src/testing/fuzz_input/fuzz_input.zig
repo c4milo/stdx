@@ -10,7 +10,8 @@
 //! corpus.
 //!
 //! The module imports nothing, and only tests call it. Each module that holds a fuzz property
-//! imports it (design §3).
+//! imports it (design §3). Its folder is under `src/testing/`, which holds the test-only modules
+//! (decision 90 as amended).
 
 const std = @import("std");
 

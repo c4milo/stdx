@@ -5,14 +5,15 @@
 //! it, so the dependency direction is enforced by the build and not by review (CLAUDE.md, Layout).
 //!
 //! `fuzz_input` imports nothing, and each module that holds a fuzz property imports it, for the
-//! seeds its tests give the fuzzer (decision 90). The library's own code never calls it.
+//! seeds its tests give the fuzzer (decision 90). The library's own code never calls it, so its
+//! folder is `src/testing/`, which holds test-only modules (decision 90 as amended).
 //!
 //! `platform` imports nothing, and every module whose calls take the CPU features a caller detected
 //! imports it for the type `platform.CpuFeatures` (decisions 21 and 40 as amended on 2026-11-24).
 //! No library code calls its `CpuFeatures.detect`; the `cpu-probe` rule of tools/lint holds that,
 //! since the graph no longer can (invariant 14).
 //!
-//! Every module here is library code. The package exports one of them, `stdx`, which names the
+//! Every module here but `fuzz_input` is library code. The package exports one of them, `stdx`, which names the
 //! others under their categories, so a dependent imports `dependency.module("stdx")` and reaches
 //! `stdx.compress.gzip` (decision 6 as amended on 2026-11-25). The other modules are this build's
 //! own, so the graph below still holds each codec to its imports. Nothing here imports a package: the
@@ -91,8 +92,8 @@ pub const Settings = struct {
 pub fn add(b: *std.Build, settings: Settings) Modules {
     // `CpuFeatures`, which every codec's `init` takes (decision 21 as amended on 2026-11-24).
     const platform = library(b, "platform", "platform", settings);
-    // The seeds of each fuzz property, which only tests read (decision 90).
-    const fuzz_input = library(b, "fuzz_input", "fuzz_input", settings);
+    // The seeds of each fuzz property, which only tests read (decision 90 as amended).
+    const fuzz_input = library(b, "fuzz_input", "testing/fuzz_input", settings);
 
     const codec = library(b, "codec", "codec", settings);
     // The type `IoReader.init` and `IoWriter.init` take and hand to their codec (decision 56).

@@ -28,7 +28,7 @@ const std = @import("std");
 const deflate_imports = [_]Import{
     .{ .name = "codec", .root = "codec/codec.zig", .imports = &.{"platform"} },
     .{ .name = "platform", .root = "platform/platform.zig" },
-    .{ .name = "fuzz_input", .root = "fuzz_input/fuzz_input.zig" },
+    .{ .name = "fuzz_input", .root = "testing/fuzz_input/fuzz_input.zig" },
 };
 
 /// Every module name `deflate` must not be able to import. Each gets a fixture and each must fail.

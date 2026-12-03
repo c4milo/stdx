@@ -5,10 +5,11 @@
 //! benchmarks link (pepegrillo, the oracles, the corpora) is a library module's import.
 //!
 //! The rule reads two files:
-//!   1. `build/modules.zig`. Every `library(b, "<name>", ...)` call creates a module, and every
-//!      `<module>.addImport("<name>", ...)` call adds an edge. Both must equal `expected_graph`:
-//!      a module or an edge the table lacks is reported where the build writes it, and one the
-//!      build lacks is reported at the top of the file.
+//!   1. `build/modules.zig`. Every `library(b, "<name>", "<directory>", ...)` call creates a
+//!      module rooted in `src/<directory>/`, and every `<module>.addImport("<name>", ...)` call
+//!      adds an edge. Both must equal `expected_graph`: a module or an edge the table lacks is
+//!      reported where the build writes it, and one the build lacks is reported at the top of the
+//!      file. A module's folder must be the table's, which the io rule's test reads.
 //!   2. `tools/graph_check.zig`, found beside it at the same prefix. Its `deflate_imports` list is
 //!      the import set the check compiles its fixtures against, and it must name exactly the
 //!      modules the build gives `deflate`. If the two drift, the check proves something about a
@@ -60,7 +61,8 @@ pub const Module = struct {
     name: []const u8,
     imports: []const []const u8,
     /// The module's folder under `src/`, when it is not the module's name: a category's folder
-    /// holds it (decision 6 as amended).
+    /// holds it (decision 6 as amended), or `testing`, which holds the test-only modules (decision
+    /// 90 as amended).
     directory: ?[]const u8 = null,
 };
 
@@ -86,7 +88,7 @@ pub const expected_graph = [_]Module{
     .{ .name = "json", .imports = &.{ "codec", "base64", "utf8", "platform", "fuzz_input" }, .directory = "encoding/json" },
     .{ .name = "base64", .imports = &.{ "codec", "platform", "fuzz_input" }, .directory = "encoding/base64" },
     .{ .name = "platform", .imports = &.{} },
-    .{ .name = "fuzz_input", .imports = &.{} },
+    .{ .name = "fuzz_input", .imports = &.{}, .directory = "testing/fuzz_input" },
     .{ .name = "regex", .imports = &.{ "codec", "utf8", "unicode", "platform", "fuzz_input" } },
     .{ .name = "crypto", .imports = &.{ "chapulin", "platform" } },
     .{ .name = "stdx", .imports = &.{ "codec", "hash", "deflate", "zlib", "gzip", "zstd", "brotli", "utf8", "unicode", "json", "base64", "platform", "regex", "stdx_options", "crypto" } },
@@ -109,6 +111,8 @@ const messages = struct {
     const edge_absent = "{s} does not receive \"{s}\", which design §3 gives it";
     const check_extra = "{s} names \"{s}\", which build/modules.zig does not give {s}";
     const check_absent = "{s} lacks \"{s}\", which build/modules.zig gives {s}";
+    const directory_differs = "build/modules.zig roots \"{s}\" in src/{s}/, where the graph" ++
+        " table names src/{s}/";
 };
 
 /// A module name one of the two files spells, with where it was written. `module` is the module
@@ -172,6 +176,7 @@ pub fn compare(arena: Allocator, findings: *report.Findings, build: Source, tool
     const calls = try collect_calls(arena, build.tree);
     try report_modules(findings, build.path, calls.modules);
     try report_edges(findings, build.path, calls.edges);
+    try report_directories(findings, build.path, calls.directories);
 
     const tool_imports = try collect_tool_imports(arena, tool.tree) orelse {
         return findings.add(
@@ -196,18 +201,25 @@ pub fn compare(arena: Allocator, findings: *report.Findings, build: Source, tool
     }
 }
 
-/// What build/modules.zig creates and wires, each in source order.
+/// What build/modules.zig creates and wires, each in source order. A directory entry holds the
+/// module as `module` and its folder under `src/` as `name`.
 pub const Calls = struct {
     modules: []const Entry,
     edges: []const Entry,
+    directories: []const Entry,
 };
 
-/// Every `library(b, "<name>", ...)` and every `<module>.addImport("<name>", ...)` call.
+/// Every `library(b, "<name>", "<directory>", ...)` and every `<module>.addImport("<name>", ...)`
+/// call.
 pub fn collect_calls(arena: Allocator, tree: *const Ast) !Calls {
     var collector: CallCollector = .{ .tree = tree, .arena = arena };
     for (tree.rootDecls()) |declaration| collector.child(declaration);
     if (collector.failure) |failure| return failure;
-    return .{ .modules = collector.modules.items, .edges = collector.edges.items };
+    return .{
+        .modules = collector.modules.items,
+        .edges = collector.edges.items,
+        .directories = collector.directories.items,
+    };
 }
 
 const CallCollector = struct {
@@ -215,6 +227,7 @@ const CallCollector = struct {
     arena: Allocator,
     modules: std.ArrayList(Entry) = .empty,
     edges: std.ArrayList(Entry) = .empty,
+    directories: std.ArrayList(Entry) = .empty,
     depth: u32 = 0,
     failure: ?anyerror = null,
 
@@ -235,9 +248,13 @@ const CallCollector = struct {
         var chain_buffer: [ast.chain_len_max]u8 = undefined;
         const chain = ast.chain_text(self.tree, call.ast.fn_expr, &chain_buffer) orelse return;
         if (std.mem.eql(u8, chain, library_function)) {
-            // `library(b, "<name>", target, optimize)`: the name is the second argument.
+            // `library(b, "<name>", "<directory>", settings)`: the name is the second argument,
+            // and the module's folder under `src/` the third.
             if (call.ast.params.len < 2) return;
-            return self.append(&self.modules, "", call.ast.params[1]);
+            const count = self.modules.items.len;
+            try self.append(&self.modules, "", call.ast.params[1]);
+            if (self.modules.items.len == count or call.ast.params.len < 3) return;
+            return self.append(&self.directories, self.modules.items[count].name, call.ast.params[2]);
         }
         if (!std.mem.eql(u8, ast.last_segment(chain), add_import_method)) return;
         if (call.ast.params.len == 0) return;
@@ -293,6 +310,17 @@ fn report_edges(findings: *report.Findings, path: []const u8, edges: []const Ent
             const arguments = .{ module.name, import };
             try findings.add(path, file_line, 1, name, messages.edge_absent, arguments);
         }
+    }
+}
+
+/// Reports a module the build roots in another folder than the table names.
+fn report_directories(findings: *report.Findings, path: []const u8, directories: []const Entry) !void {
+    for (directories) |entry| {
+        const module = expected_module(entry.module) orelse continue;
+        const directory = module.directory orelse module.name;
+        if (std.mem.eql(u8, directory, entry.name)) continue;
+        const arguments = .{ entry.module, entry.name, directory };
+        try findings.add(path, entry.line, entry.column, name, messages.directory_differs, arguments);
     }
 }
 

@@ -7793,3 +7793,11 @@ last part lists what still waits on a ruling.
     Amended on 2026-12-02: `fuzz-seeds` is pepegrillo's rule, and `tools/lint/fuzz_seeds.zig`
     holds stdx's configuration of it, with the same files and the same finding. connect-zig holds
     the same rule, so the two copies became one.
+
+    Amended by the owner on 2026-12-03: the module's folder is `src/testing/fuzz_input/`, from
+    `src/fuzz_input/`. Beside the library's modules, the folder read as library code, and only
+    tests call it. `src/testing/` holds the test-only modules, as colibri's `src/testing/` does.
+    The module keeps its name, so no import changes. The build and `tools/graph_check.zig` name
+    the new root, and `tools/lint/module_graph.zig` names the folder. The rule `module-graph` now
+    also requires each module's folder in `build/modules.zig` to be its table's: before, nothing
+    held the two together, and a table that kept the old folder passed every check.

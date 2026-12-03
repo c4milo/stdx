@@ -91,7 +91,7 @@ const passing_check: [:0]const u8 =
     \\const deflate_imports = [_]Import{
     \\    .{ .name = "codec", .root = "codec/codec.zig", .imports = &.{"platform"} },
     \\    .{ .name = "platform", .root = "platform/platform.zig" },
-    \\    .{ .name = "fuzz_input", .root = "fuzz_input/fuzz_input.zig" },
+    \\    .{ .name = "fuzz_input", .root = "testing/fuzz_input/fuzz_input.zig" },
     \\};
     \\const forbidden = [_][]const u8{ "hash", "zlib", "gzip", "zstd", "brotli", "json" };
 ;
@@ -177,6 +177,30 @@ test "module-graph flags a module design §3 does not name, and one the build do
     });
 }
 
+test "module-graph flags a module the build roots in another folder than the table" {
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const fuzz_input_line = "    const fuzz_input = library(b, \"fuzz_input\", target, optimize);\n";
+    const rooted = try build_with(
+        arena,
+        fuzz_input_line,
+        "    const fuzz_input = library(b, \"fuzz_input\", \"testing/fuzz_input\", settings);\n",
+    );
+    try harness.expect_messages(try compare_sources(arena, rooted, passing_check), &.{});
+    const moved = try build_with(
+        arena,
+        fuzz_input_line,
+        "    const fuzz_input = library(b, \"fuzz_input\", \"fuzz_input\", settings);\n",
+    );
+    const findings = try compare_sources(arena, moved, passing_check);
+    try harness.expect_messages(findings, &.{
+        "build/modules.zig roots \"fuzz_input\" in src/fuzz_input/, where the graph table names" ++
+            " src/testing/fuzz_input/",
+    });
+    try testing.expectEqual(3, findings[0].line);
+}
+
 test "module-graph flags an edge whose receiver is no library module" {
     var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena_state.deinit();
@@ -200,7 +224,7 @@ test "module-graph flags a check list that drifts from the build" {
         \\const deflate_imports = [_]Import{
         \\    .{ .name = "codec", .root = "codec/codec.zig" },
         \\    .{ .name = "platform", .root = "platform/platform.zig" },
-        \\    .{ .name = "fuzz_input", .root = "fuzz_input/fuzz_input.zig" },
+        \\    .{ .name = "fuzz_input", .root = "testing/fuzz_input/fuzz_input.zig" },
         \\    .{ .name = "hash", .root = "hash/hash.zig" },
         \\};
     );
