@@ -20,8 +20,8 @@ pub const pins = [_]pepegrillo.checkfree.Pin{
     .{ .symbol = "stdx_json_copy_rest_x86_64_avx2", .sites = 50 },
     .{ .symbol = "stdx_json_copy_escaped_x86_64_avx2", .sites = 34 },
     .{ .symbol = "stdx_json_copy_escaped_unchecked_x86_64_avx2", .sites = 27 },
-    .{ .symbol = "stdx_utf8_is_valid_x86_64_avx2", .sites = 6 },
-    .{ .symbol = "stdx_utf8_is_valid_x86_64_avx512", .sites = 6 },
+    .{ .symbol = "stdx_utf8_is_valid_x86_64_avx2", .sites = 8 },
+    .{ .symbol = "stdx_utf8_is_valid_x86_64_avx512", .sites = 8 },
     // aarch64.
     .{ .symbol = "stdx_checksum_crc32_armv8", .sites = 3 },
     .{ .symbol = "stdx_checksum_crc32_pmull", .sites = 17 },
