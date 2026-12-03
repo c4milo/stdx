@@ -11,7 +11,7 @@
         // which stdx's own build does, so a dependent that does not fetches no chapulin and
         // compiles no C (build/crypto.zig).
         .chapulin = .{
-            .url = "git+https://github.com/c4milo/chapulin#89d5695b6db33058d3c4c7596855a1449c6cd588",
+            .url = "git+https://github.com/c4milo/chapulin?ref=v0.12.0#89d5695b6db33058d3c4c7596855a1449c6cd588",
             .hash = "chapulin-0.12.0-btv9NgTLQABCNqMoUyti90LbGDxP_Ary-sjBgLmplcc-",
             .lazy = true,
         },
