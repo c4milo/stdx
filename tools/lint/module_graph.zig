@@ -74,7 +74,8 @@ pub const Module = struct {
 /// `platform` for that type (decisions 21 and 40 as amended on 2026-11-24), `crypto` among them,
 /// whose `init` takes it (decision 87 as amended on 2026-11-26), and the `cpu-probe` rule holds
 /// that none of them calls its detection. `fuzz_input` imports nothing, and each module that holds a
-/// fuzz property imports it for its tests' seeds (decision 90).
+/// fuzz property imports it for its tests' seeds (decision 90). `stdx` names it for the tests of a
+/// dependent (decision 90 as amended on 2026-12-04).
 pub const expected_graph = [_]Module{
     .{ .name = "codec", .imports = &.{ "platform", "fuzz_input" } },
     .{ .name = "hash", .imports = &.{"fuzz_input"} },
@@ -91,7 +92,7 @@ pub const expected_graph = [_]Module{
     .{ .name = "fuzz_input", .imports = &.{}, .directory = "testing/fuzz_input" },
     .{ .name = "regex", .imports = &.{ "codec", "utf8", "unicode", "platform", "fuzz_input" } },
     .{ .name = "crypto", .imports = &.{ "chapulin", "platform" } },
-    .{ .name = "stdx", .imports = &.{ "codec", "hash", "deflate", "zlib", "gzip", "zstd", "brotli", "utf8", "unicode", "json", "base64", "platform", "regex", "stdx_options", "crypto" }, .directory = "" },
+    .{ .name = "stdx", .imports = &.{ "codec", "hash", "deflate", "zlib", "gzip", "zstd", "brotli", "utf8", "unicode", "json", "base64", "platform", "regex", "fuzz_input", "stdx_options", "crypto" }, .directory = "" },
 };
 
 /// Longest path the rule builds for the file it reads beside build/modules.zig.

@@ -7807,3 +7807,11 @@ last part lists what still waits on a ruling.
     the new root, and `tools/lint/module_graph.zig` names the folder. The rule `module-graph` now
     also requires each module's folder in `build/modules.zig` to be its table's: before, nothing
     held the two together, and a table that kept the old folder passed every check.
+
+    Amended by the owner on 2026-12-04: `stdx` names the module as `stdx.testing.fuzz_input`, as
+    `std.testing` holds what Zig's tests share. connect-zig wrote its seeds with a copy of the same
+    module, and its tests call this one now, so the two copies became one. Only tests call it, and
+    no library code does. The README of its folder shows it, from `tools/consumer/`.
+    - The alternative refused: connect-zig makes a module of its own from this file, by its path in
+      stdx's package. stdx's names stay as they were, but connect-zig then reads a file that stdx
+      does not export, and a move of the folder, as on 2026-12-03, breaks its build at its next pin.

@@ -6,7 +6,9 @@
 //!
 //! `fuzz_input` imports nothing, and each module that holds a fuzz property imports it, for the
 //! seeds its tests give the fuzzer (decision 90). The library's own code never calls it, so its
-//! folder is `src/testing/`, which holds test-only modules (decision 90 as amended).
+//! folder is `src/testing/`, which holds test-only modules (decision 90 as amended). `stdx` names
+//! it as `stdx.testing.fuzz_input`, for the tests of a dependent (decision 90 as amended on
+//! 2026-12-04).
 //!
 //! `platform` imports nothing, and every module whose calls take the CPU features a caller detected
 //! imports it for the type `platform.CpuFeatures` (decisions 21 and 40 as amended on 2026-11-24).
@@ -197,6 +199,8 @@ pub fn add(b: *std.Build, settings: Settings) Modules {
     stdx.addImport("base64", base64);
     stdx.addImport("platform", platform);
     stdx.addImport("regex", regex);
+    // The seeds' writer, for the tests of a dependent (decision 90 as amended on 2026-12-04).
+    stdx.addImport("fuzz_input", fuzz_input);
 
     return .{
         .codec = codec,

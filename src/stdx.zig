@@ -54,6 +54,13 @@ pub const platform = @import("platform");
 /// (decision 11).
 pub const codec = @import("codec");
 
+/// What a test shares with stdx's own tests, as `std.testing` holds what Zig's tests share:
+/// `fuzz_input`, which writes the corpus of a fuzz property in the form `std.testing.Smith` reads.
+/// Only tests call it, and no library code of stdx does (decision 90 as amended on 2026-12-04).
+pub const testing = struct {
+    pub const fuzz_input = @import("fuzz_input");
+};
+
 /// Cryptography: chapulin's TLS 1.3 sessions over TCP and QUIC, JSON Web Signatures, DNSSEC and
 /// SCRAM's hashes, through chapulin's Zig module (decision 87). A dependent passes `.crypto =
 /// true` to stdx's dependency to have it, and a build without it fetches no chapulin.
@@ -71,7 +78,7 @@ const std = @import("std");
 const options = @import("stdx_options");
 
 test "each category names its modules" {
-    const categories = .{ compress, encoding, unicode };
+    const categories = .{ compress, encoding, unicode, testing };
     inline for (categories) |category| {
         try std.testing.expect(@typeInfo(category).@"struct".decls.len > 0);
     }
@@ -83,6 +90,7 @@ test "each category names its modules" {
     try std.testing.expect(@hasDecl(unicode, "property"));
     try std.testing.expect(@hasDecl(regex, "Searcher"));
     try std.testing.expect(@hasDecl(platform, "CpuFeatures"));
+    try std.testing.expect(@hasDecl(testing.fuzz_input, "slices"));
     try std.testing.expect(!@hasDecl(codec, "Features"));
     if (options.crypto) try std.testing.expect(@hasDecl(crypto, "jws"));
 }

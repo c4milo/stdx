@@ -35,6 +35,7 @@ const module_readmes = [_]Document{
     embedded("src/unicode/utf8/README.md"),
     embedded("src/compress/zlib/README.md"),
     embedded("src/compress/zstd/README.md"),
+    embedded("src/testing/fuzz_input/README.md"),
 };
 
 /// The root of the module `stdx`, which names each module that a program imports through it.

@@ -83,7 +83,7 @@ threads, and formats that are not the four HTTP codings, but for JSON (decision 
 | `fuzz_input` | The entries of a fuzz property's corpus, in the form `std.testing.Smith` reads; only tests call it, and its folder is `src/testing/fuzz_input/` (decision 90 as amended) | nothing | none |
 | `regex` | Regular expressions matched in time linear in the text: a compiler, a matcher for a text in pieces and a searcher for a text in one slice (decision 86) | `codec`, `utf8`, `unicode`, `platform`, `fuzz_input` | 9485 |
 | `crypto` | chapulin's Zig module under stdx's names: TLS 1.3 over TCP and QUIC, JSON Web Signatures, DNSSEC, SCRAM's calls, and the hashes, HMAC and HKDF of chapulin's key schedule, and `init`, the value of the CPU and the random source each call takes, for a dependent that passes `.crypto = true` (decision 87) | the package chapulin, `platform` | none |
-| `stdx` | The root a program imports: every module above under its category, `compress`, `hash`, `unicode`, `json`, `base64`, `regex`, `platform`, `codec` and `crypto`, as `std` groups its own (decision 6 as amended) | every module above but `fuzz_input`, and the build's options | none |
+| `stdx` | The root a program imports: every module above under its category, `compress`, `hash`, `unicode`, `json`, `base64`, `regex`, `platform`, `codec`, `testing` and `crypto`, as `std` groups its own (decision 6 as amended) | every module above, and the build's options | none |
 
 The wrappers build on `deflate`, and `deflate` never reaches them. No codec reaches another codec,
 and none reaches `json`. `json` reaches `base64` for the letters of `TextWriter.base64` (decision
@@ -94,7 +94,9 @@ Each module whose calls take the CPU features a caller detected reaches `platfor
 `platform.CpuFeatures` alone (decisions 21 and 40 as amended on 2026-11-24). `crypto` reaches
 `platform` for `platform.Cpu`, the probe's answers that its `init` takes (decision 87 as amended
 on 2026-11-25). `platform` reaches nothing. Each module that holds a fuzz property reaches `fuzz_input`, which
-reaches nothing, for its tests' seeds alone (decision 90). The graph cannot keep its `probe` and `CpuFeatures.detect` out of a codec's reach, so the
+reaches nothing, for its tests' seeds alone (decision 90). `stdx` names it as
+`stdx.testing.fuzz_input`, so the tests of a dependent write their seeds with the same code
+(decision 90 as amended on 2026-12-04). The graph cannot keep its `probe` and `CpuFeatures.detect` out of a codec's reach, so the
 lint rule `cpu-probe` does: outside `platform`, only a test under `src/` calls either (invariant
 14). No module reaches `regex`, `crypto` or `stdx`. One library module receives a package:
 `crypto` receives chapulin's module, and only when a build passes `.crypto = true` (decision 87).

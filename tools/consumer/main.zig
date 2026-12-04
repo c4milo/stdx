@@ -207,6 +207,17 @@ fn first_group(gpa: std.mem.Allocator, features: stdx.platform.CpuFeatures, patt
     return haystack[@intCast(span.start)..@intCast(span.end)];
 }
 
+/// The corpus of a fuzz property whose first read is a slice. Each text is written in the form
+/// `std.testing.Smith` reads, so the property reads "Wikipedia" and not "pedia".
+const fuzz_corpus = stdx.testing.fuzz_input.slices(&.{ "Wikipedia", "Zg==" });
+
+/// The slice that a fuzz property reads first from `entry`, as `std.testing.fuzz` gives it the
+/// entry. It writes the slice into `buffer`.
+fn first_slice(entry: []const u8, buffer: []u8) []const u8 {
+    var smith: std.testing.Smith = .{ .in = entry };
+    return buffer[0..smith.slice(buffer)];
+}
+
 /// The CRC-32 of "123456789", the check value of the CRC-32 that RFC 1952 §8 gives.
 const crc32_of_digits = 0xCBF43926;
 
@@ -299,10 +310,19 @@ fn check_text(gpa: std.mem.Allocator, features: stdx.platform.CpuFeatures) !void
     if (!std.mem.eql(u8, code, "1001")) return error.GroupDiffers;
 }
 
+fn check_fuzz_corpus() !void {
+    const texts = [_][]const u8{ "Wikipedia", "Zg==" };
+    var buffer: [small_room_len]u8 = undefined;
+    for (fuzz_corpus, texts) |entry, expected| {
+        if (!std.mem.eql(u8, first_slice(entry, &buffer), expected)) return error.SeedDiffers;
+    }
+}
+
 pub fn main(init: std.process.Init) !void {
     const features = stdx.platform.CpuFeatures.detect();
     try check_deflate(init.gpa, features);
     try check_zstd_and_brotli(init.gpa, features);
     try check_data(features);
     try check_text(init.gpa, features);
+    try check_fuzz_corpus();
 }

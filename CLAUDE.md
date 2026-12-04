@@ -85,8 +85,8 @@ The architecture depends on every rule in this section.
 8. **One module per codec, plus the checksums, JSON, `platform`, `regex`, `unicode`, `utf8` and
    `crypto`.** The package exports one module, `stdx`, with `b.addModule`. It names each module under
    its category, as `stdx.compress.gzip`, and no other module imports it. One more module,
-   `fuzz_input`, writes the seeds of the fuzz properties: only tests call it, and `stdx` does not
-   name it (decision 90). A dependent imports `dependency.module("stdx")` alone, and the build
+   `fuzz_input`, writes the seeds of the fuzz properties. Only tests call it, and `stdx` names it
+   as `stdx.testing.fuzz_input` for the tests of a dependent (decision 90 as amended). A dependent imports `dependency.module("stdx")` alone, and the build
    refuses a second export (decision 6 as amended on 2026-11-25). Each module stays a module of its
    own inside the build. The library keeps no process-wide mutable state, so a dependent may run
    codecs on as many threads as it likes.

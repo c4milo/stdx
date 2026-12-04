@@ -30,6 +30,7 @@ const excerpted_files = [_][]const u8{
     "src/unicode/utf8/README.md",
     "src/compress/zlib/README.md",
     "src/compress/zstd/README.md",
+    "src/testing/fuzz_input/README.md",
     "src/stdx.zig",
     "tools/consumer/build.zig",
     "tools/consumer/main.zig",
