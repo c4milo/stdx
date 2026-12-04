@@ -26,6 +26,8 @@ readonly step="$2"
 shift 2
 
 cd "$(git rev-parse --show-toplevel)"
+# shellcheck source=bench/version.sh
+source bench/version.sh
 tools/fetch_packages.sh
 zig build install "$@"
 
@@ -117,6 +119,7 @@ baselines() {
   echo "| Field | Value |"
   echo "|---|---|"
   echo "| Commit | $(git rev-parse --short HEAD) |"
+  echo "| Version | $(stdx_version .) |"
   echo "| Runner label | ${RUNNER_LABEL:-by hand} |"
   echo "| Image version | ${ImageVersion:-none} |"
   echo "| CPU model | ${cpu_model:-unknown} |"

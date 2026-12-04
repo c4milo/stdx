@@ -215,13 +215,13 @@ def copy_reports(found, out):
             shutil.copy(report, os.path.join(folder, f"{benchmark}-{arch}-{job}.md"))
 
 
-def draw_all(found, kept, previous_tag, manifest):
+def draw_all(found, kept, previous_tag, manifest, tag=None):
     """Each chart of the manifest, as (name, Chart), each compared with the previous release's
-    reports of its benchmark and architecture."""
+    reports of its benchmark and architecture, and each named as release `tag`."""
     drawn = []
     for chart_name, arch, benchmark, count in manifest:
         paths = [report for _, report in chart_jobs(found, arch, benchmark, count)]
-        drawn.append((f"{chart_name}-{arch}", charts.draw(chart_name, paths, kept.get((benchmark, arch), []), previous_tag)))
+        drawn.append((f"{chart_name}-{arch}", charts.draw(chart_name, paths, kept.get((benchmark, arch), []), previous_tag, tag)))
     return drawn
 
 
@@ -250,7 +250,7 @@ def main(arguments):
     found = jobs_in(folder)
     kept, same_jobs = previous_reports(folder, arguments[4:]) if previous_tag else ({}, False)
     try:
-        drawn = draw_all(found, kept, previous_tag, bench_release.manifest())
+        drawn = draw_all(found, kept, previous_tag, bench_release.manifest(), tag)
     except MissingJobs as error:
         sys.exit(f"charts_release.py: {error}")
     os.makedirs(out, exist_ok=True)

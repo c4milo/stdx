@@ -544,7 +544,10 @@ Change this section when a step adds or renames a command.
   a job's `base-report.md` that names that release's commit stands in for it. Each page on main
   shows each chart from that branch and gives no count of it: `python3 tools/chart_docs.py` writes
   each image and `--check` fails where a page differs (decision 88). `python3 tools/charts.py
-  <chart> <out.svg> <report>...` draws one chart from a run's reports. `tools/ci.sh` runs
+  <chart> <out.svg> <report>...` draws one chart from a run's reports. The first line under each
+  chart's title names the version and the commit it measured, as `stdx v0.6.0, commit 0dd2e97`,
+  from each report's row `Version`, which `bench/version.sh` writes, or else from the release
+  drawn; a chart with no version exits (decision 85 as amended on 2026-12-04). `tools/ci.sh` runs
   `--check` and the tests of each of these tools.
 - README examples: `zig build readme-check` builds `tools/consumer/`, a project of its own that
   depends on this tree the way the README says, with a nested `zig build`, and runs its program.

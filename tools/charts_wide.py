@@ -532,9 +532,9 @@ def models_of(kit, paths, jobs_min=JOBS_MIN):
     return drawn, [p for p, m in zip(paths, models) if m == drawn], others
 
 
-def draw(kit, benchmark, paths, previous=None, previous_tag=None):
-    """The chart of `benchmark`. `previous` lists the previous release's reports of the same
-    benchmark, which `previous_tag` names."""
+def draw(kit, benchmark, paths, previous=None, previous_tag=None, tag=None):
+    """The chart of `benchmark`, of the release `tag`. `previous` lists the previous release's
+    reports of the same benchmark, which `previous_tag` names."""
     name, against, panels = PANELS[benchmark]
     model, drawn_paths, other_paths = models_of(kit, paths)
     drawn = [kit.tables(p) for p in drawn_paths]
@@ -547,9 +547,9 @@ def draw(kit, benchmark, paths, previous=None, previous_tag=None):
         set_changes(kit, data, then)
     sx = Scale(kit, span_of([rows for _, rows, _ in data]))
     runs = ", ".join(kit.field(p, "Run URL").rsplit("/", 1)[-1] for p in drawn_paths)
-    commits = ", ".join(sorted({kit.field(p, "Commit") for p in drawn_paths}))
     rule = f", the CPU model of {len(drawn_paths)} of {len(paths)} jobs, the most of any" if other_paths else ""
-    subs = wrap(f"The median of {len(drawn_paths)} jobs on {model}{rule}: runs {runs}, at commit {commits}.", SUB_CHARS)
+    subs = [kit.version_line(paths, tag)]
+    subs += wrap(f"The median of {len(drawn_paths)} jobs on {model}{rule}: runs {runs}.", SUB_CHARS)
     subs += ["The bars share one logarithmic axis of stdx over Rust regex. The other libraries stand in the columns at the right."]
     legend, y = legend_svg(kit, 46 + 16 * len(subs) + 12, len(drawn_paths), other_paths)
     body, descs = [], []

@@ -5968,6 +5968,29 @@ last part lists what still waits on a ruling.
         `tools/chart_docs.py` requires its images in the module's README and in
         `docs/benchmarks.md`.
 
+    - Amended by the owner on 2026-12-04: each chart names the version and the commit it
+      measured, on the image itself. A reader could not tell which release a chart measured. The
+      subtitle named the run and the commit, and no version. colibri, connect-zig and paila use the
+      same form.
+      - The first line under each title is `stdx <version>, commit <commit>`, as
+        `stdx v0.6.0, commit 0dd2e97`, in the subtitle's font. A run past a tag names the tag and
+        the count of commits after it, as `stdx v0.6.0+4, commit 1a2b3c4`. The line of the runs no
+        longer names the commit, so the commit shows once.
+      - The version comes from the measured checkout, not from the drawer's. `bench/run.sh` writes
+        a row `Version` into each report's table of fields, from `bench/version.sh`:
+        `git describe --tags --match 'v[0-9]*'` with `-<n>-g<hash>` written as `+<n>`, or
+        `unknown` when no tag is in the history.
+      - `tools/charts.py` and `tools/charts_wide.py` read it. The jobs of a chart must name one
+        commit and one version. A report from before this amendment names none, and the chart takes
+        the release that `tools/charts_release.py` draws. A chart exits when it has no version, or
+        when the reports' version is not that release.
+      - `tools/charts_version_test.py` checks the line, the refusals and `bench/version.sh`.
+        `tools/ci.sh` runs it.
+
+      The alternative set aside:
+      - The version in the title. The titles already carry each chart's subject and runner, and
+        the four projects put the version in one place.
+
     The alternatives refused:
     - A Zig program, which the owner judged too large for the task.
     - One axis for each panel, which makes two panels of one chart look alike at different scales.

@@ -44,6 +44,8 @@ import chart_change  # noqa: E402
 # release as (panel, row, Change), and how it compares with that release (chart_change.py), which
 # the release's page and notes list.
 Chart = collections.namedtuple("Chart", "svg title claims changes comparison", defaults=((), None))
+# A version a report names: a release tag, or a tag and the count of commits after it.
+VERSION = re.compile(r"v\d+\.\d+\.\d+(\+\d+)?")
 NUM = re.compile(r"^\s*(-?\d+(?:\.\d+)?)")
 LOW, HIGH = 0.25, 4.0
 
@@ -78,6 +80,26 @@ def field(path, key):
         if line.startswith(f"| {key} |"):
             return line.split("|")[2].strip()
     return "unknown"
+
+
+def version_line(paths, tag=None):
+    """The first line under a chart's title: stdx's version and commit, as
+    `stdx v0.6.0, commit 0dd2e97` (decision 85 as amended on 2026-12-04). The jobs must name one
+    commit and one version. A report from before the amendment names no version, and the chart
+    takes `tag`, the release it draws. A chart with no version, or whose version is not `tag`,
+    exits."""
+    commits = {field(p, "Commit") for p in paths}
+    versions = {field(p, "Version") for p in paths}
+    if len(commits) != 1 or len(versions) != 1:
+        sys.exit(f"charts.py: the jobs name more than one commit or version: {sorted(commits | versions)}")
+    commit, version = commits.pop(), versions.pop()
+    if version == "unknown":
+        version = tag
+    if version is None or not VERSION.fullmatch(version):
+        sys.exit(f"charts.py: the reports name no version of stdx, and no release names one: {version}")
+    if tag is not None and version != tag:
+        sys.exit(f"charts.py: the reports measured {version}, not the release {tag}")
+    return f"stdx {version}, commit {commit}"
 
 
 def value(cell):
@@ -532,12 +554,12 @@ def before_data(present, previous, learned):
             for s in present]
 
 
-def draw(benchmark, paths, previous=None, previous_tag=None):
-    """The chart of `benchmark` from the reports at `paths`. `previous` lists the previous
-    release's reports of the same chart, which `previous_tag` names."""
+def draw(benchmark, paths, previous=None, previous_tag=None, tag=None):
+    """The chart of `benchmark` from the reports at `paths`, of the release `tag`. `previous`
+    lists the previous release's reports of the same chart, which `previous_tag` names."""
     if benchmark not in SPECS:
         import charts_wide
-        return charts_wide.draw(sys.modules[__name__], benchmark, paths, previous, previous_tag)
+        return charts_wide.draw(sys.modules[__name__], benchmark, paths, previous, previous_tag, tag)
     name, specs = SPECS[benchmark]
     reports = [tables(p) for p in paths]
     cpus = {field(p, "CPU model") for p in paths}
@@ -555,7 +577,8 @@ def draw(benchmark, paths, previous=None, previous_tag=None):
     low, high = axis([d for s, d in zip(present, data) if s.kind == "bars"])
     figure = figures(present)
     names = {lib: " ".join([lib] + versions(paths, lib)) for lib in figure}
-    body, y, descs, any_learned = [], 64, [], False
+    label = version_line(paths, tag)
+    body, y, descs, any_learned = [], 80, [], False
     for spec, rows in zip(present, data):
         if not rows:
             continue
@@ -582,14 +605,14 @@ def draw(benchmark, paths, previous=None, previous_tag=None):
     height = y + 26
     cpu = cpus.pop()
     runs = ", ".join(field(p, "Run URL").rsplit("/", 1)[-1] for p in paths)
-    commits = ", ".join(sorted({field(p, "Commit") for p in paths}))
     title = f"stdx's {name} against its baselines, on {cpu}"
-    sub = (f"The median of {len(paths)} jobs, runs {runs}, at {commits}." if len(paths) > 1 else
-           f"One job of run {runs} at commit {commits}.") + " The line at 1 is the baseline each panel's title names; the axis is logarithmic."
+    sub = (f"The median of {len(paths)} jobs, runs {runs}." if len(paths) > 1 else
+           f"One job of run {runs}.") + " The line at 1 is the baseline each panel's title names; the axis is logarithmic."
     head = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {WIDTH} {height}" width="{WIDTH}" height="{height}" role="img" aria-labelledby="t d">',
             f'<title id="t">{esc(title)}</title>', f'<desc id="d">{esc(". ".join(descs))}.</desc>', STYLE,
             f'<rect width="{WIDTH}" height="{height}" fill="var(--surface)"/>',
-            f'<text class="title" x="16" y="26">{esc(title)}</text>', f'<text class="sub" x="16" y="46">{esc(sub)}</text>']
+            f'<text class="title" x="16" y="26">{esc(title)}</text>', f'<text class="sub" x="16" y="46">{esc(label)}</text>',
+            f'<text class="sub" x="16" y="62">{esc(sub)}</text>']
     return Chart("\n".join(head + body + legend + ["</svg>", ""]), title, descs, listed, comparison)
 
 

@@ -162,6 +162,8 @@ def test_release():
         assert "past the noise of both" in chart
         assert '>6 <tspan class="better">▲30%</tspan></text>' in chart, "the encoder's level marks its change"
         regex = open(os.path.join(out, "regex-aarch64.svg")).read()
+        # The committed reports name no version, so each chart names the release it draws.
+        assert ">stdx v0.4.0, commit 0dd2e97<" in chart and ">stdx v0.4.0, commit b49e0f9<" in regex
         assert 'a word <tspan class="better">▲25%</tspan>' in regex, "the regex chart marks its row"
         notes = open(os.path.join(out, "notes.md")).read()
         assert notes.startswith(charts_release.HEADING + "\n")
