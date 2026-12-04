@@ -1,0 +1,1292 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1793" width="900" height="1793" role="img" aria-labelledby="t d">
+<title id="t">stdx's regular expressions against libraries in Rust, Go and Zig, on Neoverse-N2</title>
+<desc id="d">search for a literal: every match in 1 MiB, in multiples of Rust regex's speed: against Rust regex: ahead on 5, level on 0, behind on 1 of 6 rows, 5 patterns; geometric mean over these rows 1.37; from 0.93 to 3.57; against Go regexp: ahead on 5, level on 0, behind on 1 of 6; mvzr: ahead on 5, level on 0, behind on 0 of 5; zig-regex: ahead on 5, level on 0, behind on 0 of 5. search that starts with a class: every match in 1 MiB, in multiples of Rust regex's speed: against Rust regex: ahead on 5, level on 0, behind on 0 of 5 rows, 4 patterns; geometric mean over these rows 1.56; from 1.06 to 2.68; against Go regexp: ahead on 5, level on 0, behind on 0 of 5; mvzr: ahead on 5, level on 0, behind on 0 of 5; zig-regex: ahead on 5, level on 0, behind on 0 of 5. search of other shapes: every match in 1 MiB, in multiples of Rust regex's speed: against Rust regex: ahead on 7, level on 0, behind on 0 of 7 rows, 7 patterns; from 1.06 to 8.14; against Go regexp: ahead on 7, level on 0, behind on 0 of 7; mvzr: ahead on 5, level on 0, behind on 0 of 5; zig-regex: ahead on 4, level on 0, behind on 0 of 4. a pattern that validates each of 65,536 short texts, in multiples of Rust regex's speed: against Rust regex: ahead on 5, level on 0, behind on 0 of 5 rows, 5 patterns; geometric mean over these rows 1.49; from 1.33 to 1.60; against Go regexp: ahead on 5, level on 0, behind on 0 of 5; mvzr: ahead on 5, level on 0, behind on 0 of 5; zig-regex: ahead on 2, level on 0, behind on 0 of 2. the capture groups of each of 65,536 short texts, in multiples of Rust regex's speed: against Rust regex: behind, at 0.966, 0.93 to 0.969; against Go regexp: ahead on 1, level on 0, behind on 0 of 1; mvzr: no pattern timed; zig-regex: ahead on 1, level on 0, behind on 0 of 1. a pattern compiled and made ready for its first search, in multiples of Rust regex's speed: against Rust regex: ahead on 23, level on 0, behind on 0 of 23 rows, 21 patterns; from 1.08 to 27.15; against Go regexp: ahead on 4, level on 1, behind on 18 of 23; mvzr: ahead on 0, level on 0, behind on 21 of 21; zig-regex: ahead on 1, level on 0, behind on 20 of 21.</desc>
+<style>
+svg { --surface:#fcfcfb; --ink:#0b0b0b; --ink2:#52514e; --muted:#8a8984; --grid:#e4e3df; --stdx:#2a78d6; --lose:#d4552b; --tie:#a3a29c; --m0:#1c9e77; --m1:#9467bd; --m2:#b8860b; --m3:#8a8984; }
+@media (prefers-color-scheme: dark) {
+  svg { --surface:#1a1a19; --ink:#f0efec; --ink2:#c3c2b7; --muted:#8f8e86; --grid:#33332f; --stdx:#3987e5; --lose:#e0663b; --tie:#6b6a64; --m0:#2bb38b; --m1:#a982cf; --m2:#d4a62a; --m3:#8f8e86; }
+}
+text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--ink); }
+.title { font-size: 17px; font-weight: 600; } .sub { font-size: 12.5px; fill: var(--ink2); }
+.panel { font-size: 13.5px; font-weight: 600; } .row { font-size: 11.5px; fill: var(--ink2); }
+.val { font-size: 10.5px; font-weight: 600; } .tick { font-size: 10.5px; fill: var(--muted); }
+.legend { font-size: 12px; fill: var(--ink2); }
+.better { fill: #1a7f37; } .worse { fill: #cf222e; }
+@media (prefers-color-scheme: dark) { .better { fill: #3fb950; } .worse { fill: #f85149; } }
+.was { stroke: var(--ink2); stroke-width: 1.5; stroke-dasharray: 2 2; }
+</style>
+<rect width="900" height="1793" fill="var(--surface)"/>
+<text class="title" x="16" y="26">stdx's regular expressions against libraries in Rust, Go and Zig, on Neoverse-N2</text>
+<text class="sub" x="16" y="46">The median of 11 jobs on Neoverse-N2, the CPU model of 11 of 18 jobs, the most of any: runs 47290499140, 47290499140,</text>
+<text class="sub" x="16" y="62">47290499140, 47290499140, 47290499140, 47290499140, 47290499140, 47290499140, 47290499140, 47290499140, 47290499140,</text>
+<text class="sub" x="16" y="78">at commit c6b9eb9.</text>
+<text class="sub" x="16" y="94">The bars share one logarithmic axis of stdx over Rust regex. The other libraries stand in the columns at the right.</text>
+<text class="legend" x="16" y="122">A bar is the median of stdx over Rust regex:</text>
+<rect x="300" y="113" width="12" height="10" rx="2" fill="var(--stdx)"/><text class="legend" x="317" y="122">ahead</text>
+<rect x="374" y="113" width="12" height="10" rx="2" fill="var(--tie)"/><text class="legend" x="391" y="122">level</text>
+<rect x="448" y="113" width="12" height="10" rx="2" fill="var(--surface)" stroke="var(--tie)" stroke-width="1.2"/><text class="legend" x="465" y="122">unclear</text>
+<rect x="522" y="113" width="12" height="10" rx="2" fill="var(--lose)"/><text class="legend" x="539" y="122">behind</text>
+<rect x="596" y="113" width="6" height="10" fill="var(--stdx)" fill-opacity="0.45"/><rect x="602" y="113" width="6" height="10" fill="var(--lose)" fill-opacity="0.45"/><text class="legend" x="613" y="122">inside 5%</text><rect x="686" y="112" width="14" height="12" fill="var(--grid)"/><text class="legend" x="705" y="122">5% of 1</text>
+<circle cx="20" cy="136" r="1.6" fill="var(--ink)" fill-opacity="0.45"/><text class="legend" x="28" y="140">a job</text><text class="legend" x="76" y="140">|—| the interval of the median: the jobs' 2nd lowest to 2nd highest ratio, 99% confidence</text>
+<path d="M20,150.6 L23.4,154 L20,157.4 L16.6,154 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<text class="legend" x="28" y="158">the median of another CPU model's jobs: Neoverse-V3 (7)</text>
+<text class="panel" x="16" y="198">search for a literal: every match in 1 MiB, in multiples of Rust regex's speed</text>
+<text class="sub" x="16" y="215">against Rust regex: ahead on 5, level on 0, behind on 1 of 6 rows, 5 patterns; geometric mean over these rows 1.37; from 0.93 to 3.57</text>
+<text class="sub" x="16" y="231">against Go regexp: ahead on 5, level on 0, behind on 1 of 6; mvzr: ahead on 5, level on 0, behind on 0 of 5; zig-regex: ahead on 5, level</text>
+<text class="sub" x="16" y="247">on 0, behind on 0 of 5</text>
+<text class="tick" x="590" y="268">stdx ÷ Rust, interval</text>
+<text class="tick" x="752" y="268" text-anchor="end">÷ Go</text>
+<text class="tick" x="818" y="268" text-anchor="end">÷ mvzr</text>
+<text class="tick" x="884" y="268" text-anchor="end">÷ zig-regex</text>
+<rect x="274.9" y="274" width="10.6" height="102" fill="var(--grid)"/>
+<line x1="280.2" y1="274" x2="280.2" y2="376" stroke="var(--grid)"/>
+<text class="tick" x="280.2" y="389" text-anchor="middle">1</text>
+<line x1="355.1" y1="274" x2="355.1" y2="376" stroke="var(--grid)"/>
+<text class="tick" x="355.1" y="389" text-anchor="middle">2</text>
+<line x1="430.1" y1="274" x2="430.1" y2="376" stroke="var(--grid)"/>
+<text class="tick" x="430.1" y="389" text-anchor="middle">4</text>
+<line x1="505.0" y1="274" x2="505.0" y2="376" stroke="var(--grid)"/>
+<text class="tick" x="505.0" y="389" text-anchor="middle">8</text>
+<line x1="580.0" y1="274" x2="580.0" y2="376" stroke="var(--grid)"/>
+<text class="tick" x="580.0" y="389" text-anchor="middle">16</text>
+<text class="row" x="242" y="286.5" text-anchor="end">a word</text>
+<rect x="280.2" y="277.0" width="5.9" height="11.1" rx="2" fill="var(--stdx)"/>
+<line class="was" x1="286.7" y1="275.0" x2="286.7" y2="290.0"/>
+<line x1="285.5" y1="282.5" x2="287.2" y2="282.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="285.5" y1="279.5" x2="285.5" y2="285.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="287.2" y1="279.5" x2="287.2" y2="285.5" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="287.2" cy="282.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="285.4" cy="282.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="286.6" cy="282.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="286.3" cy="282.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="285.8" cy="282.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="287.1" cy="282.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="287.9" cy="282.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="285.7" cy="282.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="286.1" cy="282.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="285.5" cy="282.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="286.0" cy="282.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M294.7,279.1 L298.1,282.5 L294.7,285.9 L291.3,282.5 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="278.5" width="8" height="8" rx="2" fill="var(--stdx)"/>
+<text class="val" x="603" y="286.5">1.06</text>
+<text class="tick" x="646" y="286.5">1.05–1.07</text>
+<text class="tick" x="752" y="286.5" text-anchor="end">2.09</text>
+<text class="tick" x="818" y="286.5" text-anchor="end">218</text>
+<text class="tick" x="884" y="286.5" text-anchor="end">1085</text>
+<text class="row" x="242" y="303.5" text-anchor="end">a word that is not there</text>
+<rect x="280.2" y="294.0" width="9.6" height="11.1" rx="2" fill="var(--stdx)"/>
+<line class="was" x1="290.2" y1="292.0" x2="290.2" y2="307.0"/>
+<line x1="289.3" y1="299.5" x2="290.4" y2="299.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="289.3" y1="296.5" x2="289.3" y2="302.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="290.4" y1="296.5" x2="290.4" y2="302.5" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="290.2" cy="299.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="289.6" cy="299.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="292.0" cy="299.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="289.3" cy="299.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="290.4" cy="299.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="290.4" cy="299.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="289.2" cy="299.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="289.3" cy="299.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="290.0" cy="299.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="289.8" cy="299.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="289.5" cy="299.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M300.9,296.1 L304.3,299.5 L300.9,302.9 L297.5,299.5 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="295.5" width="8" height="8" rx="2" fill="var(--stdx)"/>
+<text class="val" x="603" y="303.5">1.09</text>
+<text class="tick" x="646" y="303.5">1.09–1.10</text>
+<text class="tick" x="752" y="303.5" text-anchor="end">0.75</text>
+<text class="tick" x="818" y="303.5" text-anchor="end">252</text>
+<text class="tick" x="884" y="303.5" text-anchor="end">1222</text>
+<text class="row" x="242" y="320.5" text-anchor="end">one of four words</text>
+<rect x="280.2" y="311.0" width="51.9" height="11.1" rx="2" fill="var(--stdx)"/>
+<line class="was" x1="332.2" y1="309.0" x2="332.2" y2="324.0"/>
+<line x1="331.8" y1="316.5" x2="332.2" y2="316.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="331.8" y1="313.5" x2="331.8" y2="319.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="332.2" y1="313.5" x2="332.2" y2="319.5" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="332.1" cy="316.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="331.6" cy="316.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="332.1" cy="316.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="331.8" cy="316.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="332.2" cy="316.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="332.1" cy="316.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="332.1" cy="316.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="332.0" cy="316.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="332.3" cy="316.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="332.1" cy="316.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="332.2" cy="316.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M346.9,313.1 L350.3,316.5 L346.9,319.9 L343.5,316.5 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="312.5" width="8" height="8" rx="2" fill="var(--stdx)"/>
+<text class="val" x="603" y="320.5">1.62</text>
+<text class="tick" x="646" y="320.5">1.61–1.62</text>
+<text class="tick" x="752" y="320.5" text-anchor="end">291</text>
+<text class="tick" x="818" y="320.5" text-anchor="end">947</text>
+<text class="tick" x="884" y="320.5" text-anchor="end">1190</text>
+<text class="row" x="242" y="337.5" text-anchor="end">a word in any case</text>
+<rect x="280.2" y="328.0" width="137.5" height="11.1" rx="2" fill="var(--stdx)"/>
+<line class="was" x1="418.3" y1="326.0" x2="418.3" y2="341.0"/>
+<line x1="417.3" y1="333.5" x2="418.3" y2="333.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="417.3" y1="330.5" x2="417.3" y2="336.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="418.3" y1="330.5" x2="418.3" y2="336.5" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="418.1" cy="333.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="417.3" cy="333.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="418.1" cy="333.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="417.7" cy="333.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="418.3" cy="333.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="417.7" cy="333.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="417.4" cy="333.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="417.3" cy="333.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="418.5" cy="333.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="417.6" cy="333.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="417.4" cy="333.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M422.2,330.1 L425.6,333.5 L422.2,336.9 L418.8,333.5 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="329.5" width="8" height="8" rx="2" fill="var(--stdx)"/>
+<text class="val" x="603" y="337.5">3.57</text>
+<text class="tick" x="646" y="337.5">3.55–3.59</text>
+<text class="tick" x="752" y="337.5" text-anchor="end">372</text>
+<text class="tick" x="818" y="337.5" text-anchor="end">—</text>
+<text class="tick" x="884" y="337.5" text-anchor="end">—</text>
+<text class="row" x="242" y="354.5" text-anchor="end">an href attribute</text>
+<rect x="272.0" y="345.0" width="8.2" height="11.1" rx="2" fill="var(--lose)"/>
+<line class="was" x1="271.3" y1="343.0" x2="271.3" y2="358.0"/>
+<line x1="270.9" y1="350.5" x2="272.2" y2="350.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="270.9" y1="347.5" x2="270.9" y2="353.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="272.2" y1="347.5" x2="272.2" y2="353.5" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="271.1" cy="350.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="272.2" cy="350.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="271.7" cy="350.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="272.0" cy="350.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="272.0" cy="350.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="270.4" cy="350.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="273.1" cy="350.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="271.5" cy="350.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="272.2" cy="350.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="272.0" cy="350.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="270.9" cy="350.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M286.0,347.1 L289.4,350.5 L286.0,353.9 L282.6,350.5 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="346.5" width="8" height="8" rx="2" fill="var(--lose)"/>
+<text class="val" x="603" y="354.5">0.93</text>
+<text class="tick" x="646" y="354.5">0.92–0.93</text>
+<text class="tick" x="752" y="354.5" text-anchor="end">6.91</text>
+<text class="tick" x="818" y="354.5" text-anchor="end">204</text>
+<text class="tick" x="884" y="354.5" text-anchor="end">1184</text>
+<text class="row" x="242" y="371.5" text-anchor="end">a word, second text</text>
+<rect x="280.2" y="362.0" width="7.8" height="11.1" rx="2" fill="var(--stdx)"/>
+<line class="was" x1="288.2" y1="360.0" x2="288.2" y2="375.0"/>
+<line x1="286.2" y1="367.5" x2="289.9" y2="367.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="286.2" y1="364.5" x2="286.2" y2="370.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="289.9" y1="364.5" x2="289.9" y2="370.5" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="287.9" cy="367.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="285.6" cy="367.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="289.1" cy="367.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="286.3" cy="367.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="289.5" cy="367.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="286.2" cy="367.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="288.9" cy="367.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="286.6" cy="367.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="288.0" cy="367.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="291.3" cy="367.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="289.9" cy="367.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M300.2,364.1 L303.6,367.5 L300.2,370.9 L296.8,367.5 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="363.5" width="8" height="8" rx="2" fill="var(--stdx)"/>
+<text class="val" x="603" y="371.5">1.07</text>
+<text class="tick" x="646" y="371.5">1.06–1.09</text>
+<text class="tick" x="752" y="371.5" text-anchor="end">2.56</text>
+<text class="tick" x="818" y="371.5" text-anchor="end">276</text>
+<text class="tick" x="884" y="371.5" text-anchor="end">977</text>
+<line x1="280.2" y1="270" x2="280.2" y2="376" stroke="var(--ink)" stroke-width="1.5"/>
+<text class="panel" x="16" y="426">search that starts with a class: every match in 1 MiB, in multiples of Rust regex's speed</text>
+<text class="sub" x="16" y="443">against Rust regex: ahead on 5, level on 0, behind on 0 of 5 rows, 4 patterns; geometric mean over these rows 1.56; from 1.06 to 2.68</text>
+<text class="sub" x="16" y="459">against Go regexp: ahead on 5, level on 0, behind on 0 of 5; mvzr: ahead on 5, level on 0, behind on 0 of 5; zig-regex: ahead on 5, level</text>
+<text class="sub" x="16" y="475">on 0, behind on 0 of 5</text>
+<text class="tick" x="590" y="496">stdx ÷ Rust, interval</text>
+<text class="tick" x="752" y="496" text-anchor="end">÷ Go</text>
+<text class="tick" x="818" y="496" text-anchor="end">÷ mvzr</text>
+<text class="tick" x="884" y="496" text-anchor="end">÷ zig-regex</text>
+<rect x="274.9" y="502" width="10.6" height="85" fill="var(--grid)"/>
+<line x1="280.2" y1="502" x2="280.2" y2="587" stroke="var(--grid)"/>
+<text class="tick" x="280.2" y="600" text-anchor="middle">1</text>
+<line x1="355.1" y1="502" x2="355.1" y2="587" stroke="var(--grid)"/>
+<text class="tick" x="355.1" y="600" text-anchor="middle">2</text>
+<line x1="430.1" y1="502" x2="430.1" y2="587" stroke="var(--grid)"/>
+<text class="tick" x="430.1" y="600" text-anchor="middle">4</text>
+<line x1="505.0" y1="502" x2="505.0" y2="587" stroke="var(--grid)"/>
+<text class="tick" x="505.0" y="600" text-anchor="middle">8</text>
+<line x1="580.0" y1="502" x2="580.0" y2="587" stroke="var(--grid)"/>
+<text class="tick" x="580.0" y="600" text-anchor="middle">16</text>
+<text class="row" x="242" y="514.5" text-anchor="end">two capitalized words</text>
+<rect x="280.2" y="505.0" width="73.3" height="11.1" rx="2" fill="var(--stdx)"/>
+<line class="was" x1="353.4" y1="503.0" x2="353.4" y2="518.0"/>
+<line x1="353.3" y1="510.5" x2="353.7" y2="510.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="353.3" y1="507.5" x2="353.3" y2="513.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="353.7" y1="507.5" x2="353.7" y2="513.5" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="353.1" cy="510.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="353.7" cy="510.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="353.4" cy="510.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="353.4" cy="510.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="353.5" cy="510.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="353.3" cy="510.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="353.7" cy="510.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="354.1" cy="510.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="353.5" cy="510.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="353.5" cy="510.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="353.5" cy="510.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M366.8,507.1 L370.2,510.5 L366.8,513.9 L363.4,510.5 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="506.5" width="8" height="8" rx="2" fill="var(--stdx)"/>
+<text class="val" x="603" y="514.5">1.97</text>
+<text class="tick" x="646" y="514.5">1.967–1.973</text>
+<text class="tick" x="752" y="514.5" text-anchor="end">28.46</text>
+<text class="tick" x="818" y="514.5" text-anchor="end">16.68</text>
+<text class="tick" x="884" y="514.5" text-anchor="end">78.37</text>
+<text class="row" x="242" y="531.5" text-anchor="end">a word that ends in ing</text>
+<rect x="280.2" y="522.0" width="6.3" height="11.1" rx="2" fill="var(--stdx)"/>
+<line class="was" x1="286.5" y1="520.0" x2="286.5" y2="535.0"/>
+<line x1="286.4" y1="527.5" x2="286.5" y2="527.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="286.4" y1="524.5" x2="286.4" y2="530.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="286.5" y1="524.5" x2="286.5" y2="530.5" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="286.5" cy="527.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="286.1" cy="527.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="286.5" cy="527.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="286.5" cy="527.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="286.6" cy="527.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="286.5" cy="527.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="286.4" cy="527.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="286.5" cy="527.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="286.5" cy="527.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="286.4" cy="527.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="286.5" cy="527.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M292.0,524.1 L295.4,527.5 L292.0,530.9 L288.6,527.5 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="523.5" width="8" height="8" rx="2" fill="var(--stdx)"/>
+<text class="val" x="603" y="531.5">1.06</text>
+<text class="tick" x="646" y="531.5">1.059–1.060</text>
+<text class="tick" x="752" y="531.5" text-anchor="end">19.61</text>
+<text class="tick" x="818" y="531.5" text-anchor="end">31.50</text>
+<text class="tick" x="884" y="531.5" text-anchor="end">71.16</text>
+<text class="row" x="242" y="548.5" text-anchor="end">a word in capitals</text>
+<rect x="280.2" y="539.0" width="106.5" height="11.1" rx="2" fill="var(--stdx)"/>
+<line class="was" x1="387.0" y1="537.0" x2="387.0" y2="552.0"/>
+<line x1="386.1" y1="544.5" x2="387.1" y2="544.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="386.1" y1="541.5" x2="386.1" y2="547.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="387.1" y1="541.5" x2="387.1" y2="547.5" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="387.1" cy="544.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="386.5" cy="544.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="386.7" cy="544.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="386.5" cy="544.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="386.1" cy="544.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="386.8" cy="544.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="386.1" cy="544.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="387.1" cy="544.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="386.9" cy="544.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="386.7" cy="544.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="386.9" cy="544.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M406.0,541.1 L409.4,544.5 L406.0,547.9 L402.6,544.5 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="540.5" width="8" height="8" rx="2" fill="var(--stdx)"/>
+<text class="val" x="603" y="548.5">2.68</text>
+<text class="tick" x="646" y="548.5">2.66–2.69</text>
+<text class="tick" x="752" y="548.5" text-anchor="end">35.27</text>
+<text class="tick" x="818" y="548.5" text-anchor="end">18.27</text>
+<text class="tick" x="884" y="548.5" text-anchor="end">89.46</text>
+<text class="row" x="242" y="565.5" text-anchor="end">a number</text>
+<rect x="280.2" y="556.0" width="45.0" height="11.1" rx="2" fill="var(--stdx)"/>
+<line class="was" x1="325.3" y1="554.0" x2="325.3" y2="569.0"/>
+<line x1="324.6" y1="561.5" x2="325.4" y2="561.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="324.6" y1="558.5" x2="324.6" y2="564.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="325.4" y1="558.5" x2="325.4" y2="564.5" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="325.2" cy="561.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="324.7" cy="561.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="325.2" cy="561.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="325.3" cy="561.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="325.6" cy="561.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="324.6" cy="561.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="325.2" cy="561.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="324.6" cy="561.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="325.4" cy="561.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="325.1" cy="561.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="324.7" cy="561.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M344.2,558.1 L347.6,561.5 L344.2,564.9 L340.8,561.5 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="557.5" width="8" height="8" rx="2" fill="var(--stdx)"/>
+<text class="val" x="603" y="565.5">1.52</text>
+<text class="tick" x="646" y="565.5">1.51–1.52</text>
+<text class="tick" x="752" y="565.5" text-anchor="end">63.32</text>
+<text class="tick" x="818" y="565.5" text-anchor="end">45.56</text>
+<text class="tick" x="884" y="565.5" text-anchor="end">4766</text>
+<text class="row" x="242" y="582.5" text-anchor="end">two capitalized words, second text</text>
+<rect x="280.2" y="573.0" width="8.7" height="11.1" rx="2" fill="var(--stdx)"/>
+<line class="was" x1="289.0" y1="571.0" x2="289.0" y2="586.0"/>
+<line x1="288.8" y1="578.5" x2="289.0" y2="578.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="288.8" y1="575.5" x2="288.8" y2="581.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="289.0" y1="575.5" x2="289.0" y2="581.5" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="289.0" cy="578.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="289.0" cy="578.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="288.8" cy="578.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="288.8" cy="578.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="289.1" cy="578.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="288.9" cy="578.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="288.9" cy="578.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="288.9" cy="578.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="288.9" cy="578.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="288.8" cy="578.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="288.9" cy="578.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M294.7,575.1 L298.1,578.5 L294.7,581.9 L291.3,578.5 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="574.5" width="8" height="8" rx="2" fill="var(--stdx)"/>
+<text class="val" x="603" y="582.5">1.08</text>
+<text class="tick" x="646" y="582.5">1.083–1.085</text>
+<text class="tick" x="752" y="582.5" text-anchor="end">15.49</text>
+<text class="tick" x="818" y="582.5" text-anchor="end">8.18</text>
+<text class="tick" x="884" y="582.5" text-anchor="end">30.82</text>
+<line x1="280.2" y1="498" x2="280.2" y2="587" stroke="var(--ink)" stroke-width="1.5"/>
+<text class="panel" x="16" y="637">search of other shapes: every match in 1 MiB, in multiples of Rust regex's speed</text>
+<text class="sub" x="16" y="654">against Rust regex: ahead on 7, level on 0, behind on 0 of 7 rows, 7 patterns; from 1.06 to 8.14</text>
+<text class="sub" x="16" y="670">against Go regexp: ahead on 7, level on 0, behind on 0 of 7; mvzr: ahead on 5, level on 0, behind on 0 of 5; zig-regex: ahead on 4, level</text>
+<text class="sub" x="16" y="686">on 0, behind on 0 of 4</text>
+<text class="tick" x="590" y="707">stdx ÷ Rust, interval</text>
+<text class="tick" x="752" y="707" text-anchor="end">÷ Go</text>
+<text class="tick" x="818" y="707" text-anchor="end">÷ mvzr</text>
+<text class="tick" x="884" y="707" text-anchor="end">÷ zig-regex</text>
+<rect x="274.9" y="713" width="10.6" height="119" fill="var(--grid)"/>
+<line x1="280.2" y1="713" x2="280.2" y2="832" stroke="var(--grid)"/>
+<text class="tick" x="280.2" y="845" text-anchor="middle">1</text>
+<line x1="355.1" y1="713" x2="355.1" y2="832" stroke="var(--grid)"/>
+<text class="tick" x="355.1" y="845" text-anchor="middle">2</text>
+<line x1="430.1" y1="713" x2="430.1" y2="832" stroke="var(--grid)"/>
+<text class="tick" x="430.1" y="845" text-anchor="middle">4</text>
+<line x1="505.0" y1="713" x2="505.0" y2="832" stroke="var(--grid)"/>
+<text class="tick" x="505.0" y="845" text-anchor="middle">8</text>
+<line x1="580.0" y1="713" x2="580.0" y2="832" stroke="var(--grid)"/>
+<text class="tick" x="580.0" y="845" text-anchor="middle">16</text>
+<text class="row" x="242" y="725.5" text-anchor="end">a word between two words</text>
+<rect x="280.2" y="716.0" width="6.4" height="11.1" rx="2" fill="var(--stdx)"/>
+<line class="was" x1="286.2" y1="714.0" x2="286.2" y2="729.0"/>
+<line x1="285.8" y1="721.5" x2="286.8" y2="721.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="285.8" y1="718.5" x2="285.8" y2="724.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="286.8" y1="718.5" x2="286.8" y2="724.5" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="285.8" cy="721.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="286.6" cy="721.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="286.4" cy="721.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="287.1" cy="721.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="286.2" cy="721.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="286.4" cy="721.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="286.8" cy="721.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="286.8" cy="721.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="286.7" cy="721.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="281.8" cy="721.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="286.8" cy="721.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M282.5,718.1 L285.9,721.5 L282.5,724.9 L279.1,721.5 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="717.5" width="8" height="8" rx="2" fill="var(--stdx)"/>
+<text class="val" x="603" y="725.5">1.06</text>
+<text class="tick" x="646" y="725.5">1.05–1.06</text>
+<text class="tick" x="752" y="725.5" text-anchor="end">7.12</text>
+<text class="tick" x="818" y="725.5" text-anchor="end">11.11</text>
+<text class="tick" x="884" y="725.5" text-anchor="end">69.66</text>
+<text class="row" x="242" y="742.5" text-anchor="end">a number before a unit, second text</text>
+<rect x="280.2" y="733.0" width="9.2" height="11.1" rx="2" fill="var(--stdx)"/>
+<line class="was" x1="289.6" y1="731.0" x2="289.6" y2="746.0"/>
+<line x1="288.6" y1="738.5" x2="289.9" y2="738.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="288.6" y1="735.5" x2="288.6" y2="741.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="289.9" y1="735.5" x2="289.9" y2="741.5" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="289.7" cy="738.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="288.6" cy="738.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="289.5" cy="738.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="289.9" cy="738.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="289.6" cy="738.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="288.8" cy="738.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="288.8" cy="738.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="289.1" cy="738.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="288.6" cy="738.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="292.4" cy="738.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="289.4" cy="738.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M283.3,735.1 L286.7,738.5 L283.3,741.9 L279.9,738.5 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="734.5" width="8" height="8" rx="2" fill="var(--stdx)"/>
+<text class="val" x="603" y="742.5">1.09</text>
+<text class="tick" x="646" y="742.5">1.08–1.09</text>
+<text class="tick" x="752" y="742.5" text-anchor="end">151</text>
+<text class="tick" x="818" y="742.5" text-anchor="end">91.23</text>
+<text class="tick" x="884" y="742.5" text-anchor="end">341</text>
+<text class="row" x="242" y="759.5" text-anchor="end">a heading's start tag</text>
+<rect x="280.2" y="750.0" width="226.7" height="11.1" rx="2" fill="var(--stdx)"/>
+<line class="was" x1="507.4" y1="748.0" x2="507.4" y2="763.0"/>
+<line x1="505.6" y1="755.5" x2="507.5" y2="755.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="505.6" y1="752.5" x2="505.6" y2="758.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="507.5" y1="752.5" x2="507.5" y2="758.5" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="504.5" cy="755.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="505.6" cy="755.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="507.1" cy="755.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="505.9" cy="755.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="507.5" cy="755.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="507.4" cy="755.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="506.4" cy="755.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="506.9" cy="755.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="508.3" cy="755.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="505.8" cy="755.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="507.0" cy="755.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M519.2,752.1 L522.6,755.5 L519.2,758.9 L515.8,755.5 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="751.5" width="8" height="8" rx="2" fill="var(--stdx)"/>
+<text class="val" x="603" y="759.5">8.14</text>
+<text class="tick" x="646" y="759.5">8.04–8.19</text>
+<text class="tick" x="752" y="759.5" text-anchor="end">8.78</text>
+<text class="tick" x="818" y="759.5" text-anchor="end">155</text>
+<text class="tick" x="884" y="759.5" text-anchor="end">860</text>
+<text class="row" x="242" y="776.5" text-anchor="end">a whole word</text>
+<rect x="280.2" y="767.0" width="10.3" height="11.1" rx="2" fill="var(--stdx)"/>
+<line class="was" x1="290.8" y1="765.0" x2="290.8" y2="780.0"/>
+<line x1="289.9" y1="772.5" x2="291.3" y2="772.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="289.9" y1="769.5" x2="289.9" y2="775.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="291.3" y1="769.5" x2="291.3" y2="775.5" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="291.3" cy="772.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="291.2" cy="772.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="290.0" cy="772.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="290.6" cy="772.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="289.9" cy="772.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="290.1" cy="772.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="291.6" cy="772.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="289.9" cy="772.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="290.8" cy="772.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="290.5" cy="772.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="290.5" cy="772.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M297.0,769.1 L300.4,772.5 L297.0,775.9 L293.6,772.5 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="768.5" width="8" height="8" rx="2" fill="var(--stdx)"/>
+<text class="val" x="603" y="776.5">1.10</text>
+<text class="tick" x="646" y="776.5">1.09–1.11</text>
+<text class="tick" x="752" y="776.5" text-anchor="end">322</text>
+<text class="tick" x="818" y="776.5" text-anchor="end">281</text>
+<text class="tick" x="884" y="776.5" text-anchor="end">1195</text>
+<text class="row" x="242" y="793.5" text-anchor="end">a line's first word, second text</text>
+<rect x="280.2" y="784.0" width="43.1" height="11.1" rx="2" fill="var(--stdx)"/>
+<line class="was" x1="323.1" y1="782.0" x2="323.1" y2="797.0"/>
+<line x1="322.8" y1="789.5" x2="323.6" y2="789.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="322.8" y1="786.5" x2="322.8" y2="792.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="323.6" y1="786.5" x2="323.6" y2="792.5" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="323.5" cy="789.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="322.8" cy="789.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="323.2" cy="789.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="323.3" cy="789.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="323.3" cy="789.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="323.3" cy="789.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="322.7" cy="789.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="324.0" cy="789.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="323.0" cy="789.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="323.2" cy="789.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="323.6" cy="789.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M315.9,786.1 L319.3,789.5 L315.9,792.9 L312.5,789.5 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="785.5" width="8" height="8" rx="2" fill="var(--stdx)"/>
+<text class="val" x="603" y="793.5">1.49</text>
+<text class="tick" x="646" y="793.5">1.48–1.49</text>
+<text class="tick" x="752" y="793.5" text-anchor="end">41.21</text>
+<text class="tick" x="818" y="793.5" text-anchor="end">—</text>
+<text class="tick" x="884" y="793.5" text-anchor="end">—</text>
+<text class="row" x="242" y="810.5" text-anchor="end">fourteen octets before an x</text>
+<rect x="280.2" y="801.0" width="181.3" height="11.1" rx="2" fill="var(--stdx)"/>
+<line class="was" x1="462.8" y1="799.0" x2="462.8" y2="814.0"/>
+<line x1="457.5" y1="806.5" x2="463.6" y2="806.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="457.5" y1="803.5" x2="457.5" y2="809.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="463.6" y1="803.5" x2="463.6" y2="809.5" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="462.2" cy="806.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="461.4" cy="806.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="461.5" cy="806.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="461.9" cy="806.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="454.6" cy="806.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="464.9" cy="806.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="457.5" cy="806.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="460.4" cy="806.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="463.6" cy="806.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="461.9" cy="806.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="460.4" cy="806.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M482.1,803.1 L485.5,806.5 L482.1,809.9 L478.7,806.5 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="802.5" width="8" height="8" rx="2" fill="var(--stdx)"/>
+<text class="val" x="603" y="810.5">5.35</text>
+<text class="tick" x="646" y="810.5">5.15–5.45</text>
+<text class="tick" x="752" y="810.5" text-anchor="end">2010</text>
+<text class="tick" x="818" y="810.5" text-anchor="end">1195</text>
+<text class="tick" x="884" y="810.5" text-anchor="end">—</text>
+<text class="row" x="242" y="827.5" text-anchor="end">a Greek word</text>
+<rect x="280.2" y="818.0" width="65.3" height="11.1" rx="2" fill="var(--stdx)"/>
+<line class="was" x1="345.5" y1="816.0" x2="345.5" y2="831.0"/>
+<line x1="345.3" y1="823.5" x2="346.0" y2="823.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="345.3" y1="820.5" x2="345.3" y2="826.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="346.0" y1="820.5" x2="346.0" y2="826.5" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="345.3" cy="823.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="346.0" cy="823.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="345.3" cy="823.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="345.4" cy="823.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="345.6" cy="823.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="345.3" cy="823.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="345.5" cy="823.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="345.5" cy="823.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="346.4" cy="823.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="345.6" cy="823.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="345.8" cy="823.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M344.1,820.1 L347.5,823.5 L344.1,826.9 L340.7,823.5 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="819.5" width="8" height="8" rx="2" fill="var(--stdx)"/>
+<text class="val" x="603" y="827.5">1.83</text>
+<text class="tick" x="646" y="827.5">1.83–1.84</text>
+<text class="tick" x="752" y="827.5" text-anchor="end">11.13</text>
+<text class="tick" x="818" y="827.5" text-anchor="end">—</text>
+<text class="tick" x="884" y="827.5" text-anchor="end">—</text>
+<line x1="280.2" y1="709" x2="280.2" y2="832" stroke="var(--ink)" stroke-width="1.5"/>
+<text class="panel" x="16" y="882">a pattern that validates each of 65,536 short texts, in multiples of Rust regex's speed</text>
+<text class="sub" x="16" y="899">against Rust regex: ahead on 5, level on 0, behind on 0 of 5 rows, 5 patterns; geometric mean over these rows 1.49; from 1.33 to 1.60</text>
+<text class="sub" x="16" y="915">against Go regexp: ahead on 5, level on 0, behind on 0 of 5; mvzr: ahead on 5, level on 0, behind on 0 of 5; zig-regex: ahead on 2, level</text>
+<text class="sub" x="16" y="931">on 0, behind on 0 of 2</text>
+<text class="tick" x="590" y="952">stdx ÷ Rust, interval</text>
+<text class="tick" x="752" y="952" text-anchor="end">÷ Go</text>
+<text class="tick" x="818" y="952" text-anchor="end">÷ mvzr</text>
+<text class="tick" x="884" y="952" text-anchor="end">÷ zig-regex</text>
+<rect x="274.9" y="958" width="10.6" height="85" fill="var(--grid)"/>
+<line x1="280.2" y1="958" x2="280.2" y2="1043" stroke="var(--grid)"/>
+<text class="tick" x="280.2" y="1056" text-anchor="middle">1</text>
+<line x1="355.1" y1="958" x2="355.1" y2="1043" stroke="var(--grid)"/>
+<text class="tick" x="355.1" y="1056" text-anchor="middle">2</text>
+<line x1="430.1" y1="958" x2="430.1" y2="1043" stroke="var(--grid)"/>
+<text class="tick" x="430.1" y="1056" text-anchor="middle">4</text>
+<line x1="505.0" y1="958" x2="505.0" y2="1043" stroke="var(--grid)"/>
+<text class="tick" x="505.0" y="1056" text-anchor="middle">8</text>
+<line x1="580.0" y1="958" x2="580.0" y2="1043" stroke="var(--grid)"/>
+<text class="tick" x="580.0" y="1056" text-anchor="middle">16</text>
+<text class="row" x="242" y="970.5" text-anchor="end">an email address</text>
+<rect x="280.2" y="961.0" width="44.3" height="11.1" rx="2" fill="var(--stdx)"/>
+<line class="was" x1="324.5" y1="959.0" x2="324.5" y2="974.0"/>
+<line x1="324.1" y1="966.5" x2="325.1" y2="966.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="324.1" y1="963.5" x2="324.1" y2="969.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="325.1" y1="963.5" x2="325.1" y2="969.5" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="324.5" cy="966.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="324.2" cy="966.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="324.1" cy="966.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="325.4" cy="966.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="324.3" cy="966.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="324.0" cy="966.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="324.2" cy="966.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="324.7" cy="966.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="324.8" cy="966.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="325.1" cy="966.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="324.5" cy="966.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M341.8,963.1 L345.2,966.5 L341.8,969.9 L338.4,966.5 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="962.5" width="8" height="8" rx="2" fill="var(--stdx)"/>
+<text class="val" x="603" y="970.5">1.51</text>
+<text class="tick" x="646" y="970.5">1.50–1.52</text>
+<text class="tick" x="752" y="970.5" text-anchor="end">10.74</text>
+<text class="tick" x="818" y="970.5" text-anchor="end">7.36</text>
+<text class="tick" x="884" y="970.5" text-anchor="end">—</text>
+<text class="row" x="242" y="987.5" text-anchor="end">a UUID</text>
+<rect x="280.2" y="978.0" width="50.5" height="11.1" rx="2" fill="var(--stdx)"/>
+<line class="was" x1="331.3" y1="976.0" x2="331.3" y2="991.0"/>
+<line x1="330.2" y1="983.5" x2="331.5" y2="983.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="330.2" y1="980.5" x2="330.2" y2="986.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="331.5" y1="980.5" x2="331.5" y2="986.5" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="331.4" cy="983.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="330.2" cy="983.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="330.1" cy="983.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="330.4" cy="983.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="331.6" cy="983.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="331.3" cy="983.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="330.7" cy="983.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="331.3" cy="983.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="330.4" cy="983.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="330.3" cy="983.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="331.5" cy="983.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M350.8,980.1 L354.2,983.5 L350.8,986.9 L347.4,983.5 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="979.5" width="8" height="8" rx="2" fill="var(--stdx)"/>
+<text class="val" x="603" y="987.5">1.59</text>
+<text class="tick" x="646" y="987.5">1.59–1.61</text>
+<text class="tick" x="752" y="987.5" text-anchor="end">7.82</text>
+<text class="tick" x="818" y="987.5" text-anchor="end">6.68</text>
+<text class="tick" x="884" y="987.5" text-anchor="end">33.30</text>
+<text class="row" x="242" y="1004.5" text-anchor="end">an IPv4 address</text>
+<rect x="280.2" y="995.0" width="30.7" height="11.1" rx="2" fill="var(--stdx)"/>
+<line class="was" x1="311.9" y1="993.0" x2="311.9" y2="1008.0"/>
+<line x1="309.1" y1="1000.5" x2="311.9" y2="1000.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="309.1" y1="997.5" x2="309.1" y2="1003.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="311.9" y1="997.5" x2="311.9" y2="1003.5" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="309.3" cy="1000.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="307.9" cy="1000.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="309.1" cy="1000.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="310.9" cy="1000.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="311.9" cy="1000.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="309.2" cy="1000.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="312.0" cy="1000.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="311.6" cy="1000.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="311.8" cy="1000.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="310.9" cy="1000.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="311.7" cy="1000.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M329.2,997.1 L332.6,1000.5 L329.2,1003.9 L325.8,1000.5 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="996.5" width="8" height="8" rx="2" fill="var(--stdx)"/>
+<text class="val" x="603" y="1004.5">1.33</text>
+<text class="tick" x="646" y="1004.5">1.31–1.34</text>
+<text class="tick" x="752" y="1004.5" text-anchor="end">5.87</text>
+<text class="tick" x="818" y="1004.5" text-anchor="end">9.41</text>
+<text class="tick" x="884" y="1004.5" text-anchor="end">—</text>
+<text class="row" x="242" y="1021.5" text-anchor="end">a date and time</text>
+<rect x="280.2" y="1012.0" width="50.5" height="11.1" rx="2" fill="var(--stdx)"/>
+<line class="was" x1="330.9" y1="1010.0" x2="330.9" y2="1025.0"/>
+<line x1="330.1" y1="1017.5" x2="331.4" y2="1017.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="330.1" y1="1014.5" x2="330.1" y2="1020.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="331.4" y1="1014.5" x2="331.4" y2="1020.5" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="330.7" cy="1017.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="330.1" cy="1017.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="330.2" cy="1017.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="330.7" cy="1017.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="331.5" cy="1017.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="330.9" cy="1017.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="329.5" cy="1017.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="331.0" cy="1017.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="330.4" cy="1017.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="331.2" cy="1017.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="331.4" cy="1017.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M347.5,1014.1 L350.9,1017.5 L347.5,1020.9 L344.1,1017.5 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="1013.5" width="8" height="8" rx="2" fill="var(--stdx)"/>
+<text class="val" x="603" y="1021.5">1.60</text>
+<text class="tick" x="646" y="1021.5">1.59–1.61</text>
+<text class="tick" x="752" y="1021.5" text-anchor="end">4.86</text>
+<text class="tick" x="818" y="1021.5" text-anchor="end">4.80</text>
+<text class="tick" x="884" y="1021.5" text-anchor="end">27.44</text>
+<text class="row" x="242" y="1038.5" text-anchor="end">a field path</text>
+<rect x="280.2" y="1029.0" width="38.1" height="11.1" rx="2" fill="var(--stdx)"/>
+<line class="was" x1="318.5" y1="1027.0" x2="318.5" y2="1042.0"/>
+<line x1="317.4" y1="1034.5" x2="319.0" y2="1034.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="317.4" y1="1031.5" x2="317.4" y2="1037.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="319.0" y1="1031.5" x2="319.0" y2="1037.5" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="318.3" cy="1034.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="317.4" cy="1034.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="317.4" cy="1034.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="318.0" cy="1034.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="319.3" cy="1034.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="318.8" cy="1034.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="318.5" cy="1034.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="318.9" cy="1034.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="317.4" cy="1034.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="318.3" cy="1034.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="319.0" cy="1034.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M334.4,1031.1 L337.8,1034.5 L334.4,1037.9 L331.0,1034.5 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="1030.5" width="8" height="8" rx="2" fill="var(--stdx)"/>
+<text class="val" x="603" y="1038.5">1.42</text>
+<text class="tick" x="646" y="1038.5">1.41–1.43</text>
+<text class="tick" x="752" y="1038.5" text-anchor="end">9.46</text>
+<text class="tick" x="818" y="1038.5" text-anchor="end">11.15</text>
+<text class="tick" x="884" y="1038.5" text-anchor="end">—</text>
+<line x1="280.2" y1="954" x2="280.2" y2="1043" stroke="var(--ink)" stroke-width="1.5"/>
+<text class="panel" x="16" y="1093">the capture groups of each of 65,536 short texts, in multiples of Rust regex's speed</text>
+<text class="sub" x="16" y="1110">against Rust regex: behind, at 0.966, 0.93 to 0.969</text>
+<text class="sub" x="16" y="1126">against Go regexp: ahead on 1, level on 0, behind on 0 of 1; mvzr: no pattern timed; zig-regex: ahead on 1, level on 0, behind on 0 of 1</text>
+<text class="tick" x="590" y="1147">stdx ÷ Rust, interval</text>
+<text class="tick" x="752" y="1147" text-anchor="end">÷ Go</text>
+<text class="tick" x="818" y="1147" text-anchor="end">÷ mvzr</text>
+<text class="tick" x="884" y="1147" text-anchor="end">÷ zig-regex</text>
+<rect x="274.9" y="1153" width="10.6" height="17" fill="var(--grid)"/>
+<line x1="280.2" y1="1153" x2="280.2" y2="1170" stroke="var(--grid)"/>
+<text class="tick" x="280.2" y="1183" text-anchor="middle">1</text>
+<line x1="355.1" y1="1153" x2="355.1" y2="1170" stroke="var(--grid)"/>
+<text class="tick" x="355.1" y="1183" text-anchor="middle">2</text>
+<line x1="430.1" y1="1153" x2="430.1" y2="1170" stroke="var(--grid)"/>
+<text class="tick" x="430.1" y="1183" text-anchor="middle">4</text>
+<line x1="505.0" y1="1153" x2="505.0" y2="1170" stroke="var(--grid)"/>
+<text class="tick" x="505.0" y="1183" text-anchor="middle">8</text>
+<line x1="580.0" y1="1153" x2="580.0" y2="1170" stroke="var(--grid)"/>
+<text class="tick" x="580.0" y="1183" text-anchor="middle">16</text>
+<text class="row" x="242" y="1165.5" text-anchor="end">a date and time, six groups</text>
+<rect x="276.4" y="1156.0" width="3.8" height="11.1" rx="2" fill="var(--lose)"/>
+<line class="was" x1="276.4" y1="1154.0" x2="276.4" y2="1169.0"/>
+<line x1="272.4" y1="1161.5" x2="276.8" y2="1161.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="272.4" y1="1158.5" x2="272.4" y2="1164.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="276.8" y1="1158.5" x2="276.8" y2="1164.5" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="276.6" cy="1161.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="276.4" cy="1161.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="275.0" cy="1161.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="272.6" cy="1161.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="276.5" cy="1161.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="276.8" cy="1161.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="275.4" cy="1161.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="277.7" cy="1161.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="276.6" cy="1161.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="272.4" cy="1161.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="269.7" cy="1161.5" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M289.2,1158.1 L292.6,1161.5 L289.2,1164.9 L285.8,1161.5 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="1157.5" width="8" height="8" rx="2" fill="var(--lose)"/>
+<text class="val" x="603" y="1165.5">0.966</text>
+<text class="tick" x="646" y="1165.5">0.93–0.97</text>
+<text class="tick" x="752" y="1165.5" text-anchor="end">2.22</text>
+<text class="tick" x="818" y="1165.5" text-anchor="end">—</text>
+<text class="tick" x="884" y="1165.5" text-anchor="end">11.86</text>
+<line x1="280.2" y1="1149" x2="280.2" y2="1170" stroke="var(--ink)" stroke-width="1.5"/>
+<text class="panel" x="16" y="1220">a pattern compiled and made ready for its first search, in multiples of Rust regex's speed</text>
+<text class="sub" x="16" y="1237">against Rust regex: ahead on 23, level on 0, behind on 0 of 23 rows, 21 patterns; from 1.08 to 27.15</text>
+<text class="sub" x="16" y="1253">against Go regexp: ahead on 4, level on 1, behind on 18 of 23; mvzr: ahead on 0, level on 0, behind on 21 of 21; zig-regex: ahead on 1,</text>
+<text class="sub" x="16" y="1269">level on 0, behind on 20 of 21</text>
+<text class="sub" x="16" y="1285">stdx compiles both programs and readies a searcher, Rust's crate runs Regex::new and Go regexp.Compile. A program compiles a pattern once</text>
+<text class="sub" x="16" y="1301">and searches with it many times.</text>
+<text class="tick" x="590" y="1322">stdx ÷ Rust, interval</text>
+<text class="tick" x="752" y="1322" text-anchor="end">÷ Go</text>
+<text class="tick" x="818" y="1322" text-anchor="end">÷ mvzr</text>
+<text class="tick" x="884" y="1322" text-anchor="end">÷ zig-regex</text>
+<rect x="274.9" y="1328" width="10.6" height="276" fill="var(--grid)"/>
+<line x1="280.2" y1="1328" x2="280.2" y2="1604" stroke="var(--grid)"/>
+<text class="tick" x="280.2" y="1617" text-anchor="middle">1</text>
+<line x1="355.1" y1="1328" x2="355.1" y2="1604" stroke="var(--grid)"/>
+<text class="tick" x="355.1" y="1617" text-anchor="middle">2</text>
+<line x1="430.1" y1="1328" x2="430.1" y2="1604" stroke="var(--grid)"/>
+<text class="tick" x="430.1" y="1617" text-anchor="middle">4</text>
+<line x1="505.0" y1="1328" x2="505.0" y2="1604" stroke="var(--grid)"/>
+<text class="tick" x="505.0" y="1617" text-anchor="middle">8</text>
+<line x1="580.0" y1="1328" x2="580.0" y2="1604" stroke="var(--grid)"/>
+<text class="tick" x="580.0" y="1617" text-anchor="middle">16</text>
+<text class="row" x="242" y="1338.0" text-anchor="end">an email address</text>
+<rect x="280.2" y="1330.1" width="102.1" height="7.8" rx="2" fill="var(--stdx)"/>
+<line class="was" x1="381.5" y1="1328.1" x2="381.5" y2="1339.9"/>
+<line x1="378.2" y1="1334.0" x2="382.9" y2="1334.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="378.2" y1="1331.0" x2="378.2" y2="1337.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="382.9" y1="1331.0" x2="382.9" y2="1337.0" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="382.5" cy="1334.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="382.9" cy="1334.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="383.9" cy="1334.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="382.3" cy="1334.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="380.1" cy="1334.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="378.7" cy="1334.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="380.5" cy="1334.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="378.2" cy="1334.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="382.3" cy="1334.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="382.4" cy="1334.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="377.6" cy="1334.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M368.7,1330.6 L372.1,1334.0 L368.7,1337.4 L365.3,1334.0 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="1330.0" width="8" height="8" rx="2" fill="var(--stdx)"/>
+<text class="val" x="603" y="1338.0">2.57</text>
+<text class="tick" x="646" y="1338.0">2.47–2.58</text>
+<text class="tick" x="752" y="1338.0" text-anchor="end">1.012</text>
+<text class="tick" x="818" y="1338.0" text-anchor="end">1/17</text>
+<text class="tick" x="884" y="1338.0" text-anchor="end">0.47</text>
+<text class="row" x="242" y="1350.0" text-anchor="end">a UUID</text>
+<rect x="280.2" y="1342.1" width="130.3" height="7.8" rx="2" fill="var(--stdx)"/>
+<line class="was" x1="410.6" y1="1340.1" x2="410.6" y2="1351.9"/>
+<line x1="407.3" y1="1346.0" x2="412.2" y2="1346.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="407.3" y1="1343.0" x2="407.3" y2="1349.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="412.2" y1="1343.0" x2="412.2" y2="1349.0" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="411.0" cy="1346.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="410.2" cy="1346.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="413.7" cy="1346.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="412.2" cy="1346.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="410.5" cy="1346.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="406.6" cy="1346.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="409.6" cy="1346.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="407.9" cy="1346.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="411.5" cy="1346.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="411.9" cy="1346.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="407.3" cy="1346.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M400.5,1342.6 L403.9,1346.0 L400.5,1349.4 L397.1,1346.0 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="1342.0" width="8" height="8" rx="2" fill="var(--stdx)"/>
+<text class="val" x="603" y="1350.0">3.34</text>
+<text class="tick" x="646" y="1350.0">3.24–3.39</text>
+<text class="tick" x="752" y="1350.0" text-anchor="end">1.56</text>
+<text class="tick" x="818" y="1350.0" text-anchor="end">1/28</text>
+<text class="tick" x="884" y="1350.0" text-anchor="end">0.84</text>
+<text class="row" x="242" y="1362.0" text-anchor="end">an IPv4 address</text>
+<rect x="280.2" y="1354.1" width="179.5" height="7.8" rx="2" fill="var(--stdx)"/>
+<line class="was" x1="458.2" y1="1352.1" x2="458.2" y2="1363.9"/>
+<line x1="456.7" y1="1358.0" x2="460.9" y2="1358.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="456.7" y1="1355.0" x2="456.7" y2="1361.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="460.9" y1="1355.0" x2="460.9" y2="1361.0" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="456.7" cy="1358.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="461.1" cy="1358.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="459.7" cy="1358.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="460.8" cy="1358.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="456.8" cy="1358.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="457.5" cy="1358.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="460.9" cy="1358.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="456.8" cy="1358.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="460.8" cy="1358.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="460.0" cy="1358.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="456.2" cy="1358.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M458.8,1354.6 L462.2,1358.0 L458.8,1361.4 L455.4,1358.0 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="1354.0" width="8" height="8" rx="2" fill="var(--stdx)"/>
+<text class="val" x="603" y="1362.0">5.26</text>
+<text class="tick" x="646" y="1362.0">5.11–5.32</text>
+<text class="tick" x="752" y="1362.0" text-anchor="end">3.10</text>
+<text class="tick" x="818" y="1362.0" text-anchor="end">1/19</text>
+<text class="tick" x="884" y="1362.0" text-anchor="end">1.36</text>
+<text class="row" x="242" y="1374.0" text-anchor="end">a date and time</text>
+<rect x="280.2" y="1366.1" width="145.3" height="7.8" rx="2" fill="var(--stdx)"/>
+<line class="was" x1="425.3" y1="1364.1" x2="425.3" y2="1375.9"/>
+<line x1="423.9" y1="1370.0" x2="426.6" y2="1370.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="423.9" y1="1367.0" x2="423.9" y2="1373.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="426.6" y1="1367.0" x2="426.6" y2="1373.0" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="424.8" cy="1370.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="427.6" cy="1370.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="425.3" cy="1370.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="425.9" cy="1370.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="423.9" cy="1370.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="425.5" cy="1370.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="426.6" cy="1370.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="424.1" cy="1370.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="426.3" cy="1370.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="426.0" cy="1370.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="422.8" cy="1370.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M419.3,1366.6 L422.7,1370.0 L419.3,1373.4 L415.9,1370.0 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="1366.0" width="8" height="8" rx="2" fill="var(--stdx)"/>
+<text class="val" x="603" y="1374.0">3.83</text>
+<text class="tick" x="646" y="1374.0">3.78–3.87</text>
+<text class="tick" x="752" y="1374.0" text-anchor="end">2.03</text>
+<text class="tick" x="818" y="1374.0" text-anchor="end">1/18</text>
+<text class="tick" x="884" y="1374.0" text-anchor="end">0.87</text>
+<text class="row" x="242" y="1386.0" text-anchor="end">a field path</text>
+<rect x="280.2" y="1378.1" width="111.3" height="7.8" rx="2" fill="var(--stdx)"/>
+<line class="was" x1="391.2" y1="1376.1" x2="391.2" y2="1387.9"/>
+<line x1="386.5" y1="1382.0" x2="393.8" y2="1382.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="386.5" y1="1379.0" x2="386.5" y2="1385.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="393.8" y1="1379.0" x2="393.8" y2="1385.0" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="392.2" cy="1382.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="391.3" cy="1382.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="393.6" cy="1382.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="394.4" cy="1382.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="391.5" cy="1382.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="386.5" cy="1382.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="391.5" cy="1382.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="387.5" cy="1382.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="391.5" cy="1382.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="393.8" cy="1382.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="384.1" cy="1382.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M376.9,1378.6 L380.3,1382.0 L376.9,1385.4 L373.5,1382.0 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="1378.0" width="8" height="8" rx="2" fill="var(--stdx)"/>
+<text class="val" x="603" y="1386.0">2.80</text>
+<text class="tick" x="646" y="1386.0">2.67–2.86</text>
+<text class="tick" x="752" y="1386.0" text-anchor="end">1.11</text>
+<text class="tick" x="818" y="1386.0" text-anchor="end">1/22</text>
+<text class="tick" x="884" y="1386.0" text-anchor="end">0.46</text>
+<text class="row" x="242" y="1398.0" text-anchor="end">a word</text>
+<rect x="280.2" y="1390.1" width="7.8" height="7.8" rx="2" fill="var(--stdx)"/>
+<line class="was" x1="288.7" y1="1388.1" x2="288.7" y2="1399.9"/>
+<line x1="282.6" y1="1394.0" x2="290.9" y2="1394.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="282.6" y1="1391.0" x2="282.6" y2="1397.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="290.9" y1="1391.0" x2="290.9" y2="1397.0" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="286.0" cy="1394.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="291.9" cy="1394.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="288.1" cy="1394.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="290.2" cy="1394.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="282.6" cy="1394.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="287.5" cy="1394.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="288.0" cy="1394.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="285.3" cy="1394.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="290.9" cy="1394.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="290.7" cy="1394.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="282.3" cy="1394.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M285.5,1390.6 L288.9,1394.0 L285.5,1397.4 L282.1,1394.0 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="1390.0" width="8" height="8" rx="2" fill="var(--stdx)"/>
+<text class="val" x="603" y="1398.0">1.08</text>
+<text class="tick" x="646" y="1398.0">1.02–1.10</text>
+<text class="tick" x="752" y="1398.0" text-anchor="end">0.89</text>
+<text class="tick" x="818" y="1398.0" text-anchor="end">1/55</text>
+<text class="tick" x="884" y="1398.0" text-anchor="end">0.59</text>
+<text class="row" x="242" y="1410.0" text-anchor="end">a word that is not there</text>
+<rect x="280.2" y="1402.1" width="14.2" height="7.8" rx="2" fill="var(--stdx)"/>
+<line class="was" x1="293.6" y1="1400.1" x2="293.6" y2="1411.9"/>
+<line x1="289.8" y1="1406.0" x2="296.0" y2="1406.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="289.8" y1="1403.0" x2="289.8" y2="1409.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="296.0" y1="1403.0" x2="296.0" y2="1409.0" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="291.1" cy="1406.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="296.0" cy="1406.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="294.4" cy="1406.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="294.7" cy="1406.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="289.8" cy="1406.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="292.4" cy="1406.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="294.5" cy="1406.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="290.3" cy="1406.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="296.7" cy="1406.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="296.0" cy="1406.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="288.3" cy="1406.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M290.4,1402.6 L293.8,1406.0 L290.4,1409.4 L287.0,1406.0 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="1402.0" width="8" height="8" rx="2" fill="var(--stdx)"/>
+<text class="val" x="603" y="1410.0">1.14</text>
+<text class="tick" x="646" y="1410.0">1.09–1.16</text>
+<text class="tick" x="752" y="1410.0" text-anchor="end">0.88</text>
+<text class="tick" x="818" y="1410.0" text-anchor="end">1/55</text>
+<text class="tick" x="884" y="1410.0" text-anchor="end">0.59</text>
+<text class="row" x="242" y="1422.0" text-anchor="end">one of four words</text>
+<rect x="280.2" y="1414.1" width="165.1" height="7.8" rx="2" fill="var(--stdx)"/>
+<line class="was" x1="442.4" y1="1412.1" x2="442.4" y2="1423.9"/>
+<line x1="441.1" y1="1418.0" x2="447.1" y2="1418.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="441.1" y1="1415.0" x2="441.1" y2="1421.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="447.1" y1="1415.0" x2="447.1" y2="1421.0" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="441.5" cy="1418.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="447.2" cy="1418.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="445.3" cy="1418.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="447.1" cy="1418.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="442.2" cy="1418.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="441.8" cy="1418.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="446.6" cy="1418.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="441.1" cy="1418.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="445.9" cy="1418.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="446.1" cy="1418.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="440.2" cy="1418.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M453.5,1414.6 L456.9,1418.0 L453.5,1421.4 L450.1,1418.0 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="1414.0" width="8" height="8" rx="2" fill="var(--stdx)"/>
+<text class="val" x="603" y="1422.0">4.60</text>
+<text class="tick" x="646" y="1422.0">4.43–4.68</text>
+<text class="tick" x="752" y="1422.0" text-anchor="end">0.95</text>
+<text class="tick" x="818" y="1422.0" text-anchor="end">1/69</text>
+<text class="tick" x="884" y="1422.0" text-anchor="end">0.62</text>
+<text class="row" x="242" y="1434.0" text-anchor="end">a word in any case</text>
+<rect x="280.2" y="1426.1" width="299.8" height="7.8" rx="2" fill="var(--stdx)"/>
+<path d="M585.0,1430.0 L580.0,1426.0 L580.0,1434.0 Z" fill="var(--ink)"/>
+<line class="was" x1="580.0" y1="1424.1" x2="580.0" y2="1435.9"/>
+<line x1="580.0" y1="1430.0" x2="580.0" y2="1430.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="580.0" y1="1427.0" x2="580.0" y2="1433.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="580.0" y1="1427.0" x2="580.0" y2="1433.0" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="580.0" cy="1430.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="580.0" cy="1430.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="580.0" cy="1430.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="580.0" cy="1430.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="580.0" cy="1430.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="580.0" cy="1430.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="580.0" cy="1430.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="580.0" cy="1430.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="580.0" cy="1430.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="580.0" cy="1430.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="580.0" cy="1430.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M580.0,1426.6 L583.4,1430.0 L580.0,1433.4 L576.6,1430.0 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="1426.0" width="8" height="8" rx="2" fill="var(--stdx)"/>
+<text class="val" x="603" y="1434.0">27.15</text>
+<text class="tick" x="646" y="1434.0">26.26–27.36</text>
+<text class="tick" x="752" y="1434.0" text-anchor="end">0.65</text>
+<text class="tick" x="818" y="1434.0" text-anchor="end">1/56</text>
+<text class="tick" x="884" y="1434.0" text-anchor="end">—</text>
+<text class="row" x="242" y="1446.0" text-anchor="end">an href attribute</text>
+<rect x="280.2" y="1438.1" width="203.4" height="7.8" rx="2" fill="var(--stdx)"/>
+<line class="was" x1="483.9" y1="1436.1" x2="483.9" y2="1447.9"/>
+<line x1="480.6" y1="1442.0" x2="484.7" y2="1442.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="480.6" y1="1439.0" x2="480.6" y2="1445.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="484.7" y1="1439.0" x2="484.7" y2="1445.0" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="480.7" cy="1442.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="484.3" cy="1442.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="483.8" cy="1442.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="484.7" cy="1442.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="480.6" cy="1442.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="480.5" cy="1442.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="483.6" cy="1442.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="482.0" cy="1442.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="492.3" cy="1442.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="483.8" cy="1442.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="480.7" cy="1442.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M507.4,1438.6 L510.8,1442.0 L507.4,1445.4 L504.0,1442.0 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="1438.0" width="8" height="8" rx="2" fill="var(--stdx)"/>
+<text class="val" x="603" y="1446.0">6.56</text>
+<text class="tick" x="646" y="1446.0">6.38–6.63</text>
+<text class="tick" x="752" y="1446.0" text-anchor="end">0.60</text>
+<text class="tick" x="818" y="1446.0" text-anchor="end">1/74</text>
+<text class="tick" x="884" y="1446.0" text-anchor="end">0.39</text>
+<text class="row" x="242" y="1458.0" text-anchor="end">a word, second text</text>
+<rect x="280.2" y="1450.1" width="16.6" height="7.8" rx="2" fill="var(--stdx)"/>
+<line class="was" x1="295.7" y1="1448.1" x2="295.7" y2="1459.9"/>
+<line x1="293.3" y1="1454.0" x2="299.7" y2="1454.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="293.3" y1="1451.0" x2="293.3" y2="1457.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="299.7" y1="1451.0" x2="299.7" y2="1457.0" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="292.0" cy="1454.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="296.7" cy="1454.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="299.7" cy="1454.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="298.2" cy="1454.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="293.3" cy="1454.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="293.4" cy="1454.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="297.6" cy="1454.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="296.8" cy="1454.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="302.5" cy="1454.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="297.1" cy="1454.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="293.3" cy="1454.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M288.1,1450.6 L291.5,1454.0 L288.1,1457.4 L284.7,1454.0 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="1450.0" width="8" height="8" rx="2" fill="var(--stdx)"/>
+<text class="val" x="603" y="1458.0">1.17</text>
+<text class="tick" x="646" y="1458.0">1.13–1.20</text>
+<text class="tick" x="752" y="1458.0" text-anchor="end">0.91</text>
+<text class="tick" x="818" y="1458.0" text-anchor="end">1/56</text>
+<text class="tick" x="884" y="1458.0" text-anchor="end">0.61</text>
+<text class="row" x="242" y="1470.0" text-anchor="end">two capitalized words</text>
+<rect x="280.2" y="1462.1" width="155.2" height="7.8" rx="2" fill="var(--stdx)"/>
+<line class="was" x1="432.2" y1="1460.1" x2="432.2" y2="1471.9"/>
+<line x1="431.4" y1="1466.0" x2="437.8" y2="1466.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="431.4" y1="1463.0" x2="431.4" y2="1469.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="437.8" y1="1463.0" x2="437.8" y2="1469.0" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="431.4" cy="1466.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="437.6" cy="1466.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="437.8" cy="1466.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="436.1" cy="1466.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="429.8" cy="1466.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="432.9" cy="1466.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="435.4" cy="1466.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="433.9" cy="1466.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="438.9" cy="1466.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="437.0" cy="1466.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="432.8" cy="1466.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M431.4,1462.6 L434.8,1466.0 L431.4,1469.4 L428.0,1466.0 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="1462.0" width="8" height="8" rx="2" fill="var(--stdx)"/>
+<text class="val" x="603" y="1470.0">4.20</text>
+<text class="tick" x="646" y="1470.0">4.05–4.29</text>
+<text class="tick" x="752" y="1470.0" text-anchor="end">0.85</text>
+<text class="tick" x="818" y="1470.0" text-anchor="end">1/15</text>
+<text class="tick" x="884" y="1470.0" text-anchor="end">0.57</text>
+<text class="row" x="242" y="1482.0" text-anchor="end">a word that ends in ing</text>
+<rect x="280.2" y="1474.1" width="148.0" height="7.8" rx="2" fill="var(--stdx)"/>
+<line class="was" x1="424.7" y1="1472.1" x2="424.7" y2="1483.9"/>
+<line x1="421.4" y1="1478.0" x2="430.7" y2="1478.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="421.4" y1="1475.0" x2="421.4" y2="1481.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="430.7" y1="1475.0" x2="430.7" y2="1481.0" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="421.0" cy="1478.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="429.9" cy="1478.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="429.7" cy="1478.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="430.4" cy="1478.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="421.4" cy="1478.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="424.3" cy="1478.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="428.2" cy="1478.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="425.0" cy="1478.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="430.7" cy="1478.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="430.8" cy="1478.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="424.1" cy="1478.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M422.6,1474.6 L426.0,1478.0 L422.6,1481.4 L419.2,1478.0 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="1474.0" width="8" height="8" rx="2" fill="var(--stdx)"/>
+<text class="val" x="603" y="1482.0">3.93</text>
+<text class="tick" x="646" y="1482.0">3.69–4.02</text>
+<text class="tick" x="752" y="1482.0" text-anchor="end">0.69</text>
+<text class="tick" x="818" y="1482.0" text-anchor="end">1/31</text>
+<text class="tick" x="884" y="1482.0" text-anchor="end">0.47</text>
+<text class="row" x="242" y="1494.0" text-anchor="end">a word in capitals</text>
+<rect x="280.2" y="1486.1" width="141.4" height="7.8" rx="2" fill="var(--stdx)"/>
+<line class="was" x1="416.3" y1="1484.1" x2="416.3" y2="1495.9"/>
+<line x1="412.6" y1="1490.0" x2="422.0" y2="1490.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="412.6" y1="1487.0" x2="412.6" y2="1493.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="422.0" y1="1487.0" x2="422.0" y2="1493.0" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="412.6" cy="1490.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="421.9" cy="1490.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="422.0" cy="1490.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="421.7" cy="1490.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="412.3" cy="1490.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="415.7" cy="1490.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="421.6" cy="1490.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="417.1" cy="1490.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="422.5" cy="1490.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="421.8" cy="1490.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="414.6" cy="1490.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M412.4,1486.6 L415.8,1490.0 L412.4,1493.4 L409.0,1490.0 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="1486.0" width="8" height="8" rx="2" fill="var(--stdx)"/>
+<text class="val" x="603" y="1494.0">3.70</text>
+<text class="tick" x="646" y="1494.0">3.40–3.71</text>
+<text class="tick" x="752" y="1494.0" text-anchor="end">0.66</text>
+<text class="tick" x="818" y="1494.0" text-anchor="end">1/17</text>
+<text class="tick" x="884" y="1494.0" text-anchor="end">0.49</text>
+<text class="row" x="242" y="1506.0" text-anchor="end">a number</text>
+<rect x="280.2" y="1498.1" width="293.4" height="7.8" rx="2" fill="var(--stdx)"/>
+<line class="was" x1="567.7" y1="1496.1" x2="567.7" y2="1507.9"/>
+<line x1="564.0" y1="1502.0" x2="574.9" y2="1502.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="564.0" y1="1499.0" x2="564.0" y2="1505.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="574.9" y1="1499.0" x2="574.9" y2="1505.0" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="563.9" cy="1502.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="573.6" cy="1502.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="573.9" cy="1502.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="574.1" cy="1502.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="564.0" cy="1502.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="567.7" cy="1502.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="574.9" cy="1502.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="568.9" cy="1502.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="574.5" cy="1502.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="575.5" cy="1502.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="568.0" cy="1502.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M577.0,1498.6 L580.4,1502.0 L577.0,1505.4 L573.6,1502.0 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="1498.0" width="8" height="8" rx="2" fill="var(--stdx)"/>
+<text class="val" x="603" y="1506.0">15.08</text>
+<text class="tick" x="646" y="1506.0">13.80–15.26</text>
+<text class="tick" x="752" y="1506.0" text-anchor="end">0.45</text>
+<text class="tick" x="818" y="1506.0" text-anchor="end">1/37</text>
+<text class="tick" x="884" y="1506.0" text-anchor="end">0.34</text>
+<text class="row" x="242" y="1518.0" text-anchor="end">two capitalized words, second text</text>
+<rect x="280.2" y="1510.1" width="154.1" height="7.8" rx="2" fill="var(--stdx)"/>
+<line class="was" x1="433.0" y1="1508.1" x2="433.0" y2="1519.9"/>
+<line x1="430.3" y1="1514.0" x2="436.9" y2="1514.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="430.3" y1="1511.0" x2="430.3" y2="1517.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="436.9" y1="1511.0" x2="436.9" y2="1517.0" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="430.3" cy="1514.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="436.0" cy="1514.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="436.9" cy="1514.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="435.1" cy="1514.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="429.9" cy="1514.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="431.7" cy="1514.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="434.3" cy="1514.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="433.4" cy="1514.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="438.4" cy="1514.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="434.8" cy="1514.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="431.2" cy="1514.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M431.9,1510.6 L435.3,1514.0 L431.9,1517.4 L428.5,1514.0 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="1510.0" width="8" height="8" rx="2" fill="var(--stdx)"/>
+<text class="val" x="603" y="1518.0">4.16</text>
+<text class="tick" x="646" y="1518.0">4.01–4.26</text>
+<text class="tick" x="752" y="1518.0" text-anchor="end">0.84</text>
+<text class="tick" x="818" y="1518.0" text-anchor="end">1/15</text>
+<text class="tick" x="884" y="1518.0" text-anchor="end">0.57</text>
+<text class="row" x="242" y="1530.0" text-anchor="end">a word between two words</text>
+<rect x="280.2" y="1522.1" width="137.5" height="7.8" rx="2" fill="var(--stdx)"/>
+<line class="was" x1="415.9" y1="1520.1" x2="415.9" y2="1531.9"/>
+<line x1="413.8" y1="1526.0" x2="419.0" y2="1526.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="413.8" y1="1523.0" x2="413.8" y2="1529.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="419.0" y1="1523.0" x2="419.0" y2="1529.0" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="413.1" cy="1526.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="418.0" cy="1526.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="417.7" cy="1526.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="419.0" cy="1526.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="413.9" cy="1526.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="413.8" cy="1526.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="418.8" cy="1526.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="415.0" cy="1526.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="419.0" cy="1526.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="419.9" cy="1526.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="414.2" cy="1526.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M413.0,1522.6 L416.4,1526.0 L413.0,1529.4 L409.6,1526.0 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="1522.0" width="8" height="8" rx="2" fill="var(--stdx)"/>
+<text class="val" x="603" y="1530.0">3.57</text>
+<text class="tick" x="646" y="1530.0">3.44–3.61</text>
+<text class="tick" x="752" y="1530.0" text-anchor="end">0.956</text>
+<text class="tick" x="818" y="1530.0" text-anchor="end">1/31</text>
+<text class="tick" x="884" y="1530.0" text-anchor="end">0.61</text>
+<text class="row" x="242" y="1542.0" text-anchor="end">a number before a unit, second text</text>
+<rect x="280.2" y="1534.1" width="248.3" height="7.8" rx="2" fill="var(--stdx)"/>
+<line class="was" x1="523.5" y1="1532.1" x2="523.5" y2="1543.9"/>
+<line x1="523.2" y1="1538.0" x2="529.3" y2="1538.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="523.2" y1="1535.0" x2="523.2" y2="1541.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="529.3" y1="1535.0" x2="529.3" y2="1541.0" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="523.5" cy="1538.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="528.5" cy="1538.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="529.7" cy="1538.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="529.2" cy="1538.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="522.3" cy="1538.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="523.7" cy="1538.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="529.0" cy="1538.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="524.2" cy="1538.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="529.3" cy="1538.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="529.2" cy="1538.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="523.2" cy="1538.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M529.4,1534.6 L532.8,1538.0 L529.4,1541.4 L526.0,1538.0 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="1534.0" width="8" height="8" rx="2" fill="var(--stdx)"/>
+<text class="val" x="603" y="1542.0">9.94</text>
+<text class="tick" x="646" y="1542.0">9.47–10.01</text>
+<text class="tick" x="752" y="1542.0" text-anchor="end">0.61</text>
+<text class="tick" x="818" y="1542.0" text-anchor="end">1/39</text>
+<text class="tick" x="884" y="1542.0" text-anchor="end">0.45</text>
+<text class="row" x="242" y="1554.0" text-anchor="end">a heading's start tag</text>
+<rect x="280.2" y="1546.1" width="213.0" height="7.8" rx="2" fill="var(--stdx)"/>
+<line class="was" x1="493.6" y1="1544.1" x2="493.6" y2="1555.9"/>
+<line x1="488.7" y1="1550.0" x2="495.1" y2="1550.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="488.7" y1="1547.0" x2="488.7" y2="1553.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="495.1" y1="1547.0" x2="495.1" y2="1553.0" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="488.2" cy="1550.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="493.2" cy="1550.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="495.1" cy="1550.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="495.0" cy="1550.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="489.8" cy="1550.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="488.7" cy="1550.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="493.4" cy="1550.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="490.6" cy="1550.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="495.3" cy="1550.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="494.0" cy="1550.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="489.5" cy="1550.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M516.1,1546.6 L519.5,1550.0 L516.1,1553.4 L512.7,1550.0 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="1546.0" width="8" height="8" rx="2" fill="var(--stdx)"/>
+<text class="val" x="603" y="1554.0">7.17</text>
+<text class="tick" x="646" y="1554.0">6.87–7.30</text>
+<text class="tick" x="752" y="1554.0" text-anchor="end">0.50</text>
+<text class="tick" x="818" y="1554.0" text-anchor="end">1/59</text>
+<text class="tick" x="884" y="1554.0" text-anchor="end">0.37</text>
+<text class="row" x="242" y="1566.0" text-anchor="end">a whole word</text>
+<rect x="280.2" y="1558.1" width="154.3" height="7.8" rx="2" fill="var(--stdx)"/>
+<line class="was" x1="432.5" y1="1556.1" x2="432.5" y2="1567.9"/>
+<line x1="430.7" y1="1562.0" x2="436.3" y2="1562.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="430.7" y1="1559.0" x2="430.7" y2="1565.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="436.3" y1="1559.0" x2="436.3" y2="1565.0" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="430.7" cy="1562.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="435.9" cy="1562.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="435.5" cy="1562.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="436.3" cy="1562.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="429.5" cy="1562.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="431.5" cy="1562.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="434.5" cy="1562.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="433.1" cy="1562.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="436.3" cy="1562.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="438.6" cy="1562.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="430.7" cy="1562.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M427.3,1558.6 L430.7,1562.0 L427.3,1565.4 L423.9,1562.0 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="1558.0" width="8" height="8" rx="2" fill="var(--stdx)"/>
+<text class="val" x="603" y="1566.0">4.17</text>
+<text class="tick" x="646" y="1566.0">4.02–4.24</text>
+<text class="tick" x="752" y="1566.0" text-anchor="end">0.89</text>
+<text class="tick" x="818" y="1566.0" text-anchor="end">1/54</text>
+<text class="tick" x="884" y="1566.0" text-anchor="end">0.62</text>
+<text class="row" x="242" y="1578.0" text-anchor="end">a line's first word, second text</text>
+<rect x="280.2" y="1570.1" width="144.7" height="7.8" rx="2" fill="var(--stdx)"/>
+<line class="was" x1="421.8" y1="1568.1" x2="421.8" y2="1579.9"/>
+<line x1="420.4" y1="1574.0" x2="426.7" y2="1574.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="420.4" y1="1571.0" x2="420.4" y2="1577.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="426.7" y1="1571.0" x2="426.7" y2="1577.0" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="420.2" cy="1574.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="425.8" cy="1574.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="426.7" cy="1574.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="425.7" cy="1574.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="420.4" cy="1574.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="421.5" cy="1574.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="424.9" cy="1574.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="422.9" cy="1574.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="427.3" cy="1574.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="425.0" cy="1574.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="421.7" cy="1574.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M419.1,1570.6 L422.5,1574.0 L419.1,1577.4 L415.7,1574.0 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="1570.0" width="8" height="8" rx="2" fill="var(--stdx)"/>
+<text class="val" x="603" y="1578.0">3.81</text>
+<text class="tick" x="646" y="1578.0">3.66–3.88</text>
+<text class="tick" x="752" y="1578.0" text-anchor="end">0.69</text>
+<text class="tick" x="818" y="1578.0" text-anchor="end">—</text>
+<text class="tick" x="884" y="1578.0" text-anchor="end">—</text>
+<text class="row" x="242" y="1590.0" text-anchor="end">fourteen octets before an x</text>
+<rect x="280.2" y="1582.1" width="206.6" height="7.8" rx="2" fill="var(--stdx)"/>
+<line class="was" x1="486.1" y1="1580.1" x2="486.1" y2="1591.9"/>
+<line x1="484.5" y1="1586.0" x2="489.1" y2="1586.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="484.5" y1="1583.0" x2="484.5" y2="1589.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="489.1" y1="1583.0" x2="489.1" y2="1589.0" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="484.5" cy="1586.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="489.1" cy="1586.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="487.2" cy="1586.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="487.6" cy="1586.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="484.2" cy="1586.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="485.5" cy="1586.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="486.7" cy="1586.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="486.8" cy="1586.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="489.3" cy="1586.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="486.9" cy="1586.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="485.5" cy="1586.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M504.3,1582.6 L507.7,1586.0 L504.3,1589.4 L500.9,1586.0 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="1582.0" width="8" height="8" rx="2" fill="var(--stdx)"/>
+<text class="val" x="603" y="1590.0">6.76</text>
+<text class="tick" x="646" y="1590.0">6.61–6.90</text>
+<text class="tick" x="752" y="1590.0" text-anchor="end">0.22</text>
+<text class="tick" x="818" y="1590.0" text-anchor="end">1/126</text>
+<text class="tick" x="884" y="1590.0" text-anchor="end">0.25</text>
+<text class="row" x="242" y="1602.0" text-anchor="end">a Greek word</text>
+<rect x="280.2" y="1594.1" width="219.1" height="7.8" rx="2" fill="var(--stdx)"/>
+<line class="was" x1="500.9" y1="1592.1" x2="500.9" y2="1603.9"/>
+<line x1="489.7" y1="1598.0" x2="501.6" y2="1598.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="489.7" y1="1595.0" x2="489.7" y2="1601.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="501.6" y1="1595.0" x2="501.6" y2="1601.0" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="489.7" cy="1598.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="501.6" cy="1598.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="500.5" cy="1598.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="501.6" cy="1598.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="489.5" cy="1598.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="490.2" cy="1598.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="499.3" cy="1598.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="490.2" cy="1598.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="500.3" cy="1598.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="501.2" cy="1598.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<circle cx="489.8" cy="1598.0" r="1.6" fill="var(--ink)" fill-opacity="0.45"/>
+<path d="M526.6,1594.6 L530.0,1598.0 L526.6,1601.4 L523.2,1598.0 Z" fill="none" stroke="var(--muted)" stroke-width="1"/>
+<rect x="590" y="1594.0" width="8" height="8" rx="2" fill="var(--stdx)"/>
+<text class="val" x="603" y="1602.0">7.59</text>
+<text class="tick" x="646" y="1602.0">6.94–7.75</text>
+<text class="tick" x="752" y="1602.0" text-anchor="end">0.32</text>
+<text class="tick" x="818" y="1602.0" text-anchor="end">—</text>
+<text class="tick" x="884" y="1602.0" text-anchor="end">0.25</text>
+<line x1="280.2" y1="1324" x2="280.2" y2="1604" stroke="var(--ink)" stroke-width="1.5"/>
+<text class="legend" x="16" y="1641">A row is ahead or behind where its interval lies above or below 1, and level where it holds 1 inside 5% of 1. A row whose interval holds 1</text>
+<text class="legend" x="16" y="1658">and reaches past 5% is unclear: its jobs do not settle it. A difference inside 5% is one this chart calls too small to matter, and the</text>
+<text class="legend" x="16" y="1675">counts still name its direction. A bar ahead or behind inside 5% is drawn lighter, and the shaded band on each panel is 5% of 1.</text>
+<text class="legend" x="16" y="1692">The columns at the right are stdx's speed over another library's, the median of the jobs. A library has no speed (—) on a pattern that it</text>
+<text class="legend" x="16" y="1709">refuses, where its answer is not Go regexp's, and where it has no such call.</text>
+<text class="legend" x="16" y="1726">stdx timed again, last in each round, differed from stdx by at most 4.3% in any job of any row.</text>
+<text class="legend" x="16" y="1743">On another CPU model, these rows fall on the other side of 1: an href attribute (Neoverse-V3, 1.05); a date and time, six groups</text>
+<text class="legend" x="16" y="1760">(Neoverse-V3, 1.09).</text>
+<text class="legend" x="16" y="1777">▲ marks a row 5% or more faster than at v0.5.0, past the noise of both, ▼ one that much slower, and a dashed line its value at v0.5.0.</text>
+</svg>

@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 524" width="900" height="524" role="img" aria-labelledby="t d">
+<title id="t">stdx's UTF-8 check against its baselines, on AMD EPYC 7763 64-Core Processor</title>
+<desc id="d">UTF-8 validation, in multiples of simdutf's speed: ahead on 1, level on 13, behind on 4 of 18 files; 0.93 to 1.02.</desc>
+<style>
+svg { --surface:#fcfcfb; --ink:#0b0b0b; --ink2:#52514e; --muted:#8a8984; --grid:#e4e3df; --stdx:#2a78d6; --lose:#d4552b; --tie:#a3a29c; --m0:#1c9e77; --m1:#9467bd; --m2:#b8860b; --m3:#8a8984; }
+@media (prefers-color-scheme: dark) {
+  svg { --surface:#1a1a19; --ink:#f0efec; --ink2:#c3c2b7; --muted:#8f8e86; --grid:#33332f; --stdx:#3987e5; --lose:#e0663b; --tie:#6b6a64; --m0:#2bb38b; --m1:#a982cf; --m2:#d4a62a; --m3:#8f8e86; }
+}
+text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--ink); }
+.title { font-size: 17px; font-weight: 600; } .sub { font-size: 12.5px; fill: var(--ink2); }
+.panel { font-size: 13.5px; font-weight: 600; } .row { font-size: 11.5px; fill: var(--ink2); }
+.val { font-size: 10.5px; font-weight: 600; } .tick { font-size: 10.5px; fill: var(--muted); }
+.legend { font-size: 12px; fill: var(--ink2); }
+.better { fill: #1a7f37; } .worse { fill: #cf222e; }
+@media (prefers-color-scheme: dark) { .better { fill: #3fb950; } .worse { fill: #f85149; } }
+.was { stroke: var(--ink2); stroke-width: 1.5; stroke-dasharray: 2 2; }
+</style>
+<rect width="900" height="524" fill="var(--surface)"/>
+<text class="title" x="16" y="26">stdx's UTF-8 check against its baselines, on AMD EPYC 7763 64-Core Processor</text>
+<text class="sub" x="16" y="46">One job of run 47290499140 at commit c6b9eb9. The line at 1 is the baseline each panel's title names; the axis is logarithmic.</text>
+<text class="panel" x="16" y="80">UTF-8 validation, in multiples of simdutf's speed</text>
+<text class="sub" x="16" y="97">ahead on 1, level on 13, behind on 4 of 18 files; 0.93 to 1.02</text>
+<line x1="553.0" y1="110" x2="553.0" y2="416" stroke="var(--grid)"/>
+<text class="tick" x="553.0" y="429" text-anchor="middle">1</text>
+<text class="row" x="262" y="122.5" text-anchor="end">string: silesia/dickens</text>
+<rect x="553.0" y="113.0" width="7.9" height="11" rx="2" fill="var(--tie)"/>
+<line x1="543.5" y1="118.5" x2="578.0" y2="118.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="543.5" y1="115.5" x2="543.5" y2="121.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="578.0" y1="115.5" x2="578.0" y2="121.5" stroke="var(--ink)" stroke-width="1.2"/>
+<text class="val" x="583.0" y="122.5">1.01</text>
+<text class="row" x="262" y="139.5" text-anchor="end">string: silesia/nci</text>
+<rect x="553.0" y="130.0" width="11.0" height="11" rx="2" fill="var(--tie)"/>
+<line x1="270.0" y1="135.5" x2="836.0" y2="135.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="270.0" y1="132.5" x2="270.0" y2="138.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="836.0" y1="132.5" x2="836.0" y2="138.5" stroke="var(--ink)" stroke-width="1.2"/>
+<text class="val" x="841.0" y="139.5">1.01</text>
+<text class="row" x="262" y="156.5" text-anchor="end">string: silesia/reymont</text>
+<rect x="553.0" y="147.0" width="27.3" height="11" rx="2" fill="var(--tie)"/>
+<line x1="535.1" y1="152.5" x2="623.9" y2="152.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="535.1" y1="149.5" x2="535.1" y2="155.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="623.9" y1="149.5" x2="623.9" y2="155.5" stroke="var(--ink)" stroke-width="1.2"/>
+<text class="val" x="628.9" y="156.5">1.02</text>
+<text class="row" x="262" y="173.5" text-anchor="end">string: silesia/samba</text>
+<rect x="553.0" y="164.0" width="5.3" height="11" rx="2" fill="var(--tie)"/>
+<line x1="553.7" y1="169.5" x2="562.8" y2="169.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="553.7" y1="166.5" x2="553.7" y2="172.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="562.8" y1="166.5" x2="562.8" y2="172.5" stroke="var(--ink)" stroke-width="1.2"/>
+<text class="val" x="568.3" y="173.5">1.00</text>
+<text class="row" x="262" y="190.5" text-anchor="end">string: silesia/webster</text>
+<rect x="553.0" y="181.0" width="27.6" height="11" rx="2" fill="var(--tie)"/>
+<line x1="389.1" y1="186.5" x2="746.9" y2="186.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="389.1" y1="183.5" x2="389.1" y2="189.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="746.9" y1="183.5" x2="746.9" y2="189.5" stroke="var(--ink)" stroke-width="1.2"/>
+<text class="val" x="751.9" y="190.5">1.02</text>
+<text class="row" x="262" y="207.5" text-anchor="end">string: silesia/xml</text>
+<rect x="553.0" y="198.0" width="7.8" height="11" rx="2" fill="var(--tie)"/>
+<line x1="522.7" y1="203.5" x2="597.8" y2="203.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="522.7" y1="200.5" x2="522.7" y2="206.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="597.8" y1="200.5" x2="597.8" y2="206.5" stroke="var(--ink)" stroke-width="1.2"/>
+<text class="val" x="602.8" y="207.5">1.01</text>
+<text class="row" x="262" y="224.5" text-anchor="end">string: canterbury/alice29.txt †</text>
+<rect x="553.0" y="215.0" width="2.7" height="11" rx="2" fill="var(--tie)"/>
+<line x1="548.3" y1="220.5" x2="563.0" y2="220.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="548.3" y1="217.5" x2="548.3" y2="223.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="563.0" y1="217.5" x2="563.0" y2="223.5" stroke="var(--ink)" stroke-width="1.2"/>
+<text class="val" x="568.0" y="224.5">1.00</text>
+<text class="row" x="262" y="241.5" text-anchor="end">string: canterbury/asyoulik.txt †</text>
+<rect x="546.8" y="232.0" width="6.2" height="11" rx="2" fill="var(--tie)"/>
+<line x1="527.9" y1="237.5" x2="565.4" y2="237.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="527.9" y1="234.5" x2="527.9" y2="240.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="565.4" y1="234.5" x2="565.4" y2="240.5" stroke="var(--ink)" stroke-width="1.2"/>
+<text class="val" x="570.4" y="241.5">1.00</text>
+<text class="row" x="262" y="258.5" text-anchor="end">string: canterbury/lcet10.txt</text>
+<rect x="513.4" y="249.0" width="39.6" height="11" rx="2" fill="var(--lose)"/>
+<line x1="499.7" y1="254.5" x2="527.0" y2="254.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="499.7" y1="251.5" x2="499.7" y2="257.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="527.0" y1="251.5" x2="527.0" y2="257.5" stroke="var(--ink)" stroke-width="1.2"/>
+<text class="val" x="558.0" y="258.5">0.97</text>
+<text class="row" x="262" y="275.5" text-anchor="end">string: canterbury/plrabn12.txt</text>
+<rect x="523.1" y="266.0" width="29.9" height="11" rx="2" fill="var(--lose)"/>
+<line x1="512.9" y1="271.5" x2="533.3" y2="271.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="512.9" y1="268.5" x2="512.9" y2="274.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="533.3" y1="268.5" x2="533.3" y2="274.5" stroke="var(--ink)" stroke-width="1.2"/>
+<text class="val" x="558.0" y="275.5">0.98</text>
+<text class="row" x="262" y="292.5" text-anchor="end">string: canterbury-large/E.coli</text>
+<rect x="553.0" y="283.0" width="28.7" height="11" rx="2" fill="var(--tie)"/>
+<line x1="542.8" y1="288.5" x2="619.5" y2="288.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="542.8" y1="285.5" x2="542.8" y2="291.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="619.5" y1="285.5" x2="619.5" y2="291.5" stroke="var(--ink)" stroke-width="1.2"/>
+<text class="val" x="624.5" y="292.5">1.02</text>
+<text class="row" x="262" y="309.5" text-anchor="end">string: canterbury-large/bible.txt</text>
+<rect x="553.0" y="300.0" width="22.6" height="11" rx="2" fill="var(--tie)"/>
+<line x1="549.2" y1="305.5" x2="601.5" y2="305.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="549.2" y1="302.5" x2="549.2" y2="308.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="601.5" y1="302.5" x2="601.5" y2="308.5" stroke="var(--ink)" stroke-width="1.2"/>
+<text class="val" x="606.5" y="309.5">1.02</text>
+<text class="row" x="262" y="326.5" text-anchor="end">string: canterbury-large/world192.txt</text>
+<rect x="553.0" y="317.0" width="3.1" height="11" rx="2" fill="var(--tie)"/>
+<line x1="528.7" y1="322.5" x2="583.0" y2="322.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="528.7" y1="319.5" x2="528.7" y2="325.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="583.0" y1="319.5" x2="583.0" y2="325.5" stroke="var(--ink)" stroke-width="1.2"/>
+<text class="val" x="588.0" y="326.5">1.00</text>
+<text class="row" x="262" y="343.5" text-anchor="end">string: http/html-1m</text>
+<rect x="553.0" y="334.0" width="23.4" height="11" rx="2" fill="var(--tie)"/>
+<line x1="531.6" y1="339.5" x2="619.6" y2="339.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="531.6" y1="336.5" x2="531.6" y2="342.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="619.6" y1="336.5" x2="619.6" y2="342.5" stroke="var(--ink)" stroke-width="1.2"/>
+<text class="val" x="624.6" y="343.5">1.02</text>
+<text class="row" x="262" y="360.5" text-anchor="end">string: http/json-1m</text>
+<rect x="465.7" y="351.0" width="87.3" height="11" rx="2" fill="var(--lose)"/>
+<line x1="449.4" y1="356.5" x2="481.7" y2="356.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="449.4" y1="353.5" x2="449.4" y2="359.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="481.7" y1="353.5" x2="481.7" y2="359.5" stroke="var(--ink)" stroke-width="1.2"/>
+<text class="val" x="558.0" y="360.5">0.93</text>
+<text class="row" x="262" y="377.5" text-anchor="end">string: http/js-1m</text>
+<rect x="553.0" y="368.0" width="24.5" height="11" rx="2" fill="var(--stdx)"/>
+<line x1="554.4" y1="373.5" x2="600.2" y2="373.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="554.4" y1="370.5" x2="554.4" y2="376.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="600.2" y1="370.5" x2="600.2" y2="376.5" stroke="var(--ink)" stroke-width="1.2"/>
+<text class="val" x="605.2" y="377.5">1.02</text>
+<text class="row" x="262" y="394.5" text-anchor="end">string: http/css-1m</text>
+<rect x="553.0" y="385.0" width="15.9" height="11" rx="2" fill="var(--tie)"/>
+<line x1="500.3" y1="390.5" x2="633.9" y2="390.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="500.3" y1="387.5" x2="500.3" y2="393.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="633.9" y1="387.5" x2="633.9" y2="393.5" stroke="var(--ink)" stroke-width="1.2"/>
+<text class="val" x="638.9" y="394.5">1.01</text>
+<text class="row" x="262" y="411.5" text-anchor="end">string: dickens as Cyrillic and CJK</text>
+<rect x="498.9" y="402.0" width="54.1" height="11" rx="2" fill="var(--lose)"/>
+<line x1="490.3" y1="407.5" x2="507.4" y2="407.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="490.3" y1="404.5" x2="490.3" y2="410.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="507.4" y1="404.5" x2="507.4" y2="410.5" stroke="var(--ink)" stroke-width="1.2"/>
+<text class="val" x="558.0" y="411.5">0.96</text>
+<line x1="553.0" y1="106" x2="553.0" y2="416" stroke="var(--ink)" stroke-width="1.5"/>
+<line x1="274" y1="436" x2="274" y2="448" stroke="var(--ink)" stroke-width="1.5"/><text class="legend" x="282" y="446">simdutf 9.5.1, at 1</text>
+<text class="legend" x="16" y="471">A bar is stdx:</text>
+<rect x="104" y="462" width="12" height="10" rx="2" fill="var(--stdx)"/><text class="legend" x="121" y="471">ahead</text>
+<rect x="162" y="462" width="12" height="10" rx="2" fill="var(--tie)"/><text class="legend" x="179" y="471">level, inside the noise</text>
+<rect x="322" y="462" width="12" height="10" rx="2" fill="var(--lose)"/><text class="legend" x="339" y="471">behind</text>
+<text class="legend" x="400" y="471">|—| the two cells' spread</text>
+<text class="legend" x="16" y="489">† the benchmark repeats this file of 256 KiB or less, so the branch predictor learns it (decision 45)</text>
+<text class="legend" x="16" y="507">v0.5.0 ran this chart on another CPU model, so it marks no change since v0.5.0.</text>
+</svg>
