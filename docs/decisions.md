@@ -3032,6 +3032,23 @@ last part lists what still waits on a ruling.
       - A statement by the MIDR with no PSTATE.DIT. It would rest on a part number, and Arm
         guarantees the timing only under the mode.
 
+    **Amended a seventh time by the owner on 2026-12-06: the Neoverse V3 joins `dit_cores`.**
+    GitHub's arm64 runners now draw a Neoverse V3 beside the N2, and the V3 hides FEAT_DIT too. So
+    `stdx.crypto` stated no timing there, and colibri's benchmark jobs on a V3 held ChaCha20 alone.
+    The owner ruled that the V3 joins the list if a probe of its own shows the mode working.
+    - The probe, `tools/dit_probe.zig` on the branch `dit-probe-v3`, stdx CI run 47687527736. It
+      ran 36 jobs in three attempts, on ubuntu-24.04-arm and ubuntu-26.04-arm. Two jobs drew a
+      V3: MIDR_EL1 0x410fd841, HWCAP_DIT clear, and PSTATE.DIT set, held across 1,000 yields, read
+      back and cleared on the main thread and on a new one, with no fault. The other 34 drew an
+      N2, and the probe passed on each.
+    - `constants.zig` names the V3's part, 0xd84, and `dit_cores` lists Arm's V3 beside the N2.
+      No public name changes.
+    - The alternatives refused:
+      - The list as it was. A program on a V3 would run ChaCha20 and the portable code, and a
+        benchmark's numbers would change with the core its runner drew.
+      - A benchmark that offers ChaCha20 where the core is not listed. Its runs would mix two
+        suites across runners, and still measure a path no deployment on a V3 needs.
+
 41. **Fills go through `@memset`, and the program that links stdx owns `memset`.** Ruled by the
     owner on 2026-09-30, after 97e42ca gave every benchmark program a vector `memset` of its own.
     Zig 0.16's compiler runtime defines `memset` one octet at a time, and on Linux that copy serves

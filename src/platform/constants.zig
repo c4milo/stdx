@@ -50,6 +50,10 @@ pub const midr_implementer_arm: u8 = 0x41;
 /// MIDR_EL1's PartNum of Arm's Neoverse N2, as its Technical Reference Manual gives it.
 pub const midr_part_neoverse_n2: u12 = 0xd49;
 
+/// MIDR_EL1's PartNum of Arm's Neoverse V3. GitHub's arm64 runners read MIDR_EL1 0x410fd841 on the
+/// cores that lscpu names Neoverse-V3 (stdx CI run 47687527736, 2026-12-06).
+pub const midr_part_neoverse_v3: u12 = 0xd84;
+
 /// Linux's arm64 AT_HWCAP2 word, bit 1: HWCAP2_SVE2, Arm's FEAT_SVE2.
 pub const hwcap2_sve2: usize = 1 << 1;
 

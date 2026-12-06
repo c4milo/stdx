@@ -324,9 +324,11 @@ test "the hardware capability words map the instructions of stdx.crypto, each fr
 
 test "a listed core gives FEAT_DIT though AT_HWCAP hides it, and an unlisted one gives AT_HWCAP's" {
     const n2 = midr_file.from_register(0x410f_d490);
+    const v3 = midr_file.from_register(0x410f_d841);
     const n1 = midr_file.from_register(0x413f_d0c1);
-    // GitHub's arm64 runners: HWCAP_DIT clear, and the core a Neoverse N2.
+    // GitHub's arm64 runners: HWCAP_DIT clear, and the core a Neoverse N2 or a Neoverse V3.
     try testing.expectEqual(CpuFeatures{ .aes = true, .dit = true, .midr = n2 }, with_core(from_hwcap(hwcap.aes, 0), n2));
+    try testing.expectEqual(CpuFeatures{ .aes = true, .dit = true, .midr = v3 }, with_core(from_hwcap(hwcap.aes, 0), v3));
     try testing.expectEqual(CpuFeatures{ .aes = true, .midr = n1 }, with_core(from_hwcap(hwcap.aes, 0), n1));
     try testing.expectEqual(CpuFeatures{ .aes = true }, with_core(from_hwcap(hwcap.aes, 0), null));
     try testing.expectEqual(CpuFeatures{ .dit = true, .midr = n1 }, with_core(from_hwcap(hwcap.dit, 0), n1));

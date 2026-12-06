@@ -13218,6 +13218,25 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     catches.
   - `zig build test` passed on x86-64 Linux with AVX-512, with Zig 0.16.0.
 
+- **Step 42: FEAT_DIT on the Neoverse V3 (decision 40 as amended a seventh time).** GitHub's
+  arm64 runners draw a Neoverse V3 beside the N2, and the V3 hides FEAT_DIT from AT_HWCAP too.
+  `dit_cores` lists the V3 beside the N2, so detection reports FEAT_DIT there, and `stdx.crypto`
+  states the timing on a thread whose PSTATE.DIT is set. No public name changes.
+  **Check:**
+  - The probe, `tools/dit_probe.zig` on the branch `dit-probe-v3`, stdx CI run
+    [47687527736](https://github.com/c4milo/stdx/actions/runs/47687527736): 36 jobs in three
+    attempts, on ubuntu-24.04-arm and ubuntu-26.04-arm. Two drew a V3, in westus2 and centralus:
+    MIDR_EL1 0x410fd841, HWCAP_DIT clear, and PSTATE.DIT set, held across 1,000 yields, read back
+    and cleared on two threads, with no fault. The other 34 drew an N2, MIDR_EL1 0x410fd490, and
+    the probe passed on each.
+  - `zig build test-platform` holds `implements_dit` to the N2 and the V3 of any revision, and to
+    no other core, and holds Linux's detection to it on a V3 beside HWCAP_DIT.
+  - On a V3 runner, `zig build platform-check` now runs step 32's check of a hidden FEAT_DIT, as
+    on an N2.
+  - Mutations, 4, each `CAUGHT` against `zig build test-platform`: the V3 removed from the list;
+    the V3's part off by one, up and down; and the V3 listed under another maker.
+  - `zig build test` passed on macOS arm64, with Zig 0.16.0.
+
 ## 9. Performance
 
 Decision 10 fixes the method before the first measurement, so the numbers cannot be shaped

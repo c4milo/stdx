@@ -15,7 +15,9 @@
 //! feature's bit of AT_HWCAP clear. GitHub's arm64 runners are Neoverse N2 machines that hide
 //! FEAT_DIT, and on them PSTATE.DIT still sets, holds and clears on each thread (stdx CI run 551,
 //! 2026-11-26). So detection takes FEAT_DIT from the MIDR of a core in `dit_cores` too (decision 40
-//! as amended on 2026-11-26).
+//! as amended on 2026-11-26). Some of the runners are Neoverse V3 machines, which hide FEAT_DIT
+//! too, and on which the mode works the same (run 47687527736, decision 40 as amended on
+//! 2026-12-06).
 
 const std = @import("std");
 const builtin = @import("builtin");
@@ -40,9 +42,10 @@ const Core = struct { implementer: u8, part: u12 };
 
 /// The cores that implement FEAT_DIT, which detection reports though the system hides it. A core
 /// joins the list only once a probe on it shows PSTATE.DIT set, read back and cleared, as run 551
-/// showed for the Neoverse N2.
+/// showed for the Neoverse N2, and run 47687527736 for the Neoverse V3.
 const dit_cores = [_]Core{
     .{ .implementer = constants.midr_implementer_arm, .part = constants.midr_part_neoverse_n2 },
+    .{ .implementer = constants.midr_implementer_arm, .part = constants.midr_part_neoverse_v3 },
 };
 
 /// Whether the core `midr` names implements FEAT_DIT, by `dit_cores`. False where no MIDR was read.
@@ -116,15 +119,22 @@ test "a program reads MIDR_EL1 only where AT_HWCAP has HWCAP_CPUID, bit 11" {
     try testing.expectEqual(null, reading(0, stand_in.register));
 }
 
-test "a Neoverse N2 of any revision implements FEAT_DIT, and no other core is listed" {
+test "a Neoverse N2 or V3 of any revision implements FEAT_DIT, and no other core is listed" {
     try testing.expect(implements_dit(from_register(0x410f_d490)));
     // r1p2 of the same part.
     try testing.expect(implements_dit(from_register(0x411f_d492)));
+    // The V3 that GitHub's runners read, r0p1, and r1p0 of the same part.
+    try testing.expect(implements_dit(from_register(0x410f_d841)));
+    try testing.expect(implements_dit(from_register(0x411f_d840)));
     // Arm's Neoverse N1 and Cortex-A72, the part number of the N2 under another maker, and Apple.
     try testing.expect(!implements_dit(from_register(0x413f_d0c1)));
     try testing.expect(!implements_dit(from_register(0x410f_d083)));
     try testing.expect(!implements_dit(from_register(0x610f_d490)));
     try testing.expect(!implements_dit(from_register(0x610f_0000)));
+    // The part number of the V3 under another maker, and the parts beside it.
+    try testing.expect(!implements_dit(from_register(0x610f_d841)));
+    try testing.expect(!implements_dit(from_register(0x410f_d831)));
+    try testing.expect(!implements_dit(from_register(0x410f_d851)));
     try testing.expect(!implements_dit(null));
 }
 
