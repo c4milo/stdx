@@ -14226,6 +14226,58 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
         first byte: `ClaimsDisagree`.
       - The decoder gives a byte short: `CandidatesDisagree`.
 
+  - **Part 7: a count of each claim (decision 91 as amended on 2026-12-07).** The count of part 3
+    now holds the switches of claims L1, L3 and L4. A switch that the code ignores moves its case
+    to the count of each claim on, and fails `zig build instructions`.
+    - `bench/log/log_count.zig` gives the claims' cases an enum of their own, so `run` stays as it
+      was. Each case formats a record with a logger of its own config, with the ring and the cell
+      of `format-8`.
+    - A case with a claim off ends in `-l<n>-off`. Its name less that end names its case with each
+      claim on.
+    - Each place of a switch has a case:
+      - L1, at four places: `format-8-l1-off`, `json-8-l1-off`, `text-8-l1-off`, and
+        `text-blocks-l1-off` for the name of a block in `.text`.
+      - L3, at one place that each format shares (`value.integer_text`): `format-8-l3-off`.
+      - L4, at two places in logfmt and one in JSON: `format-long-l4-off` and
+        `json-long-l4-off`. The long fields are a path of 131 bytes that logfmt writes bare, and
+        a User-Agent of 117 bytes that logfmt quotes.
+    - The cases with each claim on are `format-8`, `format-long`, `json-8`, `json-long`, `text-8`
+      and `text-blocks`.
+    - A test of the tool reads the file. Each case with a claim off must count apart from its case
+      with each claim on by more than the threshold of 2%.
+    - pepegrillo's check of the case names runs at compile time, under Zig's default quota of 1,000
+      branches. 23 cases ran past it, and 21 cases fit. So L3 has one case, and not one in each
+      format.
+    - The new cases changed how the compiler inlines the code that each case shares. The program
+      now calls `time.write_layout`, `record.write_caller` and `logfmt.write_string`, and no code
+      of `log` changed. So `off-runtime` counts 18 instructions, not 17, and `format-0` 804, not
+      774.
+
+    **Check:**
+    - `zig build instructions` passed in the `stdx-valgrind` container on the owner's Mac, with
+      valgrind 3.26.0 and Zig 0.16.0. `zig build test-tools` and `zig build lint` passed.
+    - The instructions of one call:
+
+      | Case | Each claim on | Claim off | Off / on |
+      |---|---:|---:|---:|
+      | logfmt, 8 fields, L1 | 2,009 | 3,306 | 1.65 |
+      | logfmt, 8 fields, L3 | 2,009 | 2,290 | 1.14 |
+      | logfmt, long fields, L4 | 1,909 | 12,649 | 6.63 |
+      | JSON, 8 fields, L1 | 6,197 | 7,503 | 1.21 |
+      | JSON, long fields, L4 | 6,676 | 56,981 | 8.54 |
+      | `.text`, 8 fields, L1 | 2,664 | 3,863 | 1.45 |
+      | `.text`, 2 blocks, L1 | 7,118 | 7,537 | 1.06 |
+
+    - Mutations, 9, each `CAUGHT`, after a count with no mutation passed. Each switch that the
+      code ignores moved its case past 2%:
+      - L1 in logfmt, in JSON, in the name of a pair in `.text`, and in the name of a block in
+        `.text`. The last moved 3.8%.
+      - L3 in `value.integer_text`.
+      - L4 in logfmt's check of bare bytes, in logfmt's quoted write, and in JSON.
+      - A baseline that gives `format-8-l1-off` the count of `format-8` fails the test of the tool.
+    - Six of the mutations first gave a compile error, since `claims` became a parameter that
+      the function did not use. Each took `_ = claims;`, and then compiled.
+
 - **Step 49: the adapter to `std.log` (decision 91).** `log.std_log_fn(sink, adapter)` returns
   a function with the signature of `std.options.logFn`. The scope goes out as the field `scope`.
   Without a ring, a record that does not fit `record_len_max` bytes goes out cut, with `...` at
