@@ -7819,6 +7819,16 @@ last part lists what still waits on a ruling.
       moves to the top of the page. The owner answered "Each in its section". The alternatives
       refused: a gallery at the top, and the picture of the server kept in its section on colors.
 
+    **Amended by the owner on 2026-12-07: the picture of `std.log`'s messages.** The owner said
+    "I didn't get to see the demo of the std.log adapter", and saw a GIF of a scratch program.
+    Then the owner ruled through the question prompt.
+    - "Messages of std.log" shows a picture of the same five calls of `std.log`: first with the
+      `logFn` of Zig, then with the adapter in text. The owner answered "Add both halves". The
+      alternatives refused: the adapter's half alone, and no picture.
+    - The colors of the `logFn` of Zig stay as its bytes give them. The option that the owner
+      chose said that its magenta and its red fail the contrast check of HyperFrames, at 3.2 and
+      3.6 to 1.
+
 89. **No bit-parallel tier for `regex`: the slow rows it could serve need something else.** Ruled
     by the owner on 2026-11-25, after the measurement of design §8 part 22q. The owner asked for
     the tier, and to stop after its measurement where few slow rows qualified.

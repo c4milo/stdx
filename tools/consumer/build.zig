@@ -32,6 +32,15 @@ pub fn build(b: *std.Build) void {
     std_log_exe.root_module.addImport("stdx", stdx.module("stdx"));
     b.installArtifact(std_log_exe);
 
+    // The records of the picture of `std.log`'s messages (src/log/README.md), which
+    // `tools/log_picture.py` draws: a program of its own, since its root sets a `logFn` too.
+    const std_log_picture_exe = b.addExecutable(.{
+        .name = "consumer-std-log-picture",
+        .root_module = b.createModule(.{ .root_source_file = b.path("std_log_picture.zig"), .target = target }),
+    });
+    std_log_picture_exe.root_module.addImport("stdx", stdx.module("stdx"));
+    b.installArtifact(std_log_picture_exe);
+
     // `stdx.log`'s examples (src/log/README.md): tests in stdx's tree, which this project builds
     // over the module `stdx`, as it builds its own programs (decision 88 as amended). Its keyed
     // hash needs `stdx.crypto` (decision 92).

@@ -4,15 +4,16 @@ amended on 2026-12-07).
     python3 tools/log_picture.py           writes a project for each picture in tools/log_picture/
     python3 tools/log_picture.py --check   fails where a file of a project differs
 
-The tests of src/log/examples/demo.zig require the bytes of each record of each picture. This
-tool reads the lines of each picture there and writes them as HTML, so a picture shows the bytes
-that a test requires:
+The tests of src/log/examples/demo.zig require the bytes of each record of each picture, but the
+picture of `std.log`'s messages. The program tools/consumer/std_log_picture.zig requires the bytes
+of that one, since its root sets the `logFn` of `std.log`. This tool reads the lines of each
+picture there and writes them as HTML, so a picture shows the bytes that a check requires:
 
 - A line is a caption, which the picture shows as a comment, or the bytes of a record.
 - Each SGR sequence of ECMA-48 becomes the style of a span. The tool knows the sequences that the
   profiles write (decision 94): bold, faint, a color of the 16 or of the 256, and the end of a
-  style. The byte RS, 0x1E, of `.json_sequence` shows as a box. Another sequence or another
-  control byte stops the tool.
+  style. SGR 0, which the `logFn` of Zig writes, ends a style too. The byte RS, 0x1E, of
+  `.json_sequence` shows as a box. Another sequence or another control byte stops the tool.
 - A terminal prints each line in turn, and the picture loops. A record of `.text` that holds a
   line feed takes a line of the screen for each of its lines, and these lines come together.
 - The README shows each picture in the section that the picture shows, from the folder `media/`
@@ -37,15 +38,16 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import log_race  # noqa: E402
 SOURCE = os.path.join("src", "log", "examples", "demo.zig")
+STD_LOG_SOURCE = os.path.join("tools", "consumer", "std_log_picture.zig")
 PROJECT = os.path.join(ROOT, "tools", "log_picture")
 README = os.path.join("src", "log", "README.md")
 # Where the README reads each picture: the folder `media/` of the branch `charts`.
 MEDIA = "https://raw.githubusercontent.com/c4milo/stdx/charts/media/"
 
-# A picture: the name of its file and of its project, the constant of demo.zig that holds its
-# lines, the heading of the README's section that shows it, and its alt text. The first picture
-# goes before the first section.
-Picture = collections.namedtuple("Picture", "name lines section alt")
+# A picture: the name of its file and of its project, the constant that holds its lines, the
+# heading of the README's section that shows it, its alt text, and the file of the constant,
+# demo.zig if none. The first picture goes before the first section.
+Picture = collections.namedtuple("Picture", "name lines section alt source", defaults=(SOURCE,))
 PICTURES = (
     Picture("log", "picture_server", None,
             "A terminal in which a server writes five text records of log, in the styles of .ansi256"),
@@ -62,6 +64,9 @@ PICTURES = (
             "Text records of log whose values hold a line feed, a control sequence and a byte outside UTF-8"),
     Picture("log-masks", "picture_masks", "## Masks for personal data",
             "Text records of log with a redacted card, and an email as the same keyed hash in two records"),
+    Picture("log-std-log", "picture_std_log", "## Messages of std.log",
+            "Five messages of std.log through the logFn of Zig, where a line feed forges a line, then as text "
+            "records of the adapter", STD_LOG_SOURCE),
 )
 
 # The canvas is this wide, in pixels, and a line holds at most this many columns.
@@ -136,14 +141,14 @@ def zig_string(literal):
     return bytes(out)
 
 
-def picture_lines(source, name):
-    """The lines of the constant `name` in the text of demo.zig: a kind, `caption` or `record`,
-    and bytes each."""
+def picture_lines(source, name, path=SOURCE):
+    """The lines of the constant `name` in `source`, the text of the file `path`: a kind,
+    `caption` or `record`, and bytes each."""
     found = re.search(rf"^const {name} = \[_\]Line\{{\n(.*?)^\}};\n", source, re.S | re.M)
     if not found:
-        raise Refused(f"{SOURCE} holds no `const {name}`")
+        raise Refused(f"{path} holds no `const {name}`")
     if not re.search(rf"records\(&{name}\)", source[found.end():]):
-        raise Refused(f"no test of {SOURCE} requires the records of `{name}`")
+        raise Refused(f"no check of {path} requires the records of `{name}`")
     lines = []
     for row in found.group(1).splitlines():
         line = re.fullmatch(r'\s*\.\{ \.(caption|record) = "((?:[^"\\]|\\.)*)" \},', row)
@@ -171,7 +176,7 @@ def color(number):
 
 def apply(state, parameters):
     """The style after the SGR sequence of `parameters`, from the style `state`."""
-    if parameters == "":
+    if parameters in ("", "0"):
         return {}
     state = dict(state)
     codes = parameters.split(";")
@@ -431,8 +436,9 @@ SCENE = """<!-- Written by tools/log_picture.py from `{lines_name}` of {source}:
 """
 
 
-def scene(lines_name, lines):
-    """The text of compositions/terminal.html for the lines of the constant `lines_name`."""
+def scene(lines_name, lines, source=SOURCE):
+    """The text of compositions/terminal.html for the lines of the constant `lines_name` of the
+    file `source`."""
     rows = []
     moves = []
     fade, duration = timing(len(lines))
@@ -447,22 +453,28 @@ def scene(lines_name, lines):
                         f' style="top: {len(rows) * LINE_HEIGHT}px" data-start="{start:g}"'
                         f' data-duration="{round(duration - start, 2):g}">{content}</div>')
         moves.append(f'    tl.set("#terminal-cursor", {{ y: {len(rows) * LINE_HEIGHT} }}, {start:g});')
-    return SCENE.format(lines_name=lines_name, source=SOURCE, bar_height=BAR_HEIGHT, screen_top=BAR_HEIGHT + PAD_TOP,
+    return SCENE.format(lines_name=lines_name, source=source, bar_height=BAR_HEIGHT, screen_top=BAR_HEIGHT + PAD_TOP,
                         line_height=LINE_HEIGHT, width=WIDTH, height=height(len(rows)), lines="\n".join(rows),
                         duration=f"{duration:g}", blink=f"{BLINK:g}", moves="\n".join(moves),
                         fade_length=f"{FADE_LENGTH:g}", fade=f"{fade:g}")
 
 
-def project(source):
-    """Each file of the projects, as a path under tools/log_picture/ and a text, for the text of
-    demo.zig."""
+def sources():
+    """The text of each file that holds the lines of a picture, by its path."""
+    paths = sorted({picture.source for picture in PICTURES})
+    return {path: open(os.path.join(ROOT, path), encoding="utf-8").read() for path in paths}
+
+
+def project(texts):
+    """Each file of the projects, as a path under tools/log_picture/ and a text, for `texts`, the
+    text of each file of `sources()`."""
     files = {}
     for picture in PICTURES:
-        lines = picture_lines(source, picture.lines)
+        lines = picture_lines(texts[picture.source], picture.lines, picture.source)
         _, duration = timing(len(lines))
         files[os.path.join(picture.name, "index.html")] = INDEX.format(width=WIDTH, height=height(screen_count(lines)),
                                                                        duration=f"{duration:g}")
-        files[os.path.join(picture.name, "compositions", "terminal.html")] = scene(picture.lines, lines)
+        files[os.path.join(picture.name, "compositions", "terminal.html")] = scene(picture.lines, lines, picture.source)
     return files
 
 
@@ -515,9 +527,8 @@ def main(arguments, folder=PROJECT):
     check = arguments == ["--check"]
     if arguments not in ([], ["--check"]):
         sys.exit("usage: python3 tools/log_picture.py [--check]")
-    source = open(os.path.join(ROOT, SOURCE), encoding="utf-8").read()
     try:
-        files = project(source)
+        files = project(sources())
     except Refused as refused:
         sys.exit(f"log_picture.py: {refused}")
     found = []

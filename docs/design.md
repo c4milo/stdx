@@ -14698,6 +14698,45 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
   - `zig build test` on macOS arm64, with Zig 0.16.0: 165 steps pass, and 2,003 tests pass and 9
     skip.
 
+- **Step 51: the picture of `std.log`'s messages (decision 88 as amended on 2026-12-07).** The
+  section "Messages of std.log" of `log`'s README shows a tenth picture of `tools/log_picture.py`.
+  It shows five calls of `std.log`, first with the `logFn` of Zig, then with the adapter in text.
+  - **The program** (`tools/consumer/std_log_picture.zig`). A unit test cannot set `logFn`, and
+    the global-state rule refuses a sink's buffer under `src/`. So the bytes come from a program
+    of `tools/consumer/`, as those of step 49 do.
+    - Its `logFn` sends each message to `std.log.defaultLogFileTerminal`, with the escape codes of
+      a terminal, then to `std_log_fn`. Each keeps its bytes in a buffer of its own.
+    - The adapter writes `.text` in the layout of the clock and the colors of `.ansi256`, with the
+      prefix `app` and the styles of `demo.zig`. Its clock gives each call its own time. The
+      prefixes are those of step 50: `app.http`, `app.db`, `app.tls`, and `app` for `.default`.
+    - The fourth message holds a line feed from the network. Zig's function writes it raw, and a
+      forged line follows. The adapter escapes it.
+    - `main` requires the bytes of `picture_std_log`, and `zig build readme-check` runs it.
+    - Zig's `start.zig` logs the error that `main` returns through the program's `logFn`. So a
+      message after the five goes to `std.log.defaultLog`. Without this, the clock read past its
+      list, and a failed check ended in a panic.
+  - **The tool.** A `Picture` names the file of its constant, `demo.zig` if none. `sources()`
+    reads each file, and a refusal names the file. SGR 0, which Zig's function writes, ends a
+    style. SGR 0 with another parameter stops the tool.
+  - **Contrast.** The tool shows the first 16 colors in the Tango palette. There Zig's magenta and
+    red have a contrast of 3.2 and 3.6 to 1 on black, under the 4.5 of WCAG 2.2 AA. The owner
+    keeps them, as the bytes give them.
+
+  **Check:**
+  - `zig build readme-check`: `consumer-std-log-picture` exits 0.
+  - `python3 -I tools/log_picture.py --check` passes, and `tools/log_picture_test.py`: 10 tests
+    pass. Before the README showed the picture, `--check` refused it.
+  - HyperFrames renders the GIF: 800 by 474 pixels, 14.6 seconds, 276 KB. Its check finds the two
+    contrasts above, and nothing else.
+  - Mutations, 5, each `CAUGHT`. `zig ast-check` passed for each Zig mutation before its run.
+    - M1, a byte of a record of the constant, and M2, no call of Zig's function, against
+      `zig build readme-check`. Each exits with `error: RecordDiffers`.
+    - M3, SGR 0 refused, against the tool's `--check` and its tests.
+    - M4, each constant read from `demo.zig`, against the same two.
+    - M5, each scene that names `demo.zig`, against the same two.
+  - `zig build test` on macOS arm64, with Zig 0.16.0: 166 steps pass, and 2,003 tests pass and 9
+    skip.
+
 ## 9. Performance
 
 Decision 10 fixes the method before the first measurement, so the numbers cannot be shaped

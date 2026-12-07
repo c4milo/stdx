@@ -22,6 +22,10 @@ def demo():
     return open(os.path.join(log_picture.ROOT, log_picture.SOURCE), encoding="utf-8").read()
 
 
+def std_log():
+    return open(os.path.join(log_picture.ROOT, log_picture.STD_LOG_SOURCE), encoding="utf-8").read()
+
+
 def test_zig_string():
     assert log_picture.zig_string(r"a\x1b[1mb\x1b[m") == b"a\x1b[1mb\x1b[m"
     assert log_picture.zig_string(r'\"/a b\" \\ \n\t\r\'') == b'"/a b" \\ \n\t\r\''
@@ -52,11 +56,14 @@ def test_line_html():
     assert got == ('<span class="b" style="color: #729fcf">D</span><span style="color: #8ae234">I</span>'
                    '<span style="color: #ef2929">E</span><span style="color: #2e3436">K</span>'
                    '<span style="color: #d3d7cf">W</span>', 5), got
+    # SGR 0, which the `logFn` of Zig writes, ends a style as SGR with no parameter does.
+    got = log_picture.line_html(b"\x1b[35m\x1b[1mdebug\x1b[0m\x1b[2m\x1b[1m(db): \x1b[0mx")
+    assert got == ('<span class="b" style="color: #75507b">debug</span><span class="b f">(db): </span>x', 12), got
     # RS shows as a box of two columns.
     assert log_picture.line_html(b"\x1e{}") == ('<span class="rs"><span>RS</span></span>{}', 4)
     refused = (
         b"\x1b[38;2;1;2;3mx\x1b[m",  # a color of 24 bits
-        b"\x1b[0mx",  # an end that no profile writes
+        b"\x1b[0;1mx\x1b[m",  # an end with another parameter, which nothing writes
         b"\x1b[39mx\x1b[m",  # the default color, which no profile writes
         b"\x1b[29mx\x1b[m",
         b"\x1b[98mx\x1b[m",
@@ -99,10 +106,19 @@ def test_picture_lines():
     no_record = SOURCE.replace('    .{ .record = "a \\x1b[1mb\\x1b[m" },\n    .{ .record = "c" },\n', "")
     assert no_record.startswith('const picture_a = [_]Line{\n    .{ .caption = "# x" },\n};\n'), no_record
     assert refuses(log_picture.picture_lines, no_record, "picture_a")
-    # The lines of each picture of demo.zig.
+    # The lines of each picture, from its file.
+    texts = log_picture.sources()
+    assert sorted(texts) == sorted([log_picture.SOURCE, log_picture.STD_LOG_SOURCE]), texts
     for picture in log_picture.PICTURES:
-        lines = log_picture.picture_lines(demo(), picture.lines)
+        lines = log_picture.picture_lines(texts[picture.source], picture.lines, picture.source)
         assert any(kind == "record" for kind, _ in lines), picture
+    # The picture of std.log: five records of the `logFn` of Zig, one with a forged line, then five
+    # of the adapter. The file of its lines names each other picture of demo.zig as no constant.
+    zig_lines = log_picture.picture_lines(std_log(), "picture_std_log", log_picture.STD_LOG_SOURCE)
+    assert [kind for kind, _ in zig_lines] == ["caption"] + ["record"] * 5 + ["caption"] + ["record"] * 5, zig_lines
+    assert zig_lines[4][1].endswith(b"bad agent x\ninfo: admin signed in"), zig_lines[4]
+    assert zig_lines[10][1].endswith(b"\x1b[1;2mapp.http:\x1b[m bad agent x\\ninfo: admin signed in"), zig_lines[10]
+    assert refuses(log_picture.picture_lines, std_log(), "picture_server", log_picture.STD_LOG_SOURCE)
     first = log_picture.picture_lines(demo(), "picture_server")
     assert len(first) == 5 and first[0][1].startswith(b"17:04:05 \x1b[1;38;5;86mINFO\x1b[m"), first
     # Each record of the picture of lists holds a block.
@@ -119,6 +135,9 @@ def test_scene():
     assert 'tl.set("#terminal-cursor", { y: 56 }, 1.3);' in scene
     assert "{ opacity: 0, duration: 0.5, ease: \"power1.in\" }, 5.9);" in scene
     assert 'data-height="166"' in scene
+    assert "from `picture_a` of src/log/examples/demo.zig:" in scene, scene
+    other = log_picture.scene("picture_a", [("record", b"b")], log_picture.STD_LOG_SOURCE)
+    assert "from `picture_a` of tools/consumer/std_log_picture.zig:" in other, other
     assert log_picture.starts(5) == [0.5, 1.3, 2.1, 2.9, 3.7]
     # The picture of a server keeps the canvas and the loop that it had alone.
     assert log_picture.timing(5) == (8.3, 9.0) and log_picture.height(5) == 250
@@ -149,7 +168,7 @@ def test_scene_of_blocks():
 
 
 def test_project():
-    files = log_picture.project(demo())
+    files = log_picture.project(log_picture.sources())
     names = [picture.name for picture in log_picture.PICTURES]
     assert sorted(files) == sorted(f"{name}/{file}" for name in names for file in ("index.html", "compositions/terminal.html"))
     with tempfile.TemporaryDirectory() as folder:

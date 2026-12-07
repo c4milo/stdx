@@ -73,7 +73,11 @@ fn add_consumer(b: *std.Build) *std.Build.Step {
     run_std_log.addFileArg(prefix.path(b, "bin/consumer-std-log"));
     run_std_log.has_side_effects = true;
     run_std_log.step.dependOn(&run_log.step);
-    run_crypto.step.dependOn(&run_std_log.step);
+    const run_std_log_picture = std.Build.Step.Run.create(b, "run the records of the picture of std.log");
+    run_std_log_picture.addFileArg(prefix.path(b, "bin/consumer-std-log-picture"));
+    run_std_log_picture.has_side_effects = true;
+    run_std_log_picture.step.dependOn(&run_std_log.step);
+    run_crypto.step.dependOn(&run_std_log_picture.step);
     const run_unnamed = std.Build.Step.Run.create(b, "run the README's examples over stdx.crypto's build");
     run_unnamed.addFileArg(prefix.path(b, "bin/consumer-crypto-unnamed"));
     run_unnamed.has_side_effects = true;

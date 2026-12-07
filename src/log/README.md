@@ -715,6 +715,12 @@ the sink gets this record:
 level=info prefix=app.http msg="listening on port 8080"
 ```
 
+The picture shows five calls of `std.log`, first with the `logFn` of Zig, then with the adapter in
+text. Zig's function writes a line feed of a message raw, so a value from the network can forge a
+line. The adapter escapes it:
+
+![Five messages of std.log through the logFn of Zig, where a line feed forges a line, then as text records of the adapter](https://raw.githubusercontent.com/c4milo/stdx/charts/media/log-std-log.gif)
+
 - `Adapter` holds a `Config`, an `Options`, a `clock` and a `ring`, each with a default. They are
   comptime, so a `level_cell` of the `Options` is a global of your program.
 - The scope joins the prefix with a dot, as `app.http`. With no prefix, the scope is the prefix.
