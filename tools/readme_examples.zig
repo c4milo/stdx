@@ -9,6 +9,11 @@
 //! shorten a program that works, and it cannot show code that no longer compiles or no longer does
 //! what the program checks.
 //!
+//! Every ```text block, a record or other output that a README shows, must be whole lines of one
+//! string of the same files: a literal, the literals that `++` joins, or a multiline literal, as
+//! Zig decodes them. The block writes `ESC` for the byte 0x1B. So a README cannot show output that
+//! no program requires (design §8 step 52).
+//!
 //! The README is an index (decision 88): it links the README of each module's folder, and each
 //! module that the module `stdx` names has one. The tests below hold both.
 //!
@@ -17,7 +22,7 @@
 const std = @import("std");
 
 /// One file the test reads: its path in the tree, and its text.
-const Document = struct { name: []const u8, text: []const u8 };
+const Document = struct { name: []const u8, text: [:0]const u8 };
 
 const readme: Document = .{ .name = "README.md", .text = @embedFile("README.md") };
 
@@ -80,6 +85,130 @@ const root_options = "stdx_options";
 const fence_open = "```zig\n";
 const fence_close = "```";
 
+/// The fence of a block of output: a record or other text that a program writes.
+const text_fence_open = "```text\n";
+
+/// A block of output writes these three characters in place of the byte ESC, 0x1B, which a page
+/// does not show.
+const escape_shown = "ESC";
+const escape_byte = 0x1b;
+
+/// The bytes of a decoded string of a program, and of a block of output, at most.
+const text_len_max = 4096;
+
+/// The blocks of output that the READMEs hold at least. A reader that found no fence would check
+/// none and pass.
+const outputs_min = 20;
+
+/// The two bytes that start each line of a multiline string literal.
+const multiline_open = "\\\\";
+
+/// What a token does to the string that `Expressions.next` reads: a literal adds its bytes, `++`
+/// joins the next literal, and another token ends the string. The last token ends the file.
+const Step = enum { write, join, end_string, end_file };
+
+fn step_of(tag: std.zig.Token.Tag) Step {
+    return switch (tag) {
+        .string_literal, .multiline_string_literal_line => .write,
+        .plus_plus => .join,
+        .eof => .end_file,
+        else => .end_string,
+    };
+}
+
+/// Writes the bytes of a literal token as Zig decodes them. A line of a multiline literal after
+/// another gets a line feed before it.
+fn write_literal(
+    writer: *std.Io.Writer,
+    tag: std.zig.Token.Tag,
+    bytes: []const u8,
+    after_line: bool,
+) error{ ExpressionTooLong, InvalidLiteral }!void {
+    if (tag == .string_literal) {
+        const result = std.zig.string_literal.parseWrite(writer, bytes) catch return error.ExpressionTooLong;
+        if (result == .failure) return error.InvalidLiteral;
+        return;
+    }
+    if (after_line) writer.writeByte('\n') catch return error.ExpressionTooLong;
+    writer.writeAll(bytes[multiline_open.len..]) catch return error.ExpressionTooLong;
+}
+
+/// The string expressions of a program's text, one after another: each run of string literals
+/// that `++` joins, and each multiline literal, decoded as Zig decodes them.
+const Expressions = struct {
+    tokenizer: std.zig.Tokenizer,
+    source: [:0]const u8,
+    buffer: [text_len_max]u8 = undefined,
+
+    fn init(source: [:0]const u8) Expressions {
+        return .{ .tokenizer = .init(source), .source = source };
+    }
+
+    /// The next expression, or null after the last. The slice lives until the next call.
+    fn next(self: *Expressions) error{ ExpressionTooLong, InvalidLiteral }!?[]const u8 {
+        var writer: std.Io.Writer = .fixed(&self.buffer);
+        var open = false;
+        var last: std.zig.Token.Tag = .eof;
+        // Each token but the last holds one byte at least, so the source bounds the tokens.
+        for (0..self.source.len + 1) |_| {
+            const token = self.tokenizer.next();
+            switch (step_of(token.tag)) {
+                .write => {
+                    const after_line = last == .multiline_string_literal_line and token.tag == last;
+                    try write_literal(&writer, token.tag, self.source[token.loc.start..token.loc.end], after_line);
+                    open = true;
+                },
+                .join => {},
+                .end_string => if (open) return writer.buffered(),
+                .end_file => return if (open) writer.buffered() else null,
+            }
+            last = token.tag;
+        }
+        unreachable;
+    }
+};
+
+/// True when `lines` is a run of whole lines of `text`: it starts where a line starts, and ends
+/// where a line ends or `text` ends.
+fn holds_lines(text: []const u8, lines: []const u8) bool {
+    if (lines.len == 0) return false;
+    var start: usize = 0;
+    while (std.mem.indexOfPos(u8, text, start, lines)) |at| : (start = at + 1) {
+        const end = at + lines.len;
+        const line_start = at == 0 or text[at - 1] == '\n';
+        const line_end = end == text.len or text[end] == '\n';
+        if (line_start and line_end) return true;
+    }
+    return false;
+}
+
+/// The bytes of a block of output, with the byte ESC in place of each `ESC` of the README.
+fn shown_bytes(block: []const u8, buffer: *[text_len_max]u8) error{BlockTooLong}![]const u8 {
+    var writer: std.Io.Writer = .fixed(buffer);
+    var rest = block;
+    while (std.mem.indexOf(u8, rest, escape_shown)) |at| {
+        writer.writeAll(rest[0..at]) catch return error.BlockTooLong;
+        writer.writeByte(escape_byte) catch return error.BlockTooLong;
+        rest = rest[at + escape_shown.len ..];
+    }
+    writer.writeAll(rest) catch return error.BlockTooLong;
+    return writer.buffered();
+}
+
+/// The name of the program that requires `block` as output: a string of it holds the block's
+/// lines whole. Null when no program does.
+fn output_source_of(block: []const u8) !?[]const u8 {
+    var buffer: [text_len_max]u8 = undefined;
+    const shown = try shown_bytes(block, &buffer);
+    for (programs) |program| {
+        var expressions: Expressions = .init(program.text);
+        while (try expressions.next()) |expression| {
+            if (holds_lines(expression, shown)) return program.name;
+        }
+    }
+    return null;
+}
+
 /// True when every line of `block` that is not blank is a line of `program`, in the same order,
 /// once the spaces around each line are set aside.
 fn is_excerpt(block: []const u8, program: []const u8) bool {
@@ -116,19 +245,31 @@ fn block_len(text: []const u8) ?usize {
     return null;
 }
 
-/// What a document's Zig blocks gave: how many it holds, and the first that is an excerpt of no
-/// program, if one is.
+/// What a document's blocks of one kind gave: how many it holds, and the first that matches no
+/// program, if one does.
 const Report = struct { checked: u32, foreign: ?[]const u8 };
 
-/// Checks every Zig block of `document`, up to the first that is an excerpt of no program.
-fn check_document(document: Document) error{UnclosedBlock}!Report {
+/// The blocks that the check reads: Zig code, an excerpt of a program, and output, lines that a
+/// program requires.
+const Kind = enum { code, output };
+
+/// Checks every block of `kind` of `document`, up to the first that matches no program.
+fn check_document(document: Document, kind: Kind) !Report {
+    const fence = switch (kind) {
+        .code => fence_open,
+        .output => text_fence_open,
+    };
     var report: Report = .{ .checked = 0, .foreign = null };
-    var rest = document.text;
-    while (std.mem.indexOf(u8, rest, fence_open)) |open| {
-        const start = open + fence_open.len;
+    var rest: []const u8 = document.text;
+    while (std.mem.indexOf(u8, rest, fence)) |open| {
+        const start = open + fence.len;
         const len = block_len(rest[start..]) orelse return error.UnclosedBlock;
         const block = rest[start .. start + len];
-        if (source_of(block) == null) {
+        const source = switch (kind) {
+            .code => source_of(block),
+            .output => try output_source_of(block),
+        };
+        if (source == null) {
             report.foreign = block;
             return report;
         }
@@ -141,12 +282,23 @@ fn check_document(document: Document) error{UnclosedBlock}!Report {
 /// Requires every Zig block of `checked` to be an excerpt of a program, and `blocks_min` of them
 /// at least. Returns how many it holds.
 fn expect_excerpts(checked: Document, blocks_min: u32) !u32 {
-    const report = try check_document(checked);
+    const report = try check_document(checked, .code);
     if (report.foreign) |block| {
         std.debug.print("{s}: this block is not an excerpt of tools/consumer/ or of a module's examples:\n{s}\n", .{ checked.name, block });
         return error.BlockMatchesNoProgram;
     }
     try std.testing.expect(report.checked >= blocks_min);
+    return report.checked;
+}
+
+/// Requires every block of output of `checked` to be lines that a program requires. Returns how
+/// many it holds.
+fn expect_outputs(checked: Document) !u32 {
+    const report = try check_document(checked, .output);
+    if (report.foreign) |block| {
+        std.debug.print("{s}: no string of tools/consumer/ or of a module's examples holds this output:\n{s}\n", .{ checked.name, block });
+        return error.OutputMatchesNoProgram;
+    }
     return report.checked;
 }
 
@@ -175,6 +327,12 @@ test "every Zig block of each README is an excerpt of the program that builds an
     for (module_readmes) |module_readme| blocks += try expect_excerpts(module_readme, module_blocks_min);
     // A loop that read no module's README would pass each of them.
     try std.testing.expect(blocks >= readme_blocks_min + module_readmes.len * module_blocks_min);
+}
+
+test "each block of output of each README is lines that a program requires" {
+    var outputs = try expect_outputs(readme);
+    for (module_readmes) |module_readme| outputs += try expect_outputs(module_readme);
+    try std.testing.expect(outputs >= outputs_min);
 }
 
 test "the README links the README of each module's folder" {
@@ -231,11 +389,48 @@ test "an excerpt keeps the order of its lines and adds none" {
 
 test "a block that is no excerpt, or one with no closing fence, fails the document" {
     const added: Document = .{ .name = "added", .text = "text\n```zig\nconst added = 1;\n```\n" };
-    try std.testing.expectEqualStrings("const added = 1;", (try check_document(added)).foreign.?);
+    try std.testing.expectEqualStrings("const added = 1;", (try check_document(added, .code)).foreign.?);
     const unclosed: Document = .{ .name = "unclosed", .text = "```zig\nconst std = @import(\"std\");\n" };
-    try std.testing.expectError(error.UnclosedBlock, check_document(unclosed));
+    try std.testing.expectError(error.UnclosedBlock, check_document(unclosed, .code));
     const shown: Document = .{ .name = "shown", .text = "```zig\nconst std = @import(\"std\");\n```\n" };
-    const report = try check_document(shown);
+    const report = try check_document(shown, .code);
+    try std.testing.expectEqual(@as(u32, 1), report.checked);
+    try std.testing.expectEqual(@as(?[]const u8, null), report.foreign);
+}
+
+test "a string of a program joins its literals, and decodes Zig's escapes" {
+    var expressions: Expressions = .init(
+        \\const a = "x\n" ++ "y\x1b[m\u{2502}";
+        \\f("b", 'c');
+        \\const d =
+        \\    \\first
+        \\    \\second
+        \\;
+    );
+    try std.testing.expectEqualStrings("x\ny\x1b[m\u{2502}", (try expressions.next()).?);
+    try std.testing.expectEqualStrings("b", (try expressions.next()).?);
+    try std.testing.expectEqualStrings("first\nsecond", (try expressions.next()).?);
+    try std.testing.expectEqual(null, try expressions.next());
+}
+
+test "a block of output matches whole lines, with ESC for the byte 0x1B" {
+    try std.testing.expect(holds_lines("a\nbc\nd", "bc"));
+    try std.testing.expect(holds_lines("a\nbc\nd", "a\nbc"));
+    try std.testing.expect(holds_lines("a\nbc\nd", "d"));
+    try std.testing.expect(holds_lines("a\nbc\n", "bc"));
+    // A part of a line is not that line.
+    try std.testing.expect(!holds_lines("a\nbc\nd", "b"));
+    try std.testing.expect(!holds_lines("a\nbc\nd", "c\nd"));
+    try std.testing.expect(!holds_lines("abc", ""));
+    var buffer: [text_len_max]u8 = undefined;
+    try std.testing.expectEqualStrings("\x1b[1mx\x1b[m", try shown_bytes("ESC[1mxESC[m", &buffer));
+}
+
+test "a block of output that no program requires fails the document" {
+    const stale: Document = .{ .name = "stale", .text = "```text\nlevel=info msg=no_such_record\n```\n" };
+    try std.testing.expectEqualStrings("level=info msg=no_such_record", (try check_document(stale, .output)).foreign.?);
+    const shown: Document = .{ .name = "shown", .text = "```text\nlevel=info prefix=app.http msg=\"listening on port 8080\"\n```\n" };
+    const report = try check_document(shown, .output);
     try std.testing.expectEqual(@as(u32, 1), report.checked);
     try std.testing.expectEqual(@as(?[]const u8, null), report.foreign);
 }

@@ -7829,6 +7829,14 @@ last part lists what still waits on a ruling.
       chose said that its magenta and its red fail the contrast check of HyperFrames, at 3.2 and
       3.6 to 1.
 
+    **Amended by the owner on 2026-12-07: the output that a README shows.** The owner asked
+    whether all the code examples of the READMEs work. `readme-check` held each ```zig block to a
+    program, and no step held the 20 ```text blocks of output. Then the owner ruled through the
+    question prompt.
+    - `readme-check` requires each ```text block to be whole lines of one string of the files of
+      the ```zig blocks, as Zig decodes it. The owner answered "Yes, after the push". The
+      alternative refused: blocks of output with no check.
+
 89. **No bit-parallel tier for `regex`: the slow rows it could serve need something else.** Ruled
     by the owner on 2026-11-25, after the measurement of design §8 part 22q. The owner asked for
     the tier, and to stop after its measurement where few slow rows qualified.

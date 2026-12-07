@@ -2,7 +2,8 @@
 //! project of its own that depends on this tree the way the README says, with a nested `zig build`,
 //! and runs the programs it built, which exit 0 when each example gives its answer. Then it
 //! requires every Zig block of the README, and of the README in each module's folder, to be an
-//! excerpt of that project's files or of a module's examples. It requires the README to link each of those, and each
+//! excerpt of that project's files or of a module's examples, and every text block to be whole
+//! lines of one string of them. It requires the README to link each of those, and each
 //! module that the module `stdx` names to have one (`tools/readme_examples.zig`, decision 88).
 //! `zig build test` runs it.
 //!

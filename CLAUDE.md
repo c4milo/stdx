@@ -619,11 +619,12 @@ Change this section when a step adds or renames a command.
   and requires the records of the messages of `std.log`, without a ring and with one. The step
   then requires every Zig block of README.md, and of each module's README, to be an excerpt of that
   project's `build.zig`, `main.zig`, `crypto.zig` or `std_log.zig`, or of `server.zig`
-  (`tools/readme_examples.zig`). The project's program over `stdx.crypto` depends on stdx with
-  `.crypto = true`, and the nested build reads this
-  tree's `zig-pkg` through `--system` for chapulin. It requires the
-  README to link each module's README, and each module that the module `stdx` names to have one
-  (decision 88). The nested build writes no `zig-pkg` into `tools/`.
+  (`tools/readme_examples.zig`). Each ```text block must be whole lines of one string of those
+  files, as Zig decodes it, with `ESC` for the byte 0x1B. The project's program over
+  `stdx.crypto` depends on stdx with `.crypto = true`, and the nested build reads this tree's
+  `zig-pkg` through `--system` for chapulin. It requires the README to link each module's README,
+  and each module that the module `stdx` names to have one (decision 88). The nested build writes
+  no `zig-pkg` into `tools/`.
 - Coverage: `zig build coverage` builds every module's tests in Debug with LLVM and runs them under
   kcov 43 through pepegrillo's coverage engine (`tools/coverage.zig`), then prints each module's
   share of lines run and the total. It needs Linux and kcov. The `coverage` job of

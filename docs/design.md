@@ -14737,6 +14737,35 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
   - `zig build test` on macOS arm64, with Zig 0.16.0: 166 steps pass, and 2,003 tests pass and 9
     skip.
 
+- **Step 52: the output that a README shows (decision 88 as amended on 2026-12-07).**
+  `readme-check` requires each ```text block of each README to be whole lines of one string of
+  the files that a ```zig block may be an excerpt of. Before this step, a script found each line
+  of the 20 blocks of `src/log/README.md` in a test, but no step required it.
+  - `Expressions` reads a file with `std.zig.Tokenizer`. A string is a run of literals that `++`
+    joins, or a multiline literal. `std.zig.string_literal.parseWrite` decodes each literal, so
+    `\x1b`, `\u{2502}` and `\n` give the bytes that a test requires. `step_of` says what each
+    token does, and `write_literal` writes a literal, so `next` stays at a complexity of 15 or less.
+    The first form scored 26.
+  - `holds_lines` requires the block to start where a line starts, and to end where a line or the
+    string ends. A part of a record is not that record.
+  - A block writes `ESC` for the byte 0x1B, as the section on colors says. `shown_bytes` gives the
+    byte back.
+  - `check_document` reads the blocks of one kind: code or output. `Document.text` holds the
+    sentinel that the tokenizer needs. A block or a string holds 4,096 bytes at most.
+  - The step reads 20 blocks of output at least, so a fence that no reader finds fails it.
+
+  **Check:**
+  - `zig build readme-check`: `readme_examples` passes 10 tests, 4 of them new.
+  - Mutations, 8, each `CAUGHT`. `zig ast-check` passed for each Zig mutation before its run.
+    Against `zig build readme-check`:
+    - T1: a match that starts inside a line. T2: a match that ends inside a line.
+    - T3: `++` ends a string. T4: the lines of a multiline literal with no line feed between.
+    - T5: no `ESC` read as 0x1B. T6: no fence of output found.
+    - T7: the README's record of `std.log` without `.http` in its prefix.
+    - T8: each block matches the first string. The test of a stale block ends in a panic.
+  - `zig build test` on macOS arm64, with Zig 0.16.0: 166 steps pass, and 2,007 tests pass and 9
+    skip.
+
 ## 9. Performance
 
 Decision 10 fixes the method before the first measurement, so the numbers cannot be shaped
