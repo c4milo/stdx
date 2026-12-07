@@ -1,5 +1,6 @@
 //! A record's time: milliseconds of Unix time, written as a `date-time` of RFC 3339 §5.6 in UTC
-//! (decision 91, **Time**). The caller reads its own clock, so the module reads none (decision 5).
+//! (decision 91, **Time**), or in a layout of `.text` at a fixed offset from UTC (decision 93,
+//! **The time layout**). The caller reads its own clock, so the module reads none (decision 5).
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -63,44 +64,134 @@ pub fn date_of(days: i64) Date {
     return .{ .year = @intCast(year), .month = @intCast(month), .day = @intCast(day) };
 }
 
+/// The layout of a record's time in `.text` (decision 93, **The time layout**). `.logfmt` and
+/// JSON write `.rfc3339` in UTC alone.
+pub const Layout = enum {
+    /// A `date-time` of RFC 3339 §5.6: `YYYY-MM-DDTHH:MM:SS.mmm`, then "Z", or the offset as
+    /// `+HH:MM` or `-HH:MM`.
+    rfc3339,
+    /// The date and the clock to the second: `YYYY/MM/DD HH:MM:SS`.
+    date_clock,
+    /// The clock to the second: `HH:MM:SS`.
+    clock,
+};
+
 /// Writes `time` as `YYYY-MM-DDTHH:MM:SS.mmmZ`, a `date-time` of RFC 3339 §5.6 whose
 /// `time-offset` is "Z" and whose `time-secfrac` holds three digits.
 pub fn write(writer: *codec.Writer, time: Time) error{NoSpaceLeft}!void {
-    assert(time.unix_milliseconds >= constants.unix_milliseconds_min);
-    assert(time.unix_milliseconds <= constants.unix_milliseconds_max);
-    const days = @divFloor(time.unix_milliseconds, constants.milliseconds_per_day);
-    const in_day: u64 = @intCast(time.unix_milliseconds - days * constants.milliseconds_per_day);
-    const date = date_of(days);
-    const seconds = in_day / constants.milliseconds_per_second;
-    var text: [constants.time_text_len]u8 = undefined;
-    var at: usize = 0;
-    at = put_digits(&text, at, date.year, constants.year_digits, '-');
-    at = put_digits(&text, at, date.month, constants.two_digits, '-');
-    at = put_digits(&text, at, date.day, constants.two_digits, 'T');
-    const seconds_per_hour = constants.seconds_per_minute * constants.minutes_per_hour;
-    const minute = seconds / constants.seconds_per_minute % constants.minutes_per_hour;
-    at = put_digits(&text, at, seconds / seconds_per_hour, constants.two_digits, ':');
-    at = put_digits(&text, at, minute, constants.two_digits, ':');
-    at = put_digits(&text, at, seconds % constants.seconds_per_minute, constants.two_digits, '.');
-    at = put_digits(&text, at, in_day % constants.milliseconds_per_second, constants.millisecond_digits, 'Z');
-    assert(at == text.len);
-    try writer.write_all(&text);
+    try write_layout(writer, time, .rfc3339, 0);
 }
 
-/// Writes `value` in exactly `digits` decimal digits at `at`, then `after`, and returns where the
-/// next part starts.
-fn put_digits(text: *[constants.time_text_len]u8, at: usize, value: u64, comptime digits: usize, after: u8) usize {
-    assert(value < comptime std.math.powi(u64, constants.decimal_base, digits) catch unreachable);
-    var rest = value;
-    var index = digits;
-    for (0..digits) |_| {
-        index -= 1;
-        text[at + index] = '0' + @as(u8, @intCast(rest % constants.decimal_base));
-        rest /= constants.decimal_base;
+/// Writes `time` in `layout`, as the local time of `utc_offset_minutes`, from −1439 to +1439. A
+/// local time outside the years 0000 to 9999 goes out in UTC, as with an offset of 0. So
+/// `.rfc3339` then writes "Z", and the time stays exact (decision 93 as amended on 2026-12-07).
+pub fn write_layout(writer: *codec.Writer, time: Time, layout: Layout, utc_offset_minutes: i16) error{NoSpaceLeft}!void {
+    assert(time.unix_milliseconds >= constants.unix_milliseconds_min);
+    assert(time.unix_milliseconds <= constants.unix_milliseconds_max);
+    assert(@abs(utc_offset_minutes) <= constants.utc_offset_minutes_max);
+    const local = time.unix_milliseconds + @as(i64, utc_offset_minutes) * constants.milliseconds_per_minute;
+    const is_local = local >= constants.unix_milliseconds_min and local <= constants.unix_milliseconds_max;
+    const offset: i16 = if (is_local) utc_offset_minutes else 0;
+    const parts: Parts = .of(if (is_local) local else time.unix_milliseconds);
+    var text: Text = .{};
+    switch (layout) {
+        .rfc3339 => {
+            text.date(parts.date, '-');
+            text.byte('T');
+            text.clock(&parts);
+            text.byte('.');
+            text.digits(parts.millisecond, constants.millisecond_digits);
+            text.offset(offset);
+        },
+        .date_clock => {
+            text.date(parts.date, '/');
+            text.byte(' ');
+            text.clock(&parts);
+        },
+        .clock => text.clock(&parts),
     }
-    text[at + digits] = after;
-    return at + digits + 1;
+    try writer.write_all(text.written());
 }
+
+/// The parts of a time that a layout writes.
+const Parts = struct {
+    date: Date,
+    hour: u64,
+    minute: u64,
+    second: u64,
+    millisecond: u64,
+
+    fn of(unix_milliseconds: i64) Parts {
+        const days = @divFloor(unix_milliseconds, constants.milliseconds_per_day);
+        const in_day: u64 = @intCast(unix_milliseconds - days * constants.milliseconds_per_day);
+        const seconds = in_day / constants.milliseconds_per_second;
+        const minutes = seconds / constants.seconds_per_minute;
+        return .{
+            .date = date_of(days),
+            .hour = minutes / constants.minutes_per_hour,
+            .minute = minutes % constants.minutes_per_hour,
+            .second = seconds % constants.seconds_per_minute,
+            .millisecond = in_day % constants.milliseconds_per_second,
+        };
+    }
+};
+
+/// The text of one time, which a layout fills from its first byte.
+const Text = struct {
+    bytes: [constants.time_offset_text_len]u8 = undefined,
+    len: usize = 0,
+
+    fn written(text: *const Text) []const u8 {
+        return text.bytes[0..text.len];
+    }
+
+    fn byte(text: *Text, octet: u8) void {
+        text.bytes[text.len] = octet;
+        text.len += 1;
+    }
+
+    /// Appends `value` in exactly `count` decimal digits.
+    fn digits(text: *Text, value: u64, comptime count: usize) void {
+        assert(value < comptime std.math.powi(u64, constants.decimal_base, count) catch unreachable);
+        var rest = value;
+        var index = count;
+        for (0..count) |_| {
+            index -= 1;
+            text.bytes[text.len + index] = '0' + @as(u8, @intCast(rest % constants.decimal_base));
+            rest /= constants.decimal_base;
+        }
+        text.len += count;
+    }
+
+    /// Appends the year, the month and the day, with `separator` between them.
+    fn date(text: *Text, day: Date, separator: u8) void {
+        text.digits(day.year, constants.year_digits);
+        text.byte(separator);
+        text.digits(day.month, constants.two_digits);
+        text.byte(separator);
+        text.digits(day.day, constants.two_digits);
+    }
+
+    /// Appends the hour, the minute and the second, with a colon between them.
+    fn clock(text: *Text, parts: *const Parts) void {
+        text.digits(parts.hour, constants.two_digits);
+        text.byte(':');
+        text.digits(parts.minute, constants.two_digits);
+        text.byte(':');
+        text.digits(parts.second, constants.two_digits);
+    }
+
+    /// Appends "Z" for no offset, and else the `time-numoffset` of RFC 3339 §5.6: a sign, the
+    /// hours and the minutes.
+    fn offset(text: *Text, minutes: i16) void {
+        if (minutes == 0) return text.byte('Z');
+        text.byte(if (minutes < 0) '-' else '+');
+        const size = @abs(minutes);
+        text.digits(size / constants.minutes_per_hour, constants.two_digits);
+        text.byte(':');
+        text.digits(size % constants.minutes_per_hour, constants.two_digits);
+    }
+};
 
 // Tests.
 
@@ -126,15 +217,100 @@ test "times write as RFC 3339 date-times in UTC" {
     try expect_text("9999-12-31T23:59:59.999Z", constants.unix_milliseconds_max);
 }
 
-test "a time with no room fails, and writes nothing past the buffer" {
-    var buffer: [constants.time_text_len + 1]u8 = @splat('#');
-    var writer: codec.Writer = .init(buffer[0 .. constants.time_text_len - 1]);
-    try testing.expectError(error.NoSpaceLeft, write(&writer, .{ .unix_milliseconds = 0 }));
-    try testing.expectEqual('#', buffer[constants.time_text_len]);
+fn expect_layout(expected: []const u8, unix_milliseconds: i64, layout: Layout, utc_offset_minutes: i16) !void {
+    var buffer: [constants.time_offset_text_len]u8 = undefined;
+    var writer: codec.Writer = .init(&buffer);
+    try write_layout(&writer, .{ .unix_milliseconds = unix_milliseconds }, layout, utc_offset_minutes);
+    try testing.expectEqualStrings(expected, writer.written());
+}
+
+test "each layout writes the local time of an offset" {
+    // 2026-12-06T17:04:05.123Z, a time of the afternoon with milliseconds.
+    const afternoon = 1_796_576_645_123;
+    try expect_layout("2026-12-06T17:04:05.123Z", afternoon, .rfc3339, 0);
+    try expect_layout("2026/12/06 17:04:05", afternoon, .date_clock, 0);
+    try expect_layout("17:04:05", afternoon, .clock, 0);
+    try expect_layout("2026-12-06T18:04:05.123+01:00", afternoon, .rfc3339, 60);
+    try expect_layout("2026-12-06T11:34:05.123-05:30", afternoon, .rfc3339, -330);
+    try expect_layout("2026-12-06T17:05:05.123+00:01", afternoon, .rfc3339, 1);
+    try expect_layout("2026-12-05T23:59:05.123-17:05", afternoon, .rfc3339, -1025);
+    try expect_layout("2026/12/05 23:59:05", afternoon, .date_clock, -1025);
+    try expect_layout("23:59:05", afternoon, .clock, -1025);
+    try expect_layout("2026-12-07T17:03:05.123+23:59", afternoon, .rfc3339, 1439);
+    try expect_layout("2026/12/07 17:03:05", afternoon, .date_clock, 1439);
+    try expect_layout("2026-12-05T17:05:05.123-23:59", afternoon, .rfc3339, -1439);
+    try expect_layout("17:05:05", afternoon, .clock, -1439);
+}
+
+test "each layout at both ends of the range, with offsets of -1439, 0 and +1439 minutes" {
+    const min = constants.unix_milliseconds_min;
+    const max = constants.unix_milliseconds_max;
+    // At the first millisecond, -1439 would give year -1, so the time goes out in UTC.
+    try expect_layout("0000-01-01T00:00:00.000Z", min, .rfc3339, -1439);
+    try expect_layout("0000-01-01T00:00:00.000Z", min, .rfc3339, 0);
+    try expect_layout("0000-01-01T23:59:00.000+23:59", min, .rfc3339, 1439);
+    try expect_layout("0000/01/01 00:00:00", min, .date_clock, -1439);
+    try expect_layout("0000/01/01 00:00:00", min, .date_clock, 0);
+    try expect_layout("0000/01/01 23:59:00", min, .date_clock, 1439);
+    try expect_layout("00:00:00", min, .clock, -1439);
+    try expect_layout("00:00:00", min, .clock, 0);
+    try expect_layout("23:59:00", min, .clock, 1439);
+    // At the last millisecond, +1439 would give year 10000.
+    try expect_layout("9999-12-31T00:00:59.999-23:59", max, .rfc3339, -1439);
+    try expect_layout("9999-12-31T23:59:59.999Z", max, .rfc3339, 0);
+    try expect_layout("9999-12-31T23:59:59.999Z", max, .rfc3339, 1439);
+    try expect_layout("9999/12/31 00:00:59", max, .date_clock, -1439);
+    try expect_layout("9999/12/31 23:59:59", max, .date_clock, 0);
+    try expect_layout("9999/12/31 23:59:59", max, .date_clock, 1439);
+    try expect_layout("00:00:59", max, .clock, -1439);
+    try expect_layout("23:59:59", max, .clock, 0);
+    try expect_layout("23:59:59", max, .clock, 1439);
+}
+
+test "a time goes out in UTC from the first local millisecond outside the range" {
+    const min = constants.unix_milliseconds_min;
+    const max = constants.unix_milliseconds_max;
+    const offset_max = constants.utc_offset_minutes_max * constants.milliseconds_per_minute;
+    try expect_layout("0000-01-01T00:00:00.000-23:59", min + offset_max, .rfc3339, -1439);
+    try expect_layout("0000-01-01T23:58:59.999Z", min + offset_max - 1, .rfc3339, -1439);
+    try expect_layout("0000/01/01 23:58:59", min + offset_max - 1, .date_clock, -1439);
+    try expect_layout("0000-01-01T00:00:00.000-00:01", min + 60_000, .rfc3339, -1);
+    try expect_layout("0000-01-01T00:00:59.999Z", min + 59_999, .rfc3339, -1);
+    try expect_layout("9999-12-31T23:59:59.999+23:59", max - offset_max, .rfc3339, 1439);
+    try expect_layout("9999-12-31T00:01:00.000Z", max - offset_max + 1, .rfc3339, 1439);
+    try expect_layout("00:01:00", max - offset_max + 1, .clock, 1439);
+    try expect_layout("9999-12-31T23:59:59.999+00:01", max - 60_000, .rfc3339, 1);
+    try expect_layout("9999-12-31T23:59:00.000Z", max - 59_999, .rfc3339, 1);
+}
+
+test "a time with no room fails at each length, and writes nothing past the buffer" {
+    const layouts = [_]struct { Layout, i16, usize }{
+        .{ .rfc3339, 0, constants.time_text_len },
+        .{ .rfc3339, -1439, constants.time_offset_text_len },
+        .{ .date_clock, 1439, constants.date_clock_text_len },
+        .{ .clock, 0, constants.clock_text_len },
+    };
+    for (layouts) |each| {
+        for (0..each[2]) |len| {
+            var buffer: [constants.time_offset_text_len + 1]u8 = @splat('#');
+            var writer: codec.Writer = .init(buffer[0..len]);
+            try testing.expectError(error.NoSpaceLeft, write_layout(&writer, .{ .unix_milliseconds = 0 }, each[0], each[1]));
+            try testing.expectEqual('#', buffer[len]);
+        }
+        try expect_layout_len(each[2], each[0], each[1]);
+    }
+}
+
+fn expect_layout_len(len: usize, layout: Layout, utc_offset_minutes: i16) !void {
+    var buffer: [constants.time_offset_text_len]u8 = undefined;
+    var writer: codec.Writer = .init(buffer[0..len]);
+    try write_layout(&writer, .{ .unix_milliseconds = 0 }, layout, utc_offset_minutes);
+    try testing.expectEqual(len, writer.written().len);
 }
 
 test "each day from 0000-01-01 to 9999-12-31 follows the one before it" {
-    // A calendar counted one day at a time by RFC 3339 Appendix C's rule, against `date_of`.
+    // A calendar counted one day at a time by RFC 3339 Appendix C's rule, against `date_of` and
+    // against the date of `.date_clock`.
     const calendar = struct {
         fn is_leap_year(year: u16) bool {
             return year % 4 == 0 and (year % 100 != 0 or year % 400 == 0);
@@ -149,7 +325,17 @@ test "each day from 0000-01-01 to 9999-12-31 follows the one before it" {
     var expected: Date = .{ .year = 0, .month = 1, .day = 1 };
     const count: usize = @intCast(days_max - days_min + 1);
     for (0..count) |offset| {
-        try testing.expectEqual(expected, date_of(days_min + @as(i64, @intCast(offset))));
+        const days = days_min + @as(i64, @intCast(offset));
+        try testing.expectEqual(expected, date_of(days));
+        // `.date_clock` writes the day's date at its first millisecond, and at its last one.
+        const in_day = @as(i64, @intCast(offset % 2)) * (constants.milliseconds_per_day - 1);
+        var buffer: [constants.date_clock_text_len]u8 = undefined;
+        var writer: codec.Writer = .init(&buffer);
+        try write_layout(&writer, .{ .unix_milliseconds = days * constants.milliseconds_per_day + in_day }, .date_clock, 0);
+        try testing.expectEqual(expected.year, try std.fmt.parseInt(u16, buffer[0..4], 10));
+        try testing.expectEqual(expected.month, try std.fmt.parseInt(u8, buffer[5..7], 10));
+        try testing.expectEqual(expected.day, try std.fmt.parseInt(u8, buffer[8..10], 10));
+        try testing.expectEqualStrings("//", &.{ buffer[4], buffer[7] });
         if (expected.day < calendar.days_in_month(expected.year, expected.month)) {
             expected.day += 1;
         } else if (expected.month < 12) {

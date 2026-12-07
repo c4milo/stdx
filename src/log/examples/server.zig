@@ -50,6 +50,17 @@ fn json_served_record(features: stdx.platform.CpuFeatures, status: u16, path: []
     return logger.format(.info, output, &.{}, "served", .{ .status = status, .path = path, .cached = false });
 }
 
+/// The logger of a terminal: each record is a line for people, with the date and the clock.
+const TextLogger = stdx.log.Logger(.{ .format = .text, .level = .info, .time_layout = .date_clock });
+
+/// Writes the record of a request at `time` as text into `output`, and returns it. The time goes
+/// out as the local time of `utc_offset_minutes`.
+fn text_served_record(time: stdx.log.Time, utc_offset_minutes: i16, status: u16, path: []const u8, output: []u8) ![]const u8 {
+    var logger: TextLogger = undefined;
+    logger.init(&.{ .prefix = "api", .utc_offset_minutes = utc_offset_minutes });
+    return logger.format(.info, output, &.{ .time = time }, "served", .{ .status = status, .path = path });
+}
+
 /// The logger of payments: each record hashes the field `email` and redacts the field `card`.
 const PaymentLogger = stdx.log.Logger(.{ .level = .info, .masks = &.{
     .{ .name = "email", .mask = .keyed_hash },
@@ -195,5 +206,14 @@ test "a JSON logger writes each record as one JSON object" {
     try testing.expectEqualStrings(
         "{\"level\":\"info\",\"prefix\":\"api\",\"msg\":\"served\",\"status\":200,\"path\":\"/a b\",\"cached\":false}\n",
         try json_served_record(stdx.platform.CpuFeatures.detect(), 200, "/a b", &room),
+    );
+}
+
+test "a text logger writes each record as a line for people, in local time" {
+    const now: stdx.log.Time = .{ .unix_milliseconds = 1_796_576_645_123 };
+    var room: [256]u8 = undefined;
+    try testing.expectEqualStrings(
+        "2026/12/06 18:04:05 INFO  api: served status=200 path=\"/a b\"\n",
+        try text_served_record(now, 60, 200, "/a b", &room),
     );
 }

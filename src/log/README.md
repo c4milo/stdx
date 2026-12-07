@@ -6,7 +6,8 @@
 time=2026-12-06T17:04:05.123Z level=info prefix=api msg=served worker=3 status=200 path="/a b"
 ```
 
-A logger can also write each record as one JSON object, or as one text of a JSON text sequence.
+A logger can also write each record as one JSON object, as one text of a JSON text sequence, or as
+a line of text for people.
 
 - **No heap, no I/O, no clock.** `log` writes each record into storage that you own, and you give
   it the time. You then write the record to your own sink: a file, a socket or a pipe.
@@ -301,6 +302,48 @@ With the status 200 and the path `/a b`, the record is this line:
   same as in logfmt.
 - Without `.features`, the encoder takes its scalar paths, with the same output.
 
+## Text
+
+`.text` writes each record as a line for people. The time comes first, then the level in capitals,
+the caller as `<file:line>`, the prefix and a colon, and the message. The fields follow, as
+`name=value`.
+
+```zig
+/// The logger of a terminal: each record is a line for people, with the date and the clock.
+const TextLogger = stdx.log.Logger(.{ .format = .text, .level = .info, .time_layout = .date_clock });
+```
+
+```zig
+fn text_served_record(time: stdx.log.Time, utc_offset_minutes: i16, status: u16, path: []const u8, output: []u8) ![]const u8 {
+    var logger: TextLogger = undefined;
+    logger.init(&.{ .prefix = "api", .utc_offset_minutes = utc_offset_minutes });
+    return logger.format(.info, output, &.{ .time = time }, "served", .{ .status = status, .path = path });
+}
+```
+
+At 2026-12-06T17:04:05.123Z, with an offset of 60 minutes, the status 200 and the path `/a b`, the
+record is this line:
+
+```text
+2026/12/06 18:04:05 INFO  api: served status=200 path="/a b"
+```
+
+- The level's word takes five columns, so the messages line up. A record at `always` has no word.
+- `Config.time_layout` picks the layout of the time: `.rfc3339`, the default, `.date_clock`, or
+  `.clock`, as `18:04:05`.
+- `Options.utc_offset_minutes` gives the offset of the local time, from -1439 to +1439 minutes.
+  `.rfc3339` then writes the offset, as `2026-12-06T18:04:05.123+01:00`. `log` reads no time zone
+  database, so a program that changes its offset makes a new logger.
+- A value goes out in quotes when it is empty, or when it holds a space, `"`, `=`, a character
+  that is not printable, or a byte outside a UTF-8 character. Else it goes out bare.
+- In quotes, each control character goes out as an escape, such as `\n`, `\x1b` or `\u0085`. Each
+  byte outside a character goes out as `\ufffd`. The prefix and the caller take the same escapes,
+  with no quotes.
+- A backslash goes out as it is, so a program cannot read back each text value. A program that
+  reads the log back reads logfmt or JSON.
+- Null goes out as `null`, an error as its name, and an enum as the name of its tag.
+- logfmt and JSON write the time in UTC, as RFC 3339, whatever the layout.
+
 ## Masks for personal data
 
 A record keeps each byte of a value. So a field with an email address, a name or a card number
@@ -363,8 +406,8 @@ level=info msg=paid email=09870f7a555563284d0f3306c0cb1294 card=[redacted] cents
 
 Later steps of design §8 add these parts:
 
-- The rest of step 47: a text layout for people, with colors and a time layout. This page then
-  shows animated pictures of text records.
+- The rest of step 47: the colors of a text record, and `print`, which writes a record to a
+  `std.Io.Writer`. This page then shows animated pictures of text records.
 - Step 48: a ring. A call copies the values of its record into the ring, and `drain` formats the
   records later, off the hot path.
 - Step 49: the adapter to `std.log`.

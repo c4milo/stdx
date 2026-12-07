@@ -166,7 +166,7 @@ fn write_ascii(writer: *codec.Writer, byte: u8) error{NoSpaceLeft}!void {
 }
 
 /// Writes `\u` and the four lowercase hex digits of `code_point`, which is at most U+FFFF.
-fn write_u_escape(writer: *codec.Writer, code_point: u21) error{NoSpaceLeft}!void {
+pub fn write_u_escape(writer: *codec.Writer, code_point: u21) error{NoSpaceLeft}!void {
     assert(code_point <= utf8.constants.three_octets_max);
     var bytes: [@sizeOf(u16)]u8 = undefined;
     // The more significant byte first, so that the digits read as the number.
@@ -177,7 +177,7 @@ fn write_u_escape(writer: *codec.Writer, code_point: u21) error{NoSpaceLeft}!voi
 
 /// The two lowercase hex digits of `byte`, the more significant first, from the table that the
 /// `json` module's escapes read.
-fn hex_pair(byte: u8) [constants.hex_digits_per_byte]u8 {
+pub fn hex_pair(byte: u8) [constants.hex_digits_per_byte]u8 {
     const digits = json.constants.hex_digits_lower;
     return .{ digits[byte >> json.constants.nibble_bits], digits[byte & json.constants.nibble_mask] };
 }

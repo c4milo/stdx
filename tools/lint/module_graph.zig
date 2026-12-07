@@ -92,7 +92,7 @@ pub const expected_graph = [_]Module{
     .{ .name = "platform", .imports = &.{} },
     .{ .name = "fuzz_input", .imports = &.{}, .directory = "testing/fuzz_input" },
     .{ .name = "regex", .imports = &.{ "codec", "utf8", "unicode", "platform", "fuzz_input" } },
-    .{ .name = "log", .imports = &.{ "codec", "json", "utf8", "platform", "fuzz_input", "stdx_options", "crypto" } },
+    .{ .name = "log", .imports = &.{ "codec", "json", "utf8", "unicode", "platform", "fuzz_input", "stdx_options", "crypto" } },
     .{ .name = "crypto", .imports = &.{ "chapulin", "platform" } },
     .{ .name = "stdx", .imports = &.{ "codec", "hash", "deflate", "zlib", "gzip", "zstd", "brotli", "utf8", "unicode", "json", "base64", "platform", "regex", "log", "fuzz_input", "stdx_options", "crypto" }, .directory = "" },
 };

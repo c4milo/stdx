@@ -72,6 +72,7 @@ const passing_build: [:0]const u8 =
     \\    log.addImport("codec", codec);
     \\    log.addImport("json", json);
     \\    log.addImport("utf8", utf8);
+    \\    log.addImport("unicode", unicode);
     \\    log.addImport("platform", platform);
     \\    log.addImport("fuzz_input", fuzz_input);
     \\    log.addImport("stdx_options", stdx_options);
@@ -263,7 +264,7 @@ test "module-graph reads the created modules and the edges of every receiver" {
     var tree = try Ast.parse(arena, passing_build, .zig);
     const calls = try module_graph.collect_calls(arena, &tree);
     try testing.expectEqual(17, calls.modules.len);
-    try testing.expectEqual(65, calls.edges.len);
+    try testing.expectEqual(66, calls.edges.len);
     try testing.expectEqualStrings("codec", calls.edges[0].module);
     try testing.expectEqualStrings("platform", calls.edges[0].name);
     try testing.expectEqual(5, calls.edges[0].line);
@@ -325,6 +326,7 @@ test "the expected graph is design §3's table" {
         .{ "log", "codec" },
         .{ "log", "json" },
         .{ "log", "utf8" },
+        .{ "log", "unicode" },
         .{ "log", "platform" },
         .{ "log", "stdx_options" },
         .{ "log", "crypto" },

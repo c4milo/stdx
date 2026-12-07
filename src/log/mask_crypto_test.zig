@@ -183,3 +183,28 @@ test "a JSON logger masks the same fields, each token a string" {
     );
     try testing.expectEqualStrings(expected_record, record);
 }
+
+test "a text logger masks the same fields, each mask's text as logfmt writes it" {
+    const Masked = Logger(.{ .level = .info, .format = .text, .masks = &.{
+        .{ .name = "email", .mask = .keyed_hash },
+        .{ .name = "card", .mask = .redact },
+        .{ .name = "phone", .mask = .keyed_hash },
+    } });
+    var state: u8 = 0;
+    var root: Masked = undefined;
+    root.init(&.{ .keyed_hash = test_keyed_hash(&state) });
+    var child: Masked = undefined;
+    try child.init_with(&root, .{ .email = "alice@example.com" });
+    var buffer: [constants.record_len_max]u8 = undefined;
+    const absent: ?[]const u8 = null;
+    const record = try child.format(.info, &buffer, &.{}, "paid", .{ .card = "4111111111111111", .phone = "+1 555 0100", .e_mail = "x y", .email = absent });
+    var expected: [constants.record_len_max]u8 = undefined;
+    const expected_record = try std.fmt.bufPrint(&expected, "INFO  paid email={s} card=[redacted] phone={s} e_mail=\"x y\" email=null\n", .{
+        &oracle_token(&test_key, "alice@example.com"),
+        &oracle_token(&test_key, "+1 555 0100"),
+    });
+    try testing.expectEqualStrings(expected_record, record);
+    var keyless: Masked = undefined;
+    keyless.init(&.{});
+    try testing.expectEqualStrings("INFO  paid email=[redacted]\n", try keyless.format(.info, &buffer, &.{}, "paid", .{ .email = "bob@example.com" }));
+}

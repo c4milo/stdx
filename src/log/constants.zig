@@ -55,8 +55,25 @@ pub const integer_bits_max = 64;
 pub const message_quota_base = 10_000;
 pub const message_quota_per_byte = 100;
 
+/// The branches that the compiler may take to find the ranges of a general category, which
+/// `.text` reads to test whether a character is printable.
+pub const category_quota = 10_000;
+
 /// The bytes of a `date-time` of RFC 3339 §5.6 as `log` writes it: `YYYY-MM-DDTHH:MM:SS.mmmZ`.
 pub const time_text_len = 24;
+
+/// The bytes of a `date-time` of RFC 3339 §5.6 with a `time-numoffset` in place of "Z":
+/// `YYYY-MM-DDTHH:MM:SS.mmm+HH:MM`. It is the longest time that `.text` writes.
+pub const time_offset_text_len = 29;
+
+/// The bytes of the time of `.date_clock`, `YYYY/MM/DD HH:MM:SS`, and of `.clock`, `HH:MM:SS`
+/// (decision 93, **The time layout**).
+pub const date_clock_text_len = 19;
+pub const clock_text_len = 8;
+
+/// The largest `Options.utc_offset_minutes`, and the negative of the least: 23:59, the largest
+/// offset that the `time-numoffset` of RFC 3339 §5.6 writes (decision 93, **The time layout**).
+pub const utc_offset_minutes_max = 1439;
 
 /// The milliseconds of a second, the seconds of a minute, the minutes of an hour and the hours of
 /// a day. Unix time counts no leap second, so each day holds the same milliseconds.
@@ -64,8 +81,8 @@ pub const milliseconds_per_second = 1000;
 pub const seconds_per_minute = 60;
 pub const minutes_per_hour = 60;
 pub const hours_per_day = 24;
-pub const milliseconds_per_day =
-    milliseconds_per_second * seconds_per_minute * minutes_per_hour * hours_per_day;
+pub const milliseconds_per_minute = milliseconds_per_second * seconds_per_minute;
+pub const milliseconds_per_day = milliseconds_per_minute * minutes_per_hour * hours_per_day;
 
 /// The first and the last millisecond that a `date-time` of four year digits holds:
 /// 0000-01-01T00:00:00.000Z and 9999-12-31T23:59:59.999Z (RFC 3339 §5.6, `date-fullyear`).
@@ -124,6 +141,10 @@ comptime {
     std.debug.assert(days_per_five_months == 31 + 30 + 31 + 30 + 31);
     std.debug.assert(milliseconds_per_day == 86_400_000);
     std.debug.assert(time_text_len == "0000-01-01T00:00:00.000Z".len);
+    std.debug.assert(time_offset_text_len == "0000-01-01T00:00:00.000+23:59".len);
+    std.debug.assert(date_clock_text_len == "0000/01/01 00:00:00".len);
+    std.debug.assert(clock_text_len == "00:00:00".len);
+    std.debug.assert(utc_offset_minutes_max == 23 * minutes_per_hour + 59);
     std.debug.assert(value_len_max_default <= record_len_max);
     std.debug.assert(cut_mark.len < value_len_max_default);
     // RFC 2104 §5: a tag of at least half the hash's output, and of at least 80 bits.

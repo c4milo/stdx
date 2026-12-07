@@ -12,6 +12,8 @@ const logfmt = @import("logfmt.zig");
 const mask = @import("mask.zig");
 const record = @import("record.zig");
 const record_json = @import("record_json.zig");
+const record_text = @import("record_text.zig");
+const time = @import("time.zig");
 const value = @import("value.zig");
 
 pub const Level = record.Level;
@@ -53,6 +55,9 @@ pub const Format = enum {
     json,
     /// The same object as one text of a JSON text sequence (RFC 7464 §2.2).
     json_sequence,
+    /// A line for people: the time, the level's word, the caller, the prefix and the message,
+    /// then the fields as `name=value` (decisions 93 and 94, **Text**).
+    text,
 };
 
 /// What a `Logger` type fixes when the program builds.
@@ -65,6 +70,9 @@ pub const Config = struct {
     /// The fields that hold personal data, each with its mask. Each record of the logger writes
     /// the mask's text in place of the value of each field of that name (decision 92).
     masks: []const mask.FieldMask = &.{},
+    /// The layout of the time in `.text` (decision 93, **The time layout**). `.logfmt` and JSON
+    /// write a `date-time` of RFC 3339 §5.6 in UTC, whatever the layout.
+    time_layout: time.Layout = .rfc3339,
 };
 
 /// What `init` copies into a logger. Each field has a default.
@@ -90,23 +98,29 @@ pub const Options = struct {
     /// The `json` module's `Encoder` of `.json` and `.json_sequence` takes them. The default
     /// takes the scalar paths.
     features: platform.CpuFeatures = .none(),
+    /// The offset from UTC, in minutes from -1439 to +1439, of the time that `.text` writes. A
+    /// time whose local date falls outside the years 0000 to 9999 goes out in UTC (decision 93).
+    /// The offset stays the same for the logger's life, so a program that changes its offset
+    /// makes a new logger.
+    utc_offset_minutes: i16 = 0,
 };
 
-/// Writes one record in `format`.
+/// Writes one record in the format of `config`.
 fn write_record(
-    comptime format: Format,
+    comptime config: Config,
     writer: *codec.Writer,
     comptime level: Level,
-    comptime masks: []const mask.FieldMask,
     head: *const record.Head,
     stamp: *const Stamp,
     comptime message: []const u8,
     fields: anytype,
 ) error{NoSpaceLeft}!void {
-    switch (format) {
+    const masks = config.masks;
+    switch (config.format) {
         .logfmt => try record.write(writer, level, masks, head, stamp, message, fields),
         .json => try record_json.write(writer, level, masks, .text, head, stamp, message, fields),
         .json_sequence => try record_json.write(writer, level, masks, .sequence, head, stamp, message, fields),
+        .text => try record_text.write(writer, level, masks, config.time_layout, head, stamp, message, fields),
     }
 }
 
@@ -123,6 +137,7 @@ fn write_context(
     switch (format) {
         .logfmt => try record.write_fields(writer, masks, keyed_hash, fields, value_len_max, .after),
         .json, .json_sequence => try record_json.write_fields(writer, masks, keyed_hash, features, fields, value_len_max, .after),
+        .text => try record_text.write_fields(writer, masks, keyed_hash, fields, value_len_max, .after),
     }
 }
 
@@ -150,12 +165,15 @@ pub fn Logger(comptime config: Config) type {
         /// The copy of `Options.features`, which each copy of the logger holds. A logger of
         /// `.logfmt` reads none of them.
         features: platform.CpuFeatures,
+        /// The copy of `Options.utc_offset_minutes`, which `.text` alone reads.
+        utc_offset_minutes: i16,
 
         /// Copies `options` into the logger, which keeps no pointer to them.
         pub fn init(self: *Self, options: *const Options) void {
             assert(options.prefix.len <= constants.prefix_len_max);
             assert(options.value_len_max >= constants.value_len_min);
             assert(options.value_len_max <= constants.record_len_max);
+            assert(@abs(options.utc_offset_minutes) <= constants.utc_offset_minutes_max);
             self.level = options.level;
             self.level_cell = options.level_cell;
             self.value_len_max = options.value_len_max;
@@ -164,6 +182,7 @@ pub fn Logger(comptime config: Config) type {
             @memcpy(self.prefix[0..options.prefix.len], options.prefix);
             if (needs_key) self.keyed_hash = options.keyed_hash;
             self.features = options.features;
+            self.utc_offset_minutes = options.utc_offset_minutes;
         }
 
         /// Copies `parent` into `child`, then encodes `fields` once at the end of the child's
@@ -204,8 +223,9 @@ pub fn Logger(comptime config: Config) type {
                 .value_len_max = self.value_len_max,
                 .keyed_hash = self.key(),
                 .features = &self.features,
+                .utc_offset_minutes = self.utc_offset_minutes,
             };
-            try write_record(config.format, &writer, level, config.masks, &head, stamp, message, fields);
+            try write_record(config, &writer, level, &head, stamp, message, fields);
             const written = writer.written();
             assert(written[written.len - 1] == '\n');
             return written;
@@ -241,6 +261,17 @@ test "the record of decision 91's example" {
         "time=2026-12-06T17:04:05.123Z level=info prefix=api msg=served worker=3 status=200 path=\"/a b\"\n",
         line,
     );
+}
+
+test "a text logger writes the time in Config.time_layout, at the offset of Options" {
+    const Text = Logger(.{ .format = .text, .level = .info, .time_layout = .date_clock });
+    var root: Text = undefined;
+    root.init(&.{ .prefix = "api", .utc_offset_minutes = -330 });
+    var worker: Text = undefined;
+    try worker.init_with(&root, .{ .worker = @as(u32, 3) });
+    var buffer: [256]u8 = undefined;
+    const line = try worker.format(.info, &buffer, &.{ .time = .{ .unix_milliseconds = 1_796_576_645_123 } }, "served", .{ .status = 200 });
+    try testing.expectEqualStrings("2026/12/06 11:34:05 INFO  api: served worker=3 status=200\n", line);
 }
 
 test "a level off at compile time or at run time gives no record" {

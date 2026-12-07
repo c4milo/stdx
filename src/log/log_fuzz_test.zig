@@ -7,7 +7,8 @@
 //! caller, its message and its level, so each of its pairs can come first (decision 93). The same
 //! record in `.json` decodes through the `json` module's reader to the same members, in the same
 //! order, and holds no raw DEL, C1 control, U+2028 or U+2029. In `.json_sequence` it starts with a
-//! record separator (decision 94).
+//! record separator (decision 94). In `.text` it is the record that the oracle of
+//! text_oracle_test.zig builds from the same values.
 //!
 //! log.zig compiles this file only in a build with `crypto`. `test-log` builds `log` twice, and
 //! Zig's fuzzer locks a corpus by the name of its test, so `--fuzz` cannot run the test twice.
@@ -26,6 +27,7 @@ const Format = @import("logger.zig").Format;
 const Stamp = @import("logger.zig").Stamp;
 const Hex = @import("value.zig").Hex;
 const parser = @import("logfmt_parser_test.zig");
+const text_oracle = @import("text_oracle_test.zig");
 
 /// The longest string the fuzzer gives.
 const string_len_max = 256;
@@ -109,6 +111,8 @@ test "fuzz a record of any bytes against the independent reader" {
             seed("x", "api", 64, 1, 0, 0b0111),
             seed("x", "", 64, 1, 0, 0b0111),
             seed("a b", "", 64, 7, 0, 0b1111),
+            // The escapes of `.text`: a letter's, `\x`, `\u` and `\U`, and a backslash as it is.
+            seed("\x07\x0b\x1f\u{a0}\u{10ffff}\u{e0001}\\x =\"", "a b\\", 64, 0xffff_ffff, 8, 0b0100),
         },
     });
 }
@@ -244,6 +248,64 @@ fn reads_back(string: [:0]const u8, prefix: []const u8, value_len_max: u32, numb
         try expect_cut(string, value_len_max, value_of(pairs, "optional").?);
     }
     try expect_json(&draw, pairs);
+    try expect_text(&draw, pairs);
+}
+
+/// Checks that the record of `draw` in `.text` is the record that the oracle builds from the same
+/// values. Its time is the `time` of `pairs`, which `.rfc3339` writes with no offset, and its
+/// numbers and tokens are those of `pairs`.
+fn expect_text(draw: *const Draw, pairs: []const parser.Pair) !void {
+    var output: [constants.record_len_max]u8 = undefined;
+    const record = try format_drawn(.text, draw, &output);
+    var expected: text_oracle.Record = .{};
+    if (!draw.shape.no_time) {
+        expected.part();
+        expected.append(value_of(pairs, "time").?);
+    }
+    if (!draw.shape.always) {
+        expected.part();
+        expected.append("INFO ");
+    }
+    if (!draw.shape.no_caller) {
+        var digits: json.number_text.Buffer = undefined;
+        expected.part();
+        expected.append("<");
+        expected.escaped(draw.string[caller_start(draw.string)..]);
+        expected.append(":");
+        expected.append(try std.fmt.bufPrint(&digits, "{d}", .{draw.line()}));
+        expected.append(">");
+    }
+    if (draw.prefix.len > 0) {
+        expected.part();
+        expected.escaped(draw.prefix);
+        expected.append(":");
+    }
+    if (!draw.shape.no_message) {
+        expected.part();
+        expected.append(message);
+    }
+    expect_text_fields(&expected, draw, pairs);
+    try testing.expectEqualStrings(expected.written(), record);
+}
+
+/// Appends to `expected` the fields of each record of the property, as `.text` writes them.
+fn expect_text_fields(expected: *text_oracle.Record, draw: *const Draw, pairs: []const parser.Pair) void {
+    const kept_len = logfmt.cut_len(draw.string, draw.value_len_max);
+    const hex = value_of(pairs, "hex").?;
+    expected.part();
+    expected.append("context=");
+    expected.value(draw.string, kept_len);
+    expected.append(" string=");
+    expected.value(draw.string, kept_len);
+    expected.append(" hex=");
+    expected.value(hex, hex.len);
+    expected.append(" number=");
+    expected.append(value_of(pairs, "number").?);
+    expected.append(" optional=");
+    if (draw.number & 1 == 0) expected.append("null") else expected.value(draw.string, kept_len);
+    expected.append(" redacted=" ++ constants.redact_mark ++ " hashed=");
+    expected.append(value_of(pairs, "hashed").?);
+    expected.append("\n");
 }
 
 /// Checks that the record of `draw` in `.json` holds the members of `pairs`, and that the
@@ -354,15 +416,18 @@ fn character_len(rest: []const u8) usize {
     return len;
 }
 
+/// Where the last directory and the file of `file` start: after its last "/" but one, or at 0.
+fn caller_start(file: []const u8) usize {
+    const last = std.mem.lastIndexOfScalar(u8, file, '/') orelse return 0;
+    const before = std.mem.lastIndexOfScalar(u8, file[0..last], '/') orelse return 0;
+    return before + 1;
+}
+
 /// Checks that `read` is the last directory and the file of `file`, as a reader gets them back,
 /// then a colon and `line` (decision 94).
 fn expect_caller(file: []const u8, line: u32, read: []const u8) !void {
-    var start: usize = 0;
-    if (std.mem.lastIndexOfScalar(u8, file, '/')) |last| {
-        if (std.mem.lastIndexOfScalar(u8, file[0..last], '/')) |before| start = before + 1;
-    }
     var expected: [string_len_max * replacement.len]u8 = undefined;
-    const name = replaced(file[start..], &expected);
+    const name = replaced(file[caller_start(file)..], &expected);
     try testing.expect(std.mem.startsWith(u8, read, name));
     try testing.expectEqual(':', read[name.len]);
     try testing.expectEqual(line, try std.fmt.parseInt(u32, read[name.len + 1 ..], decimal_base));

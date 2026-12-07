@@ -1,11 +1,12 @@
 //! log: the records of a structured log, a level, a comptime message and fields each, written in
-//! logfmt or JSON with no heap and no I/O (decision 91, design §3).
+//! logfmt, JSON or text with no heap and no I/O (decision 91, design §3).
 //!
 //! - `Logger(config)` holds a prefix, a level and fields that each of its records repeats.
 //!   `format` writes one record into a slice the caller owns: the direct path.
-//! - `Config.format` picks logfmt, one JSON object (RFC 8259), or one text of a JSON text sequence
-//!   (RFC 7464). The `json` module writes each JSON string, with the features of
-//!   `Options.features`.
+//! - `Config.format` picks logfmt, one JSON object (RFC 8259), one text of a JSON text sequence
+//!   (RFC 7464), or a line of text for people. The `json` module writes each JSON string, with the
+//!   features of `Options.features`. Text writes its time in the layout of `Config.time_layout`,
+//!   at the offset of `Options.utc_offset_minutes` (decisions 93 and 94).
 //! - A `LevelCell` changes the level of a logger and of its children while the program runs, and
 //!   a record at `always` passes each level and holds no level pair (decision 93).
 //! - `Stamp` holds what a call adds: a `Time` from the caller's clock and the call's location.
@@ -30,6 +31,7 @@ pub const Stamp = logger.Stamp;
 
 const time = @import("time.zig");
 pub const Time = time.Time;
+pub const TimeLayout = time.Layout;
 
 const value = @import("value.zig");
 pub const Hex = value.Hex;
@@ -44,6 +46,7 @@ pub const KeyedHash = mask.KeyedHash;
 test {
     _ = constants;
     _ = @import("logfmt.zig");
+    _ = @import("text.zig");
     _ = time;
     _ = value;
     _ = mask;
@@ -54,6 +57,8 @@ test {
     }
     _ = @import("record.zig");
     _ = @import("record_json.zig");
+    _ = @import("record_text.zig");
     _ = logger;
     _ = @import("logfmt_parser_test.zig");
+    _ = @import("text_oracle_test.zig");
 }

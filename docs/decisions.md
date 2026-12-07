@@ -8408,6 +8408,17 @@ last part lists what still waits on a ruling.
     4. `always`, with no level pair. The alternative refused: `level=always`, which a query can
        find, but which Charm's `Print` does not write.
 
+    **Amended by the owner on 2026-12-07: a local time outside the years 0000 to 9999.** The owner
+    ruled in a session, through the question prompt: "Write it in UTC".
+    - An offset can move the local time of a `Time` near an end of its range out of the years 0000
+      to 9999. For example, 0000-01-01T00:00:00.000Z at −1439 minutes falls in year −1.
+    - Such a time goes out in UTC, as with an offset of 0, in each layout. `.rfc3339` then writes
+      "Z", so the time stays exact, and stays a `date-time` of RFC 3339 §5.6.
+    - Only the first and the last 1,439 minutes of the range can go out in UTC.
+    - The alternatives refused: a range 1,439 minutes shorter at each end, which changes two named
+      limits for each format, and the expanded years of ISO 8601, such as `-0001` and `10000`,
+      which RFC 3339 does not write.
+
 94. **`log` writes the bytes of Charm's `log` v2.0.1, which a run of that library recorded.** Ruled
     by the owner on 2026-12-06, who asked that the colors and the format of each record match
     Charm's. The owner ruled each point under **What the owner ruled** that day, through the

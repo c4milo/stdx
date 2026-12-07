@@ -82,7 +82,7 @@ threads, and formats that are not the four HTTP codings, but for JSON (decision 
 | `platform` | What the CPU a program runs on offers, read once when the program starts: `probe`'s answers, the one call that may make a syscall (decision 40), and `CpuFeatures`, the CPU features each codec's `init` takes (decision 21 as amended); the vector `memset` a program exports on Linux under Zig 0.16 (decision 41 as amended) | nothing | none |
 | `fuzz_input` | The entries of a fuzz property's corpus, in the form `std.testing.Smith` reads; only tests call it, and its folder is `src/testing/fuzz_input/` (decision 90 as amended) | nothing | none |
 | `regex` | Regular expressions matched in time linear in the text: a compiler, a matcher for a text in pieces and a searcher for a text in one slice (decision 86) | `codec`, `utf8`, `unicode`, `platform`, `fuzz_input` | 9485 |
-| `log` | The records of a structured log: a logger with a prefix and fields that each record repeats, and records in logfmt or JSON, whose values cannot change a record's shape (decision 91), with masks for the fields that hold personal data (decision 92) | `codec`, `json`, `utf8`, `platform`, `fuzz_input`, the build's options, and `crypto` in a build that has it | 3339 §5.6, 3629, 2104 §5, 8259, 7464 |
+| `log` | The records of a structured log: a logger with a prefix and fields that each record repeats, and records in logfmt, JSON or text, whose values cannot change a record's shape (decision 91), with masks for the fields that hold personal data (decision 92) | `codec`, `json`, `utf8`, `unicode`, `platform`, `fuzz_input`, the build's options, and `crypto` in a build that has it | 3339 §5.6, 3629, 2104 §5, 8259, 7464 |
 | `crypto` | chapulin's Zig module under stdx's names: TLS 1.3 over TCP and QUIC, JSON Web Signatures, DNSSEC, SCRAM's calls, and the hashes, HMAC and HKDF of chapulin's key schedule, and `init`, the value of the CPU and the random source each call takes, for a dependent that passes `.crypto = true` (decision 87) | the package chapulin, `platform` | none |
 | `stdx` | The root a program imports: every module above under its category, `compress`, `hash`, `unicode`, `json`, `base64`, `regex`, `log`, `platform`, `codec`, `testing` and `crypto`, as `std` groups its own (decision 6 as amended) | every module above, and the build's options | none |
 
@@ -100,8 +100,9 @@ reaches nothing, for its tests' seeds alone (decision 90). `stdx` names it as
 (decision 90 as amended on 2026-12-04). The graph cannot keep its `probe` and `CpuFeatures.detect` out of a codec's reach, so the
 lint rule `cpu-probe` does: outside `platform`, only a test under `src/` calls either (invariant
 14). `log` reaches `json` for the text of each number and for `json.Decimal`, so one copy of the
-digits serves both, and `utf8` for the length of each character of a value (decision 91). `log`
-reaches `crypto` for `hash.hmac` alone, the keyed hash of a masked field, and only in a build that
+digits serves both, and `utf8` for the length of each character of a value (decision 91). It
+reaches `unicode` for the general categories, which decide whether `.text` writes a character as it
+is (decision 94). `log` reaches `crypto` for `hash.hmac` alone, the keyed hash of a masked field, and only in a build that
 has `crypto` (decision 92). No codec reaches `log`. No module reaches `regex` or `log`, and no
 module but `log` and `stdx` reaches `crypto`. No module reaches `stdx`. One library module receives a package:
 `crypto` receives chapulin's module, and only when a build passes `.crypto = true` (decision 87).
@@ -13469,13 +13470,13 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
   section (decision 91 as amended).
   **Check:** each format has its own vectors, and each difference from Charm that decision 94 keeps
   has a vector (decision 94 as amended on 2026-12-07). Each `.json` record decodes through the
-  `json` decoder to the same members. The reader of step 43 reads each `.text` record with no
-  profile, but a value that holds a backslash. Each mask of step 45 goes out the same in each
-  format. Vectors cover each part of the text layout and each time layout. They cover both ends of
-  the range of a `Time`, with offsets of −1439, 0 and +1439 minutes. The day walk of step 43 checks
-  `.date_clock`. A record with the profile `.none` holds no ESC byte, and one with another profile
-  holds only the styles' sequences. The fuzz property covers each format. `print` into a writer with
-  too little room writes nothing. Mutations for each check.
+  `json` decoder to the same members. Each `.text` record with no profile equals what an oracle of
+  decision 94's rules builds, as a reader cannot read back a value that holds a backslash. Each mask
+  of step 45 goes out the same in each format. Vectors cover each part of the text layout and each
+  time layout. They cover both ends of the range of a `Time`, with offsets of −1439, 0 and +1439
+  minutes. The day walk of step 43 checks `.date_clock`. A record with the profile `.none` holds no
+  ESC byte, and one with another profile holds only the styles' sequences. The fuzz property covers
+  each format. `print` into a writer with too little room writes nothing. Mutations for each check.
   - **Part 1: the escapes of decision 94 in the `json` module's `Encoder`.** `Encoder.init` takes
     `Escapes`: `.required`, or `.controls_and_separators`. The second also writes DEL, each C1
     control, U+2028 and U+2029 as `\u` and four lowercase digits.
@@ -13578,6 +13579,65 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
       each `CAUGHT`. 169 ran against `zig build test-log`, and 18 against `log-refusals-check`.
       15 no longer matched the code that a later step changed, and took the same change in the
       code of now.
+    - `zig build test` passed on macOS arm64, with Zig 0.16.0.
+  - **Part 4: `.text` in `log`.** `record_text.zig` writes the layout of decisions 93 and 94: the
+    time, the level's word, the caller, the prefix and the message, then the context and the
+    fields. `text.zig` writes each value with decision 94's quotes and escapes.
+    - `log` imports `unicode`. A character is printable when it is in neither the group C nor the
+      group Z. Each code point has one general category, so these are decision 94's L, M, N, P and
+      S. The module graph, its lint and design §3 add the edge.
+    - `time.zig` writes `.rfc3339`, `.date_clock` and `.clock`, as the local time of
+      `Options.utc_offset_minutes`. A local time outside the years 0000 to 9999 goes out in UTC
+      (decision 93 as amended on 2026-12-07).
+    - A mask writes the text of `.logfmt` in text, which needs no quotes there.
+    - A backslash goes out as it is, so a reader cannot read back each text value. So the fuzz
+      property compares each text record with the record that `text_oracle_test.zig` builds. The
+      oracle is written from decision 94's rules alone, and reads the five groups and std.unicode.
+    - New public names: `Format.text`, `Config.time_layout`, `TimeLayout` and
+      `Options.utc_offset_minutes`. A MINOR change before 1.0 (decision 65).
+
+    **Check:**
+    - `zig build test-log` passes: 79 tests in the graph with `crypto`, and 69 in the graph without
+      it.
+    - `time.zig` has vectors of each layout at both ends of the range, with offsets of −1439, 0
+      and +1439, and at the first local millisecond outside the range. The day walk writes
+      `.date_clock` at the first and the last millisecond of each day.
+    - `text.zig` holds `is_printable` to decision 94's five groups at each code point: 159,613 are
+      printable. It tests each escape, the quotes, the cut, each kind of value, and
+      `error.NoSpaceLeft` at each length.
+    - `record_text.zig` tests each part, each part that a record leaves out, the escapes of the
+      prefix and the caller, the offset, the masks, and `error.NoSpaceLeft` at each length.
+    - `logger.zig`: a child of a text logger writes the time in `Config.time_layout`, at the offset
+      of `Options`.
+    - `mask_crypto_test.zig`: a text logger masks the fields of a call and of `init_with`.
+    - The oracle has its own vectors: each quote, each escape and each kind of bad byte.
+    - The fuzz property writes each record in `.text` too, and requires the oracle's record. A new
+      seed holds each kind of escape, a backslash, and a caller line of ten digits.
+    - Mutations, 65, each `CAUGHT` against `zig build test-log`:
+      - 12 break the time: both ends of the range, an offset kept in UTC, the direction of the
+        offset, its sign, `Z`, its minutes, the dashes and the `T` of `.date_clock`, the date of
+        `.clock`, the milliseconds of `.rfc3339`, and the hour.
+      - Nine break the quotes and the cut. A space, DQUOTE, "=", U+FFFD, a bad byte or the empty
+        string goes out bare. A value is not cut, has no cut mark, or has it after the quote.
+      - 12 break the escapes: none in quotes, a character that is not printable raw, U+FFFD as an
+        escape, a bad byte as nothing, BEL, VT, DQUOTE, NUL, U+001F and DEL, `\u` above U+FFFF,
+        and `\U` with six digits.
+      - Four break `is_printable`: DEL, a separator, a control or a format character, and the
+        first code point of a range.
+      - Six break a value: an empty `Hex`, null, an empty optional and a tag with no name write
+        nothing, an error's name is not cut, and a string takes the quotes of logfmt.
+      - 15 break the record. `WARN` writes `INFO`. The time, the level, the caller, the prefix,
+        the message or the context leaves the place first. The prefix goes out raw or with no
+        colon, and the time takes no offset or no layout. The caller's file goes out raw or whole,
+        or with no closing bracket, and the first field keeps its space.
+      - Two break a mask: it writes its value, or the form of JSON.
+      - Five break the logger. `.text` writes logfmt, and `Config.time_layout` is dropped. A
+        context of `init_with` goes out as logfmt, and `init` or `format` drops the offset.
+    - The first run, with the comparisons with Charm, left two mutations `NOT CAUGHT`: `init` or
+      `format` drops the offset. The new test of `logger.zig` catches both. It also catches a
+      dropped `Config.time_layout`, which only a comparison caught. One mutation first failed `zig
+      ast-check`, and took a form that compiles.
+    - `tools/fuzz.sh 200K` over `log`: 200,864 runs, and no failure.
     - `zig build test` passed on macOS arm64, with Zig 0.16.0.
 
 - **Step 48: the ring, the capture and the drain, and their proof (decision 91).** `Ring` is a queue

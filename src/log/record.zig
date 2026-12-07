@@ -60,6 +60,8 @@ pub const Head = struct {
     /// The features that the `json` module's `Encoder` takes, for `.json` and `.json_sequence`.
     /// `.logfmt` reads none, and its default takes the scalar paths.
     features: *const platform.CpuFeatures = &no_features,
+    /// The offset from UTC of the local time that `.text` writes. The other formats write UTC.
+    utc_offset_minutes: i16 = 0,
 };
 
 const no_features: platform.CpuFeatures = .none();
