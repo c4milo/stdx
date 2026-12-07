@@ -8277,6 +8277,20 @@ last part lists what still waits on a ruling.
       public name; and L4 judged on the JSON formats alone, with the logfmt twin left for a later
       step.
 
+    **Amended by the owner on 2026-12-07: L3's A/B, and a count of each claim.** The owner ruled
+    through the question prompt, and chose the recommended answer to each question:
+    - **L3's A/B:** `std.fmt` stays the test of claim L3. Zig 0.16.0's `std.fmt.printInt` also
+      takes two digits a step from a table, so the A/B compares two writers of digit pairs, and
+      the verdict says so. The alternatives refused: one divide for each digit as L3 off, and both
+      as two columns.
+    - **A count of each claim:** each set of switches writes the same bytes, so no test catches a
+      fault that ignores a switch. `zig build instructions` counts a record with each switch off
+      beside the same record with all on. A fault that ignores a switch then moves its case past
+      the threshold. The alternative refused: the gap left to `bench-log` alone.
+    - **Design §8 step 48 keeps three choices:** the ring check builds with ThreadSanitizer in
+      ReleaseSafe for Linux, it fails a round where a record drops while the ring had room, and
+      each case of 20 instructions or fewer runs 100,000 rounds.
+
 92. **Masks in `log` for a field that holds personal data: a fixed mark, or a keyed hash.** Ruled
     by the owner on 2026-12-06, who asked for a deterministic way to mask sensitive data, such as
     PII. The owner ruled each point under **What the owner ruled** that day, through the question
