@@ -48,17 +48,25 @@ With the port 8080, the record is this line:
 level=info msg="server started" port=8080
 ```
 
-Then give the record to your sink. This example writes it to a `std.Io.Writer`, through room on the
-stack:
+When a record does not fit in its slice, `format` returns `error.NoSpaceLeft` and writes no record.
+
+To write to a `std.Io.Writer`, use `print`. It writes the record into the writer's buffer, whole or
+not at all:
 
 ```zig
 fn log_started(sink: *std.Io.Writer, port: u16) !void {
-    var room: [stdx.log.constants.record_len_max]u8 = undefined;
-    try sink.writeAll(try started_record(port, &room));
+    var logger: Logger = undefined;
+    logger.init(&.{});
+    try logger.print(.info, sink, &.{}, "server started", .{ .port = port });
 }
 ```
 
-When a record does not fit in its slice, `format` returns `error.NoSpaceLeft` and writes no record.
+- When the record does not fit in the buffer, `print` flushes the writer once and tries again. The
+  flush sends the whole records before it.
+- When the record does not fit after the flush, `print` returns `error.NoSpaceLeft`, and the writer
+  holds no byte of it. Give the writer a buffer that holds your longest record.
+- When the flush fails, `print` returns `error.WriteFailed`.
+- The record stays in the buffer until the writer sends it. Call `flush` when you want it out.
 
 ## Levels
 
@@ -234,7 +242,7 @@ fn no_route_record(root: *const Logger, time: stdx.log.Time, output: []u8) ![]co
 ```
 
 ```text
-time=2026-12-06T17:04:05.123Z level=error caller=server.zig:39 prefix=api msg="no route" path=/x
+time=2026-12-06T17:04:05.123Z level=error caller=server.zig:41 prefix=api msg="no route" path=/x
 ```
 
 - The time goes out as a `date-time` of RFC 3339 in UTC, to the millisecond.
@@ -467,8 +475,7 @@ level=info msg=paid email=09870f7a555563284d0f3306c0cb1294 card=[redacted] cents
 
 Later steps of design §8 add these parts:
 
-- The rest of step 47: `print`, which writes a record to a `std.Io.Writer`. This page then shows
-  animated pictures of text records.
+- The rest of step 47: animated pictures of text records on this page.
 - Step 48: a ring. A call copies the values of its record into the ring, and `drain` formats the
   records later, off the hot path.
 - Step 49: the adapter to `std.log`.

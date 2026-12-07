@@ -1,6 +1,7 @@
 //! `Logger(config)`: a prefix, a level and the fields of `init_with`, which each record of the
-//! logger repeats (decision 91, **The module**). This step gives the direct path, `format`, which
-//! writes a record into a slice the caller owns (design §8 step 43).
+//! logger repeats (decision 91, **The module**). It gives the direct path: `format` writes a record
+//! into a slice the caller owns (design §8 step 43), and `print` into the free buffer of a
+//! `std.Io.Writer` (step 47).
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -80,6 +81,10 @@ pub const Config = struct {
     styles: style.Styles = .{},
 };
 
+/// The errors of `print`: the record does not fit in the writer's buffer, or the writer's flush
+/// failed. `WriteFailed` is the error of `std.Io.Writer`.
+pub const PrintError = error{ NoSpaceLeft, WriteFailed };
+
 /// What `init` copies into a logger. Each field has a default.
 pub const Options = struct {
     /// The least severe level that the logger writes at run time. The default keeps each level
@@ -149,6 +154,28 @@ fn write_context(
         .json, .json_sequence => try record_json.write_fields(writer, masks, key, head.features, fields, len_max, .after),
         .text => try record_text.write_fields(writer, masks, config.styles, head.color_profile, key, fields, len_max, .after),
     }
+}
+
+/// The body of `Logger.print`, for a logger of each `Config`: the record goes into the writer's
+/// free buffer, or, after one flush, into the room that the flush freed.
+fn print_record(
+    logger: anytype,
+    comptime level: Level,
+    writer: *std.Io.Writer,
+    stamp: *const Stamp,
+    comptime message: []const u8,
+    fields: anytype,
+) PrintError!void {
+    const written = logger.format(level, writer.unusedCapacitySlice(), stamp, message, fields) catch |err| switch (err) {
+        error.NoSpaceLeft => again: {
+            // The flush drains the whole records before this one. A fixed writer's flush frees no
+            // room, so its second try fails too.
+            try writer.flush();
+            break :again try logger.format(level, writer.unusedCapacitySlice(), stamp, message, fields);
+        },
+    };
+    assert(written.len == 0 or written.ptr == writer.unusedCapacitySlice().ptr);
+    writer.advance(written.len);
 }
 
 /// A logger whose format, least severe level and masks `config` fixes.
@@ -235,6 +262,24 @@ pub fn Logger(comptime config: Config) type {
             const written = writer.written();
             assert(written[written.len - 1] == '\n');
             return written;
+        }
+
+        /// Writes a record at `level` into `writer`, whole or not at all, as `format` writes it into
+        /// a slice (decision 91, **The module**). It encodes the record into the writer's free
+        /// buffer, then moves the writer's end past it. When the record does not fit there, it
+        /// flushes the writer once, which drains the whole records before it, and tries again. It
+        /// returns `error.NoSpaceLeft` when the record does not fit after the flush, and
+        /// `error.WriteFailed` when the flush fails. Then the writer holds no byte of the record.
+        /// The record stays in the writer's buffer until the writer drains it.
+        pub fn print(
+            self: *const Self,
+            comptime level: Level,
+            writer: *std.Io.Writer,
+            stamp: *const Stamp,
+            comptime message: []const u8,
+            fields: anytype,
+        ) PrintError!void {
+            return print_record(self, level, writer, stamp, message, fields);
         }
 
         /// The parts of each record that come from the logger.

@@ -20,10 +20,12 @@ fn started_record(port: u16, output: []u8) ![]const u8 {
     return logger.format(.info, output, &.{}, "server started", .{ .port = port });
 }
 
-/// Writes the record of a server that starts on `port` to `sink`, through room on the stack.
+/// Writes the record of a server that starts on `port` into the buffer of `sink`, whole or not at
+/// all.
 fn log_started(sink: *std.Io.Writer, port: u16) !void {
-    var room: [stdx.log.constants.record_len_max]u8 = undefined;
-    try sink.writeAll(try started_record(port, &room));
+    var logger: Logger = undefined;
+    logger.init(&.{});
+    try logger.print(.info, sink, &.{}, "server started", .{ .port = port });
 }
 
 /// Writes the record of a request that the worker `worker_index` served at `time` into `output`,
@@ -179,7 +181,7 @@ test "a record holds the time and the place of its call" {
     root.init(&.{ .prefix = "api" });
     var room: [256]u8 = undefined;
     try testing.expectEqualStrings(
-        "time=2026-12-06T17:04:05.123Z level=error caller=server.zig:39 prefix=api msg=\"no route\" path=/x\n",
+        "time=2026-12-06T17:04:05.123Z level=error caller=server.zig:41 prefix=api msg=\"no route\" path=/x\n",
         try no_route_record(&root, now, &room),
     );
 }

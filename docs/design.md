@@ -13696,6 +13696,38 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
       compiles.
     - `tools/fuzz.sh 200K` over `log`: 200,450 runs, and no failure.
     - `zig build test` passed on macOS arm64, with Zig 0.16.0.
+  - **Part 6: `print` (decision 91, **The module**).** `Logger.print` writes a record into the
+    free buffer of a `*std.Io.Writer`, through `format`, then moves the writer's end past it. So a
+    record reaches the writer whole or not at all.
+    - When the record does not fit in the free buffer, `print` flushes the writer once, and tries
+      again. The flush drains the whole records before it. A fixed writer's flush frees no room,
+      so its second try fails too.
+    - When the record does not fit after the flush, `print` returns `error.NoSpaceLeft`. When the
+      flush fails, it returns `error.WriteFailed`. In both cases the writer holds no byte of the
+      record.
+    - The body of `print` is a function at file level, `print_record`, so that the branches of
+      `Logger` stay at a cognitive complexity of 15.
+    - The README's first example writes to a `std.Io.Writer` with `print`, in place of a copy
+      through room on the stack.
+    - New public names: `Logger.print` and `PrintError`. A MINOR change before 1.0 (decision 65).
+
+    **Check:**
+    - `zig build test-log` passes: 94 tests in the graph with `crypto`, and 84 in the graph
+      without it.
+    - `logger_print_test.zig` writes records after the records that a writer holds, and at levels
+      that `Config.level` and the logger's level remove. It requires `error.NoSpaceLeft` and no
+      byte of the record from a fixed writer at each length that is too short. A writer that
+      drains into an array takes four records at each buffer length from one record to four, and
+      each drain holds whole records. A record longer than the buffer goes out not at all, after
+      the records before it. A flush that fails gives `error.WriteFailed`.
+    - Mutations, seven, each `CAUGHT` against `zig build test-log`: `print` advances one byte
+      short, takes no second try, or does not flush before it. A failed flush gives
+      `error.NoSpaceLeft`. The first or the second try writes over the records that the writer
+      holds. `print` passes each level. One mutation first failed `zig ast-check` on an unused
+      parameter, and took a form that compiles.
+    - The fuzz property does not reach `print`, and its record writers did not change in this
+      part.
+    - `zig build test` passed on macOS arm64, with Zig 0.16.0.
 
 - **Step 48: the ring, the capture and the drain, and their proof (decision 91).** `Ring` is a queue
   of one producer and one consumer, in storage that the caller gives it. `init` takes the ring.

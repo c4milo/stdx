@@ -2,7 +2,8 @@
 //! logfmt, JSON or text with no heap and no I/O (decision 91, design §3).
 //!
 //! - `Logger(config)` holds a prefix, a level and fields that each of its records repeats.
-//!   `format` writes one record into a slice the caller owns: the direct path.
+//!   `format` writes one record into a slice the caller owns: the direct path. `print` writes it
+//!   into the buffer of a `std.Io.Writer`, whole or not at all.
 //! - `Config.format` picks logfmt, one JSON object (RFC 8259), one text of a JSON text sequence
 //!   (RFC 7464), or a line of text for people. The `json` module writes each JSON string, with the
 //!   features of `Options.features`. Text writes its time in the layout of `Config.time_layout`,
@@ -31,6 +32,7 @@ pub const Format = logger.Format;
 pub const Level = logger.Level;
 pub const LevelCell = logger.LevelCell;
 pub const Stamp = logger.Stamp;
+pub const PrintError = logger.PrintError;
 
 const time = @import("time.zig");
 pub const Time = time.Time;
@@ -75,6 +77,7 @@ test {
     _ = @import("record_json.zig");
     _ = @import("record_text.zig");
     _ = logger;
+    _ = @import("logger_print_test.zig");
     _ = @import("logfmt_parser_test.zig");
     _ = @import("text_oracle_test.zig");
 }
