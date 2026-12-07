@@ -54,7 +54,9 @@ A message that holds a control character, or that is not UTF-8, is a compile err
 
 Later steps of design §8 add the masks of a field that holds personal data
 ([decision 92](../../docs/decisions.md)), and the capture into a ring, which formats each record on
-another thread. They also add the JSON and text formats, and the adapter to `std.log`.
+another thread. They also add the JSON and text formats, the adapter to `std.log`, and four features
+of Charm's `log` ([decision 93](../../docs/decisions.md)): its text layout, a time layout, a level
+change at run time, and a record with no level.
 
 ## Values from the network
 

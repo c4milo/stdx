@@ -8293,3 +8293,98 @@ last part lists what still waits on a ruling.
 
     The alternative refused for each point: a mask that finds personal data by a pattern, such as
     a regex for email addresses. It is a guess, it costs time in each record, and it needs `regex`.
+
+93. **Four features of Charm's `log` that entry 91 left out: its text layout, a time layout, a
+    level change at run time, and a record with no level.** Ruled by the owner on 2026-12-06, who
+    asked whether `log` has the features and the format of Charm's `log`. The owner ruled each
+    point under **What the owner ruled** that day, through the question prompt. It amends entry 91.
+
+    **Why.** A comparison with Charm's README, which is all of Charm that entry 91 reads, found
+    four gaps that no rule of stdx refuses:
+    - Charm's text writes the level in capitals and the caller before the message.
+    - Charm lets a program pick the layout of a record's time.
+    - Charm's `SetLevel` changes a logger's level while the program runs.
+    - Charm's `Print` writes a record that no level filter removes.
+
+    Each other gap stays refused, for entry 91's reason: `Fatal`, a message from run time, a value
+    of any type, a global logger, and a logger in a `context.Context`.
+
+    **The text layout.** `.text` writes the parts of a record in this order, one space apart. A part
+    that the record does not hold goes out with no space.
+    1. The time, in the layout below.
+    2. The level in capitals: `ERROR`, `WARN`, `INFO` or `DEBUG`.
+    3. The source location, as `<file:line>`.
+    4. The prefix and a colon, as `api:`.
+    5. The message, as it is.
+    6. The fields, as `.logfmt` writes them.
+
+    With `.date_clock`, a record of `.text` is this line and its line feed:
+
+    ```text
+    2026/12/06 17:04:05 INFO <src/main.zig:42> api: served worker=3 status=200
+    ```
+
+    The prefix and the file of the source come from run time. So each goes out with the escapes of
+    a quoted value of entry 91, without the quotation marks. Neither can then change the shape of a
+    record.
+
+    **The time layout.** `Config.time_layout` picks the layout of the time in `.text`. `.logfmt` and
+    `.json` keep entry 91's `date-time` in UTC, because programs read them.
+    - `.rfc3339`, the default: entry 91's `date-time`, such as `2026-12-06T17:04:05.123Z`.
+    - `.date_clock`: the date, and the clock to the second, such as `2026/12/06 17:04:05`. It is
+      Charm's default.
+    - `.clock`: the clock to the second, such as `17:04:05`.
+
+    `Options.utc_offset_minutes` moves the time of `.text` by a fixed offset that the caller gives.
+    Its default is 0.
+    - With an offset, `.rfc3339` writes the local time and the offset, such as `+01:00`, in place
+      of `Z` (RFC 3339 §5.6).
+    - The offset is from −1439 to +1439 minutes, which the `time-numoffset` of RFC 3339 §5.6 can
+      write. `init` asserts it.
+    - The offset is fixed for each logger. A program that follows daylight saving time makes a new
+      logger when its offset changes. stdx reads no time zone database, which is I/O (entry 2).
+
+    **A level change at run time.** A `LevelCell` holds one `Level` as an atomic value, in storage
+    that the program owns.
+    - `cell.init(level)` starts it, and `cell.set(level)` changes it from any thread.
+    - `Options.level_cell` is an optional pointer to a cell. `init` copies the pointer, as it takes
+      a ring, and `init_with` copies it to the child. So one `set` reaches the root and each child.
+    - With a cell, the cell's level replaces `Options.level`.
+    - A call loads the level with relaxed order. On x86_64 and arm64, that is one plain load. A
+      record can see the old level for a short time after a `set`.
+    - The cell sits on a cache line of its own, so a write near it does not slow the loads.
+    - `Config.level` still removes the calls below it when the program builds. A `set` cannot turn
+      those calls on.
+    - Keep the cell alive while a logger reads it. It holds nothing to release, so it has no
+      `deinit`.
+
+    **A record with no level.** `Level.always` is the most severe level, so no filter removes it.
+    - `format(.always, ...)` writes a record at that level on the direct path. With a ring,
+      `always(stamp, message, fields)` captures one, as `info` does.
+    - The record writes no level pair in `.logfmt` and `.json`, and no level word in `.text`, as
+      Charm's `Print` writes none.
+    - `Config.level = .always` removes each call but `always` from the binary.
+    - `Level` then holds five values, so it becomes `enum(u3)`.
+    - The adapter to `std.log` maps no level of `std.log` to `always`.
+
+    **The checks.**
+    - Vectors for each part of the text layout, with each part that a record can leave out, and
+      with escapes in the prefix and the file.
+    - Vectors for each time layout, at the first and the last millisecond of entry 91's range, with
+      offsets of −1439, 0 and +1439 minutes. The day walk of design §8 step 43 checks
+      `.date_clock` as well.
+    - A `set` reaches a child that `init_with` made before it. A `set` below `Config.level` turns
+      no call on.
+    - A record at `always` passes each level of `Config.level`, of `Options.level` and of a cell,
+      and holds no level pair.
+    - The tool of the ring's check runs a thread that sets the cell while the producer writes.
+    - A mutation proves each check, as CLAUDE.md asks.
+
+    **What the owner ruled.** On 2026-12-06, through the question prompt:
+    1. The four features above, and Charm's text layout as written above.
+    2. Named time layouts and a fixed offset. The alternatives refused: a comptime layout string,
+       which needs a grammar of its own and more refusals, and the same layouts in UTC alone.
+    3. One `LevelCell` for a tree of loggers. The alternative refused: a level of each logger's
+       own, which a program must set in each logger.
+    4. `always`, with no level pair. The alternative refused: `level=always`, which a query can
+       find, but which Charm's `Print` does not write.

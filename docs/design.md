@@ -13255,8 +13255,8 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
   - A refused name, value type or message is a compile error that names decision 91. A call at a
     level that the build removes still checks them.
 
-  Two parts of decision 91's API wait for their steps. `init` takes no ring until step 46 adds
-  the ring. `Options.features` and the import of `platform` come with step 45, whose JSON
+  Two parts of decision 91's API wait for their steps. `init` takes no ring until step 47 adds
+  the ring. `Options.features` and the import of `platform` come with step 46, whose JSON
   encoder takes the features. New public names: `stdx.log` and the names of its root, and
   `json.number_text`. New invariant: INV-22.
   **Check:**
@@ -13296,37 +13296,53 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
   the grammar, a reserved name, a name twice, and `.keyed_hash` without `crypto`. Mutations for
   each check.
 
-- **Step 45: `.json`, `.json_sequence` and `.text`, and `print` (decision 91).** The `json`
+- **Step 45: a level change at run time, and a record with no level (decision 93).** `LevelCell`
+  holds a `Level` as an atomic value, on a cache line of its own, in storage that the program
+  owns. `Options.level_cell` points at it, `init` and `init_with` copy the pointer, and the cell's
+  level then replaces `Options.level`. Each call loads it with relaxed order. `Level` gains
+  `always`, the most severe level, and becomes `enum(u3)`. `format(.always, ...)` writes a record
+  with no level pair. `src/log/README.md` gives both a section.
+  **Check:** a `set` reaches a child that `init_with` made before it, and a `set` below
+  `Config.level` turns no call on. A record at `always` passes each level of `Config.level`, of
+  `Options.level` and of a cell, and holds no level pair. The reader of step 43 reads each record
+  with no level. Mutations for each check.
+
+- **Step 46: `.json`, `.json_sequence` and `.text`, and `print` (decisions 91 and 93).** The `json`
   module's `Encoder` writes each `.json` record, and `.json_sequence` frames it as RFC 7464 §2.2
-  asks. `.text` writes the time, the level, the prefix and the message, then the fields as
-  `.logfmt` does. `Config.styles` holds ECMA-48's SGR sequences, which go out only with
-  `Options.colors` on. `print` writes a record into the free buffer of a `*std.Io.Writer`, whole
-  or not at all. `Options.features` and the import of `platform` arrive here, for the encoder.
-  `docs/specs/` adds ECMA-48, 5th edition, with its SHA-256.
-  **Check:** each `.json` record decodes through the `json` decoder to the same members, and a
-  byte outside a character reads back as U+FFFD. The reader of step 43 reads each `.text` record
-  with colors off. Each mask of step 44 goes out the same in each format. A record with colors
-  off holds no ESC byte, and one with colors on holds only the styles' sequences. The fuzz
-  property covers each format. `print` into a writer with too little room writes nothing.
-  Mutations for each check.
+  asks. `.text` writes Charm's layout of decision 93: the time, the level in capitals, the source as
+  `<file:line>`, the prefix and a colon, and the message, then the fields as `.logfmt` does.
+  `Config.time_layout` picks `.rfc3339`, `.date_clock` or `.clock` for `.text`, and
+  `Options.utc_offset_minutes` moves its time by a fixed offset. `Config.styles` holds ECMA-48's SGR
+  sequences, which go out only with `Options.colors` on. `print` writes a record into the free
+  buffer of a `*std.Io.Writer`, whole or not at all. `Options.features` and the import of `platform`
+  arrive here, for the encoder. `docs/specs/` adds ECMA-48, 5th edition, with its SHA-256.
+  **Check:** each `.json` record decodes through the `json` decoder to the same members, and a byte
+  outside a character reads back as U+FFFD. The reader of step 43 reads each `.text` record with
+  colors off. Each mask of step 44 goes out the same in each format. Vectors cover each part of the
+  text layout and each time layout, at both ends of the range of a `Time`, with offsets of −1439, 0
+  and +1439 minutes, and the day walk of step 43 checks `.date_clock`. A record with colors off
+  holds no ESC byte, and one with colors on holds only the styles' sequences. The fuzz property
+  covers each format. `print` into a writer with too little room writes nothing. Mutations for each
+  check.
 
-- **Step 46: the ring, the capture and the drain, and their proof (decision 91).** `Ring` is a
-  queue of one producer and one consumer, in storage that the caller gives it. `init` takes the
-  ring. `err`, `warn`, `info` and `debug` copy a record's raw values into the ring, and drop the
+- **Step 47: the ring, the capture and the drain, and their proof (decision 91).** `Ring` is a queue
+  of one producer and one consumer, in storage that the caller gives it. `init` takes the ring.
+  `always`, `err`, `warn`, `info` and `debug` copy a record's raw values into the ring, and drop the
   record and count it when the ring has no room. `drain` formats the records into the caller's
-  buffer, after a record of the count of dropped records. A capture of a `.redact` field copies
-  no byte of its value, and the drain computes each keyed hash (decision 92). stdx adopts
-  pepegrillo's `instructions` tool, and `bench/log/` holds `bench-log`.
+  buffer, after a record of the count of dropped records. A capture of a `.redact` field copies no
+  byte of its value, and the drain computes each keyed hash (decision 92). stdx adopts pepegrillo's
+  `instructions` tool, and `bench/log/` holds `bench-log`.
   **Check:** a tool in `tools/` runs a producer thread and a drain thread over seeded records and
-  seeded sizes of the ring. The drain gives each record that did not drop, in order, and the
-  exact count of the records that dropped. A capture of a `.redact` field has the same length for
-  each value, and a masked field goes out the same as on the direct path. The `instructions`
-  cases pin one capture with 0, 4 and 8 fields, and a call whose level is off at run time. A case
-  off at compile time counts the instructions of the loop with no call. `bench-log` gives each of
-  its four ways as a ratio of the loop with no call. Each of claims L1 to L5 stays only where it
-  beats the noise. Mutations for each check.
+  seeded sizes of the ring, and a third thread that sets a `LevelCell` while the producer writes.
+  The drain gives each record that did not drop, in order, and the exact count of the records that
+  dropped. A capture of a `.redact` field has the same length for each value, and a masked field
+  goes out the same as on the direct path. The `instructions` cases pin one capture with 0, 4 and 8
+  fields, and a call whose level is off at run time. A case off at compile time counts the
+  instructions of the loop with no call. `bench-log` gives each of its four ways as a ratio of the
+  loop with no call. Each of claims L1 to L5 stays only where it beats the noise. Mutations for each
+  check.
 
-- **Step 47: the adapter to `std.log` (decision 91).** `log.std_log_fn(sink, adapter)` returns
+- **Step 48: the adapter to `std.log` (decision 91).** `log.std_log_fn(sink, adapter)` returns
   a function with the signature of `std.options.logFn`. The scope goes out as the field `scope`.
   Without a ring, a record that does not fit `record_len_max` bytes goes out cut, with `...` at
   its end. `tools/lint/io.zig` allows the chain `std.log.Level`, and invariant 2 changes with it.
