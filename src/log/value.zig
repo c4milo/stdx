@@ -160,7 +160,7 @@ fn enumeration_text(digits: *json.number_text.Buffer, value: anytype, value_len_
 
 /// The digits of a comptime integer, which fits 64 bits as each integer of decision 91 does. The
 /// `json` module writes them, as it writes the digits of each integer from run time.
-fn comptime_integer_text(comptime value: comptime_int) []const u8 {
+pub fn comptime_integer_text(comptime value: comptime_int) []const u8 {
     if (value > std.math.maxInt(u64) or value < std.math.minInt(i64)) {
         @compileError(std.fmt.comptimePrint("decision 91: an integer of more than 64 bits: {d}", .{value}));
     }

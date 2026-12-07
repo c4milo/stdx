@@ -7,6 +7,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const codec = @import("codec");
 const json = @import("json");
+const platform = @import("platform");
 const constants = @import("constants.zig");
 const logfmt = @import("logfmt.zig");
 const mask = @import("mask.zig");
@@ -56,14 +57,20 @@ pub const Head = struct {
     value_len_max: u32,
     /// The key of each `.keyed_hash` field (decision 92).
     keyed_hash: *const mask.OptionalKeyedHash,
+    /// The features that the `json` module's `Encoder` takes, for `.json` and `.json_sequence`.
+    /// `.logfmt` reads none, and its default takes the scalar paths.
+    features: *const platform.CpuFeatures = &no_features,
 };
+
+const no_features: platform.CpuFeatures = .none();
 
 /// Whether a pair is the first of its record, which takes no space before it (decision 93).
 pub const Place = enum { first, after };
 
-/// `pair`, which starts with its space, without that space when the pair comes `first`.
-fn opening(pair: []const u8, place: Place) []const u8 {
-    assert(pair[0] == ' ');
+/// `pair`, which starts with its separator, without it when the pair comes `first`: a space in
+/// `.logfmt`, and a comma before a member in `.json`.
+pub fn opening(pair: []const u8, place: Place) []const u8 {
+    assert(pair[0] == ' ' or pair[0] == ',');
     return pair[@intFromBool(place == .first)..];
 }
 
@@ -131,7 +138,7 @@ pub fn write_fields(
         try writer.write_all(if (index == 0) opening(pair, place) else pair);
         const field_value = @field(fields, field.name);
         if (comptime mask.of(masks, field.name)) |field_mask| {
-            try mask.write(writer, field_mask, keyed_hash, field_value, value_len_max);
+            try mask.write(writer, field_mask, .logfmt, keyed_hash, field_value, value_len_max);
         } else {
             try value.write_logfmt(writer, field_value, value_len_max);
         }
@@ -161,7 +168,7 @@ fn write_caller(writer: *codec.Writer, caller: std.builtin.SourceLocation, place
 
 /// The last directory and the file of `path`: the bytes after its last "/" but one, or all of
 /// them when it holds one "/" or none.
-fn caller_file(path: []const u8) []const u8 {
+pub fn caller_file(path: []const u8) []const u8 {
     const last = std.mem.lastIndexOfScalar(u8, path, '/') orelse return path;
     const before = std.mem.lastIndexOfScalar(u8, path[0..last], '/') orelse return path;
     assert(before < last);

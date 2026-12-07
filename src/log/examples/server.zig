@@ -39,6 +39,17 @@ fn no_route_record(root: *const Logger, time: stdx.log.Time, output: []u8) ![]co
     return root.format(.err, output, &.{ .time = time, .caller = @src() }, "no route", .{ .path = "/x" });
 }
 
+/// The logger of a collector that reads JSON: each record is one JSON object and a line feed.
+const JsonLogger = stdx.log.Logger(.{ .format = .json, .level = .info });
+
+/// Writes the record of a request in JSON into `output`, and returns it. `features` are those that
+/// the program detected once when it started.
+fn json_served_record(features: stdx.platform.CpuFeatures, status: u16, path: []const u8, output: []u8) ![]const u8 {
+    var logger: JsonLogger = undefined;
+    logger.init(&.{ .prefix = "api", .features = features });
+    return logger.format(.info, output, &.{}, "served", .{ .status = status, .path = path, .cached = false });
+}
+
 /// The logger of payments: each record hashes the field `email` and redacts the field `card`.
 const PaymentLogger = stdx.log.Logger(.{ .level = .info, .masks = &.{
     .{ .name = "email", .mask = .keyed_hash },
@@ -176,5 +187,13 @@ test "a masked field writes a token or the mark in place of its value" {
     try testing.expectEqualStrings(
         "level=info msg=paid email=09870f7a555563284d0f3306c0cb1294 card=[redacted] cents=1250\n",
         record,
+    );
+}
+
+test "a JSON logger writes each record as one JSON object" {
+    var room: [256]u8 = undefined;
+    try testing.expectEqualStrings(
+        "{\"level\":\"info\",\"prefix\":\"api\",\"msg\":\"served\",\"status\":200,\"path\":\"/a b\",\"cached\":false}\n",
+        try json_served_record(stdx.platform.CpuFeatures.detect(), 200, "/a b", &room),
     );
 }

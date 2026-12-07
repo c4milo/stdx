@@ -1,8 +1,11 @@
 //! log: the records of a structured log, a level, a comptime message and fields each, written in
-//! logfmt with no heap and no I/O (decision 91, design §3).
+//! logfmt or JSON with no heap and no I/O (decision 91, design §3).
 //!
 //! - `Logger(config)` holds a prefix, a level and fields that each of its records repeats.
 //!   `format` writes one record into a slice the caller owns: the direct path.
+//! - `Config.format` picks logfmt, one JSON object (RFC 8259), or one text of a JSON text sequence
+//!   (RFC 7464). The `json` module writes each JSON string, with the features of
+//!   `Options.features`.
 //! - A `LevelCell` changes the level of a logger and of its children while the program runs, and
 //!   a record at `always` passes each level and holds no level pair (decision 93).
 //! - `Stamp` holds what a call adds: a `Time` from the caller's clock and the call's location.
@@ -50,8 +53,11 @@ test {
         _ = @import("log_fuzz_test.zig");
     }
     _ = @import("record.zig");
+    _ = @import("record_json.zig");
     _ = logger;
     _ = @import("logfmt_parser_test.zig");
     _ = @import("testdata_test.zig");
+    _ = @import("charm_cases_test.zig");
     _ = @import("logfmt_charm_test.zig");
+    _ = @import("json_charm_test.zig");
 }

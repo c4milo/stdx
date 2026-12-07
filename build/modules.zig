@@ -188,6 +188,8 @@ pub fn add(b: *std.Build, settings: Settings) Modules {
     log.addImport("json", json);
     // The length of each character of a value, which decides its escapes (decision 91).
     log.addImport("utf8", utf8);
+    // The type `CpuFeatures`, which the `Encoder` of `.json` takes (decision 91).
+    log.addImport("platform", platform);
     log.addImport("fuzz_input", fuzz_input);
     // Whether the build has `crypto`, which `log` and the root `stdx` read. One module for both: two
     // modules of the same bytes would be one file in two modules, which Zig refuses.

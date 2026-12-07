@@ -28,6 +28,10 @@ pub const Mask = enum {
     keyed_hash,
 };
 
+/// The form of a mask's text: a bare value of `.logfmt`, or a JSON value of `.json`, in which the
+/// mark and the token are strings, and no value is `null`.
+pub const Form = enum { logfmt, json };
+
 /// A name of `Config.masks`, and the mask of each field of that name.
 pub const FieldMask = struct {
     name: []const u8,
@@ -88,36 +92,53 @@ pub fn needs_key(comptime masks: []const FieldMask) bool {
     return false;
 }
 
-/// Writes the text of `mask` in place of `field_value`, as a logfmt value.
+/// Writes the text of `mask` in place of `field_value`, in `form`.
 pub fn write(
     writer: *codec.Writer,
     comptime mask: Mask,
+    comptime form: Form,
     keyed_hash: *const OptionalKeyedHash,
     field_value: anytype,
     value_len_max: u32,
 ) error{NoSpaceLeft}!void {
     assert(value_len_max >= constants.value_len_min);
     switch (mask) {
-        .redact => try writer.write_all(constants.redact_mark),
+        .redact => try write_mark(writer, form),
         .keyed_hash => if (comptime has_crypto)
-            try write_token(writer, keyed_hash, field_value, value_len_max)
+            try write_token(writer, form, keyed_hash, field_value, value_len_max)
         else
             @compileError(without_crypto),
     }
 }
 
+/// Writes the mark of `.redact`, which a JSON string holds as it is.
+fn write_mark(writer: *codec.Writer, comptime form: Form) error{NoSpaceLeft}!void {
+    try writer.write_all(comptime quoted(form, constants.redact_mark));
+}
+
+/// `text` as a value of `form`: as it is, or in the quotation marks of a JSON string.
+fn quoted(comptime form: Form, comptime text: []const u8) []const u8 {
+    return switch (form) {
+        .logfmt => text,
+        .json => "\"" ++ text ++ "\"",
+    };
+}
+
 /// Writes the token of `field_value`: null for no value, and the mark with no key or when HMAC
 /// fails, so a fault never sends a raw value (decision 92, **The key**).
-fn write_token(writer: *codec.Writer, keyed_hash: *const OptionalKeyedHash, field_value: anytype, value_len_max: u32) error{NoSpaceLeft}!void {
-    const key = if (keyed_hash.*) |*present| present else return writer.write_all(constants.redact_mark);
+fn write_token(writer: *codec.Writer, comptime form: Form, keyed_hash: *const OptionalKeyedHash, field_value: anytype, value_len_max: u32) error{NoSpaceLeft}!void {
+    const key = if (keyed_hash.*) |*present| present else return write_mark(writer, form);
     var digits: json.number_text.Buffer = undefined;
     const bytes = value.plain_bytes(&digits, field_value, value_len_max) orelse return writer.write_all(logfmt.null_text);
     var tag: [crypto.hash.sha256_len]u8 = undefined;
     key.hash.hmac(&tag, &.{ .algorithm = .sha256, .key = &key.key, .message = bytes }) catch {
-        return writer.write_all(constants.redact_mark);
+        return write_mark(writer, form);
     };
     const tag_digits = constants.keyed_hash_tag_len * constants.hex_digits_per_byte;
+    // Hex digits are ASCII that a JSON string holds as it is.
+    if (form == .json) try writer.write_octet('"');
     try logfmt.write_hex(writer, tag[0..constants.keyed_hash_tag_len], tag_digits);
+    if (form == .json) try writer.write_octet('"');
 }
 
 // Tests. Those of `.keyed_hash` are in mask_crypto_test.zig, which a build with `crypto` runs.
@@ -130,8 +151,11 @@ const test_buffer_len = 64;
 fn expect_redacted(field_value: anytype) !void {
     var buffer: [test_buffer_len]u8 = undefined;
     var writer: codec.Writer = .init(&buffer);
-    try write(&writer, .redact, &no_keyed_hash, field_value, constants.value_len_max_default);
+    try write(&writer, .redact, .logfmt, &no_keyed_hash, field_value, constants.value_len_max_default);
     try testing.expectEqualStrings("[redacted]", writer.written());
+    var json_writer: codec.Writer = .init(&buffer);
+    try write(&json_writer, .redact, .json, &no_keyed_hash, field_value, constants.value_len_max_default);
+    try testing.expectEqualStrings("\"[redacted]\"", json_writer.written());
 }
 
 test "redact writes the mark for each kind of value and for no value" {

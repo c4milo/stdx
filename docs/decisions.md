@@ -8520,7 +8520,8 @@ last part lists what still waits on a ruling.
 
     **What stays different from Charm.** Each difference below is a rule of stdx that the owner
     kept.
-    - No C0 or C1 control and no DEL goes out raw. Charm's logfmt and JSON write C1 and DEL raw.
+    - No C0 or C1 control and no DEL goes out raw. Charm's logfmt writes C1 raw, and its JSON writes
+      C1 and DEL raw. Charm's logfmt escapes DEL, as stdx does.
     - Each record is one line. Charm's text writes a value with a line feed over several lines.
     - Text writes null as `null`, where Charm writes Go's `<nil>`.
     - Each byte outside a character goes out as U+FFFD, also in text, where Charm writes the raw

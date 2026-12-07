@@ -44,18 +44,26 @@ fn oracle_token(key: []const u8, bytes: []const u8) [constants.keyed_hash_tag_le
 const test_buffer_len = 64;
 
 fn written(keyed_hash: *const mask.OptionalKeyedHash, field_value: anytype, value_len_max: u32, buffer: []u8) ![]const u8 {
+    return written_as(.logfmt, keyed_hash, field_value, value_len_max, buffer);
+}
+
+fn written_as(comptime form: mask.Form, keyed_hash: *const mask.OptionalKeyedHash, field_value: anytype, value_len_max: u32, buffer: []u8) ![]const u8 {
     var writer: codec.Writer = .init(buffer);
-    try mask.write(&writer, .keyed_hash, keyed_hash, field_value, value_len_max);
+    try mask.write(&writer, .keyed_hash, form, keyed_hash, field_value, value_len_max);
     return writer.written();
 }
 
-/// Requires the token of `field_value` to be the oracle's token of `bytes`.
+/// Requires the token of `field_value` to be the oracle's token of `bytes`, and its JSON value
+/// to be the same token as a string.
 fn expect_token(bytes: []const u8, field_value: anytype, value_len_max: u32) !void {
     var state: u8 = 0;
     const keyed_hash: mask.OptionalKeyedHash = test_keyed_hash(&state);
     var buffer: [test_buffer_len]u8 = undefined;
     const token = try written(&keyed_hash, field_value, value_len_max, &buffer);
     try testing.expectEqualStrings(&oracle_token(&test_key, bytes), token);
+    var json_buffer: [test_buffer_len]u8 = undefined;
+    const json_token = try written_as(.json, &keyed_hash, field_value, value_len_max, &json_buffer);
+    try testing.expectEqualStrings("\"" ++ oracle_token(&test_key, bytes) ++ "\"", json_token);
 }
 
 const Plan = enum { free, pro };
@@ -110,6 +118,9 @@ test "no value writes null, and no key writes the mark of redact" {
     try testing.expectEqualStrings("null", try written(&keyed_hash, null, constants.value_len_max_default, &buffer));
     try testing.expectEqualStrings("[redacted]", try written(&mask.no_keyed_hash, "alice@example.com", constants.value_len_max_default, &buffer));
     try testing.expectEqualStrings("[redacted]", try written(&mask.no_keyed_hash, absent, constants.value_len_max_default, &buffer));
+    // In JSON, no value is `null`, and the mark is a string.
+    try testing.expectEqualStrings("null", try written_as(.json, &keyed_hash, absent, constants.value_len_max_default, &buffer));
+    try testing.expectEqualStrings("\"[redacted]\"", try written_as(.json, &mask.no_keyed_hash, "alice@example.com", constants.value_len_max_default, &buffer));
 }
 
 test "a failed HMAC writes the mark, so a fault never sends a raw value" {
@@ -123,6 +134,7 @@ test "a failed HMAC writes the mark, so a fault never sends a raw value" {
     const optional: mask.OptionalKeyedHash = keyed_hash;
     var buffer: [test_buffer_len]u8 = undefined;
     try testing.expectEqualStrings("[redacted]", try written(&optional, "alice@example.com", constants.value_len_max_default, &buffer));
+    try testing.expectEqualStrings("\"[redacted]\"", try written_as(.json, &optional, "alice@example.com", constants.value_len_max_default, &buffer));
 }
 
 test "a logger masks the fields of each call and of init_with, under the key of its options" {
@@ -148,4 +160,26 @@ test "a logger masks the fields of each call and of init_with, under the key of 
     keyless.init(&.{});
     const keyless_record = try keyless.format(.info, &buffer, &.{}, "paid", .{ .email = "bob@example.com" });
     try testing.expectEqualStrings("level=info msg=paid email=[redacted]\n", keyless_record);
+}
+
+test "a JSON logger masks the same fields, each token a string" {
+    const Masked = Logger(.{ .level = .info, .format = .json, .masks = &.{
+        .{ .name = "email", .mask = .keyed_hash },
+        .{ .name = "card", .mask = .redact },
+        .{ .name = "phone", .mask = .keyed_hash },
+    } });
+    var state: u8 = 0;
+    var root: Masked = undefined;
+    root.init(&.{ .keyed_hash = test_keyed_hash(&state) });
+    var child: Masked = undefined;
+    try child.init_with(&root, .{ .email = "alice@example.com" });
+    var buffer: [constants.record_len_max]u8 = undefined;
+    const record = try child.format(.info, &buffer, &.{}, "paid", .{ .card = "4111111111111111", .phone = "+1 555 0100", .e_mail = "x" });
+    var expected: [constants.record_len_max]u8 = undefined;
+    const expected_record = try std.fmt.bufPrint(
+        &expected,
+        "{{\"level\":\"info\",\"msg\":\"paid\",\"email\":\"{s}\",\"card\":\"[redacted]\",\"phone\":\"{s}\",\"e_mail\":\"x\"}}\n",
+        .{ &oracle_token(&test_key, "alice@example.com"), &oracle_token(&test_key, "+1 555 0100") },
+    );
+    try testing.expectEqualStrings(expected_record, record);
 }

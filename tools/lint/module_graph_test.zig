@@ -72,6 +72,7 @@ const passing_build: [:0]const u8 =
     \\    log.addImport("codec", codec);
     \\    log.addImport("json", json);
     \\    log.addImport("utf8", utf8);
+    \\    log.addImport("platform", platform);
     \\    log.addImport("fuzz_input", fuzz_input);
     \\    log.addImport("stdx_options", stdx_options);
     \\    log.addImport("crypto", crypto);
@@ -262,7 +263,7 @@ test "module-graph reads the created modules and the edges of every receiver" {
     var tree = try Ast.parse(arena, passing_build, .zig);
     const calls = try module_graph.collect_calls(arena, &tree);
     try testing.expectEqual(17, calls.modules.len);
-    try testing.expectEqual(64, calls.edges.len);
+    try testing.expectEqual(65, calls.edges.len);
     try testing.expectEqualStrings("codec", calls.edges[0].module);
     try testing.expectEqualStrings("platform", calls.edges[0].name);
     try testing.expectEqual(5, calls.edges[0].line);
@@ -324,6 +325,7 @@ test "the expected graph is design §3's table" {
         .{ "log", "codec" },
         .{ "log", "json" },
         .{ "log", "utf8" },
+        .{ "log", "platform" },
         .{ "log", "stdx_options" },
         .{ "log", "crypto" },
         .{ "stdx", "codec" },
@@ -369,9 +371,10 @@ test "platform imports nothing, and only the modules whose calls take its types 
     // Decisions 21 and 40 as amended on 2026-11-24: a codec imports `platform` for the type
     // `CpuFeatures`, and the cpu-probe rule, not the graph, keeps the probe out of its reach.
     // `crypto` imports it for `Cpu`, which `init` takes (decision 87 as amended on 2026-11-25), and
-    // `utf8` for the features `is_valid` takes (decision 86 as amended on 2026-12-01). A module
-    // that takes neither does not import it, and no module imports the root.
-    const takes_features = [_][]const u8{ "codec", "deflate", "zlib", "gzip", "zstd", "brotli", "utf8", "json", "base64", "regex", "crypto", "stdx" };
+    // `utf8` for the features `is_valid` takes (decision 86 as amended on 2026-12-01). `log` imports
+    // it for the features that the `Encoder` of `.json` takes (design §8 step 47). A module that
+    // takes neither does not import it, and no module imports the root.
+    const takes_features = [_][]const u8{ "codec", "deflate", "zlib", "gzip", "zstd", "brotli", "utf8", "json", "base64", "regex", "crypto", "log", "stdx" };
     for (module_graph.expected_graph) |module| {
         if (std.mem.eql(u8, module.name, "platform")) try testing.expectEqual(0, module.imports.len);
         try testing.expect(!expected_edge(module.name, "stdx"));

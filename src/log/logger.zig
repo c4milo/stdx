@@ -7,9 +7,11 @@ const assert = std.debug.assert;
 const builtin = @import("builtin");
 const codec = @import("codec");
 const constants = @import("constants.zig");
+const platform = @import("platform");
 const logfmt = @import("logfmt.zig");
 const mask = @import("mask.zig");
 const record = @import("record.zig");
+const record_json = @import("record_json.zig");
 const value = @import("value.zig");
 
 pub const Level = record.Level;
@@ -47,6 +49,10 @@ pub const LevelCell = struct {
 pub const Format = enum {
     /// `name=value` pairs, one space apart, by decision 94's grammar.
     logfmt,
+    /// One JSON text (RFC 8259 §2), an object with a member for each pair, then a line feed.
+    json,
+    /// The same object as one text of a JSON text sequence (RFC 7464 §2.2).
+    json_sequence,
 };
 
 /// What a `Logger` type fixes when the program builds.
@@ -80,7 +86,45 @@ pub const Options = struct {
     /// context. With none, such a field writes the mark of `.redact`. A build without `crypto`
     /// holds nothing here (decision 92, **The key**).
     keyed_hash: mask.OptionalKeyedHash = mask.no_keyed_hash,
+    /// The CPU's features, which the program detects once with `platform.CpuFeatures.detect()`.
+    /// The `json` module's `Encoder` of `.json` and `.json_sequence` takes them. The default
+    /// takes the scalar paths.
+    features: platform.CpuFeatures = .none(),
 };
+
+/// Writes one record in `format`.
+fn write_record(
+    comptime format: Format,
+    writer: *codec.Writer,
+    comptime level: Level,
+    comptime masks: []const mask.FieldMask,
+    head: *const record.Head,
+    stamp: *const Stamp,
+    comptime message: []const u8,
+    fields: anytype,
+) error{NoSpaceLeft}!void {
+    switch (format) {
+        .logfmt => try record.write(writer, level, masks, head, stamp, message, fields),
+        .json => try record_json.write(writer, level, masks, .text, head, stamp, message, fields),
+        .json_sequence => try record_json.write(writer, level, masks, .sequence, head, stamp, message, fields),
+    }
+}
+
+/// Writes the fields of `init_with` in `format`, each with its separator before it.
+fn write_context(
+    comptime format: Format,
+    writer: *codec.Writer,
+    comptime masks: []const mask.FieldMask,
+    keyed_hash: *const mask.OptionalKeyedHash,
+    features: *const platform.CpuFeatures,
+    fields: anytype,
+    value_len_max: u32,
+) error{NoSpaceLeft}!void {
+    switch (format) {
+        .logfmt => try record.write_fields(writer, masks, keyed_hash, fields, value_len_max, .after),
+        .json, .json_sequence => try record_json.write_fields(writer, masks, keyed_hash, features, fields, value_len_max, .after),
+    }
+}
 
 /// A logger whose format, least severe level and masks `config` fixes.
 pub fn Logger(comptime config: Config) type {
@@ -98,10 +142,14 @@ pub fn Logger(comptime config: Config) type {
         prefix_len: u8,
         context_len: u16,
         prefix: [constants.prefix_len_max]u8,
-        /// The fields of `init_with`, encoded once as pairs, each with a space before it (claim L2).
+        /// The fields of `init_with`, encoded once, each with its separator before it: a space in
+        /// `.logfmt`, and a comma in JSON (claim L2).
         context: [constants.context_len_max]u8,
         /// The copy of `Options.keyed_hash`, which each copy of the logger holds (decision 92).
         keyed_hash: if (needs_key) mask.OptionalKeyedHash else void,
+        /// The copy of `Options.features`, which each copy of the logger holds. A logger of
+        /// `.logfmt` reads none of them.
+        features: platform.CpuFeatures,
 
         /// Copies `options` into the logger, which keeps no pointer to them.
         pub fn init(self: *Self, options: *const Options) void {
@@ -115,6 +163,7 @@ pub fn Logger(comptime config: Config) type {
             self.context_len = 0;
             @memcpy(self.prefix[0..options.prefix.len], options.prefix);
             if (needs_key) self.keyed_hash = options.keyed_hash;
+            self.features = options.features;
         }
 
         /// Copies `parent` into `child`, then encodes `fields` once at the end of the child's
@@ -126,7 +175,7 @@ pub fn Logger(comptime config: Config) type {
             assert(parent.context_len <= constants.context_len_max);
             child.* = parent.*;
             var writer: codec.Writer = .init(child.context[child.context_len..]);
-            try record.write_fields(&writer, config.masks, child.key(), fields, child.value_len_max, .after);
+            try write_context(config.format, &writer, config.masks, child.key(), &child.features, fields, child.value_len_max);
             child.context_len += @intCast(writer.written().len);
             assert(child.context_len <= constants.context_len_max);
         }
@@ -154,8 +203,9 @@ pub fn Logger(comptime config: Config) type {
                 .context = self.context[0..self.context_len],
                 .value_len_max = self.value_len_max,
                 .keyed_hash = self.key(),
+                .features = &self.features,
             };
-            try record.write(&writer, level, config.masks, &head, stamp, message, fields);
+            try write_record(config.format, &writer, level, config.masks, &head, stamp, message, fields);
             const written = writer.written();
             assert(written[written.len - 1] == '\n');
             return written;

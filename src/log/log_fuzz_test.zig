@@ -4,7 +4,10 @@
 //! cut mark (decision 91, **Values from the network**). Each byte outside a UTF-8 character reads
 //! back as U+FFFD (decision 94). A redacted field reads back as the mark, and a hashed one as the
 //! token of `std.crypto`'s HMAC-SHA-256 (decision 92). A record may leave out its time, its
-//! caller, its message and its level, so each of its pairs can come first (decision 93).
+//! caller, its message and its level, so each of its pairs can come first (decision 93). The same
+//! record in `.json` decodes through the `json` module's reader to the same members, in the same
+//! order, and holds no raw DEL, C1 control, U+2028 or U+2029. In `.json_sequence` it starts with a
+//! record separator (decision 94).
 //!
 //! log.zig compiles this file only in a build with `crypto`. `test-log` builds `log` twice, and
 //! Zig's fuzzer locks a corpus by the name of its test, so `--fuzz` cannot run the test twice.
@@ -12,11 +15,14 @@
 const std = @import("std");
 const testing = std.testing;
 const fuzz_input = @import("fuzz_input");
+const json = @import("json");
+const platform = @import("platform");
 const constants = @import("constants.zig");
 const logfmt = @import("logfmt.zig");
 const mask = @import("mask.zig");
 const crypto = @import("crypto");
 const Logger = @import("logger.zig").Logger;
+const Format = @import("logger.zig").Format;
 const Stamp = @import("logger.zig").Stamp;
 const Hex = @import("value.zig").Hex;
 const parser = @import("logfmt_parser_test.zig");
@@ -59,10 +65,13 @@ const Shape = packed struct(u8) {
 /// The pairs of each record of the property, in order. `holds` says which a record leaves out.
 const pair_names = [_][]const u8{ "time", "level", "caller", "prefix", "msg", "context", "string", "hex", "number", "optional", "redacted", "hashed" };
 
-const Fuzzed = Logger(.{ .level = .debug, .masks = &.{
-    .{ .name = "redacted", .mask = .redact },
-    .{ .name = "hashed", .mask = .keyed_hash },
-} });
+/// The logger of the property in `format`.
+fn Fuzzed(comptime format: Format) type {
+    return Logger(.{ .level = .debug, .format = format, .masks = &.{
+        .{ .name = "redacted", .mask = .redact },
+        .{ .name = "hashed", .mask = .keyed_hash },
+    } });
+}
 
 /// Each byte of the property's key.
 const key_byte = 0x5a;
@@ -155,7 +164,7 @@ fn fuzz_one(_: void, smith: *testing.Smith) anyerror!void {
 }
 
 /// Writes the record of `shape` at `info` or at `always`, with the message or with none.
-fn format_shaped(child: *const Fuzzed, shape: Shape, output: []u8, stamp: *const Stamp, fields: anytype) ![]const u8 {
+fn format_shaped(child: anytype, shape: Shape, output: []u8, stamp: *const Stamp, fields: anytype) ![]const u8 {
     if (shape.always) {
         if (shape.no_message) return child.format(.always, output, stamp, "", fields);
         return child.format(.always, output, stamp, message, fields);
@@ -164,28 +173,55 @@ fn format_shaped(child: *const Fuzzed, shape: Shape, output: []u8, stamp: *const
     return child.format(.info, output, stamp, message, fields);
 }
 
-fn reads_back(string: [:0]const u8, prefix: []const u8, value_len_max: u32, number: i64, milliseconds: i64, shape: Shape) !void {
+/// The values that `fuzz_one` draws for one record.
+const Draw = struct {
+    string: [:0]const u8,
+    prefix: []const u8,
+    value_len_max: u32,
+    number: i64,
+    milliseconds: i64,
+    shape: Shape,
+
+    /// The line of the caller, from the number.
+    fn line(draw: *const Draw) u32 {
+        return @truncate(@as(u64, @bitCast(draw.number)));
+    }
+};
+
+/// Writes the record of `draw` in `format` into `output`, and returns it.
+fn format_drawn(comptime format: Format, draw: *const Draw, output: []u8) ![]const u8 {
     var state: u8 = 0;
-    var root: Fuzzed = undefined;
-    root.init(&.{ .prefix = prefix, .value_len_max = value_len_max, .keyed_hash = fuzz_keyed_hash(&state) });
-    var child: Fuzzed = undefined;
-    try child.init_with(&root, .{ .context = string });
-    var output: [constants.record_len_max]u8 = undefined;
-    const optional: ?[]const u8 = if (number & 1 == 0) null else string;
-    const line: u32 = @truncate(@as(u64, @bitCast(number)));
-    const caller: std.builtin.SourceLocation = .{ .module = "m", .file = string, .fn_name = "f", .line = line, .column = 1 };
-    const stamp: Stamp = .{
-        .time = if (shape.no_time) null else .{ .unix_milliseconds = milliseconds },
-        .caller = if (shape.no_caller) null else caller,
-    };
-    const record = try format_shaped(&child, shape, &output, &stamp, .{
-        .string = string,
-        .hex = Hex{ .bytes = string },
-        .number = number,
-        .optional = optional,
-        .redacted = string,
-        .hashed = string,
+    var root: Fuzzed(format) = undefined;
+    root.init(&.{
+        .prefix = draw.prefix,
+        .value_len_max = draw.value_len_max,
+        .keyed_hash = fuzz_keyed_hash(&state),
+        .features = platform.CpuFeatures.detect(),
     });
+    var child: Fuzzed(format) = undefined;
+    try child.init_with(&root, .{ .context = draw.string });
+    const optional: ?[]const u8 = if (draw.number & 1 == 0) null else draw.string;
+    const caller: std.builtin.SourceLocation = .{ .module = "m", .file = draw.string, .fn_name = "f", .line = draw.line(), .column = 1 };
+    const stamp: Stamp = .{
+        .time = if (draw.shape.no_time) null else .{ .unix_milliseconds = draw.milliseconds },
+        .caller = if (draw.shape.no_caller) null else caller,
+    };
+    return format_shaped(&child, draw.shape, output, &stamp, .{
+        .string = draw.string,
+        .hex = Hex{ .bytes = draw.string },
+        .number = draw.number,
+        .optional = optional,
+        .redacted = draw.string,
+        .hashed = draw.string,
+    });
+}
+
+fn reads_back(string: [:0]const u8, prefix: []const u8, value_len_max: u32, number: i64, milliseconds: i64, shape: Shape) !void {
+    const draw: Draw = .{ .string = string, .prefix = prefix, .value_len_max = value_len_max, .number = number, .milliseconds = milliseconds, .shape = shape };
+    var output: [constants.record_len_max]u8 = undefined;
+    const record = try format_drawn(.logfmt, &draw, &output);
+    const optional: ?[]const u8 = if (number & 1 == 0) null else string;
+    const line = draw.line();
     try testing.expectEqual(1, std.mem.count(u8, record, "\n"));
     var parsed: parser.Parsed = .{};
     try parser.parse(record, &parsed);
@@ -202,8 +238,63 @@ fn reads_back(string: [:0]const u8, prefix: []const u8, value_len_max: u32, numb
     try testing.expectEqual(number, try std.fmt.parseInt(i64, value_of(pairs, "number").?, decimal_base));
     try testing.expectEqualStrings(constants.redact_mark, value_of(pairs, "redacted").?);
     try expect_hashed(string, value_len_max, value_of(pairs, "hashed").?);
-    if (optional == null) return testing.expectEqual(null, value_of(pairs, "optional"));
-    try expect_cut(string, value_len_max, value_of(pairs, "optional").?);
+    if (optional == null) {
+        try testing.expectEqual(null, value_of(pairs, "optional"));
+    } else {
+        try expect_cut(string, value_len_max, value_of(pairs, "optional").?);
+    }
+    try expect_json(&draw, pairs);
+}
+
+/// Checks that the record of `draw` in `.json` holds the members of `pairs`, and that the
+/// record in `.json_sequence` is the same text after a record separator (RFC 7464 §2.2).
+fn expect_json(draw: *const Draw, pairs: []const parser.Pair) !void {
+    var output: [constants.record_len_max]u8 = undefined;
+    const record = try format_drawn(.json, draw, &output);
+    try testing.expectEqual(1, std.mem.count(u8, record, "\n"));
+    try testing.expectEqual('\n', record[record.len - 1]);
+    try expect_no_raw_separators(record);
+    try expect_members(record, pairs);
+    var sequence_output: [constants.record_len_max]u8 = undefined;
+    const sequence = try format_drawn(.json_sequence, draw, &sequence_output);
+    try testing.expectEqual(json.constants.record_separator, sequence[0]);
+    try testing.expectEqualStrings(record, sequence[1..]);
+}
+
+/// Checks that `record` holds no DEL, no C1 control, no U+2028 and no U+2029 as they are
+/// (decision 94). The decoder refuses each raw control below U+0020 in a string.
+fn expect_no_raw_separators(record: []const u8) !void {
+    try testing.expectEqual(null, std.mem.indexOfScalar(u8, record, '\x7f'));
+    try testing.expectEqual(null, std.mem.indexOf(u8, record, "\u{2028}"));
+    try testing.expectEqual(null, std.mem.indexOf(u8, record, "\u{2029}"));
+    // Each C1 control is 0xC2 and one byte of 0x80 to 0x9F in UTF-8 (RFC 3629 §3).
+    for ('\x80'..'\x9f' + 1) |second_byte| {
+        const c1 = [_]u8{ '\xc2', @intCast(second_byte) };
+        try testing.expectEqual(null, std.mem.indexOf(u8, record, &c1));
+    }
+}
+
+/// Checks that `record` is one JSON object whose members are `pairs`, in order: each name, and
+/// each value as the reader of logfmt got it back. A number's text stands for itself, and `null`
+/// for the bare `null`.
+fn expect_members(record: []const u8, pairs: []const parser.Pair) !void {
+    var storage: [constants.record_len_max]u8 = undefined;
+    var reader = json.TextReader.init(record, &storage, .text, platform.CpuFeatures.detect());
+    try testing.expect(reader.next_text());
+    try testing.expectEqual(.begin_object, std.meta.activeTag((try reader.next()).?));
+    for (pairs) |pair| {
+        const name = (try reader.next()).?;
+        try testing.expectEqual(.name, std.meta.activeTag(name));
+        try testing.expectEqualStrings(pair.name, name.name);
+        switch ((try reader.next()).?) {
+            .string, .number => |octets| try testing.expectEqualStrings(pair.value.?, octets),
+            .null => try testing.expectEqual(null, pair.value),
+            else => return error.TestNotAValue,
+        }
+    }
+    try testing.expectEqual(.end_object, std.meta.activeTag((try reader.next()).?));
+    try testing.expectEqual(null, try reader.next());
+    try testing.expect(!reader.next_text());
 }
 
 /// The value of the first pair named `name`. `expect_pairs` checked that each name is there.

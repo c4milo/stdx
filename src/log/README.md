@@ -6,6 +6,8 @@
 time=2026-12-06T17:04:05.123Z level=info prefix=api msg=served worker=3 status=200 path="/a b"
 ```
 
+A logger can also write each record as one JSON object, or as one text of a JSON text sequence.
+
 - **No heap, no I/O, no clock.** `log` writes each record into storage that you own, and you give
   it the time. You then write the record to your own sink: a file, a socket or a pipe.
 - **A level that the build turns off costs nothing.** A call below `Config.level` compiles to
@@ -262,6 +264,43 @@ level=info prefix=api msg="user agent" agent="x\nlevel=error msg=forged \u001b[2
 A reader turns each escape back into its character. So a record keeps each value but the bytes
 that a cut takes away, and each byte outside a character reads back as U+FFFD.
 
+## JSON
+
+`Config.format` picks the format of each record. `.json` writes one JSON object (RFC 8259), then a
+line feed. `.json_sequence` writes the same object after a record separator, 0x1E, as one text of
+a JSON text sequence (RFC 7464).
+
+```zig
+/// The logger of a collector that reads JSON: each record is one JSON object and a line feed.
+const JsonLogger = stdx.log.Logger(.{ .format = .json, .level = .info });
+```
+
+The `json` encoder of stdx writes each string, and it takes the CPU's features. Detect them once
+when the program starts, with `stdx.platform.CpuFeatures.detect()`, and give them to `init`:
+
+```zig
+fn json_served_record(features: stdx.platform.CpuFeatures, status: u16, path: []const u8, output: []u8) ![]const u8 {
+    var logger: JsonLogger = undefined;
+    logger.init(&.{ .prefix = "api", .features = features });
+    return logger.format(.info, output, &.{}, "served", .{ .status = status, .path = path, .cached = false });
+}
+```
+
+With the status 200 and the path `/a b`, the record is this line:
+
+```text
+{"level":"info","prefix":"api","msg":"served","status":200,"path":"/a b","cached":false}
+```
+
+- The members come in the order of the pairs of logfmt, with the same names.
+- A number, a bool and null go out as JSON's own values. A string, the name of a tag or of an
+  error, and a `Hex` go out as strings. A masked field writes its mark or its token as a string.
+- A string takes the escapes that RFC 8259 requires. DEL, the C1 controls, U+2028 and U+2029 go
+  out as `\u` escapes too, so no value sends a control character to a terminal.
+- Each byte outside a UTF-8 character goes out as U+FFFD, and the cut of a long string is the
+  same as in logfmt.
+- Without `.features`, the encoder takes its scalar paths, with the same output.
+
 ## Masks for personal data
 
 A record keeps each byte of a value. So a field with an email address, a name or a card number
@@ -324,8 +363,8 @@ level=info msg=paid email=09870f7a555563284d0f3306c0cb1294 card=[redacted] cents
 
 Later steps of design §8 add these parts:
 
-- Step 47: JSON, JSON text sequences (RFC 7464), and a text layout for people, with colors and a
-  time layout. This page then shows animated pictures of text records.
+- The rest of step 47: a text layout for people, with colors and a time layout. This page then
+  shows animated pictures of text records.
 - Step 48: a ring. A call copies the values of its record into the ring, and `drain` formats the
   records later, off the hot path.
 - Step 49: the adapter to `std.log`.

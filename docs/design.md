@@ -82,7 +82,7 @@ threads, and formats that are not the four HTTP codings, but for JSON (decision 
 | `platform` | What the CPU a program runs on offers, read once when the program starts: `probe`'s answers, the one call that may make a syscall (decision 40), and `CpuFeatures`, the CPU features each codec's `init` takes (decision 21 as amended); the vector `memset` a program exports on Linux under Zig 0.16 (decision 41 as amended) | nothing | none |
 | `fuzz_input` | The entries of a fuzz property's corpus, in the form `std.testing.Smith` reads; only tests call it, and its folder is `src/testing/fuzz_input/` (decision 90 as amended) | nothing | none |
 | `regex` | Regular expressions matched in time linear in the text: a compiler, a matcher for a text in pieces and a searcher for a text in one slice (decision 86) | `codec`, `utf8`, `unicode`, `platform`, `fuzz_input` | 9485 |
-| `log` | The records of a structured log: a logger with a prefix and fields that each record repeats, and records in logfmt, whose values cannot change a record's shape (decision 91), with masks for the fields that hold personal data (decision 92) | `codec`, `json`, `utf8`, `fuzz_input`, the build's options, and `crypto` in a build that has it | 3339 §5.6, 3629, 2104 §5 |
+| `log` | The records of a structured log: a logger with a prefix and fields that each record repeats, and records in logfmt or JSON, whose values cannot change a record's shape (decision 91), with masks for the fields that hold personal data (decision 92) | `codec`, `json`, `utf8`, `platform`, `fuzz_input`, the build's options, and `crypto` in a build that has it | 3339 §5.6, 3629, 2104 §5, 8259, 7464 |
 | `crypto` | chapulin's Zig module under stdx's names: TLS 1.3 over TCP and QUIC, JSON Web Signatures, DNSSEC, SCRAM's calls, and the hashes, HMAC and HKDF of chapulin's key schedule, and `init`, the value of the CPU and the random source each call takes, for a dependent that passes `.crypto = true` (decision 87) | the package chapulin, `platform` | none |
 | `stdx` | The root a program imports: every module above under its category, `compress`, `hash`, `unicode`, `json`, `base64`, `regex`, `log`, `platform`, `codec`, `testing` and `crypto`, as `std` groups its own (decision 6 as amended) | every module above, and the build's options | none |
 
@@ -13510,6 +13510,59 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
       - Four change a constant: DEL, the first byte of C1, U+2028 or U+2029.
     - `tools/fuzz.sh 200K` over `json`: 3,460,244 runs, and no failure.
     - `zig build test` and `zig build -Doracles` passed on macOS arm64, with Zig 0.16.0.
+  - **Part 2: `.json` and `.json_sequence` in `log`.** `record_json.zig` writes one JSON object,
+    with a member for each pair of `.logfmt`, in the same order and with the same names.
+    - Each name and its separators are one comptime string (claim L1). The `json` module's
+      `Encoder` writes each string value, with `Escapes.controls_and_separators`. Each byte
+      outside a UTF-8 character goes in as U+FFFD.
+    - `.json_sequence` writes a record separator before the object (RFC 7464 §2.2).
+    - A mask writes its mark or its token as a JSON string, through `mask.Form`.
+    - `Options.features` holds the CPU's features for the `Encoder`, so `log` imports `platform`.
+      The module graph, its lint and design §3 add the edge.
+    - Each logger holds the features, in each format: a logger of `.logfmt` reads none of them.
+      A test of the format in `Logger` scored 19, past the limit of 15, and the copy costs 28
+      bytes of a logger that holds hundreds.
+    - `charm_cases_test.zig` holds the recorded calls and the kept differences of both formats.
+      `logfmt_charm_test.zig` and `json_charm_test.zig` read them.
+    - New public names: `Format.json`, `Format.json_sequence` and `Options.features`. A MINOR
+      change before 1.0 (decision 65).
+
+    **Check:**
+    - `zig build test-log` passes. Each recorded JSON case equals Charm's bytes, or differs in
+      the member that decision 94 keeps: the time, the C1 controls, or DEL. The `json` decoder
+      reads both records to the same tokens, but the value of `time`. The record of
+      `.json_sequence` is the same object after a record separator, and decodes as a sequence.
+    - Each of the 166 recorded values equals Charm's JSON, but `a\x7fb` and `a\u{85}b`, which
+      keep their escapes.
+    - `record_json.zig` tests each kind of value, the cut, U+FFFD, the escapes of the caller, the
+      prefix and the message, the masks, and `error.NoSpaceLeft` at each length of a record.
+    - `mask_crypto_test.zig` requires each token in JSON to be the oracle's token as a string. A
+      JSON logger masks the fields of a call and of `init_with`.
+    - The fuzz property writes each record in `.json` and `.json_sequence` too. The JSON record
+      decodes to the pairs that the reader of logfmt got back, in order. It holds no raw DEL, C1
+      control, U+2028 or U+2029.
+    - Mutations, 39, each `CAUGHT` against `zig build test-log`:
+      - Ten break the record: no record separator, an array, no closing quote of the time or the
+        level, a first place after the level or the caller, a raw prefix, no message of one byte,
+        the comma of a first context, and no closing brace.
+      - Three break the fields: the comma of the first field, the text of logfmt for a mask, and
+        no mask.
+      - Six break a value: a bool, an enum with no name, a name of a tag or an error with no cut,
+        a `Hex` with no opening quote, and an empty optional as a string.
+      - Three break the caller: a semicolon, the whole path, and a lost last digit.
+      - Nine break a string: no cut, no cut mark, the escapes of RFC 8259 alone, nothing or
+        U+FFFD for two bytes in place of a bad byte, no tail, a valid run one byte short, a run
+        of one character, and a writer moved by the bytes read.
+      - Four break a mask: a mark with no quotes, a token with no opening quote, and the mark of
+        logfmt with no key or after a failed HMAC.
+      - Four break the dispatch: `.json` and `.json_sequence` swapped each way, a context of
+        `init_with` in logfmt, and `opening` with no comma.
+    - The first run left "a first place after the caller" `NOT CAUGHT`. The seeds of the fuzz
+      property pointed into a frame that had returned, so no seed put the caller first. A commit
+      of its own fixed the seeds, and a vector of `record_json.zig` covers the case too. Three
+      mutations first failed `zig ast-check` and took a form that compiles.
+    - `tools/fuzz.sh 200K` over `log`, with the fixed seeds: 200,974 runs, and no failure.
+    - `zig build test` passed on macOS arm64, with Zig 0.16.0.
 
 - **Step 48: the ring, the capture and the drain, and their proof (decision 91).** `Ring` is a queue
   of one producer and one consumer, in storage that the caller gives it. `init` takes the ring.
