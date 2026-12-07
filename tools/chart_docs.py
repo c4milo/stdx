@@ -54,7 +54,7 @@ SUBJECTS = {
     "regex-rebar": "stdx's regular expressions on rebar's curated set against Rust's regex and Go's regexp",
     "regex-rebar-others": "stdx's regular expressions on rebar's other benchmarks against Rust's regex and Go's regexp",
 }
-RUNNERS = {"aarch64": "GitHub's Arm Neoverse N2 runner", "x86_64": "GitHub's x86-64 runner"}
+RUNNERS = {"aarch64": "GitHub's Arm runner", "x86_64": "GitHub's x86-64 runner"}
 IMAGE = re.compile(r"!\[((?:\\.|[^\]\\])*)\]\(([^)\s]*?)([a-z0-9-]+)-(aarch64|x86_64)\.svg\)")
 # What a page must not hold: an image of docs/images/, and a block of claims.
 STALE = (re.compile(r"\]\([^)]*images/[a-z0-9_-]+\.svg\)"), re.compile(r"<!-- claims of "))

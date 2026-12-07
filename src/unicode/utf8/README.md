@@ -65,7 +65,7 @@ faster or slower than at the previous release, where both ran on one CPU model.
 [`docs/benchmarks.md`](../../../docs/benchmarks.md#utf-8) says how to read the chart and run the
 benchmark again.
 
-![stdx's UTF-8 check against simdutf, at the latest release, on GitHub's Arm Neoverse N2 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/utf8-aarch64.svg)
+![stdx's UTF-8 check against simdutf, at the latest release, on GitHub's Arm runner](https://raw.githubusercontent.com/c4milo/stdx/charts/utf8-aarch64.svg)
 
 <details>
 <summary>x86-64: the CPU model of the release's job</summary>

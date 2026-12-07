@@ -14476,6 +14476,14 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
       - `charts.py` sends the log to `charts_wide.py`, and a capture no costlier than the floor
         draws.
 
+  - **Part 13: the name of the Arm runner.** Each chart's alt text named "GitHub's Arm Neoverse N2
+    runner". Run 47881892911 drew a Neoverse V3, and decision 40's seventh amendment states that
+    the runners draw both. `tools/chart_docs.py` now names "GitHub's Arm runner", and each chart's
+    title still names the model of its jobs. `docs/benchmarks.md` names both models.
+    **Check:** `python3 tools/chart_docs.py` wrote each page again, and `--check`,
+    `chart_docs_test.py` and `charts_release_test.py` passed. Mutations, 1, `CAUGHT`: the old name
+    in `RUNNERS`, by the test and by `--check`.
+
 - **Step 49: the adapter to `std.log` (decision 91).** `log.std_log_fn(sink, adapter)` returns
   a function with the signature of `std.options.logFn`. The scope goes out as the field `scope`.
   Without a ring, a record that does not fit `record_len_max` bytes goes out cut, with `...` at

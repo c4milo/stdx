@@ -59,7 +59,7 @@ slower than at the previous release, where both ran on one CPU model.
 [`docs/benchmarks.md`](../../../docs/benchmarks.md#brotli) says how to read the chart and run the
 benchmark again.
 
-![stdx's brotli against its baselines, at the latest release, on GitHub's Arm Neoverse N2 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/brotli-aarch64.svg)
+![stdx's brotli against its baselines, at the latest release, on GitHub's Arm runner](https://raw.githubusercontent.com/c4milo/stdx/charts/brotli-aarch64.svg)
 
 <details>
 <summary>x86-64: the CPU model of the release's job</summary>

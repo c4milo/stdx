@@ -1,17 +1,16 @@
 # Benchmarks
 
-stdx's benchmarks time it beside other libraries on GitHub's hosted runners. One runner is an Arm
-Neoverse N2. The x86-64 runner gives a CPU model that changes from job to job. Every library of a
-row runs in the same job, and a result is stdx's speed over another library's speed in that job
-([decision 20](decisions.md)).
+stdx's benchmarks time it beside other libraries on GitHub's hosted runners. Each runner gives a CPU
+model that can change from job to job: the Arm runner gives a Neoverse N2 or a Neoverse V3. Each
+chart names the model of its jobs. Every library of a row runs in the same job, and a result is
+stdx's speed over another library's speed in that job ([decision 20](decisions.md)).
 
 Each release runs every benchmark again ([decision 85](decisions.md)). On each release tag the
 `bench` workflow runs each benchmark on both runners, once for each codec and for `log`, and 18
-times for the regular expressions. It keeps each job's report with the release. The workflow then draws each
-chart, compares it with the previous release's reports, attaches it to the release, and writes it
-to the branch
-[`charts`](https://github.com/c4milo/stdx/tree/charts). Each chart on this page and in each
-module's README comes from that branch, so it is the latest release's chart.
+times for the regular expressions. It keeps each job's report with the release. The workflow then
+draws each chart, compares it with the previous release's reports, attaches it to the release, and
+writes it to the branch [`charts`](https://github.com/c4milo/stdx/tree/charts). Each chart on this
+page and in each module's README comes from that branch, so it is the latest release's chart.
 
 No page on main gives a count of a chart, since the next release would make it stale. The
 [page of the branch `charts`](https://github.com/c4milo/stdx/blob/charts/benchmarks.md) lists the
@@ -58,7 +57,7 @@ The charts are of three kinds ([decision 85](decisions.md)).
 and stdx over the corpus files. It also times the gzip encoders of zlib, zlib-ng, libdeflate and
 stdx at levels 1, 6 and 9.
 
-![stdx's DEFLATE against its baselines, at the latest release, on GitHub's Arm Neoverse N2 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/deflate-aarch64.svg)
+![stdx's DEFLATE against its baselines, at the latest release, on GitHub's Arm runner](https://raw.githubusercontent.com/c4milo/stdx/charts/deflate-aarch64.svg)
 
 
 ![stdx's DEFLATE against its baselines, at the latest release, on GitHub's x86-64 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/deflate-x86_64.svg)
@@ -69,7 +68,7 @@ stdx at levels 1, 6 and 9.
 `zig build bench-zstd -Doracles` times libzstd's decoder and stdx's over frames that libzstd
 encodes at level 3. It also times both encoders, stdx at levels 1 and 3.
 
-![stdx's Zstandard against its baselines, at the latest release, on GitHub's Arm Neoverse N2 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/zstd-aarch64.svg)
+![stdx's Zstandard against its baselines, at the latest release, on GitHub's Arm runner](https://raw.githubusercontent.com/c4milo/stdx/charts/zstd-aarch64.svg)
 
 
 ![stdx's Zstandard against its baselines, at the latest release, on GitHub's x86-64 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/zstd-x86_64.svg)
@@ -80,7 +79,7 @@ encodes at level 3. It also times both encoders, stdx at levels 1 and 3.
 `zig build bench-brotli -Doracles` times Google's brotli decoder and stdx's over streams that
 Google's encoder writes at quality 11. It also times both encoders, stdx at levels 1 and 5.
 
-![stdx's brotli against its baselines, at the latest release, on GitHub's Arm Neoverse N2 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/brotli-aarch64.svg)
+![stdx's brotli against its baselines, at the latest release, on GitHub's Arm runner](https://raw.githubusercontent.com/c4milo/stdx/charts/brotli-aarch64.svg)
 
 
 ![stdx's brotli against its baselines, at the latest release, on GitHub's x86-64 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/brotli-x86_64.svg)
@@ -91,7 +90,7 @@ Google's encoder writes at quality 11. It also times both encoders, stdx at leve
 `zig build bench-json -Doracles` times the `json` module's decoder and encoder beside simdjson,
 yyjson, Zig's std.json, serde_json and Go's jsontext.
 
-![stdx's JSON against its baselines, at the latest release, on GitHub's Arm Neoverse N2 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/json-aarch64.svg)
+![stdx's JSON against its baselines, at the latest release, on GitHub's Arm runner](https://raw.githubusercontent.com/c4milo/stdx/charts/json-aarch64.svg)
 
 
 ![stdx's JSON against its baselines, at the latest release, on GitHub's x86-64 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/json-x86_64.svg)
@@ -103,7 +102,7 @@ yyjson, Zig's std.json, serde_json and Go's jsontext.
 runner's features pick, beside simdutf's `validate_utf8`
 ([decisions 38 and 39](decisions.md)).
 
-![stdx's UTF-8 check against simdutf, at the latest release, on GitHub's Arm Neoverse N2 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/utf8-aarch64.svg)
+![stdx's UTF-8 check against simdutf, at the latest release, on GitHub's Arm runner](https://raw.githubusercontent.com/c4milo/stdx/charts/utf8-aarch64.svg)
 
 
 ![stdx's UTF-8 check against simdutf, at the latest release, on GitHub's x86-64 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/utf8-x86_64.svg)
@@ -114,7 +113,7 @@ runner's features pick, beside simdutf's `validate_utf8`
 `zig build bench-checksum -Doracles` times each CRC-32 and Adler-32 path the CPU runs beside zlib,
 Wuffs, libdeflate and zlib-ng, and XXH64, from 64 octets to 1 MiB.
 
-![stdx's checksums against its baselines, at the latest release, on GitHub's Arm Neoverse N2 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/checksum-aarch64.svg)
+![stdx's checksums against its baselines, at the latest release, on GitHub's Arm runner](https://raw.githubusercontent.com/c4milo/stdx/charts/checksum-aarch64.svg)
 
 
 ![stdx's checksums against its baselines, at the latest release, on GitHub's x86-64 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/checksum-x86_64.svg)
@@ -125,7 +124,7 @@ Wuffs, libdeflate and zlib-ng, and XXH64, from 64 octets to 1 MiB.
 `zig build bench-base64 -Doracles` times base 64 encoding and decoding beside Rust's `base64`
 crate, Go's encoding/base64 and Zig's std.base64, from 60 octets to 1 MiB.
 
-![stdx's base64 against its baselines, at the latest release, on GitHub's Arm Neoverse N2 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/base64-aarch64.svg)
+![stdx's base64 against its baselines, at the latest release, on GitHub's Arm runner](https://raw.githubusercontent.com/c4milo/stdx/charts/base64-aarch64.svg)
 
 
 ![stdx's base64 against its baselines, at the latest release, on GitHub's x86-64 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/base64-x86_64.svg)
@@ -138,7 +137,7 @@ chart gives the ns of one record alone for each way: a capture into a ring, `for
 a `write` of each 4 KiB, `format` with a `write` of each record, `std.fmt.bufPrint` and
 `std.log`'s default `logFn`. The drain thread still formats and writes each capture.
 
-![What one record of stdx's log costs the thread that logs it, against its baselines, at the latest release, on GitHub's Arm Neoverse N2 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/log-aarch64.svg)
+![What one record of stdx's log costs the thread that logs it, against its baselines, at the latest release, on GitHub's Arm runner](https://raw.githubusercontent.com/c4milo/stdx/charts/log-aarch64.svg)
 
 
 ![What one record of stdx's log costs the thread that logs it, against its baselines, at the latest release, on GitHub's x86-64 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/log-x86_64.svg)
@@ -156,7 +155,7 @@ regexp, mvzr and zig-regex. Each library's answer must equal Go's before it is t
 - Since the runs at commit 1df5f9f, stdx runs each pattern of rebar's sets that leaves `unicode`
   off in bytes (decision 86).
 
-![stdx's regular expressions against libraries in Rust, Go and Zig, at the latest release, on GitHub's Arm Neoverse N2 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/regex-aarch64.svg)
+![stdx's regular expressions against libraries in Rust, Go and Zig, at the latest release, on GitHub's Arm runner](https://raw.githubusercontent.com/c4milo/stdx/charts/regex-aarch64.svg)
 
 
 ![stdx's regular expressions against libraries in Rust, Go and Zig, at the latest release, on GitHub's x86-64 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/regex-x86_64.svg)
@@ -175,7 +174,7 @@ each under rebar's own model, pattern and haystack.
 - rebar's author also wrote Rust's regex crate, and rebar's `BIAS.md` says that the set can favor
   that crate.
 
-![stdx's regular expressions on rebar's curated set against Rust's regex and Go's regexp, at the latest release, on GitHub's Arm Neoverse N2 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/regex-rebar-aarch64.svg)
+![stdx's regular expressions on rebar's curated set against Rust's regex and Go's regexp, at the latest release, on GitHub's Arm runner](https://raw.githubusercontent.com/c4milo/stdx/charts/regex-rebar-aarch64.svg)
 
 
 ![stdx's regular expressions on rebar's curated set against Rust's regex and Go's regexp, at the latest release, on GitHub's x86-64 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/regex-rebar-x86_64.svg)
@@ -203,7 +202,7 @@ the owner's ruling of 2026-11-23 (decisions 85 and 88).
 - rebar's README says that these benchmarks mostly serve to make Rust's regex crate faster. So the
   set can favor that crate, and not stdx.
 
-![stdx's regular expressions on rebar's other benchmarks against Rust's regex and Go's regexp, at the latest release, on GitHub's Arm Neoverse N2 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/regex-rebar-others-aarch64.svg)
+![stdx's regular expressions on rebar's other benchmarks against Rust's regex and Go's regexp, at the latest release, on GitHub's Arm runner](https://raw.githubusercontent.com/c4milo/stdx/charts/regex-rebar-others-aarch64.svg)
 
 
 ![stdx's regular expressions on rebar's other benchmarks against Rust's regex and Go's regexp, at the latest release, on GitHub's x86-64 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/regex-rebar-others-x86_64.svg)

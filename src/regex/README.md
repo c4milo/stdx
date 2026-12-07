@@ -105,7 +105,7 @@ at commit 1df5f9f are the last that came before that work, and the README at com
 One change came before those runs, for the answer of one row and on no speed: stdx runs each
 benchmark that leaves `unicode` off in bytes, as Rust's crate runs it.
 
-![stdx's regular expressions on rebar's other benchmarks against Rust's regex and Go's regexp, at the latest release, on GitHub's Arm Neoverse N2 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/regex-rebar-others-aarch64.svg)
+![stdx's regular expressions on rebar's other benchmarks against Rust's regex and Go's regexp, at the latest release, on GitHub's Arm runner](https://raw.githubusercontent.com/c4milo/stdx/charts/regex-rebar-others-aarch64.svg)
 
 <details>
 <summary>x86-64: the CPU model that most of the release's jobs drew</summary>

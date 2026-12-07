@@ -13,7 +13,7 @@ CHARTS = chart_docs.CHARTS
 
 def test_image():
     got = chart_docs.image("deflate", "aarch64")
-    assert got == ("![stdx's DEFLATE against its baselines, at the latest release, on GitHub's Arm Neoverse N2 runner]"
+    assert got == ("![stdx's DEFLATE against its baselines, at the latest release, on GitHub's Arm runner]"
                    f"({CHARTS}deflate-aarch64.svg)"), got
     assert "x86-64 runner" in chart_docs.image("regex-rebar-others", "x86_64")
 
