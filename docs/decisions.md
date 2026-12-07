@@ -8189,3 +8189,107 @@ last part lists what still waits on a ruling.
     - One ring for all threads. Its producers would contend on one index, on the hot path.
     - A thread in stdx that drains the rings. Entry 2 refuses a thread, and the program knows best
       when it has a core with no work.
+
+92. **Masks in `log` for a field that holds personal data: a fixed mark, or a keyed hash.** Ruled
+    by the owner on 2026-12-06, who asked for a deterministic way to mask sensitive data, such as
+    PII. The owner ruled each point under **What the owner ruled** that day, through the question
+    prompt. It amends entries 87 and 91, and design §3.
+
+    **Why.** A record keeps each byte of a value (entry 91, **Values from the network**). So a
+    field with an email address, a name or a card number puts that data in each sink and each copy
+    of the log. A program that masks a value at each call writes its own copy of the
+    mask. One call that forgets the mask then writes the value.
+
+    **The masks.** `Config.masks` is a comptime list of names, each with a mask. Each mask is
+    deterministic: one value gives one text.
+    - `.redact` writes the fixed mark `[redacted]` in place of the value. A field with no value
+      writes the mark too, so the record does not show whether the field held a value.
+    - `.keyed_hash` writes a token in place of the value. The token is HMAC-SHA-256 (RFC 2104,
+      FIPS 180-4) of the value under the program's key. The record keeps the first 16 bytes of
+      the tag, as 32 lowercase hex digits. RFC 2104 §5 allows a tag of half the hash's length.
+
+    For a `.keyed_hash` field:
+    - The same key and the same value give the same token, in each record, process and host. So
+      a reader can follow one user across records, and never sees the value.
+    - Without the key, a reader cannot test a guess. An unkeyed hash fails here, since a list of
+      known email addresses or phone numbers reverses it.
+    - The hash reads the bytes that the record would write before its escapes. These are a
+      string's bytes, a `Hex`'s bytes, an integer's digits, or the name of a tag or an error.
+    - A string longer than `value_len_max` gives its bytes up to the cut, without the cut mark. So
+      the direct path and the ring hash the same bytes. Two values that agree up to the cut give
+      one token.
+    - A field with no value writes null, as other fields do.
+    - A new key gives new tokens, so records under two keys do not link. The program owns the key,
+      keeps it apart from its logs, and changes it.
+
+    **Which fields.** A name in `Config.masks` masks each field of that name in each record of the
+    logger. This holds for the fields of a call and for the fields of `init_with`, which it masks
+    once, when it encodes them.
+    - A name matches byte for byte. A field named `e_mail` is not `email`, and goes out raw.
+    - The message is comptime, and the prefix comes from the program's `Options`, so no mask
+      reaches them.
+    - These are compile errors:
+      - a name outside the grammar of entry 91;
+      - a name that a record writes itself;
+      - a name that the list holds twice.
+    - The adapter to `std.log` formats its message from arguments with no names, so no mask
+      reaches its records. A value with personal data goes in a field of a `Logger`.
+
+    **The key.** `Options.keyed_hash` is an optional value: a 32-byte key, and the `hash` value of
+    the program's `stdx.crypto` context. `init` copies both, as it copies each field of `Options`.
+    RFC 2104 §3 discourages a key shorter than the hash's output, which is 32 bytes for SHA-256.
+    - With no key, a `.keyed_hash` field writes the mark of `.redact`. When `hmac` returns an
+      error, the field writes the mark too. So a fault never sends a raw value.
+    - The logger holds a copy of the key, as each copy of a logger does. It holds nothing to
+      release, so it still has no `deinit`.
+
+    **The import of `crypto`.** stdx writes no cryptography of its own (entry 87), so the hash is
+    `stdx.crypto.hash.hmac`, chapulin's HMAC.
+    - `log` imports `crypto` only in a build that has it, with `.crypto = true`, as the root `stdx`
+      does. `build/modules.zig` adds the import and an option that says whether `crypto` is there.
+    - In a build without `crypto`, `log` works as before. A `Config` that names `.keyed_hash` is
+      then a compile error that names this entry.
+    - This amends entry 87, under which no module but `stdx` imports `crypto`. `log` calls
+      `hash.hmac` alone.
+    - `tools/lint/module_graph.zig` adds the edge as one that a build can leave out, and design §3
+      adds `crypto` to the imports of `log`.
+
+    **Where each mask runs.**
+    - On the direct path, `format` runs each mask on the caller's thread.
+    - With a ring, a capture of a `.redact` field copies no byte of its value, and the drain writes
+      the mark. So a redacted field costs less than a raw one.
+    - With a ring, a capture of a `.keyed_hash` field copies the value as for any field, and the
+      drain computes the HMAC. So the application's thread never pays for SHA-256. The raw value
+      sits in the ring until the drain, in the memory of the process that already holds it.
+
+    **The checks.**
+    - A test checks each token against `std.crypto`'s HMAC-SHA-256, an oracle independent of
+      chapulin. The reader of design §8 step 43 checks UTF-8 with `std.unicode` for the same
+      reason.
+    - RFC 4231 §4.6, the case whose tag is cut to 128 bits, gives a vector of the cut.
+    - The fuzz property masks a field of any bytes. Its pair reads back as the mark, or as the
+      oracle's token.
+    - A fixture for each refusal above must fail to compile, and so must a `.keyed_hash` in a build
+      without `crypto`.
+    - `test-log` runs in a build with `crypto` and in a build without it.
+    - With the ring, a capture of a `.redact` field has the same length for each value.
+    - A mutation proves each check, as CLAUDE.md asks.
+
+    **What the owner ruled.** On 2026-12-06, through the question prompt:
+    1. Two masks: `.redact` and `.keyed_hash`. Not chosen: the last bytes of a value, which writes
+       part of it, and the length alone.
+    2. The keyed hash comes from stdx's `crypto`. The alternative refused: `std.crypto`, a second
+       copy of HMAC beside chapulin's.
+    3. `Config` names the masked fields: one list holds the policy of the binary, in one place
+       that a reviewer reads, and the compiler checks it. The alternatives refused: a wrapper type
+       at each call, which a call can forget, and both.
+    4. Each mask runs where it costs less. Refused: each mask before the ring, which puts SHA-256
+       on the application's thread. Also refused: each mask on the drain, which copies a redacted
+       value into the ring.
+    5. `log` imports `crypto` in a build that has it. The alternative refused: a type of the
+       program's that calls `hmac`. It keeps entry 87, but its API is stranger, and `log` cannot
+       check that the function is HMAC.
+    6. The reader of design §8 step 43 keeps `std.unicode` as an oracle independent of `utf8`.
+
+    The alternative refused for each point: a mask that finds personal data by a pattern, such as
+    a regex for email addresses. It is a guess, it costs time in each record, and it needs `regex`.

@@ -52,8 +52,9 @@ string, a `Hex`, or an optional of one of these. A float, a pointer, a struct or
 compile error, and so is a field name outside the grammar of decision 91. The message is comptime.
 A message that holds a control character, or that is not UTF-8, is a compile error too.
 
-A later step of design §8 adds the capture into a ring, which formats each record on another
-thread, the JSON and text formats, and the adapter to `std.log`.
+Later steps of design §8 add the masks of a field that holds personal data
+([decision 92](../../docs/decisions.md)), and the capture into a ring, which formats each record on
+another thread. They also add the JSON and text formats, and the adapter to `std.log`.
 
 ## Values from the network
 
