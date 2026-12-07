@@ -198,6 +198,7 @@ body or in the step's entry in design §8. A `NOT CAUGHT` means a test is missin
   SHA-256 sums and license.
 - `bench/` holds the benchmarks, their scripts and their committed results. The baselines are
   compiled here and in `tools/`, and nowhere else. `bench/costs/` measures docs/costs.md.
+  `bench/log/log_count.zig` is the program that `zig build instructions` counts.
 - `.github/workflows/` runs `tools/ci.sh` on each push (decision 19), the costs on request
   (decision 20), and every benchmark on each release tag (decision 85). A new check joins
   `tools/ci.sh`, never a workflow file.
@@ -369,6 +370,16 @@ Change this section when a step adds or renames a command.
   ring took, in order and with `format`'s bytes, and the exact count of the records that dropped.
   A record that drops while the ring had room fails the check. For a Linux target, the check
   builds with ThreadSanitizer. `-- <first seed> <rounds>` runs other rounds.
+- Instructions: `zig build instructions` runs pepegrillo's `instructions` tool
+  (`tools/instructions.zig`, decision 91). It counts the instructions of one call of each case of
+  `bench/log/log_count.zig` under cachegrind. A case that moves more than 2% from
+  `bench/instructions.zon` fails. The file names the target `aarch64-linux`, so the count needs
+  valgrind on aarch64 Linux; elsewhere the tool exits 2. `zig build instructions-rewrite` writes
+  the file anew. On a Mac, `zig build instructions -Dtarget=aarch64-linux-gnu` builds both
+  programs into `.zig-cache/o/`. Then a container of Ubuntu 26.04 with valgrind runs
+  `instructions <log_count>` from the root of the tree. `tools/ci.sh` runs the count where
+  valgrind is on the path on aarch64 Linux, and the `ubuntu-26.04-arm` runner installs valgrind.
+  `zig build test` builds both programs and runs the tool's tests, which read the file.
 - Platform: `zig build platform-check` requires `platform.CpuFeatures.detect()` to give the
   features the host reports: /proc/cpuinfo on Linux and `sysctl` on macOS. It builds `platform`
   for the generic CPU of the host's architecture, and on Linux runs without libc and with it

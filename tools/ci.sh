@@ -90,6 +90,19 @@ else
   rows+=("| lean proofs | skipped: no lake | 0 s |")
   rows+=("| matcher model | skipped: no lake | 0 s |")
 fi
+# Decision 91: each case of the log's hot path at the instructions of one call, under cachegrind,
+# where valgrind is on the path of an aarch64 Linux host. bench/instructions.zon names that target,
+# and the workflow installs valgrind on the aarch64 Linux runner alone. When a count moves, the
+# script prints the counts as they stand, for a commit that says why they moved.
+if command -v valgrind >/dev/null 2>&1 && [[ "$(uname -sm)" == "Linux aarch64" ]]; then
+  run_check "instructions" zig build instructions
+  if [[ "${rows[${#rows[@]}-1]}" == *"FAIL"* ]]; then
+    zig build instructions-rewrite && git diff -- bench/instructions.zon
+    git checkout -- bench/instructions.zon
+  fi
+else
+  rows+=("| instructions | skipped: not valgrind on aarch64 Linux | 0 s |")
+fi
 run_check "oracle tests" zig build test-oracle -Doracles
 # Every program the build installs, the benchmarks included: no check above compiles bench/zstd or
 # bench/checksum, which run only when a person asks for numbers.

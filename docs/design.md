@@ -14050,6 +14050,69 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
         producer's store of its index, the drain's load of it, the consumer's store of its
         index, and the producer's load of it. ThreadSanitizer reports a data race for each.
     - `zig build test` passed on macOS arm64, with Zig 0.16.0.
+  - **Part 3: the count of the hot path.** stdx adopts pepegrillo's `instructions` tool, as
+    decision 91's **The proof** asks. `zig build instructions` runs it.
+    - `bench/log/log_count.zig` runs one case for a given number of rounds. Each round runs the
+      same loop, then the call of its case.
+    - The cases are these:
+      - `no-call`: the loop with no call.
+      - `off-comptime`: a call at `debug`, which a logger at `info` removes at compile time.
+      - `off-runtime`: a call at `info`, which a `LevelCell` at `warn` turns off.
+      - `capture-0`, `capture-4` and `capture-8`: a capture of 0, 4 or 8 fields into a ring.
+      - `format-0`, `format-4` and `format-8`: `format` of the same records into a buffer.
+    - The ring holds a record of each round of a capture case, so no capture drops. The program
+      exits 1 when a capture drops.
+    - `tools/instructions.zig` gives the cases to the tool. The tool counts each case under
+      cachegrind and holds it to `bench/instructions.zon`. A case that moves more than 2%, up or
+      down, fails the check.
+    - Two tests of the tool read the file. `off-comptime` must count what `no-call` counts, and
+      the file must name each case, in order. `zig build test` runs them on each host.
+    - The tool counts two short runs and one long run of each case. The two short runs must agree
+      within a tenth of the threshold's room. The start of the program moves by a few
+      instructions from run to run. So the three cases of 20 instructions or fewer take 100,000
+      rounds, and the others take 1,000.
+    - The program and the tool build ReleaseSafe, for the baseline CPU of the build's target. The
+      file names the target and not the CPU, so each runner of one architecture counts the same
+      code.
+    - As the owner chose, a container on the owner's Mac counted the file. It names cachegrind
+      3.26.0, Zig 0.16.0 and `aarch64-linux`. The `ubuntu-26.04-arm` runner installs valgrind,
+      and `tools/ci.sh` holds each push to the file there. Elsewhere `tools/ci.sh` writes that it
+      skipped the count.
+    - When the count fails, `tools/ci.sh` prints the diff that `instructions-rewrite` gives, and
+      then restores the file.
+
+    **Check:**
+    - `zig build instructions` passes in an OrbStack container of Ubuntu 26.04 on aarch64, with
+      valgrind 3.26.0. The program and the tool build on macOS with `-Dtarget=aarch64-linux-gnu`.
+      Three runs in a row passed. A build for `aarch64-linux-musl` and one for
+      `aarch64-linux-gnu` counted the same instructions.
+    - The instructions of one call, with the 3 instructions of the loop:
+
+      | Case | Instructions |
+      |---|---:|
+      | `no-call` | 3 |
+      | `off-comptime` | 3 |
+      | `off-runtime` | 17 |
+      | `capture-0` | 89 |
+      | `capture-4` | 141 |
+      | `capture-8` | 181 |
+      | `format-0` | 759 |
+      | `format-4` | 1,525 |
+      | `format-8` | 2,004 |
+
+    - A capture counts 8.5 to 11.1 times fewer instructions than `format` of the same record.
+      These counts are the test of claim L5, and part 4 judges claims L1 to L5.
+    - Mutations, 4, each `CAUGHT`, after a run with no mutation passed:
+      - The build keeps a call whose level is off at compile time. `off-comptime` grows from 3 to
+        20 instructions.
+      - A call whose level is off at run time captures. `off-runtime` drops records and exits 1,
+        and `capture-0` shrinks by 13.5%.
+      - The producer loads the consumer's index on each capture. `capture-0` grows by 3.4%, and
+        `capture-4` by 2.1%.
+      - The file gives `off-comptime` one instruction more than `no-call`. The tool's test fails.
+    - The first run of the mutations counted nothing: the container's image was gone, and the
+      script took the exit of `docker` as a catch. The script now takes exit 1 alone as `CAUGHT`.
+    - `zig build test` passed on macOS arm64, with Zig 0.16.0.
 
 - **Step 49: the adapter to `std.log` (decision 91).** `log.std_log_fn(sink, adapter)` returns
   a function with the signature of `std.options.logFn`. The scope goes out as the field `scope`.

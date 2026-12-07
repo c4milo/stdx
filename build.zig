@@ -33,6 +33,7 @@ const coverage = @import("build/coverage.zig");
 const readme = @import("build/readme.zig");
 const log_refusals = @import("build/log_refusals.zig");
 const log_ring_check = @import("build/log_ring_check.zig");
+const instructions = @import("build/instructions.zig");
 const crypto = @import("build/crypto.zig");
 
 /// Every directory `zig build lint` scores and `zig build fmt` checks, beside build.zig itself.
@@ -192,6 +193,9 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(log_ring_steps.check);
     test_step.dependOn(log_ring_steps.tests);
     tool_test_step.dependOn(log_ring_steps.tests);
+    const instructions_tests = instructions.add(b, target, pepegrillo, test_step);
+    test_step.dependOn(instructions_tests);
+    tool_test_step.dependOn(instructions_tests);
     test_step.dependOn(add_hook_check_step(b, pepegrillo_dependency));
     _ = checkfree.add(b, tool_module(b, pepegrillo, "tools/checkfree.zig"));
     add_commit_lint_step(b, pepegrillo, install_step);

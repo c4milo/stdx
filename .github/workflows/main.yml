@@ -74,6 +74,14 @@ jobs:
       - name: Install Lean
         if: matrix.runner == 'ubuntu-26.04'
         run: tools/install_lean.sh "$HOME/lean" >> "$GITHUB_PATH"
+      # valgrind, the counter of the instruction check of decision 91, which tools/ci.sh runs on
+      # the aarch64 runner alone: bench/instructions.zon names that target.
+      - name: Install valgrind
+        if: matrix.runner == 'ubuntu-26.04-arm'
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends valgrind
       - name: Run tools/ci.sh
         run: tools/ci.sh ci-report.md
       - name: Summarize

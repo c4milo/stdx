@@ -43,6 +43,11 @@ CLAUDE.md's Performance section states the rules; decisions 10, 14, 16, 17, 20, 
 - `bench-profile` gives cycles, instructions and branch misses per octet on the runners, beside
   each baseline's; the M1 sampler and `llvm-symbolizer --inlining` over a dSYM give the layers
   below that.
+- `zig build instructions` runs pepegrillo's `instructions` tool (decision 91). It counts the
+  instructions of one call of each case of the log's hot path under cachegrind. A count is the same
+  on a busy runner and on a quiet one, so it holds each push where a time cannot. The aarch64
+  runner holds each case to `bench/instructions.zon` within 2%, up or down. After a change that
+  moves a case on purpose, `zig build instructions-rewrite` writes the file anew.
 
 ## The baselines
 
@@ -190,6 +195,7 @@ dickens-1m for a command loop, the 1 KiB bodies for the header, the largest wind
 ```bash
 zig build bench-<codec> -Doracles
 zig build bench-profile -Doracles
+zig build instructions
 gh workflow run bench.yml --ref <branch> -f benchmark=<codec> -f base=<main tip>
 /usr/bin/time -l ./harness <stream> <len> <repetitions>
 zig build test-<module>
