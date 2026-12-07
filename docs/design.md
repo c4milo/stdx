@@ -14412,6 +14412,18 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     - `zig build lint` and `zig fmt --check` passed.
     - The guard's mutation did not run: it needs Linux with two CPUs, and no such host runs
       `bench-log` before the next run of the `bench` workflow.
+    - Run 47901438481 ran `bench-log` at 1fa826e on `ubuntu-26.04` (AMD EPYC 9V45) and on
+      `ubuntu-26.04-arm` (Neoverse-N2). After the burst, 64 bodies of the capture took as long as
+      64 bodies before it:
+
+      | Runner | 64 before the burst, ms | 64 after it, ms |
+      |---|---:|---:|
+      | `ubuntu-26.04` | 0.849 | 0.848 |
+      | `ubuntu-26.04-arm` | 0.785 | 0.786 |
+
+    - The drain still needs time to empty the full ring, and a capture drops until the ring has
+      room. After the burst, 19 more records dropped on `ubuntu-26.04`, and 68 on
+      `ubuntu-26.04-arm`. `bench/results/2026-12-07-log-race-<arch>.md` holds the run's reports.
 
   - **Part 11: a way that writes each 4 KiB (decision 91 as amended on 2026-12-07, the chart after
     a review).** `format and write` makes one `write` for each record. On `ubuntu-26.04` that call
@@ -14436,6 +14448,26 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
       mutation passed: the way writes no batch. The program stopped with `BatchUnwritten`, after
       312,326,440 bytes formatted and none written. Before the check, a way that never wrote
       passed each check, since no check reads /dev/null.
+    - Run 47901438481 gives the hosted numbers (part 10). One record alone, in ns:
+
+      | Runner | `format` | with the buffer | `format and write` |
+      |---|---:|---:|---:|
+      | `ubuntu-26.04` | 74.7 | 85.6 | 343.1 |
+      | `ubuntu-26.04-arm` | 107.5 | 119.7 | 360.0 |
+
+    - So the buffer adds 10.9 ns and 12.2 ns to `format`, and a `write` for each record adds
+      268.4 ns and 252.5 ns. The x86 job was noisy: `std.fmt` took 276.8 ns ± 42.4%.
+    - In the trace's burst of 8,192 records, in ms:
+
+      | Runner | capture | `format` | with the buffer | `format and write` | `std.log` |
+      |---|---:|---:|---:|---:|---:|
+      | `ubuntu-26.04` | 0.094 | 0.652 | 0.673 | 2.898 | 7.231 |
+      | `ubuntu-26.04-arm` | 0.253 | 0.815 | 0.905 | 3.112 | 6.329 |
+
+    - On `ubuntu-26.04-arm` the burst's capture took 31 ns a record, against 17.7 ns alone. In the
+      burst a drain thread on another core reads the ring, and 1,642 of the records dropped. No
+      table of this run splits the cost of the two. The table of one record alone has neither, so
+      it gives the capture's best case (part 12).
 
   - **Part 12: the log chart (decision 91 as amended on 2026-12-07, twice).** `tools/charts_log.py`
     draws what one record costs the thread that logs it, from the table `One record alone, ns`.
