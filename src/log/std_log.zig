@@ -4,8 +4,10 @@
 //! records (design §8 step 49).
 //!
 //! - The level of `std.log` gives the level of the record. No level of `std.log` gives `always`.
-//! - The scope goes out as the field `scope`. The scope `.default`, which `std.log.info` and the
-//!   other calls with no scope take, goes out as no field, as in `std.log.defaultLog`.
+//! - The scope joins the prefix with a dot, as `app.http`, and with no prefix it is the prefix
+//!   (decision 91 as amended on 2026-12-07). The scope `.default`, which `std.log.info` and the
+//!   other calls with no scope take, adds nothing, as in `std.log.defaultLog`. Each scope has a
+//!   logger of its own, which the program builds.
 //! - The message is the text that `std.fmt` makes from the format and its arguments. It goes out
 //!   as a string value: escaped, and cut at `Options.value_len_max`.
 //! - Without a ring, the function writes the record into an array of `record_len_max` bytes on
@@ -65,6 +67,42 @@ pub fn std_log_fn(comptime sink: fn ([]const u8) void, comptime adapter: Adapter
     }.log;
 }
 
+/// The bytes between the adapter's prefix and the scope in the prefix of a record.
+const scope_separator = ".";
+
+/// The prefix of the records of the messages in `scope`: `prefix`, then the scope after a dot.
+/// With no `prefix`, it is the scope. The scope `.default` adds nothing. A prefix over
+/// `prefix_len_max` bytes is a compile error.
+pub fn prefix_of(comptime prefix: []const u8, comptime scope: @EnumLiteral()) []const u8 {
+    comptime {
+        const joined = if (scope == .default)
+            prefix
+        else if (prefix.len == 0)
+            @tagName(scope)
+        else
+            prefix ++ scope_separator ++ @tagName(scope);
+        if (joined.len > constants.prefix_len_max) {
+            @compileError("the prefix of the scope ." ++ @tagName(scope) ++ " is over prefix_len_max: " ++ joined);
+        }
+        return joined;
+    }
+}
+
+/// The logger of the records of `adapter`'s messages in `scope`, which the program builds, with
+/// the prefix of `prefix_of`. A record in a ring points at it, so it lives as long as the program.
+fn Scoped(comptime adapter: Adapter, comptime scope: @EnumLiteral()) type {
+    const ScopedLogger = logger.Logger(adapter.config);
+    return struct {
+        const static_logger: ScopedLogger = built: {
+            var options = adapter.options;
+            options.prefix = prefix_of(adapter.options.prefix, scope);
+            var built: ScopedLogger = undefined;
+            built.init(null, &options);
+            break :built built;
+        };
+    };
+}
+
 /// The level of a record of a message of `std.log` at `level`.
 fn level_of(comptime level: std.log.Level) record.Level {
     return switch (level) {
@@ -87,19 +125,9 @@ fn format_message(buffer: []u8, comptime format: []const u8, args: anytype) []co
 /// The fields of a record that a ring holds: the text of its message.
 const MessageFields = struct { message: []const u8 };
 
-/// The logger of `adapter`, and the records of the messages of `std.log` through it.
+/// The records of the messages of `std.log` through the loggers of `adapter`, one for each scope.
 pub fn Adapted(comptime adapter: Adapter) type {
     return struct {
-        const AdapterLogger = logger.Logger(adapter.config);
-
-        /// The logger of each record, which the program builds. A record in a ring points at it,
-        /// so it lives as long as the program.
-        const static_logger: AdapterLogger = built: {
-            var built: AdapterLogger = undefined;
-            built.init(null, &adapter.options);
-            break :built built;
-        };
-
         /// The bytes of a message that a record keeps, and one more, which shows the cut.
         const message_len_max = adapter.options.value_len_max + 1;
 
@@ -115,19 +143,20 @@ pub fn Adapted(comptime adapter: Adapter) type {
             args: anytype,
         ) []const u8 {
             const record_level = comptime level_of(level);
-            if (!logger.keeps(&static_logger, record_level)) return output[0..0];
+            const static_logger = &Scoped(adapter, scope).static_logger;
+            if (!logger.keeps(static_logger, record_level)) return output[0..0];
             const stamp: record.Stamp = .{ .time = if (adapter.clock) |clock| clock() else null };
             var message_buffer: [message_len_max]u8 = undefined;
             const message = format_message(&message_buffer, format, args);
             if (ring) |target| {
-                const writers = &Drained(adapter.config, record_level, scope).writers;
+                const writers = &Drained(adapter.config, record_level).writers;
                 const fields: MessageFields = .{ .message = message };
-                capture.write(target, writers, &static_logger, &stamp, &.{}, static_logger.value_len_max, fields);
+                capture.write(target, writers, static_logger, &stamp, &.{}, static_logger.value_len_max, fields);
                 return output[0..0];
             }
             var writer: codec.Writer = .init(output);
             // An empty buffer of `record_len_max` bytes holds the record at `value_len_min`.
-            write_cut(adapter.config, &static_logger, &writer, record_level, scope, &stamp, message) catch unreachable;
+            write_cut(adapter.config, static_logger, &writer, record_level, &stamp, message) catch unreachable;
             return writer.written();
         }
     };
@@ -141,16 +170,14 @@ fn write_cut(
     adapted: anytype,
     writer: *codec.Writer,
     comptime level: record.Level,
-    comptime scope: @EnumLiteral(),
     stamp: *const record.Stamp,
     message: []const u8,
 ) error{NoSpaceLeft}!void {
     const start = writer.position;
     var head = logger.head_of(adapted);
     head.runtime_message = message;
-    const fields = comptime if (scope == .default) .{} else .{ .scope = @tagName(scope) };
     for (0..cut_tries_max) |_| {
-        if (logger.write_record(config, writer, level, &head, stamp, "", fields)) |_| {
+        if (logger.write_record(config, writer, level, &head, stamp, "", .{})) |_| {
             return;
         } else |_| {
             writer.position = start;
@@ -162,9 +189,9 @@ fn write_cut(
     unreachable;
 }
 
-/// The writers of the records of messages at `level` in `scope` of the adapter of `config`, which
-/// the drain calls on its own thread.
-fn Drained(comptime config: logger.Config, comptime level: record.Level, comptime scope: @EnumLiteral()) type {
+/// The writers of the records of messages at `level` of the adapter of `config`, which the drain
+/// calls on its own thread. The logger of the record's scope gives its prefix.
+fn Drained(comptime config: logger.Config, comptime level: record.Level) type {
     const AdapterLogger = logger.Logger(config);
     return struct {
         const writers: queue.Writers = .{ .record = write_drained, .dropped = logger.Dropped(AdapterLogger).write };
@@ -172,7 +199,7 @@ fn Drained(comptime config: logger.Config, comptime level: record.Level, comptim
         fn write_drained(writer: *codec.Writer, header: *const queue.Header) error{NoSpaceLeft}!void {
             const adapted: *const AdapterLogger = @ptrCast(@alignCast(header.logger));
             const captured = queue.body(capture.Captured(MessageFields, &.{}), header);
-            try write_cut(config, adapted, writer, level, scope, &header.stamp, captured.message);
+            try write_cut(config, adapted, writer, level, &header.stamp, captured.message);
         }
     };
 }

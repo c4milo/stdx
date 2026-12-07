@@ -23,8 +23,8 @@
 //!   a compile error. logfmt writes a list as one value in brackets, and JSON as an array. Text
 //!   writes a list, and a string with a line feed, as a block of lines under the first line.
 //! - `std_log_fn(sink, adapter)` is a `logFn` for a program's `std_options`. Each message of
-//!   `std.log` goes to `sink` as a record, or into the ring of the thread of the call, with the
-//!   scope as the field `scope` (decision 91, design §8 step 49).
+//!   `std.log` goes to `sink` as a record, or into the ring of the thread of the call. The scope
+//!   joins the prefix, as `app.http` (decision 91, design §8 steps 49 and 50).
 //! - `Config.masks` names the fields that hold personal data. Each record writes a mask's text in
 //!   place of their values: `[redacted]`, or a keyed hash in a build with `crypto` (decision 92).
 //!

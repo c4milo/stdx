@@ -47,25 +47,45 @@ test "a message of std.log goes out as a record that the reader of step 43 reads
     // A quote, a line feed and a byte outside UTF-8: the message is a value from the network.
     const written = Adapted(clocked).write(.info, .http, null, &output, "redirect {s} with {d}\n{s}", .{ "\"/a\"", status_found, "\xff" });
     try testing.expectEqualStrings(
-        "time=2026-12-06T17:04:05.123Z level=info prefix=app msg=\"redirect \\\"/a\\\" with 302\\n\\ufffd\" scope=http\n",
+        "time=2026-12-06T17:04:05.123Z level=info prefix=app.http msg=\"redirect \\\"/a\\\" with 302\\n\\ufffd\"\n",
         written,
     );
     try expect_pairs(&.{
         .{ .name = "time", .value = "2026-12-06T17:04:05.123Z" },
         .{ .name = "level", .value = "info" },
-        .{ .name = "prefix", .value = "app" },
+        .{ .name = "prefix", .value = "app.http" },
         .{ .name = "msg", .value = "redirect \"/a\" with 302\n\u{fffd}" },
-        .{ .name = "scope", .value = "http" },
     }, written);
 }
 
-test "each level of std.log gives its own, and the scope .default gives no field" {
+test "each level of std.log gives its own, a scope joins the prefix, and .default adds nothing" {
     var output: Output = undefined;
     const plain: Adapter = .{ .config = .{ .level = .debug } };
     try testing.expectEqualStrings("level=error msg=a\n", Adapted(plain).write(.err, .default, null, &output, "a", .{}));
     try testing.expectEqualStrings("level=warn msg=b\n", Adapted(plain).write(.warn, .default, null, &output, "b", .{}));
-    try testing.expectEqualStrings("level=info msg=c scope=db\n", Adapted(plain).write(.info, .db, null, &output, "c", .{}));
-    try testing.expectEqualStrings("level=debug scope=db\n", Adapted(plain).write(.debug, .db, null, &output, "", .{}));
+    try testing.expectEqualStrings("level=info prefix=db msg=c\n", Adapted(plain).write(.info, .db, null, &output, "c", .{}));
+    try testing.expectEqualStrings("level=debug prefix=db\n", Adapted(plain).write(.debug, .db, null, &output, "", .{}));
+    const prefixed: Adapter = .{ .config = .{ .level = .debug }, .options = .{ .prefix = "app" } };
+    try testing.expectEqualStrings("level=info prefix=app msg=d\n", Adapted(prefixed).write(.info, .default, null, &output, "d", .{}));
+    try testing.expectEqualStrings("level=info prefix=app.db msg=e\n", Adapted(prefixed).write(.info, .db, null, &output, "e", .{}));
+}
+
+/// A prefix that leaves room for a dot and the scope `.abc` in `prefix_len_max` bytes.
+const longest_prefix = "a" ** (constants.prefix_len_max - ".abc".len);
+
+test "a scope joins the prefix with a dot, up to prefix_len_max bytes" {
+    try testing.expectEqualStrings("app.http", comptime std_log.prefix_of("app", .http));
+    try testing.expectEqualStrings("http", comptime std_log.prefix_of("", .http));
+    try testing.expectEqualStrings("app", comptime std_log.prefix_of("app", .default));
+    try testing.expectEqualStrings("", comptime std_log.prefix_of("", .default));
+    const longest = comptime std_log.prefix_of(longest_prefix, .abc);
+    try testing.expectEqual(constants.prefix_len_max, longest.len);
+    var output: Output = undefined;
+    const long: Adapter = .{ .options = .{ .prefix = longest_prefix } };
+    try testing.expectEqualStrings(
+        "level=info prefix=" ++ longest_prefix ++ ".abc msg=a\n",
+        Adapted(long).write(.info, .abc, null, &output, "a", .{}),
+    );
 }
 
 test "a level that the logger or the build turns off writes no record" {
@@ -117,12 +137,12 @@ test "the JSON and the text of a record of std.log" {
     var output: Output = undefined;
     const json_adapter: Adapter = .{ .config = .{ .format = .json, .level = .debug }, .clock = served_time };
     try testing.expectEqualStrings(
-        "{\"time\":\"2026-12-06T17:04:05.123Z\",\"level\":\"warn\",\"msg\":\"a \\\"b\\\"\\n\",\"scope\":\"db\"}\n",
+        "{\"time\":\"2026-12-06T17:04:05.123Z\",\"level\":\"warn\",\"prefix\":\"db\",\"msg\":\"a \\\"b\\\"\\n\"}\n",
         Adapted(json_adapter).write(.warn, .db, null, &output, "a {s}\n", .{"\"b\""}),
     );
     const text_adapter: Adapter = .{ .config = .{ .format = .text, .level = .debug }, .options = .{ .prefix = "app" } };
     try testing.expectEqualStrings(
-        "WARN  app: a \"b\"\\n scope=db\n",
+        "WARN  app.db: a \"b\"\\n\n",
         Adapted(text_adapter).write(.warn, .db, null, &output, "a {s}\n", .{"\"b\""}),
     );
 }
@@ -136,10 +156,20 @@ test "with a ring, a message goes into the ring, and the drain writes the record
     ring.init(&storage);
     var output: Output = undefined;
     try testing.expectEqual(0, Adapted(clocked).write(.warn, .http, &ring, &output, "slow {d} ms", .{status_found}).len);
-    const direct = Adapted(clocked).write(.warn, .http, null, &output, "slow {d} ms", .{status_found});
+    try testing.expectEqual(0, Adapted(clocked).write(.info, .db, &ring, &output, "pool", .{}).len);
+    // Each record keeps the prefix of its own scope.
+    var direct: Output = undefined;
+    const http = Adapted(clocked).write(.warn, .http, null, &output, "slow {d} ms", .{status_found});
+    @memcpy(direct[0..http.len], http);
+    const db = Adapted(clocked).write(.info, .db, null, &output, "pool", .{});
+    @memcpy(direct[http.len..][0..db.len], db);
+    try testing.expectEqualStrings(
+        "time=2026-12-06T17:04:05.123Z level=info prefix=app.db msg=pool\n",
+        direct[http.len..][0..db.len],
+    );
     var buffer: Output = undefined;
     var drain = ring.drain(&buffer);
-    try testing.expectEqualStrings(direct, drain.next().?);
+    try testing.expectEqualStrings(direct[0 .. http.len + db.len], drain.next().?);
     try testing.expectEqual(null, drain.next());
 }
 

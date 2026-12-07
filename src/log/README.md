@@ -712,13 +712,14 @@ When a library calls `std.log` with the port 8080:
 the sink gets this record:
 
 ```text
-level=info prefix=app msg="listening on port 8080" scope=http
+level=info prefix=app.http msg="listening on port 8080"
 ```
 
 - `Adapter` holds a `Config`, an `Options`, a `clock` and a `ring`, each with a default. They are
   comptime, so a `level_cell` of the `Options` is a global of your program.
-- The scope goes out as the field `scope`. The scope `.default`, of `std.log.info` and the other
-  calls with no scope, goes out as no field.
+- The scope joins the prefix with a dot, as `app.http`. With no prefix, the scope is the prefix.
+  The scope `.default`, of `std.log.info` and the other calls with no scope, adds nothing. A
+  prefix over 32 bytes is a compile error.
 - The message is the text that `std.fmt` makes from the format and its arguments. It goes out as
   a string value from the network does: escaped, and cut at `value_len_max`. No mask reaches it,
   since its arguments have no names. Put a value with personal data in a field of a `Logger`.

@@ -8358,6 +8358,19 @@ last part lists what still waits on a ruling.
     scope goes out as the field `scope`. `std.log.defaultLog` also writes no scope for `.default`.
     The alternative refused: the field `scope=default` in each such record.
 
+    **Amended again by the owner on 2026-12-07: the scope in the prefix.** The owner saw a GIF of
+    the adapter beside Zig's `defaultLog`, and said that Zig's output prefixes each line with its
+    subsystem, and stdx's does not. Then the owner ruled through the question prompt. These rulings
+    replace "The scope goes out as the `scope` field" above, and the last amendment's `scope`
+    field.
+    - The scope goes in the prefix of each format, and no record holds a field `scope`. The owner
+      answered "In the prefix". The alternatives refused: the prefix in text alone, with the field
+      in logfmt and JSON, and the field as v0.7.0 writes it.
+    - A dot joins the adapter's prefix and the scope, as `app.http`. With no prefix, the scope is
+      the prefix. The owner answered "app.http". The alternatives refused: `app/http` and
+      `app(http)`.
+    - The scope `.default` adds nothing to the prefix, as the last amendment gives it no field.
+
 92. **Masks in `log` for a field that holds personal data: a fixed mark, or a keyed hash.** Ruled
     by the owner on 2026-12-06, who asked for a deterministic way to mask sensitive data, such as
     PII. The owner ruled each point under **What the owner ruled** that day, through the question

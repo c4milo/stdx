@@ -50,7 +50,7 @@ pub fn main() !void {
     std.log.scoped(.http).info("listening on port {d}", .{port});
     std.log.warn("no certificate in {s}", .{"/etc/app"});
     try expect_records(
-        \\level=info prefix=app msg="listening on port 8080" scope=http
+        \\level=info prefix=app.http msg="listening on port 8080"
         \\level=warn prefix=app msg="no certificate in /etc/app"
         \\
     , records[0..records_len]);
@@ -63,6 +63,6 @@ pub fn main() !void {
     if (records_len != direct_len) return error.SinkTookARecordOfTheRing;
     var buffer: [stdx.log.constants.record_len_max]u8 = undefined;
     var drain = ring.drain(&buffer);
-    try expect_records("level=warn prefix=app msg=\"slow request: 950 ms\" scope=http\n", drain.next() orelse "");
+    try expect_records("level=warn prefix=app.http msg=\"slow request: 950 ms\"\n", drain.next() orelse "");
     if (drain.next() != null) return error.RecordAfterTheLast;
 }

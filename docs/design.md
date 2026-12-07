@@ -14670,6 +14670,34 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
   - `zig build test` on macOS arm64, with Zig 0.16.0: 165 steps pass, and 2,001 tests pass and 9
     skip.
 
+- **Step 50: the scope in the prefix (decision 91 as amended again on 2026-12-07).** The adapter
+  writes the scope of a message of `std.log` in the prefix of its record, after the adapter's
+  prefix and a dot: `app.http`. No record holds a field `scope`. This changes the records of
+  v0.7.0, so the notes of the next release name it.
+  - `prefix_of(prefix, scope)` joins the two when the program builds. With no prefix, the scope
+    is the prefix. The scope `.default` adds nothing. A prefix over `prefix_len_max`, 32 bytes, is
+    a compile error that names the scope.
+  - `Scoped(adapter, scope)` builds one `Logger(config)` for each scope, with that prefix and the
+    adapter's other `Options`. Step 49 built one for each adapter. A record in a ring points at the
+    logger of its scope, so the drain writes its prefix, and `Drained` takes no scope.
+
+  **Check:**
+  - `zig build test-log`: 143 tests pass with `crypto`, and 128 without it. 8 are the adapter's.
+    The new test reads `prefix_of` for a scope, for no prefix, for `.default`, and for a prefix of
+    32 bytes. The ring test now captures two scopes, and the drain writes the prefix of each.
+  - `zig build readme-check`: `consumer-std-log` exits 0 with the records of `prefix=app.http`.
+  - Mutations, 6. `zig ast-check` passed for each before its run. Against `zig build test-log`:
+    - S1: the scope does not join the prefix. `CAUGHT` by 5 tests.
+    - S2: `.default` joins the prefix as `default`. `CAUGHT` by 6 tests.
+    - S3: with no prefix, the prefix is `.http`. `CAUGHT` by 3 tests.
+    - S4: a slash joins the two. `CAUGHT` by 5 tests.
+    - S5: the ring keeps the logger of `.default`. `CAUGHT` by the ring test.
+    - S6: the bound refuses 32 bytes. A compile error, which counts apart from a catch: the
+      mutated check refuses the test's prefix of 32 bytes. No test refuses 33 bytes, since the
+      build has no test of a compile error.
+  - `zig build test` on macOS arm64, with Zig 0.16.0: 165 steps pass, and 2,003 tests pass and 9
+    skip.
+
 ## 9. Performance
 
 Decision 10 fixes the method before the first measurement, so the numbers cannot be shaped
