@@ -14288,6 +14288,42 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     - Six of the mutations first gave a compile error, since `claims` became a parameter that
       the function did not use. Each took `_ = claims;`, and then compiled.
 
+  - **Part 8: the verdicts of claims L1 to L5.** The `bench` workflow ran `bench-log` once on each
+    hosted runner, at 992761c (run 47881892911): `ubuntu-26.04` (AMD EPYC 9V74) and
+    `ubuntu-26.04-arm` (Neoverse-V3). The rule of decision 21 and of step 7 applies: a claim stays
+    where off is slower than on by more than the noise, in the same job, on each runner. Each claim
+    stays.
+
+    | Claim | Table | logfmt, off / on | JSON, off / on |
+    |---|---|---|---|
+    | L1, names at compile time | 8 fields | 1.462 and 1.493 | 1.155 and 1.126 |
+    | L2, the context of `init_with` | 8 fields | 1.269 and 1.288 | 1.395 and 1.409 |
+    | L3, digit pairs | 8 fields | 1.265 and 1.247 | 1.088 and 1.099 |
+    | L4, 16 bytes at a time | 8 fields | 1.150 and 1.174 | 1.506 and 1.492 |
+    | L4, 16 bytes at a time | text values | 2.74 to 23.52, and 2.65 to 26.21 | 4.03 to 29.04, and 3.73 to 25.55 |
+
+    Each cell gives `ubuntu-26.04` first, then `ubuntu-26.04-arm`.
+    - The largest spread of a row of 8 fields is 6.3%, in L3 off in logfmt on `ubuntu-26.04`. Each
+      gain is larger than the spreads of its two cells.
+    - L3 compares two writers of digit pairs: off, the record takes `std.fmt.printInt`, which also
+      writes two digits at a time (decision 91 as amended on 2026-12-07). So L3 is the gain of
+      `json.number_text` over `std.fmt.printInt`, and not the gain of digit pairs over one digit at
+      a time.
+    - L5, the capture in place of `format`: one record alone takes 17.1 ns to capture and 105.0 ns
+      to format on `ubuntu-26.04`, and 18.2 ns and 84.0 ns on `ubuntu-26.04-arm`. With the write
+      that a direct logger needs, `format and write` takes 552.7 ns and 226.1 ns. The count of
+      part 3 agrees: `capture-8` takes 180 instructions, and `format-8` 2,009.
+    - In decision 91's loop, the noise of a pass is larger than the cost of a capture. The spread
+      of the pass with no call is 0.2% to 4.0%, and 0.7% of a pass of 950 µs is 100 ns a body.
+      So the loop shows the cost of `format and write` and of `std.log`, and the table of one
+      record alone shows that of a capture.
+    - On the hosted runners, the drain thread runs on a core of its own. There a pause of 100 µs
+      moves the capture's ratio by 0.4% at most, and by less than the larger spread of each pair.
+      On the Mac, with no pin, the short pause made a capture of the loop cost several times more.
+    - `std.log` takes 756.7 ns a record alone on `ubuntu-26.04`, and 247.5 ns on
+      `ubuntu-26.04-arm`. On `ubuntu-26.04` a `write` to /dev/null takes about 450 ns, the time of
+      `format and write` less that of `format`.
+
 - **Step 49: the adapter to `std.log` (decision 91).** `log.std_log_fn(sink, adapter)` returns
   a function with the signature of `std.options.logFn`. The scope goes out as the field `scope`.
   Without a ring, a record that does not fit `record_len_max` bytes goes out cut, with `...` at
