@@ -8299,6 +8299,18 @@ last part lists what still waits on a ruling.
     ring loses most records. The alternatives refused: 16,384 records, of which more than half
     drop, and 32,768 records.
 
+    **Amended by the owner on 2026-12-07: the story of the GIF, and the form of the chart.** The
+    owner ruled through the question prompt, and chose the recommended answer to each question:
+    - **The GIF:** a race in lanes. Four lanes do the same work on one clock: the capture,
+      `format`, `format and write` and `std.log`. In the burst, the lane of the capture ends first,
+      while its gauge of the ring fills and a counter of drops goes up. Each frame comes from a row
+      of the trace in a hosted runner's report. The alternatives refused: the ring as the hero, and
+      a timeline of the thread's time.
+    - **The chart:** the ns of one record alone, by way. A panel for each architecture holds a bar
+      for each way, on a logarithmic axis, with the capture in stdx's color. A lower bar is better.
+      `tools/charts.py` draws it, and `bench/charts.txt` draws it on each release. The alternative
+      refused: each way's speed as a multiple of that of `std.log`.
+
 92. **Masks in `log` for a field that holds personal data: a fixed mark, or a keyed hash.** Ruled
     by the owner on 2026-12-06, who asked for a deterministic way to mask sensitive data, such as
     PII. The owner ruled each point under **What the owner ruled** that day, through the question
