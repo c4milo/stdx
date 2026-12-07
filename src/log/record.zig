@@ -69,6 +69,10 @@ pub const Head = struct {
     utc_offset_minutes: i16 = 0,
     /// The profile of the styles that `.text` writes. The other formats write no style.
     color_profile: style.ColorProfile = .none,
+    /// The message of a record of the adapter to `std.log`, which the program knows at run time
+    /// alone (decision 91). It goes out as a string value: escaped, and cut at `value_len_max`. A
+    /// record with a comptime message holds none.
+    runtime_message: []const u8 = "",
 };
 
 const no_features: platform.CpuFeatures = .none();
@@ -132,8 +136,13 @@ pub fn write(
         try logfmt.write_string(writer, claims, head.prefix, constants.prefix_len_max);
         place = .after;
     }
+    assert(message.len == 0 or head.runtime_message.len == 0);
     if (message.len > 0) {
         try writer.write_all(opening(comptime " msg=" ++ logfmt.message_text(message), place));
+        place = .after;
+    } else if (head.runtime_message.len > 0) {
+        try writer.write_all(opening(" msg=", place));
+        try logfmt.write_string(writer, claims, head.runtime_message, head.value_len_max);
         place = .after;
     }
     if (head.context.len > 0) {

@@ -72,11 +72,16 @@ pub fn write(
         try write_text(writer, claims, head.features, head.prefix, "");
         place = .after;
     }
+    assert(message.len == 0 or head.runtime_message.len == 0);
     if (message.len > 0) {
         // The message is UTF-8 with no control character, which `logfmt.message_text` checks.
         _ = comptime logfmt.message_text(message);
         try writer.write_all(record.opening(",\"msg\":", place));
         try write_text(writer, claims, head.features, message, "");
+        place = .after;
+    } else if (head.runtime_message.len > 0) {
+        try writer.write_all(record.opening(",\"msg\":", place));
+        try write_string(writer, claims, head.features, head.runtime_message, head.value_len_max);
         place = .after;
     }
     if (head.context.len > 0) {

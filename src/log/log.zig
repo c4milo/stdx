@@ -22,6 +22,9 @@
 //!   error, a string, a `Hex`, a list of strings, or an optional of one of these. Another type is
 //!   a compile error. logfmt writes a list as one value in brackets, and JSON as an array. Text
 //!   writes a list, and a string with a line feed, as a block of lines under the first line.
+//! - `std_log_fn(sink, adapter)` is a `logFn` for a program's `std_options`. Each message of
+//!   `std.log` goes to `sink` as a record, or into the ring of the thread of the call, with the
+//!   scope as the field `scope` (decision 91, design §8 step 49).
 //! - `Config.masks` names the fields that hold personal data. Each record writes a mask's text in
 //!   place of their values: `[redacted]`, or a keyed hash in a build with `crypto` (decision 92).
 //!
@@ -45,6 +48,12 @@ pub const PrintError = logger.PrintError;
 const ring = @import("ring.zig");
 pub const Ring = ring.Ring;
 pub const Drain = ring.Drain;
+
+const std_log = @import("std_log.zig");
+/// The adapter to `std.log`: a program sets `std_log_fn(sink, adapter)` as `logFn` in its root's
+/// `std_options`, and each message of `std.log` reaches `sink` as a record (decision 91).
+pub const std_log_fn = std_log.std_log_fn;
+pub const Adapter = std_log.Adapter;
 
 const time = @import("time.zig");
 pub const Time = time.Time;
@@ -96,6 +105,8 @@ test {
     _ = ring;
     _ = @import("capture.zig");
     _ = @import("ring_test.zig");
+    _ = std_log;
+    _ = @import("std_log_test.zig");
     _ = @import("logfmt_parser_test.zig");
     _ = @import("text_oracle_test.zig");
 }

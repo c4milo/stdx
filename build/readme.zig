@@ -36,6 +36,7 @@ const excerpted_files = [_][]const u8{
     "tools/consumer/build.zig",
     "tools/consumer/main.zig",
     "tools/consumer/crypto.zig",
+    "tools/consumer/std_log.zig",
     "src/log/examples/server.zig",
 };
 
@@ -68,7 +69,11 @@ fn add_consumer(b: *std.Build) *std.Build.Step {
     run_log.addFileArg(prefix.path(b, "bin/log-examples"));
     run_log.has_side_effects = true;
     run_log.step.dependOn(&run.step);
-    run_crypto.step.dependOn(&run_log.step);
+    const run_std_log = std.Build.Step.Run.create(b, "run stdx.log's adapter to std.log");
+    run_std_log.addFileArg(prefix.path(b, "bin/consumer-std-log"));
+    run_std_log.has_side_effects = true;
+    run_std_log.step.dependOn(&run_log.step);
+    run_crypto.step.dependOn(&run_std_log.step);
     const run_unnamed = std.Build.Step.Run.create(b, "run the README's examples over stdx.crypto's build");
     run_unnamed.addFileArg(prefix.path(b, "bin/consumer-crypto-unnamed"));
     run_unnamed.has_side_effects = true;

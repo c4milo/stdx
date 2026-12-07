@@ -162,9 +162,14 @@ pub fn write(
         place = .after;
     }
     // A message holds no control character, which the compile checks (decision 91), so it goes
-    // out as it is (decision 93).
+    // out as it is (decision 93). A message of the run time goes out escaped, and cut.
+    assert(message.len == 0 or head.runtime_message.len == 0);
     if (message.len > 0) {
         try writer.write_all(record.opening(comptime " " ++ message, place));
+        place = .after;
+    } else if (head.runtime_message.len > 0) {
+        try writer.write_all(record.opening(" ", place));
+        try text.write_message(writer, head.runtime_message, head.value_len_max);
         place = .after;
     }
     if (head.context.len > 0) {

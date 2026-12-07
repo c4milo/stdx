@@ -14590,6 +14590,86 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
   reach its sink as records that the reader of step 43 reads, with and without a ring. A message
   longer than the record ends with the cut mark. The io rule's tests allow `std.log.Level` and
   refuse each other name of `std.log`. Mutations for each check.
+  - **The adapter** (`src/log/std_log.zig`). `Adapter` holds a `Config`, an `Options`, a `clock`
+    and a `ring`, each with a default. `log.zig` exports it with `std_log_fn`.
+    - `Adapted(adapter)` builds one `Logger(config)` when the program builds, with `init` and the
+      adapter's `Options`. A record in a ring points at it, so it lives as long as the program.
+      The adapter is comptime, so a `level_cell` of its `Options` is a global of the program. Its
+      `features` are comptime too, and the default takes the scalar paths.
+    - The levels `err`, `warn`, `info` and `debug` of `std.log` give the levels of the same names.
+      After `std.options.log_level`, the logger's `Config.level`, then its level or its cell,
+      filter each message.
+    - The scope `.default`, of `std.log.info` and the other calls with no scope, gives no field,
+      as `std.log.defaultLog` writes none. Decision 91 says that the scope goes out as the field
+      `scope`, and names no exception. This entry adds the exception.
+    - `std.fmt` writes the message into a fixed `std.Io.Writer` of `value_len_max + 1` bytes on
+      the stack. The last byte shows the cut.
+    - `record.Head.runtime_message` holds the message. Each writer writes it as a string value in
+      place of the comptime message: logfmt with `logfmt.write_string`, JSON with
+      `record_json.write_string`, and `.text` with `text.write_message`. `.text` gives it the
+      escapes of a line of a block with no quotes, since a comptime message goes out with none.
+      Each writer asserts that a record holds one message or the other.
+    - Without a ring, the record goes into an array of `record_len_max` bytes on the stack, then
+      to `sink`. When the record does not fit, the adapter halves `value_len_max` and writes it
+      again, 13 times at most, down to `value_len_min`. There the record fits, and an assertion
+      holds it: the prefix holds 32 bytes at most, and each value one character and the cut mark.
+    - With a ring, the message's text goes into the ring as one string, which the capture keeps
+      as it keeps each string. The drain writes the record with the same cut. A record after
+      others in the drain's buffer gets no cut: it waits for the empty buffer of the next call.
+      Decision 91 says that only the sink's write moves to the drain. The drain is the program's,
+      so the program makes that write, and the adapter calls no `sink` for a record of a ring.
+    - A thread whose `ring` returns null takes the direct path. A full ring drops the message and
+      counts it, and the drain writes the count through the adapter's logger.
+    - The stack holds 8,193 bytes at most for a call: the record, and the message of the largest
+      `value_len_max`.
+    - `logger.zig` gives the module `head_of`, `keeps`, `write_record` and `Dropped`. `log.zig`
+      exports none of them, so `Logger` gains no public call.
+  - **The rule.** `tools/lint/io.zig` allows the chain `std.log.Level` whole, for every module, as
+    entry 56 allows three chains under `std.Io`. Invariant 2 says so, and invariant 22 names the
+    message of the adapter.
+  - **The tests.** The test runner's root holds the `std_options` of a unit test. So
+    `src/log/std_log_test.zig` calls `Adapted(adapter).write`, the body of the function that
+    `std_log_fn` returns, with a ring and without one. `tools/consumer/std_log.zig` is the test
+    program. Its root sets `std_log_fn` in its `std_options`, and `zig build readme-check` runs
+    it. The README of `log` shows it in "Messages of std.log", and its section "What comes next"
+    leaves.
+
+  New public names: `stdx.log.std_log_fn` and `stdx.log.Adapter`.
+  **Check:**
+  - `zig build test-log`: 142 tests pass with `crypto`, and 127 without it. 7 are the adapter's.
+    They read the records of logfmt back with the reader of step 43. A message with a quote, a
+    line feed and a byte outside UTF-8 reads back as its text, with U+FFFD for the byte. In each
+    format, a message longer than `value_len_max` ends with the cut mark. A message of 4,096
+    control characters at a `value_len_max` of 4,096 goes out cut, in a record of 4,096 bytes at
+    most. The drain writes the bytes of the direct path, the same cut included.
+  - `zig build readme-check`: `consumer-std-log` exits 0. Its sink gets the records of two
+    messages of `std.log`. Then its thread takes a ring, the sink gets no record, and the drain
+    gives the record of a third message.
+  - `zig build lint`: before the exception, the rule refused `std.log.Level` 4 times in
+    `std_log.zig`. With it, the lint passes. `zig build test-tools`: the rule's new test passes.
+  - Mutations, 16, each `CAUGHT`. `zig ast-check` passed for each before its run. Two first forms
+    did not compile, and count for nothing: M1 as a bare `return error.NoSpaceLeft`, which made
+    code unreachable, and M13 as `_ = written`, which left `sink` unused. Their second forms
+    compile.
+    - 13 against `zig build test-log`:
+      - M1: the first failure returns, with no halving. Two tests panic.
+      - M2: the scope `.default` gives the field `scope=default`.
+      - M3: `err` gives `warn`.
+      - M4: no filter of the level.
+      - M5: no capture into the ring.
+      - M6: logfmt writes the message raw. The reader refuses the record.
+      - M7: `.text` writes no cut mark.
+      - M8: JSON writes the message with no cut.
+      - M9: a record after others in the drain's buffer gets a cut in place.
+      - M10: the message's buffer holds `value_len_max` bytes, so no cut shows.
+      - M11: no clock.
+      - M15: `.text` writes the message with no escapes.
+      - M16: the writer of dropped records of another logger's type.
+    - M12, no exception for `std.log.Level`, against `zig build lint` and `zig build test-tools`.
+    - 2 against `zig build readme-check`. M13: the returned function calls no `sink`. M14: it
+      reads no ring, and the program fails with `SinkTookARecordOfTheRing`.
+  - `zig build test` on macOS arm64, with Zig 0.16.0: 165 steps pass, and 2,001 tests pass and 9
+    skip.
 
 ## 9. Performance
 

@@ -47,12 +47,14 @@ check lands with its step.
   amended). The codecs import `platform` for the type `CpuFeatures`, and outside `platform` only a
   test calls `CpuFeatures.detect` (INV-14). Three chains under `std.Io` are allowed whole:
   `std.Io.Reader`, `std.Io.Writer` and `std.Io.Limit`. The adapters of decision 56 implement
-  them, and they reach the host only through a vtable the caller supplies.
+  them, and they reach the host only through a vtable the caller supplies. One chain under
+  `std.log` is allowed whole: `std.log.Level`, a type that reaches no host. The adapter of `log`
+  to `std.log` names it in the signature of `std.options.logFn` (decision 91).
 - **Check.** Lint rule `tools/lint/io.zig`, step 0. It reads `src/platform/` under a configuration
   of its own, and its tests require every other module's files to refuse `getauxval`, and
   `platform`'s to refuse every other chain on the list, `sysctlbyname` included (steps 20 and 29).
-  Lint rule `tools/lint/cpu_probe.zig` refuses a call of the detection outside `platform`
-  (INV-14).
+  They allow `std.log.Level`, and refuse each other name of `std.log` (step 49). Lint rule
+  `tools/lint/cpu_probe.zig` refuses a call of the detection outside `platform` (INV-14).
 - **Violation.** A debug print left in a decoder, a helper that decodes a file, or a codec that
   calls `platform.CpuFeatures.detect()` to read the CPU for each message.
 
@@ -340,7 +342,9 @@ check lands with its step.
   string goes out bare when each of its characters is a `bare-char`, and quoted otherwise. A
   `bare-char` is no control character and no U+FFFD. Inside the quotes, each control character
   goes out as an escape, and each byte outside a UTF-8 character as the escape of U+FFFD
-  (decision 94). A message that holds a control character does not compile. In `.text`, a list
+  (decision 94). A message that holds a control character does not compile. A message of the
+  adapter to `std.log`, which the program knows at run time alone, goes out as a string value:
+  escaped and cut. In `.text` it takes the escapes of a line of a block. In `.text`, a list
   and a string with a line feed go out as a block after the first line. Each line of a block
   starts with a line feed and two spaces, then a name or the mark, and a value's line feed ends a
   line of its block.

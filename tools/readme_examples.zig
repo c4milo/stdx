@@ -1,8 +1,9 @@
 //! readme_examples: holds the READMEs' Zig code to the program `zig build readme-check` builds and
 //! runs, `tools/consumer/`. Every ```zig block of README.md, and of the README in each module's
-//! folder, must be an excerpt of one file of `tools/consumer/` (`build.zig`, `main.zig` or
-//! `crypto.zig`), or of a module's examples, as `src/log/examples/server.zig`. Each of its lines,
-//! blank lines aside, is a line of that file, word for word and in the same order.
+//! folder, must be an excerpt of one file of `tools/consumer/` (`build.zig`, `main.zig`,
+//! `crypto.zig` or `std_log.zig`), or of a module's examples, as `src/log/examples/server.zig`.
+//! Each of its lines, blank lines aside, is a line of that file, word for word and in the same
+//! order.
 //! Indentation is not compared, because a block can show two lines of a function without the
 //! function around them. A block may leave lines out, and it may not add one. So a README can
 //! shorten a program that works, and it cannot show code that no longer compiles or no longer does
@@ -52,6 +53,7 @@ const programs = [_]Document{
     .{ .name = "tools/consumer/build.zig", .text = @embedFile("tools/consumer/build.zig") },
     .{ .name = "tools/consumer/main.zig", .text = @embedFile("tools/consumer/main.zig") },
     .{ .name = "tools/consumer/crypto.zig", .text = @embedFile("tools/consumer/crypto.zig") },
+    .{ .name = "tools/consumer/std_log.zig", .text = @embedFile("tools/consumer/std_log.zig") },
     .{ .name = "src/log/examples/server.zig", .text = @embedFile("src/log/examples/server.zig") },
 };
 

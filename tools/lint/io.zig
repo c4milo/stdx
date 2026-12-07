@@ -14,6 +14,11 @@
 //! caller's buffers through the caller's vtables, and reach no host on their own. A chain past them,
 //! such as `std.Io.Reader.fixed`, stays forbidden, and so do `std.Io.File` and `std.Io.net`.
 //!
+//! One name under `std.log` is allowed, only as the whole chain: `std.log.Level`, the type of the
+//! levels in the signature of `std.options.logFn`. The adapter of `log` to `std.log` names it
+//! (decision 91). A type reaches no host. `std.log.info`, `std.log.scoped` and `std.log.defaultLog`
+//! write to standard error, and stay forbidden.
+//!
 //! `src/platform/` is the one exception (decision 40). Its detection reads the auxiliary vector
 //! on aarch64 Linux with `getauxval`, which reads memory and makes no syscall. The rule reads that
 //! directory under a configuration of its own, which allows that call and refuses every other
@@ -50,8 +55,9 @@ const forbidden_prefixes = [_][]const u8{
     "std.debug.print",
 };
 
-/// The chains under a forbidden prefix that every module may name: the interfaces below.
-const exceptions = io_interfaces;
+/// The chains under a forbidden prefix that every module may name: the interfaces and the levels
+/// below.
+const exceptions = io_interfaces ++ log_levels;
 
 /// The three chains under `std.Io` that reach no host (decision 56). Each exception's prefix is the
 /// whole chain, and its last segment is the chain's own, so it allows that chain and nothing past
@@ -60,6 +66,12 @@ const io_interfaces = [_]forbidden_references.Exception{
     .{ .prefix = "std.Io.Reader", .last_segment_prefixes = &.{"Reader"} },
     .{ .prefix = "std.Io.Writer", .last_segment_prefixes = &.{"Writer"} },
     .{ .prefix = "std.Io.Limit", .last_segment_prefixes = &.{"Limit"} },
+};
+
+/// The one chain under `std.log` that reaches no host: the type of its levels (decision 91). The
+/// exception allows that chain and nothing past it, as `io_interfaces` does.
+const log_levels = [_]forbidden_references.Exception{
+    .{ .prefix = "std.log.Level", .last_segment_prefixes = &.{"Level"} },
 };
 
 /// The one directory under `src/` that may read the auxiliary vector: the `platform` module
@@ -245,6 +257,27 @@ test "io allows std.Io.Reader, std.Io.Writer and std.Io.Limit, and nothing past 
         "reference to std.Io.File.Reader: " ++ reason,
         "reference to std.Io.net.Stream.Writer: " ++ reason,
         "reference to std.Io.Readers: " ++ reason,
+    });
+}
+
+test "io allows std.log.Level, and nothing else of std.log" {
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    const findings = try findings_of(arena_state.allocator(), "src/log/std_log.zig",
+        \\const Level = std.log.Level;
+        \\fn log(comptime level: std.log.Level, args: anytype) void {}
+        \\const text = std.log.Level.asText;
+        \\const info = std.log.info;
+        \\const scoped = std.log.scoped;
+        \\const default_log = std.log.defaultLog;
+        \\const Levels = std.log.Levels;
+    );
+    try harness.expect_messages(findings, &.{
+        "reference to std.log.Level.asText: " ++ reason,
+        "reference to std.log.info: " ++ reason,
+        "reference to std.log.scoped: " ++ reason,
+        "reference to std.log.defaultLog: " ++ reason,
+        "reference to std.log.Levels: " ++ reason,
     });
 }
 

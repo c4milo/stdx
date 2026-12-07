@@ -53,7 +53,9 @@ The architecture depends on every rule in this section.
    for the type `CpuFeatures` alone. Outside `platform`, only a test under `src/` calls
    `CpuFeatures.detect`, and `tools/lint/cpu_probe.zig` enforces it (decisions 21 and 40 as
    amended). A codec may name `std.Io.Reader`, `std.Io.Writer` and `std.Io.Limit`, the
-   interfaces its adapters implement (decision 56), and nothing else in `std.Io`.
+   interfaces its adapters implement (decision 56), and nothing else in `std.Io`. A module may
+   name `std.log.Level`, which the adapter of `log` to `std.log` names, and nothing else in
+   `std.log` (decision 91).
 2. **No heap.** No `Allocator` anywhere in `src/`, tests included. The caller owns every state,
    window, table and hash chain, and places it where it chooses. Each size is a comptime constant
    the codec exports, per codec and per encoder level. `tools/lint/heap.zig` enforces it.
@@ -611,8 +613,10 @@ Change this section when a step adds or renames a command.
 - README examples: `zig build readme-check` builds `tools/consumer/`, a project of its own that
   depends on this tree the way the README says, with a nested `zig build`, and runs its programs.
   One of them is the tests of `src/log/examples/server.zig`, which the project builds from this
-  tree. It then requires every Zig block of README.md, and of each module's README, to be an
-  excerpt of that project's `build.zig`, `main.zig` or `crypto.zig`, or of `server.zig`
+  tree. Another, `std_log.zig`, sets `stdx.log.std_log_fn` as the `logFn` of its `std_options`,
+  and requires the records of the messages of `std.log`, without a ring and with one. The step
+  then requires every Zig block of README.md, and of each module's README, to be an excerpt of that
+  project's `build.zig`, `main.zig`, `crypto.zig` or `std_log.zig`, or of `server.zig`
   (`tools/readme_examples.zig`). The project's program over `stdx.crypto` depends on stdx with
   `.crypto = true`, and the nested build reads this
   tree's `zig-pkg` through `--system` for chapulin. It requires the

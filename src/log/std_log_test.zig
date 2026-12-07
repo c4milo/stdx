@@ -1,0 +1,188 @@
+//! The tests of the adapter to `std.log` (std_log.zig, design §8 step 49). A test program's root
+//! sets `std_options`, and a unit test's root is the test runner, so these tests call the parts
+//! of the returned function: `Adapted(adapter).write`, with and without a ring.
+//! `tools/consumer/std_log.zig` sets the function in its `std_options`.
+
+const std = @import("std");
+const testing = std.testing;
+const constants = @import("constants.zig");
+const logger = @import("logger.zig");
+const parser = @import("logfmt_parser_test.zig");
+const queue = @import("ring.zig");
+const std_log = @import("std_log.zig");
+const time = @import("time.zig");
+
+const Adapter = std_log.Adapter;
+const Adapted = std_log.Adapted;
+const Output = [constants.record_len_max]u8;
+
+/// The time of each record of `clocked`: 2026-12-06T17:04:05.123Z.
+const served_milliseconds = 1_796_576_645_123;
+
+/// The clock of a test: the same time on each call.
+fn served_time() time.Time {
+    return .{ .unix_milliseconds = served_milliseconds };
+}
+
+/// An adapter with a clock and a prefix, which keeps each level.
+const clocked: Adapter = .{ .config = .{ .level = .debug }, .options = .{ .prefix = "app" }, .clock = served_time };
+
+/// The status of the message of `clocked`'s record.
+const status_found = 302;
+
+/// Reads `written` back with the reader of step 43, and requires the pairs `expected`.
+fn expect_pairs(expected: []const parser.Pair, written: []const u8) !void {
+    var parsed: parser.Parsed = undefined;
+    try parser.parse(written, &parsed);
+    const pairs = parsed.slice();
+    try testing.expectEqual(expected.len, pairs.len);
+    for (expected, pairs) |want, got| {
+        try testing.expectEqualStrings(want.name, got.name);
+        try testing.expectEqualStrings(want.value.?, got.value.?);
+    }
+}
+
+test "a message of std.log goes out as a record that the reader of step 43 reads" {
+    var output: Output = undefined;
+    // A quote, a line feed and a byte outside UTF-8: the message is a value from the network.
+    const written = Adapted(clocked).write(.info, .http, null, &output, "redirect {s} with {d}\n{s}", .{ "\"/a\"", status_found, "\xff" });
+    try testing.expectEqualStrings(
+        "time=2026-12-06T17:04:05.123Z level=info prefix=app msg=\"redirect \\\"/a\\\" with 302\\n\\ufffd\" scope=http\n",
+        written,
+    );
+    try expect_pairs(&.{
+        .{ .name = "time", .value = "2026-12-06T17:04:05.123Z" },
+        .{ .name = "level", .value = "info" },
+        .{ .name = "prefix", .value = "app" },
+        .{ .name = "msg", .value = "redirect \"/a\" with 302\n\u{fffd}" },
+        .{ .name = "scope", .value = "http" },
+    }, written);
+}
+
+test "each level of std.log gives its own, and the scope .default gives no field" {
+    var output: Output = undefined;
+    const plain: Adapter = .{ .config = .{ .level = .debug } };
+    try testing.expectEqualStrings("level=error msg=a\n", Adapted(plain).write(.err, .default, null, &output, "a", .{}));
+    try testing.expectEqualStrings("level=warn msg=b\n", Adapted(plain).write(.warn, .default, null, &output, "b", .{}));
+    try testing.expectEqualStrings("level=info msg=c scope=db\n", Adapted(plain).write(.info, .db, null, &output, "c", .{}));
+    try testing.expectEqualStrings("level=debug scope=db\n", Adapted(plain).write(.debug, .db, null, &output, "", .{}));
+}
+
+test "a level that the logger or the build turns off writes no record" {
+    var output: Output = undefined;
+    const run_time: Adapter = .{ .config = .{ .level = .debug }, .options = .{ .level = .warn } };
+    try testing.expectEqual(0, Adapted(run_time).write(.info, .default, null, &output, "a", .{}).len);
+    try testing.expectEqualStrings("level=warn msg=b\n", Adapted(run_time).write(.warn, .default, null, &output, "b", .{}));
+    const build: Adapter = .{ .config = .{ .level = .err } };
+    try testing.expectEqual(0, Adapted(build).write(.warn, .default, null, &output, "c", .{}).len);
+}
+
+/// A message of this many bytes is longer than each record.
+const long_len = constants.record_len_max + 1;
+
+/// A message that each format writes in more bytes than it holds: each byte a control character.
+const controls = [_]u8{0x01} ** constants.record_len_max;
+
+/// Requires that a message longer than `value_len_max` ends with the cut mark, and that one whose
+/// escapes pass `record_len_max` goes out cut, in a record that fits, for `format`.
+fn expect_cut(comptime format: logger.Format) !void {
+    var output: Output = undefined;
+    const long = [_]u8{'a'} ** long_len;
+    const kept: Adapter = .{ .config = .{ .format = format, .level = .debug } };
+    const written = Adapted(kept).write(.info, .default, null, &output, "{s}", .{&long});
+    const cut_text = long[0..constants.value_len_max_default] ++ constants.cut_mark;
+    try testing.expect(std.mem.indexOf(u8, written, cut_text) != null);
+    try testing.expect(std.mem.indexOf(u8, written, long[0 .. constants.value_len_max_default + 1]) == null);
+    const wide: Adapter = .{ .config = .{ .format = format, .level = .debug }, .options = .{ .value_len_max = constants.record_len_max } };
+    const escaped = Adapted(wide).write(.info, .default, null, &output, "{s}", .{&controls});
+    try testing.expect(escaped.len > 0 and escaped.len <= constants.record_len_max);
+    try testing.expectEqual('\n', escaped[escaped.len - 1]);
+    try testing.expect(std.mem.indexOf(u8, escaped, constants.cut_mark) != null);
+}
+
+test "a message longer than the record goes out cut, with the cut mark at its end" {
+    try expect_cut(.logfmt);
+    try expect_cut(.json);
+    try expect_cut(.text);
+    var output: Output = undefined;
+    const wide: Adapter = .{ .config = .{ .level = .debug }, .options = .{ .value_len_max = constants.record_len_max } };
+    var parsed: parser.Parsed = undefined;
+    try parser.parse(Adapted(wide).write(.info, .default, null, &output, "{s}", .{&controls}), &parsed);
+    const message = parsed.slice()[1].value.?;
+    try testing.expect(std.mem.endsWith(u8, message, constants.cut_mark));
+    try testing.expect(std.mem.allEqual(u8, message[0 .. message.len - constants.cut_mark.len], 0x01));
+}
+
+test "the JSON and the text of a record of std.log" {
+    var output: Output = undefined;
+    const json_adapter: Adapter = .{ .config = .{ .format = .json, .level = .debug }, .clock = served_time };
+    try testing.expectEqualStrings(
+        "{\"time\":\"2026-12-06T17:04:05.123Z\",\"level\":\"warn\",\"msg\":\"a \\\"b\\\"\\n\",\"scope\":\"db\"}\n",
+        Adapted(json_adapter).write(.warn, .db, null, &output, "a {s}\n", .{"\"b\""}),
+    );
+    const text_adapter: Adapter = .{ .config = .{ .format = .text, .level = .debug }, .options = .{ .prefix = "app" } };
+    try testing.expectEqualStrings(
+        "WARN  app: a \"b\"\\n scope=db\n",
+        Adapted(text_adapter).write(.warn, .db, null, &output, "a {s}\n", .{"\"b\""}),
+    );
+}
+
+/// The storage of the ring of a test: the least that a ring takes.
+const Storage = [constants.record_len_max]u8;
+
+test "with a ring, a message goes into the ring, and the drain writes the record of the direct path" {
+    var storage: Storage align(constants.record_align) = undefined;
+    var ring: queue.Ring = undefined;
+    ring.init(&storage);
+    var output: Output = undefined;
+    try testing.expectEqual(0, Adapted(clocked).write(.warn, .http, &ring, &output, "slow {d} ms", .{status_found}).len);
+    const direct = Adapted(clocked).write(.warn, .http, null, &output, "slow {d} ms", .{status_found});
+    var buffer: Output = undefined;
+    var drain = ring.drain(&buffer);
+    try testing.expectEqualStrings(direct, drain.next().?);
+    try testing.expectEqual(null, drain.next());
+}
+
+/// The records of the least storage that a ring with room for a short record and a long one
+/// takes.
+const records_of_two = 2;
+const TwoRecordsStorage = [records_of_two * constants.record_len_max]u8;
+
+test "the drain cuts a long record as the direct path does, each in an empty buffer" {
+    var storage: TwoRecordsStorage align(constants.record_align) = undefined;
+    var ring: queue.Ring = undefined;
+    ring.init(&storage);
+    const wide: Adapter = .{ .config = .{ .level = .debug }, .options = .{ .value_len_max = constants.record_len_max } };
+    var output: Output = undefined;
+    _ = Adapted(wide).write(.info, .default, &ring, &output, "a", .{});
+    _ = Adapted(wide).write(.info, .default, &ring, &output, "{s}", .{controls[0 .. constants.record_len_max / 2]});
+    const direct = Adapted(wide).write(.info, .default, null, &output, "{s}", .{controls[0 .. constants.record_len_max / 2]});
+    var buffer: Output = undefined;
+    var drain = ring.drain(&buffer);
+    try testing.expectEqualStrings("level=info msg=a\n", drain.next().?);
+    try testing.expectEqualStrings(direct, drain.next().?);
+    try testing.expectEqual(null, drain.next());
+}
+
+/// The messages of `filler` that a test sends into a ring of `Storage`, which holds fewer.
+const filler_count = 4;
+
+test "a full ring drops a message, and the drain writes the count before the next record" {
+    var storage: Storage align(constants.record_align) = undefined;
+    var ring: queue.Ring = undefined;
+    ring.init(&storage);
+    const plain: Adapter = .{ .config = .{ .level = .debug } };
+    var output: Output = undefined;
+    const filler = [_]u8{'a'} ** constants.value_len_max_default;
+    for (0..filler_count) |_| _ = Adapted(plain).write(.info, .default, &ring, &output, "{s}", .{&filler});
+    var buffer: Output = undefined;
+    var drain = ring.drain(&buffer);
+    const kept = std.mem.count(u8, drain.next().?, "\n");
+    try testing.expect(kept > 0 and kept < filler_count);
+    try testing.expectEqual(null, drain.next());
+    _ = Adapted(plain).write(.info, .default, &ring, &output, "b", .{});
+    var expected: Output = undefined;
+    const text = try std.fmt.bufPrint(&expected, "level=warn msg=dropped records={d}\nlevel=info msg=b\n", .{filler_count - kept});
+    drain = ring.drain(&buffer);
+    try testing.expectEqualStrings(text, drain.next().?);
+}

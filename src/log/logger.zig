@@ -133,7 +133,7 @@ pub const Options = struct {
 };
 
 /// Writes one record in the format of `config`.
-fn write_record(
+pub fn write_record(
     comptime config: Config,
     writer: *codec.Writer,
     comptime level: Level,
@@ -227,7 +227,7 @@ fn Drained(comptime L: type, comptime level: Level, comptime message: []const u8
 }
 
 /// The writer of the record of dropped records of a logger of the type `L`.
-fn Dropped(comptime L: type) type {
+pub fn Dropped(comptime L: type) type {
     return struct {
         /// The config of the record, which no mask hides.
         const unmasked: Config = unmasked: {
@@ -238,13 +238,26 @@ fn Dropped(comptime L: type) type {
 
         /// Writes the record of `count` records that dropped before the record of `header`: at
         /// `warn`, at that record's time, through that record's logger.
-        fn write(writer: *codec.Writer, header: *const queue.Header, count: u64) error{NoSpaceLeft}!void {
+        pub fn write(writer: *codec.Writer, header: *const queue.Header, count: u64) error{NoSpaceLeft}!void {
             assert(count > 0);
             const logger: *const L = @ptrCast(@alignCast(header.logger));
             const stamp: Stamp = .{ .time = header.stamp.time };
             try write_record(unmasked, writer, .warn, &logger.head(), &stamp, dropped_message, .{ .records = count });
         }
     };
+}
+
+/// The parts of each record of `logger`, a `*const Logger(config)`. The adapter to `std.log`
+/// writes them (std_log.zig), and `log.zig` exports no such call.
+pub fn head_of(logger: anytype) record.Head {
+    return logger.head();
+}
+
+/// Whether `logger`, a `*const Logger(config)`, writes a record at `level` now: its
+/// `Config.level` keeps the level, and so does its own level or that of its cell.
+pub fn keeps(logger: anytype, comptime level: Level) bool {
+    if (comptime !@TypeOf(logger.*).logger_config.level.keeps(level)) return false;
+    return logger.level_now().keeps(level);
 }
 
 /// A logger whose format, least severe level and masks `config` fixes.

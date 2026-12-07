@@ -100,6 +100,16 @@ pub fn write_string(writer: *codec.Writer, bytes: []const u8, value_len_max: u32
     try writer.write_octet('"');
 }
 
+/// Writes `bytes` as the message of a record, with no quotes: the escapes of `write_line`. A
+/// message longer than `value_len_max` is cut at the start of a character and ends with
+/// `constants.cut_mark`, as a value is (decision 91).
+pub fn write_message(writer: *codec.Writer, bytes: []const u8, value_len_max: u32) error{NoSpaceLeft}!void {
+    assert(value_len_max >= constants.value_len_min);
+    const kept = bytes[0..logfmt.cut_len(bytes, value_len_max)];
+    try write_line(writer, kept);
+    if (kept.len < bytes.len) try writer.write_all(constants.cut_mark);
+}
+
 /// What the escapes do with DQUOTE: a value in quotes, the prefix and the file of the caller
 /// escape it, and a line of a block keeps it, since no quotation mark ends the line.
 const Quote = enum { escaped, kept };

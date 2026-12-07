@@ -22,9 +22,13 @@ text for people, in the colors of a terminal:
   cannot send a control sequence to a terminal.
 - **Masks for personal data.** A field that `Config.masks` names goes out as `[redacted]`, or as a
   keyed hash that links records but hides the value.
+- **The messages of `std.log` too.** An adapter turns each message of `std.log`, from each library
+  that the program links, into a record.
 
-Each example on this page is an excerpt of [`examples/server.zig`](examples/server.zig). Its tests
-require each record that this page shows, and `zig build readme-check` runs them. The tests of
+Each example on this page is an excerpt of [`examples/server.zig`](examples/server.zig), except
+the adapter's, which is an excerpt of
+[`tools/consumer/std_log.zig`](../../tools/consumer/std_log.zig). Their tests require each record
+that this page shows, and `zig build readme-check` runs them. The tests of
 [`examples/demo.zig`](examples/demo.zig) require the bytes of each record that a picture shows.
 
 ## Quick start
@@ -687,6 +691,47 @@ a burst the capture ends first: its ring fills, and it drops the records that do
 
 ![A race of five lanes on one clock: a capture into stdx's ring, format, format into a buffer, format with a write for each record, and std.log. In a burst the capture ends first, while its ring fills and drops records](https://raw.githubusercontent.com/c4milo/stdx/charts/media/log-race.gif)
 
+## Messages of std.log
+
+A library logs with `std.log`, and each of its messages goes to the `logFn` of the program's
+`std_options`. Set that function to `std_log_fn(sink, adapter)` in the root of your program:
+
+```zig
+pub const std_options: std.Options = .{
+    .logFn = stdx.log.std_log_fn(keep_record, .{ .options = .{ .prefix = "app" }, .ring = ring_of_thread }),
+};
+```
+
+`keep_record` is your sink: a function that takes each record and writes it, and it may lock.
+When a library calls `std.log` with the port 8080:
+
+```zig
+    std.log.scoped(.http).info("listening on port {d}", .{port});
+```
+
+the sink gets this record:
+
+```text
+level=info prefix=app msg="listening on port 8080" scope=http
+```
+
+- `Adapter` holds a `Config`, an `Options`, a `clock` and a `ring`, each with a default. They are
+  comptime, so a `level_cell` of the `Options` is a global of your program.
+- The scope goes out as the field `scope`. The scope `.default`, of `std.log.info` and the other
+  calls with no scope, goes out as no field.
+- The message is the text that `std.fmt` makes from the format and its arguments. It goes out as
+  a string value from the network does: escaped, and cut at `value_len_max`. No mask reaches it,
+  since its arguments have no names. Put a value with personal data in a field of a `Logger`.
+- `clock` is a function of your program that returns a `Time`. With none, a record holds no time.
+- `std.options.log_level` removes a message before the adapter gets it. Then `Config.level` and
+  the level of the `Options` filter it as they filter a call of a `Logger`.
+- Without a ring, the adapter writes each record into an array of `record_len_max` bytes on its
+  stack, then calls the sink. `logFn` returns no error, so when the record does not fit, its
+  message goes out cut, with the cut mark at its end.
+- `ring` is a function of your program that returns the ring of the thread that calls it, or null
+  for a thread with none. With a ring, the adapter formats the message on the thread of the call,
+  and captures its text into the ring. The sink then gets no call: your drain writes the record.
+
 ## Performance
 
 The chart gives what one record costs the thread that logs it, at the latest release: a capture,
@@ -710,11 +755,6 @@ Leave `Config.claims` at its default. It holds the switches of three paths that 
 faster: `comptime_names`, `digit_pairs` and `string_vectors`. Each is on by default, and each set
 of switches writes the same bytes. `bench-log` turns one off to time it, and a path that does not
 beat the noise leaves with its code (decision 91).
-
-## What comes next
-
-There is no adapter for `std.log` yet: the messages of `std.log` do not reach a logger. Design §8
-step 49 plans the adapter.
 
 ## Config and Options
 
