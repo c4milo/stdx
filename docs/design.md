@@ -14324,6 +14324,46 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
       `ubuntu-26.04-arm`. On `ubuntu-26.04` a `write` to /dev/null takes about 450 ns, the time of
       `format and write` less that of `format`.
 
+  - **Part 9: the trace of the ring under load, for the demo (decision 91 as amended on
+    2026-12-07).** `bench-log` ends with a trace (`bench/log/log_trace.zig`). Each way logs three
+    phases over the first row of decision 91's loop:
+    1. A steady load: 1,024 bodies that gzip decodes, with one record after each.
+    2. A burst: 8,192 records with nothing between them, more than the ring of 1 MiB holds
+       (decision 91 as amended on 2026-12-07).
+    3. The steady load again, while the drain thread empties the ring.
+    - The ways are a capture, and the baselines of the demo, `format` and `std.log`. A program
+      that logs directly must also write each record, so `format and write` runs too.
+    - A point of the trace notes the time since the start of the run: after each 64 bodies, and
+      after each 512 records of the burst. For the capture, it also notes the bytes that the
+      ring holds and the captures that dropped. After a capture, the ring's count of drops is 0
+      when the ring took the record, so the trace counts each other capture as dropped.
+    - The drain thread pauses for 1 ms when the ring is empty. Each run of the capture starts
+      with an empty ring.
+    - Each way runs five times, interleaved with the other ways. The table gives, for each way,
+      the run whose total time is the median.
+    - Two checks stop the program. The drain must write each capture that the ring took, and the
+      trace must count each other capture as dropped (`TraceDisagrees`). The bytes that the ring
+      holds must fit in the ring.
+    - `log_ways.zig` gives the trace `log_one` and `record_at`, and its drain counts the lines
+      that it writes.
+
+    **Check:**
+    - `zig build bench-log -Doracles` ran on macOS arm64, and each check passed. The Mac
+      publishes no number (decision 10).
+    - `zig build lint` passed.
+    - Mutations, 6, each `CAUGHT` against `zig build bench-log -Doracles`, after a run with no
+      mutation passed:
+      - The trace counts a taken capture as dropped, the burst logs no record, or the steady load
+        logs no record: `TraceDisagrees`.
+      - The fill adds the two indices: the assertion that the ring holds it.
+      - The drain counts no line: an integer overflow in the check.
+      - The table takes the slowest run: the assertion that the chosen run is a median. This
+        mutation first passed, since no check held the median. The assertion came after it.
+    - The burst's mutation first gave a compile error, since `load` became a parameter that the
+      function did not use. It took `_ = load;`, and then compiled.
+    - The mutations ran with a burst of 16,384 records and three ways. After the owner's burst of
+      8,192 records and the way `format`, `zig build bench-log -Doracles` passed again.
+
 - **Step 49: the adapter to `std.log` (decision 91).** `log.std_log_fn(sink, adapter)` returns
   a function with the signature of `std.options.logFn`. The scope goes out as the field `scope`.
   Without a ring, a record that does not fit `record_len_max` bytes goes out cut, with `...` at

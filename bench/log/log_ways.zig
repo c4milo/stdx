@@ -187,7 +187,7 @@ pub const Loggers = struct {
 };
 
 /// Logs `record` the way `way` says, through `capture` for a capture.
-inline fn log_one(comptime way: Way, loggers: *Loggers, capture: *const Served, record: *const Record) void {
+pub inline fn log_one(comptime way: Way, loggers: *Loggers, capture: *const Served, record: *const Record) void {
     const stamp = record.stamp();
     switch (way) {
         .no_call => std.mem.doNotOptimizeAway(record),
@@ -212,7 +212,12 @@ pub fn format_line(loggers: *Loggers, record: *const Record) ![]const u8 {
 
 /// The record of the first body of a pass over `path`.
 pub fn first_record(path: []const u8, bytes: u64) Record {
-    return .{ .path = path, .status = status, .bytes = bytes, .cached = cached, .index = 0 };
+    return record_at(path, bytes, 0);
+}
+
+/// The record of the body at `index` of a pass over `path`.
+pub fn record_at(path: []const u8, bytes: u64, index: usize) Record {
+    return .{ .path = path, .status = status, .bytes = bytes, .cached = cached, .index = index };
 }
 
 /// A decode of one gzip stream by stdx's decoder, in one call, into `output`.
@@ -290,6 +295,9 @@ pub const Drainer = struct {
     done: std.atomic.Value(bool) = .init(false),
     /// The bytes of the records that the drain wrote.
     written: u64 = 0,
+    /// The records that the drain wrote, each a line of logfmt, with the records of dropped
+    /// records.
+    lines: u64 = 0,
     /// The records of dropped records that the drain wrote: each one follows a drop.
     drop_records: u64 = 0,
     buffer: [drain_buffer_len]u8 = undefined,
@@ -315,6 +323,7 @@ pub const Drainer = struct {
         for (0..steps_max) |_| {
             const bytes = drain.next() orelse return;
             drainer.written += bytes.len;
+            drainer.lines += std.mem.count(u8, bytes, "\n");
             drainer.drop_records += std.mem.count(u8, bytes, dropped_text);
             const result = std.c.write(drainer.sink, bytes.ptr, bytes.len);
             std.debug.assert(result == @as(isize, @intCast(bytes.len)));

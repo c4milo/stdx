@@ -8,6 +8,8 @@
 //!    ratio of the loop with no call (log_ways.zig).
 //! 2. The cost of one record in that loop, and of one record alone.
 //! 3. Claims L1 to L4, each off against all on (log_claims.zig).
+//! 4. The trace of the ring under load, for the demo: a steady load, a burst, and the steady load
+//!    again (log_trace.zig).
 //!
 //! On Linux, bench/run.sh pins the program to two cores, and the drain thread takes the second.
 
@@ -17,6 +19,7 @@ const platform = @import("platform");
 const gzip = @import("gzip");
 const ways = @import("log_ways.zig");
 const claims = @import("log_claims.zig");
+const trace = @import("log_trace.zig");
 
 const inputs = timing.inputs;
 
@@ -48,6 +51,8 @@ const alone_ways = std.enums.values(ways.Way)[1..];
 const LoopRow = struct {
     name: []const u8,
     bodies: usize,
+    /// The bodies of the row, which the trace logs too.
+    load: trace.Load,
     operations: [column_count]timing.Operation,
     summaries: [column_count]timing.Summary = undefined,
 };
@@ -65,10 +70,11 @@ pub fn main(init: std.process.Init) !void {
     const loggers = try arena.create(ways.Loggers);
     loggers.init(features, sink);
     try check_std_fmt(loggers);
-    try report_loop(arena, io, out, loggers, files, features, sink);
+    const rows = try report_loop(arena, io, out, loggers, files, features, sink);
     try report_alone(arena, io, out, loggers, sink);
     try claims.report_served(arena, io, out, features);
     try claims.report_text(arena, io, out, files, features);
+    try trace.report(arena, io, out, &rows[0].load, sink);
     try out.flush();
 }
 
@@ -104,7 +110,7 @@ fn prepare_loop(arena: std.mem.Allocator, loggers: *ways.Loggers, input: inputs.
     const streams = try inputs.streams(arena, input, Encode{ .encoder = encoder, .features = features });
     const decode: ways.Decode = .{ .output = try arena.alloc(u8, input.part_len), .decoder = try arena.create(gzip.Decoder), .features = features };
     try inputs.expect_decodes(&decode, streams, input);
-    var row: LoopRow = .{ .name = input.name, .bodies = streams.len, .operations = undefined };
+    var row: LoopRow = .{ .name = input.name, .bodies = streams.len, .load = .{ .loggers = loggers, .decode = decode, .streams = streams, .path = input.name }, .operations = undefined };
     inline for (ways.loop_columns, 0..) |column, index| {
         const Loop = ways.Loop(column);
         const loop = try arena.create(Loop);
@@ -139,8 +145,9 @@ fn print_loop_header(out: *std.Io.Writer, columns: []const ways.LoopColumn) !voi
     try out.print("\n", .{});
 }
 
-/// Prints decision 91's loop: each way as a ratio of no call, then the cost of one record.
-fn report_loop(arena: std.mem.Allocator, io: std.Io, out: *std.Io.Writer, loggers: *ways.Loggers, files: []const inputs.File, features: platform.CpuFeatures, sink: std.c.fd_t) !void {
+/// Prints decision 91's loop: each way as a ratio of no call, then the cost of one record. Returns
+/// the rows, whose first the trace logs.
+fn report_loop(arena: std.mem.Allocator, io: std.Io, out: *std.Io.Writer, loggers: *ways.Loggers, files: []const inputs.File, features: platform.CpuFeatures, sink: std.c.fd_t) ![]const LoopRow {
     var rows: std.ArrayList(LoopRow) = .empty;
     for (try inputs.of(arena, files)) |input| {
         if (is_body_row(input)) try rows.append(arena, try prepare_loop(arena, loggers, input, features));
@@ -174,6 +181,7 @@ fn report_loop(arena: std.mem.Allocator, io: std.Io, out: *std.Io.Writer, logger
     }
     try out.print("\n", .{});
     try out.flush();
+    return rows.items;
 }
 
 /// Prints the cost of one record alone, for each way but `no call`.

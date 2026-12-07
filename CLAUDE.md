@@ -562,8 +562,10 @@ Change this section when a step adds or renames a command.
   capture with a drain thread that pauses 1 ms or 100 µs, `format`, `format` with a `write` to
   /dev/null, `std.fmt.bufPrint` and `std.log`'s default `logFn`. It then times one record of each
   way alone, and claims L1 to L4 each off against all on, in logfmt and JSON. Claim L4 also runs
-  with the corpus's text files as values. `bench/run.sh` pins it to two cores, and on Linux the
-  drain thread takes the second. The `bench` workflow offers it.
+  with the corpus's text files as values. Last, it traces a capture, `format`, `format` with a
+  `write` and `std.log` under a steady load, a burst and the steady load again, for the demo
+  (`bench/log/log_trace.zig`). `bench/run.sh` pins it to two cores, and on Linux the drain thread
+  takes the second. The `bench` workflow offers it.
 - CI: `tools/ci.sh [report.md]` runs every check above that needs no fixed machine, builds every
   program with `zig build -Doracles`, and writes the report; `.github/workflows/main.yml` runs it
   on each push to main, on Linux on x86-64 and aarch64 and on macOS on arm64 (decisions 19 and

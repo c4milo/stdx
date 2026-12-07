@@ -50,8 +50,9 @@ CLAUDE.md's Performance section states the rules; decisions 10, 14, 16, 17, 20, 
   moves a case on purpose, `zig build instructions-rewrite` writes the file anew.
 - `bench-log` times what a record costs the thread that logs it, in decision 91's loop and alone,
   and each claim of decision 91 off against all on. A drain thread empties the ring on a core of
-  its own. A capture in the loop costs more when the drain wakes more often, so each column of a
-  capture names the drain's pause.
+  its own. Each column of a capture names the drain's pause: on the Mac, with no pin, a capture in
+  the loop cost more when the drain woke more often. Last, the program traces four ways under a
+  steady load, a burst and the steady load again, for the demo of decision 91.
 
 ## The baselines
 

@@ -1,0 +1,260 @@
+//! The trace of the ring under load, for the demo of decision 91 as amended on 2026-12-07 (design
+//! §8 step 48). Each way logs three phases, one after the other:
+//! 1. A steady load: `steady_bodies` bodies that gzip decodes, with one record after each, as in
+//!    decision 91's loop.
+//! 2. A burst: `burst_records` records with nothing between them, more than the ring holds.
+//! 3. The steady load again, while the drain thread empties the ring.
+//!
+//! A point of the trace notes the time since the start, after a given number of records. For the
+//! capture, it also notes the bytes that the ring holds and the records that dropped. Each way runs
+//! `timing.run_count` times, interleaved with the other ways, and the table gives the run of the
+//! median total time.
+
+const std = @import("std");
+const assert = std.debug.assert;
+const log = @import("log");
+const timing = @import("timing");
+const ways = @import("log_ways.zig");
+
+/// The ways of the trace: a capture, and the baselines of the demo, `format` and `std.log`. A
+/// program that logs directly formats each record and writes it, so `format and write` runs too.
+const trace_ways = [_]ways.Way{ .capture, .format, .format_write, .std_log };
+
+/// The place of the capture in `trace_ways`.
+const capture_index = 0;
+
+comptime {
+    assert(trace_ways[capture_index] == .capture);
+}
+
+/// The bodies of each steady phase: 16 passes over a row of 64 bodies.
+const steady_bodies = 1024;
+
+/// The bodies between two points of a steady phase.
+const steady_step = 64;
+
+/// The records of the burst, as the owner ruled: more than the ring of 1 MiB holds, so the ring
+/// fills and records drop (decision 91 as amended on 2026-12-07).
+const burst_records = 8_192;
+
+/// The records between two points of the burst.
+const burst_step = 512;
+
+/// The pause of the drain thread when the ring is empty: a timer of a millisecond.
+const drain_pause_microseconds = 1000;
+
+/// The pause between two checks that the ring is empty, before a run of the capture.
+const empty_check_microseconds = 100;
+
+/// The checks before a run of the capture gives up: a second of pauses.
+const empty_checks_max = 10_000;
+
+const bytes_per_kibibyte = 1024;
+
+const Phase = enum { steady, burst, after };
+
+const phase_names = [_][]const u8{ "steady", "burst", "steady again" };
+
+const steady_points = steady_bodies / steady_step;
+const burst_points = burst_records / burst_step;
+
+/// The point at the start, then the points of each phase.
+const point_count = 1 + steady_points + burst_points + steady_points;
+
+comptime {
+    assert(steady_bodies % steady_step == 0);
+    assert(burst_records % burst_step == 0);
+    assert(phase_names.len == @typeInfo(Phase).@"enum".fields.len);
+    assert(records_at(0) == 0);
+    assert(records_at(steady_points + 1) == steady_bodies + burst_step);
+    assert(records_at(point_count - 1) == 2 * steady_bodies + burst_records);
+}
+
+/// One point of a trace.
+const Point = struct {
+    nanoseconds: u64,
+    /// The bytes of the records that the ring holds.
+    ring_bytes: u64,
+    /// The records that dropped since the start of the run.
+    dropped: u64,
+};
+
+const Run = [point_count]Point;
+
+/// The work of each phase: the bodies of a row of decision 91's loop, and the loggers of the ways.
+pub const Load = struct {
+    loggers: *ways.Loggers,
+    decode: ways.Decode,
+    streams: []const []const u8,
+    path: []const u8,
+};
+
+/// Notes the points of one run.
+const Recorder = struct {
+    io: std.Io,
+    start: std.Io.Timestamp,
+    ring: *const log.Ring,
+    points: *Run,
+    next: usize = 0,
+    dropped: u64 = 0,
+
+    fn mark(recorder: *Recorder) void {
+        const elapsed = recorder.start.durationTo(std.Io.Timestamp.now(recorder.io, .awake)).nanoseconds;
+        const producer = recorder.ring.producer.index.load(.monotonic);
+        const consumer = recorder.ring.consumer.index.load(.monotonic);
+        const ring_bytes = producer -% consumer;
+        assert(ring_bytes <= recorder.ring.producer.storage.len);
+        recorder.points[recorder.next] = .{ .nanoseconds = @intCast(elapsed), .ring_bytes = ring_bytes, .dropped = recorder.dropped };
+        recorder.next += 1;
+    }
+};
+
+/// The three phases of a way.
+fn Trace(comptime way: ways.Way) type {
+    return struct {
+        fn run(load: *const Load, recorder: *Recorder) void {
+            recorder.mark();
+            steady(load, recorder);
+            burst(load, recorder);
+            steady(load, recorder);
+            assert(recorder.next == point_count);
+        }
+
+        fn steady(load: *const Load, recorder: *Recorder) void {
+            for (0..steady_bodies) |body| {
+                const stream = load.streams[body % load.streams.len];
+                const written = @call(.never_inline, ways.Decode.run, .{ &load.decode, stream }) orelse unreachable;
+                log_one(load, recorder, &ways.record_at(load.path, written, body));
+                if ((body + 1) % steady_step == 0) recorder.mark();
+            }
+        }
+
+        fn burst(load: *const Load, recorder: *Recorder) void {
+            for (0..burst_records) |index| {
+                log_one(load, recorder, &ways.record_at(load.path, index, index));
+                if ((index + 1) % burst_step == 0) recorder.mark();
+            }
+        }
+
+        inline fn log_one(load: *const Load, recorder: *Recorder, record: *const ways.Record) void {
+            ways.log_one(way, load.loggers, &load.loggers.loop_capture, record);
+            // After a capture, the ring's count of drops is 0 when the ring took the record.
+            if (way == .capture) recorder.dropped += @intFromBool(load.loggers.drained.producer.dropped != 0);
+        }
+    };
+}
+
+/// Waits until the drain thread empties the ring, so each run of the capture starts with an empty
+/// ring.
+fn wait_empty(io: std.Io, ring: *const log.Ring) error{RingStaysFull}!void {
+    for (0..empty_checks_max) |_| {
+        if (ring.producer.index.load(.monotonic) == ring.consumer.index.load(.monotonic)) return;
+        io.sleep(.fromMicroseconds(empty_check_microseconds), .awake) catch {};
+    }
+    return error.RingStaysFull;
+}
+
+/// Runs each way `timing.run_count` times, interleaved, with the drain thread running and stderr
+/// at /dev/null.
+fn trace_runs(io: std.Io, load: *const Load, sink: std.c.fd_t, runs: *[trace_ways.len][timing.run_count]Run) !void {
+    const loggers = load.loggers;
+    loggers.drain_pause_microseconds.store(drain_pause_microseconds, .monotonic);
+    var drainer: ways.Drainer = .{ .loggers = loggers, .sink = sink, .core = ways.Cores.of_process().drain, .io = io };
+    {
+        const thread = try std.Thread.spawn(.{}, ways.Drainer.run, .{&drainer});
+        defer thread.join();
+        defer drainer.done.store(true, .release);
+        const quiet = try ways.Quiet.begin(sink);
+        defer quiet.end();
+        for (0..timing.run_count) |run_index| {
+            inline for (trace_ways, 0..) |way, way_index| {
+                try wait_empty(io, &loggers.drained);
+                var recorder: Recorder = .{ .io = io, .start = .now(io, .awake), .ring = &loggers.drained, .points = &runs[way_index][run_index] };
+                Trace(way).run(load, &recorder);
+            }
+        }
+    }
+    try check_drops(&drainer, &runs[capture_index]);
+}
+
+/// Refuses a trace whose drops disagree with the drain: the drain must write each capture that the
+/// ring took, and the trace must count each other capture as dropped.
+fn check_drops(drainer: *const ways.Drainer, capture_runs: *const [timing.run_count]Run) error{TraceDisagrees}!void {
+    var dropped: u64 = 0;
+    for (capture_runs) |run| dropped += run[point_count - 1].dropped;
+    const captures: u64 = timing.run_count * records_at(point_count - 1);
+    const drained = drainer.lines - drainer.drop_records;
+    if (drained + dropped == captures) return;
+    std.debug.print("bench-log: the trace captured {d} records, the drain wrote {d}, and {d} dropped\n", .{ captures, drained, dropped });
+    return error.TraceDisagrees;
+}
+
+fn total(run: *const Run) u64 {
+    return run[point_count - 1].nanoseconds;
+}
+
+fn total_less(way_runs: *const [timing.run_count]Run, first: usize, second: usize) bool {
+    return total(&way_runs[first]) < total(&way_runs[second]);
+}
+
+/// The run of a way whose total time is the median of its runs.
+fn median_run(way_runs: *const [timing.run_count]Run) *const Run {
+    var order: [timing.run_count]usize = undefined;
+    for (&order, 0..) |*slot, index| slot.* = index;
+    std.mem.sort(usize, &order, way_runs, total_less);
+    const median = &way_runs[order[timing.run_count / 2]];
+    // Half of the other runs, at most, take less time, and half, at most, take more.
+    var less: usize = 0;
+    var more: usize = 0;
+    for (way_runs) |*run| {
+        less += @intFromBool(total(run) < total(median));
+        more += @intFromBool(total(run) > total(median));
+    }
+    assert(less <= timing.run_count / 2 and more <= timing.run_count / 2);
+    return median;
+}
+
+/// The phase of the point at `point`: the point at the start belongs to the first phase.
+fn phase_at(point: usize) Phase {
+    if (point <= steady_points) return .steady;
+    if (point <= steady_points + burst_points) return .burst;
+    return .after;
+}
+
+/// The records of each way before the point at `point`.
+fn records_at(point: usize) usize {
+    return switch (phase_at(point)) {
+        .steady => point * steady_step,
+        .burst => steady_bodies + (point - steady_points) * burst_step,
+        .after => steady_bodies + burst_records + (point - steady_points - burst_points) * steady_step,
+    };
+}
+
+fn milliseconds(nanoseconds: u64) f64 {
+    return @as(f64, @floatFromInt(nanoseconds)) / std.time.ns_per_ms;
+}
+
+/// Prints the trace of each way: a row for each point, with the time of each way since its start.
+pub fn report(arena: std.mem.Allocator, io: std.Io, out: *std.Io.Writer, load: *const Load, sink: std.c.fd_t) !void {
+    const runs = try arena.create([trace_ways.len][timing.run_count]Run);
+    try trace_runs(io, load, sink, runs);
+    var chosen: [trace_ways.len]*const Run = undefined;
+    for (&chosen, runs) |*run, *way_runs| run.* = median_run(way_runs);
+    const ring_kibibytes = load.loggers.drained.producer.storage.len / bytes_per_kibibyte;
+    try out.print("## The ring under load: a trace of {s}\n\n", .{load.path});
+    try out.print("Each way logs one record for each of {d} bodies that gzip decodes, then {d} records with nothing between them, then {d} bodies again. Each row is a point of the trace, after the records of its row. Each time is ms since the start of the run whose total time is the median of {d}. The capture's ring holds {d} KiB, and its drain thread pauses for 1 ms when the ring is empty. `ring KiB` is what the ring holds, and `dropped` counts the captures that dropped since the start.\n\n", .{ steady_bodies, burst_records, steady_bodies, timing.run_count, ring_kibibytes });
+    try out.print("| Phase | Records | capture, ms | ring KiB | dropped |", .{});
+    for (trace_ways[capture_index + 1 ..]) |way| try out.print(" {s}, ms |", .{ways.way_names[@intFromEnum(way)]});
+    try out.print("\n|---|---:|---:|---:|---:|", .{});
+    for (trace_ways[capture_index + 1 ..]) |_| try out.print("---:|", .{});
+    try out.print("\n", .{});
+    for (0..point_count) |point| {
+        const capture = chosen[capture_index][point];
+        const ring_kib = @as(f64, @floatFromInt(capture.ring_bytes)) / bytes_per_kibibyte;
+        try out.print("| {s} | {d} | {d:.3} | {d:.1} | {d} |", .{ phase_names[@intFromEnum(phase_at(point))], records_at(point), milliseconds(capture.nanoseconds), ring_kib, capture.dropped });
+        for (chosen[capture_index + 1 ..]) |run| try out.print(" {d:.3} |", .{milliseconds(run[point].nanoseconds)});
+        try out.print("\n", .{});
+    }
+    try out.print("\n", .{});
+    try out.flush();
+}
