@@ -8263,6 +8263,20 @@ last part lists what still waits on a ruling.
       `format` as the one baseline; and the three Zig loggers of other authors, each a new
       dependency.
 
+    **Amended by the owner on 2026-12-07: the switches of the claims, and L4 for logfmt.** Design
+    §8 step 48 times each claim off against all on, and `log` had no switch for any claim. The
+    owner ruled through the question prompt, and chose the recommended answer to each question:
+    - **The switches:** `Config.claims` holds a comptime `Claims`, with each claim on by default,
+      as `json.Claims` does. The tests and `bench-log` turn a claim off. `Claims` and
+      `Config.claims` are new public names: a MINOR change before 1.0 (entry 65). L2 needs no
+      switch: its A/B passes the fields of `init_with` in each call.
+    - **L4 for logfmt:** stdx builds the twin of claim J1 for logfmt, with the scalar walk as its
+      oracle in the tests and the fuzzer. `bench-log` times it, and it leaves with its code if it
+      does not beat the noise on each runner (entry 21).
+    - The alternatives refused: options of the build that only `bench-log`'s graph sets, with no
+      public name; and L4 judged on the JSON formats alone, with the logfmt twin left for a later
+      step.
+
 92. **Masks in `log` for a field that holds personal data: a fixed mark, or a keyed hash.** Ruled
     by the owner on 2026-12-06, who asked for a deterministic way to mask sensitive data, such as
     PII. The owner ruled each point under **What the owner ruled** that day, through the question
