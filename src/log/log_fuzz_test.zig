@@ -105,7 +105,8 @@ test "fuzz a record of any bytes against the independent reader" {
 }
 
 /// The entry that `fuzz_one` reads as these values. `value_len_max` and `milliseconds` are
-/// offsets from the least value each takes, and `shape` holds the bits of a `Shape`.
+/// offsets from the least value each takes, and `shape` holds the bits of a `Shape`. The entry is a
+/// constant of the compile: an entry joined as the test runs would live in this call's frame.
 fn seed(
     comptime string: []const u8,
     comptime prefix: []const u8,
@@ -114,8 +115,28 @@ fn seed(
     comptime milliseconds: u64,
     comptime shape: u64,
 ) []const u8 {
-    return fuzz_input.slice(string) ++ fuzz_input.slice(prefix) ++ fuzz_input.value(value_len_max - 1) ++
-        fuzz_input.value(number) ++ fuzz_input.value(milliseconds) ++ fuzz_input.value(shape);
+    return comptime entry: {
+        const joined = fuzz_input.slice(string).* ++ fuzz_input.slice(prefix).* ++ fuzz_input.value(value_len_max - 1).* ++
+            fuzz_input.value(number).* ++ fuzz_input.value(milliseconds).* ++ fuzz_input.value(shape).*;
+        break :entry &joined;
+    };
+}
+
+test "a seed reads back as the values that it names, after the next seed" {
+    // The corpus makes each seed in turn, so an entry must outlive the call that made it.
+    const first = seed("a b\n", "api", 3, 7, 1, 0b0101);
+    const second = seed("other", "", 9, 9, 9, 0);
+    try testing.expect(std.mem.indexOf(u8, second, "other") != null);
+    var smith: testing.Smith = .{ .in = first };
+    var string: [string_len_max]u8 = undefined;
+    try testing.expectEqualStrings("a b\n", string[0..smith.slice(&string)]);
+    var prefix: [constants.prefix_len_max]u8 = undefined;
+    try testing.expectEqualStrings("api", prefix[0..smith.slice(&prefix)]);
+    try testing.expectEqual(2, smith.value(u64));
+    try testing.expectEqual(7, smith.value(u64));
+    try testing.expectEqual(1, smith.value(u64));
+    const shape = Shape.of(smith.value(u64));
+    try testing.expect(shape.no_time and !shape.no_caller and shape.always and !shape.no_message);
 }
 
 fn fuzz_one(_: void, smith: *testing.Smith) anyerror!void {
