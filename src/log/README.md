@@ -11,8 +11,9 @@ text for people, in the colors of a terminal:
 
 ![A terminal in which a server writes five text records of log, in the styles of .ansi256](https://raw.githubusercontent.com/c4milo/stdx/charts/media/log.gif)
 
-- **No heap, no I/O, no clock.** `log` writes each record into storage that you own, and you give
-  it the time. You then write the record to your own sink: a file, a socket or a pipe.
+- **No heap, no clock, and no I/O of its own.** `log` writes each record into storage that you
+  own, and you give it the time. You then write the record to your own sink: a file, a socket or
+  a pipe. `print` writes only through the `std.Io.Writer` that you give it.
 - **A level that the build turns off costs nothing.** A call below `Config.level` compiles to
   nothing, as a `std.log` call below `std.options.log_level` does.
 - **The hot path formats nothing.** A call can copy the values of its record into a ring. Another
@@ -55,6 +56,14 @@ level=info msg="server started" port=8080
 
 When a record does not fit in its slice, `format` returns `error.NoSpaceLeft` and writes no record.
 
+- `init` takes the logger's ring, or null, and its options. `&.{}` takes the default of each
+  option ([Config and Options](#config-and-options)).
+- The third argument of `format` is the record's `Stamp`: its time and the place of the call, as
+  [Time and caller](#time-and-caller) shows. `&.{}` writes neither.
+- `info`, `warn`, `err`, `debug` and `always` capture into the logger's ring
+  ([Capture and drain](#capture-and-drain)). On a logger with no ring, use `format` or `print`.
+  There, these five calls stop the program at an assertion.
+
 To write to a `std.Io.Writer`, use `print`. It writes the record into the writer's buffer, whole or
 not at all:
 
@@ -69,7 +78,8 @@ fn log_started(sink: *std.Io.Writer, port: u16) !void {
 - When the record does not fit in the buffer, `print` flushes the writer once and tries again. The
   flush sends the whole records before it.
 - When the record does not fit after the flush, `print` returns `error.NoSpaceLeft`, and the writer
-  holds no byte of it. Give the writer a buffer that holds your longest record.
+  holds no byte of it. Give the writer a buffer that holds your longest record: [Limits](#limits)
+  says what sets its length.
 - When the flush fails, `print` returns `error.WriteFailed`.
 - The record stays in the buffer until the writer sends it. Call `flush` when you want it out.
 
@@ -204,6 +214,8 @@ In text, the same fields go out in three records:
 - These are compile errors: a float, a struct, a union, an array or a slice whose items are not
   strings, and each other pointer. So is a field name outside the grammar of decision 94, or a
   name that the record writes itself: `time`, `level`, `caller`, `prefix` and `msg`.
+- A name of decision 94's grammar is one or more visible ASCII characters except `"`, `=` and
+  `\`. A masked name and a styled name take the same grammar.
 - The message is a comptime string. A message that holds a control character, or that is not
   UTF-8, is a compile error. An empty message writes no `msg`.
 
@@ -291,8 +303,8 @@ fn served_record(root: *const Logger, worker_index: u32, time: stdx.log.Time, st
 }
 ```
 
-With worker 3, the status 200, the path "/a b" and the time of the next section, the record is
-this line:
+With worker 3, the status 200, the path "/a b" and the time `now` of
+[Time and caller](#time-and-caller), the record is this line:
 
 ```text
 time=2026-12-06T17:04:05.123Z level=info prefix=api msg=served worker=3 status=200 path="/a b"
@@ -309,9 +321,9 @@ pays for its own fields alone. A logger keeps no pointer to its parent or to its
 
 `format` and `print` write each record on the thread of the call. A server can move that work to
 another thread. Give a logger a `Ring`, and its calls `always`, `err`, `warn`, `info` and `debug`
-capture each record into the ring. A capture copies the values of the record, and escapes and
-formats nothing. Another thread then calls `drain`, which formats the records into a buffer that
-you own.
+capture each record into the ring. These five calls need the ring: on a logger with no ring, an
+assertion stops the program. A capture copies the values of the record, and escapes and formats
+nothing. Another thread then calls `drain`, which formats the records into a buffer that you own.
 
 A ring is a queue in storage that you own. The length of the storage is a power of two, and
 `record_len_max` bytes or more. Give each worker thread a ring of its own:
@@ -354,7 +366,9 @@ time=2026-12-06T17:04:05.123Z level=info prefix=api msg=served worker=3 status=2
 time=2026-12-06T17:04:05.123Z level=info prefix=api msg=served worker=3 status=404 path=/x
 ```
 
-- One thread captures into a ring, and one other thread drains it.
+- One thread captures into a ring, and one other thread drains it. So a logger with a ring
+  belongs to one thread.
+- `format` and `print` change nothing in the logger, so threads can share a logger for them.
 - A record refers to its logger. Keep each logger alive and unchanged until the drain takes its
   last record.
 - The buffer of a drain holds `record_len_max` bytes or more. Each call of `next` writes as many
@@ -370,6 +384,11 @@ time=2026-12-06T17:04:05.123Z level=info prefix=api msg=served worker=3 status=2
 ```
 
 A record that is longer than the empty buffer of a drain drops too, and the next count holds it.
+
+A capture takes a header, the values of the record, and the bytes of each string, `Hex` and list
+item that the record writes. Each record starts at a multiple of 8 bytes. Size a ring for the
+records of your largest burst: in a burst, the drain empties the ring only as fast as `format` and
+your sink go. A `dropped` record shows a ring that was too small.
 
 The picture replays a trace from one of GitHub's runners. Five ways answer the same calls to log,
 on one clock: a capture, `format`, `format` into a buffer of 4 KiB, `format` with a `write` for each
@@ -441,8 +460,8 @@ other control character goes out as an escape, and no value starts a style:
 - A string longer than `Options.value_len_max` bytes is cut at the start of a character, and ends
   with `...`.
 
-A reader turns each escape back into its character. So a record keeps each value but the bytes
-that a cut takes away, and each byte outside a character reads back as U+FFFD.
+A reader of logfmt or JSON turns each escape back into its character. So a record keeps each
+value but the bytes that a cut takes away, and each byte outside a character reads back as U+FFFD.
 
 ## JSON
 
@@ -679,6 +698,37 @@ does not beat the noise leaves with its code (decision 91). You do not need to s
 
 A later step of design §8 adds the adapter to `std.log` (step 49).
 
+## Config and Options
+
+`Config` is comptime, and makes the logger's type. Each field has a default:
+
+| Field | Default | What it sets |
+|---|---|---|
+| `format` | `.logfmt` | `.logfmt`, `.json`, `.json_sequence` or `.text` |
+| `level` | `debug` in a Debug build, `info` in the others | The least severe level that the binary keeps |
+| `masks` | none | The fields that hold personal data, each with its mask |
+| `time_layout` | `.rfc3339` | The layout of the time in `.text` |
+| `styles` | the table of [Colors](#colors) | The style of each level's word, and of each name in its list, in `.text` |
+| `claims` | each on | The paths of [Claims](#claims) |
+
+`Options` holds what `init` copies into a logger, which keeps no pointer to them. Each field has a
+default:
+
+| Field | Default | What it sets |
+|---|---|---|
+| `level` | `.debug` | The least severe level that the logger writes at run time |
+| `level_cell` | null | A `LevelCell` whose level replaces `level` |
+| `prefix` | `""`: no `prefix` pair | The value of the `prefix` pair |
+| `value_len_max` | 1,024 | The bytes of a string value that a record keeps |
+| `keyed_hash` | no key | The key of `.keyed_hash`, and the `hash` value of the `stdx.crypto` context |
+| `features` | the scalar paths | The CPU's features, for `.json` and `.json_sequence` |
+| `utc_offset_minutes` | 0 | The offset from UTC of the time that `.text` writes |
+| `color_profile` | `.none` | What the terminal shows, for the styles of `.text` |
+
+`init_with` copies its parent, then adds its fields. When the fields do not fit in
+`context_len_max` bytes, it returns `error.NoSpaceLeft`, and the child holds the parent's fields
+alone.
+
 ## Limits
 
 Each limit is a constant of `stdx.log.constants`.
@@ -687,7 +737,13 @@ Each limit is a constant of `stdx.log.constants`.
 |---|---|---|
 | `prefix_len_max` | 32 | A logger's prefix |
 | `context_len_max` | 512 | The fields of `init_with`, encoded |
-| `record_len_max` | 4,096 | The largest `Options.value_len_max`, and the least storage of a `Ring` and buffer of a drain |
+| `record_len_max` | 4,096 | The largest `Options.value_len_max`, and the least storage of a `Ring` and of a drain's buffer. It does not bound a record |
 | `value_len_max_default` | 1,024 | The default of `Options.value_len_max` |
 | `keyed_hash_key_len` | 32 | The key of `.keyed_hash` |
 | `keyed_hash_tag_len` | 16 | The bytes of HMAC-SHA-256's tag that a token keeps |
+
+- `init` asserts that the prefix, `Options.value_len_max` and `Options.utc_offset_minutes` keep
+  their limits. A value outside its limit stops the program.
+- No constant bounds a whole record: its length grows with the fields of its call. A string value
+  keeps `Options.value_len_max` bytes at most, and an escape writes up to six bytes for one byte
+  of a value. A test that logs your largest fields shows the room that your records need.
