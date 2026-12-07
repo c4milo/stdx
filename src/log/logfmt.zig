@@ -7,7 +7,9 @@ const assert = std.debug.assert;
 const codec = @import("codec");
 const json = @import("json");
 const utf8 = @import("utf8");
+const Claims = @import("claims.zig").Claims;
 const constants = @import("constants.zig");
+const logfmt_run = @import("logfmt_run.zig");
 
 /// The bare value that is null. A string of these bytes goes out quoted (decision 94).
 pub const null_text = "null";
@@ -64,6 +66,24 @@ pub fn all_bare(bytes: []const u8) bool {
     return true;
 }
 
+/// Whether each unit of `bytes` is a `bare-char`, as `all_bare` says. With claim L4, each run of
+/// ASCII `bare-char`s goes 16 bytes at a time (logfmt_run.zig), and each other unit as in
+/// `all_bare`.
+pub fn all_bare_with(comptime claims: Claims, bytes: []const u8) bool {
+    if (comptime !claims.string_vectors) return all_bare(bytes);
+    var index: usize = 0;
+    // Each pass but the last takes one byte or more, so `bytes.len + 1` passes take all of them.
+    for (0..bytes.len + 1) |_| {
+        index += logfmt_run.run_len(.bare, bytes[index..]);
+        if (index == bytes.len) break;
+        const len = bare_char_len(bytes[index..]);
+        if (len == 0) return false;
+        index += len;
+    }
+    assert(index == bytes.len);
+    return true;
+}
+
 /// Whether a string of `bytes` goes out bare: one `bare-char` or more, but not `null_text`.
 fn is_bare(bytes: []const u8) bool {
     return bytes.len > 0 and all_bare(bytes) and !std.mem.eql(u8, bytes, null_text);
@@ -72,7 +92,8 @@ fn is_bare(bytes: []const u8) bool {
 /// Writes `bytes` as a value. A value longer than `value_len_max` is cut at the start of a
 /// character and ends with `constants.cut_mark` (decision 91). The empty string writes no value. A
 /// value of `bare-char`s but `null_text` goes out bare, and each other value goes out quoted.
-pub fn write_string(writer: *codec.Writer, bytes: []const u8, value_len_max: u32) error{NoSpaceLeft}!void {
+/// `claims` picks the paths, which write the same bytes (claims.zig).
+pub fn write_string(writer: *codec.Writer, comptime claims: Claims, bytes: []const u8, value_len_max: u32) error{NoSpaceLeft}!void {
     assert(value_len_max >= constants.value_len_min);
     // The empty string goes out as `name=`, with no value (decision 94).
     if (bytes.len == 0) return;
@@ -80,13 +101,13 @@ pub fn write_string(writer: *codec.Writer, bytes: []const u8, value_len_max: u32
     const mark: []const u8 = if (kept.len < bytes.len) constants.cut_mark else "";
     assert(kept.len + mark.len > 0);
     const is_null_text = mark.len == 0 and std.mem.eql(u8, kept, null_text);
-    if (all_bare(kept) and !is_null_text) {
+    if (all_bare_with(claims, kept) and !is_null_text) {
         try writer.write_all(kept);
         try writer.write_all(mark);
         return;
     }
     try writer.write_octet('"');
-    try write_quoted(writer, kept);
+    try write_quoted_with(writer, claims, kept);
     try writer.write_all(mark);
     try writer.write_octet('"');
 }
@@ -115,6 +136,23 @@ pub fn write_quoted(writer: *codec.Writer, bytes: []const u8) error{NoSpaceLeft}
     var index: usize = 0;
     // Each pass takes one byte or more, so `bytes.len` passes take all of them.
     for (0..bytes.len) |_| {
+        if (index == bytes.len) break;
+        index += try write_unit(writer, bytes[index..]);
+    }
+    assert(index == bytes.len);
+}
+
+/// Writes the inside of a quoted value, as `write_quoted` does. With claim L4, each run of ASCII
+/// `plain` bytes goes 16 bytes at a time and out in one write (logfmt_run.zig), and each other
+/// unit as in `write_quoted`.
+pub fn write_quoted_with(writer: *codec.Writer, comptime claims: Claims, bytes: []const u8) error{NoSpaceLeft}!void {
+    if (comptime !claims.string_vectors) return write_quoted(writer, bytes);
+    var index: usize = 0;
+    // Each pass but the last takes one byte or more, so `bytes.len + 1` passes take all of them.
+    for (0..bytes.len + 1) |_| {
+        const run_len = logfmt_run.run_len(.quoted, bytes[index..]);
+        try writer.write_all(bytes[index..][0..run_len]);
+        index += run_len;
         if (index == bytes.len) break;
         index += try write_unit(writer, bytes[index..]);
     }
@@ -283,15 +321,19 @@ fn has_control(bytes: []const u8) bool {
 // Tests.
 
 const testing = std.testing;
+const claim_sets = @import("claims.zig").test_sets;
 
 /// The room of each value that a test writes.
 const test_buffer_len = 256;
 
+/// Requires each set of claims to write `bytes` as `expected`.
 fn expect_value(expected: []const u8, bytes: []const u8, value_len_max: u32) !void {
-    var buffer: [test_buffer_len]u8 = undefined;
-    var writer: codec.Writer = .init(&buffer);
-    try write_string(&writer, bytes, value_len_max);
-    try testing.expectEqualStrings(expected, writer.written());
+    inline for (claim_sets) |set| {
+        var buffer: [test_buffer_len]u8 = undefined;
+        var writer: codec.Writer = .init(&buffer);
+        try write_string(&writer, set, bytes, value_len_max);
+        try testing.expectEqualStrings(expected, writer.written());
+    }
 }
 
 test "a value of bare-chars goes out bare, and each other value quoted" {
@@ -399,6 +441,6 @@ test "a name holds name-chars alone, and no reverse solidus" {
 test "a value with no room fails, and writes nothing past the buffer" {
     var buffer: [8]u8 = @splat('#');
     var writer: codec.Writer = .init(buffer[0..4]);
-    try testing.expectError(error.NoSpaceLeft, write_string(&writer, "a b c", 64));
+    try testing.expectError(error.NoSpaceLeft, write_string(&writer, .{}, "a b c", 64));
     try testing.expectEqualSlices(u8, "####", buffer[4..]);
 }

@@ -18,7 +18,8 @@ pub const Claims = struct {
     /// `std.fmt.printInt` writes them.
     digit_pairs: bool = true,
     /// L4: the run of a string's bytes that need no quote and no escape is found a vector at a
-    /// time: claim J1 of the `json` module in JSON. Off, a byte at a time. It is on by default
+    /// time: claim J1 of the `json` module in JSON, and its twin in logfmt.zig and list.zig, in
+    /// logfmt_run.zig. The `.text` format keeps its walk. Off, a byte at a time. It is on by default
     /// where the target's vector registers hold 16 bytes, as J1 is.
     string_vectors: bool = json.constants.vectors,
 };

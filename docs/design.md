@@ -14147,6 +14147,46 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
         profile.
       - `std.fmt` writes the digits in base 16, or the table writes a signed integer as unsigned.
     - `zig build test` passed on macOS arm64, with Zig 0.16.0.
+  - **Part 5: claim L4 in logfmt.** As the owner ruled (decision 91 as amended on 2026-12-07),
+    `logfmt_run.zig` is the twin of the `json` module's claim J1 for logfmt. `run_len` finds the
+    run of a class of ASCII bytes 16 bytes at a time, and then a byte at a time for the tail.
+    - logfmt has two classes of ASCII bytes that go out as they are (decision 94): a `bare-char`,
+      and a `plain` byte inside quotes. One compare finds both ends of a class. A byte below the
+      least byte of the class wraps past its top when the least byte is taken from it.
+    - On aarch64, one SHRN gives a word of 4 bits for each lane, as J1 does. On x86-64, one
+      PMOVMSKB gives a bit for each lane.
+    - With `string_vectors` on, `logfmt.all_bare_with` and `logfmt.write_quoted_with` take each
+      run through `run_len`, and each other unit as the walk a byte at a time does. A quoted run
+      goes out in one write.
+    - A value, an item of a list and the file of the caller take these paths. A quoted item inside
+      a quoted list, `write_quoted_twice`, keeps its walk.
+    - The `.text` format keeps its walk too. Its bare class holds each printable character, and the
+      owner's ruling names logfmt alone.
+    - `string_vectors` was a switch of JSON alone in part 4. Now it turns off both paths, and its
+      default stays that of J1.
+
+    **Check:**
+    - `zig build test-log` passes: 134 tests with `crypto`, and 119 without it.
+    - Two new tests put each kind of unit at each place of each string of 0 to 53 bytes, and pairs
+      of units at distances near a block. `all_bare_with` and `write_quoted_with` must give the
+      answer and the bytes of the walk. Another test holds `run_len` to a scalar walk at each place
+      of a block and of the tail, for each byte.
+    - The tests of `logfmt.zig` and `list.zig` write each value with each set of
+      `claims.test_sets`, and the fuzz property writes each record with all claims off.
+    - `tools/fuzz.sh 20K` over `log` ran 20,435 runs with no failure.
+    - Mutations, 12, each `CAUGHT` against `zig build test-log`, after a run with no mutation
+      passed:
+      - A block does not stop at DQUOTE, or at the other mark of its class: "=" or "\".
+      - The range of a class moves up a byte, or its top takes DEL.
+      - The place of a stop counts a bit for each lane, not 4 bits, or the narrow on aarch64
+        shifts by no bits.
+      - The tail stops at a byte of the class.
+      - A block with no stop moves the index a byte short. An assertion of `run_len` stops the
+        tests.
+      - `all_bare_with` takes the class of quotes, or takes a unit outside the class as bare.
+      - `write_quoted_with` writes each run from the start of the value, or writes the unit after
+        a run with no escape.
+    - `zig build test` passed on macOS arm64, with Zig 0.16.0.
 
 - **Step 49: the adapter to `std.log` (decision 91).** `log.std_log_fn(sink, adapter)` returns
   a function with the signature of `std.options.logFn`. The scope goes out as the field `scope`.

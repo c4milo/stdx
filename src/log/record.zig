@@ -124,12 +124,12 @@ pub fn write(
         place = .after;
     }
     if (stamp.caller) |caller| {
-        try write_caller(writer, caller, place);
+        try write_caller(writer, claims, caller, place);
         place = .after;
     }
     if (head.prefix.len > 0) {
         try writer.write_all(opening(" prefix=", place));
-        try logfmt.write_string(writer, head.prefix, constants.prefix_len_max);
+        try logfmt.write_string(writer, claims, head.prefix, constants.prefix_len_max);
         place = .after;
     }
     if (message.len > 0) {
@@ -175,20 +175,20 @@ pub fn write_fields(
 
 /// Writes the `caller` pair: the last directory and the file of the call, a colon and the line,
 /// as one value (decision 94).
-fn write_caller(writer: *codec.Writer, caller: std.builtin.SourceLocation, place: Place) error{NoSpaceLeft}!void {
+fn write_caller(writer: *codec.Writer, comptime claims: Claims, caller: std.builtin.SourceLocation, place: Place) error{NoSpaceLeft}!void {
     var digits: json.number_text.Buffer = undefined;
     const line = json.number_text.unsigned(&digits, caller.line);
     const file = caller_file(caller.file);
     try writer.write_all(opening(" caller=", place));
     // The colon and the line are `bare-char`s, so the file alone decides the quotes.
-    if (logfmt.all_bare(file)) {
+    if (logfmt.all_bare_with(claims, file)) {
         try writer.write_all(file);
         try writer.write_octet(':');
         try writer.write_all(line);
         return;
     }
     try writer.write_octet('"');
-    try logfmt.write_quoted(writer, file);
+    try logfmt.write_quoted_with(writer, claims, file);
     try writer.write_octet(':');
     try writer.write_all(line);
     try writer.write_octet('"');

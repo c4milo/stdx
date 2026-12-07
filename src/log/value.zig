@@ -155,10 +155,10 @@ pub fn write_logfmt(writer: *codec.Writer, comptime claims: Claims, value: anyty
         .comptime_integer => try writer.write_all(comptime comptime_integer_text(value)),
         .decimal => try writer.write_all(json.number_text.decimal(&digits, value)),
         .enumeration => try write_enumeration(writer, claims, value, value_len_max),
-        .error_name => try logfmt.write_string(writer, @errorName(value), value_len_max),
-        .string => try logfmt.write_string(writer, value, value_len_max),
+        .error_name => try logfmt.write_string(writer, claims, @errorName(value), value_len_max),
+        .string => try logfmt.write_string(writer, claims, value, value_len_max),
         .hex => try logfmt.write_hex(writer, value.bytes, value_len_max),
-        .list => try list.write_logfmt(writer, &value, value_len_max),
+        .list => try list.write_logfmt(writer, claims, &value, value_len_max),
         .optional => if (value) |inner|
             try write_logfmt(writer, claims, inner, value_len_max)
         else
@@ -231,7 +231,7 @@ fn write_enumeration(writer: *codec.Writer, comptime claims: Claims, value: anyt
     const name = std.enums.tagName(@TypeOf(value), value) orelse {
         return write_logfmt(writer, claims, @intFromEnum(value), value_len_max);
     };
-    try logfmt.write_string(writer, name, value_len_max);
+    try logfmt.write_string(writer, claims, name, value_len_max);
 }
 
 // Tests.
