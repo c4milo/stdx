@@ -191,7 +191,7 @@ const record = try logger.format(.warn, &room, &.{}, "slow request", .{
 level=warn msg="slow request" method=get path="/a b" status=504 retried=true user=null err=Timeout trace=0af3 seconds=2.050 note=
 ```
 
-In text, the same fields go out in three records:
+In [text](#text), the same fields go out in three records:
 
 ![Text records of log with a field of each kind of value](https://raw.githubusercontent.com/c4milo/stdx/charts/media/log-fields.gif)
 
@@ -218,6 +218,32 @@ In text, the same fields go out in three records:
   `\`. A masked name and a styled name take the same grammar.
 - The message is a comptime string. A message that holds a control character, or that is not
   UTF-8, is a compile error. An empty message writes no `msg`.
+
+## Time and caller
+
+`log` reads no clock. Read the time in your program, and give it to the call in a `Stamp`, as the
+milliseconds since 1970-01-01T00:00:00Z:
+
+```zig
+const now: stdx.log.Time = .{ .unix_milliseconds = 1_796_576_645_123 };
+```
+
+`@src()` gives the place of the call, which the `caller` pair writes:
+
+```zig
+fn no_route_record(root: *const Logger, time: stdx.log.Time, output: []u8) ![]const u8 {
+    return root.format(.err, output, &.{ .time = time, .caller = @src() }, "no route", .{ .path = "/x" });
+}
+```
+
+```text
+time=2026-12-06T17:04:05.123Z level=error caller=server.zig:41 prefix=api msg="no route" path=/x
+```
+
+- The time goes out as a `date-time` of RFC 3339 in UTC, to the millisecond.
+- The caller goes out as the last directory and the file of `@src().file`, a colon and the line.
+  `@src().file` is the path from the root of its module.
+- A stamp of `.{}` writes neither.
 
 ## Lists and blocks
 
@@ -250,8 +276,8 @@ A JSON logger writes each list as an array of strings:
 - The items of a list and the commas between them hold `Options.value_len_max` bytes at most. A
   longer list keeps each item that fits, then the start of the next item and `...`.
 
-In text, a list of one item or more goes out as a block of lines under the first line of its
-record. So does a string that holds a line feed:
+In [text](#text), a list of one item or more goes out as a block of lines under the first line of
+its record. So does a string that holds a line feed:
 
 ```zig
 const record = try logger.format(.warn, &room, &.{ .time = now }, "upstream failed", .{
@@ -316,152 +342,6 @@ A child of a child repeats the fields of both, as `request=7` after `worker=1`:
 
 `init_with` encodes the fields once, and each record of the child copies their bytes. So a call
 pays for its own fields alone. A logger keeps no pointer to its parent or to its options.
-
-## Capture and drain
-
-`format` and `print` write each record on the thread of the call. A server can move that work to
-another thread. Give a logger a `Ring`, and its calls `always`, `err`, `warn`, `info` and `debug`
-capture each record into the ring. These five calls need the ring: on a logger with no ring, an
-assertion stops the program. A capture copies the values of the record, and escapes and formats
-nothing. Another thread then calls `drain`, which formats the records into a buffer that you own.
-
-A ring is a queue in storage that you own. The length of the storage is a power of two, and
-`record_len_max` bytes or more. Give each worker thread a ring of its own:
-
-```zig
-/// A worker that captures each of its records into its own ring. A thread of the program drains
-/// the ring, so the worker's thread formats no record.
-const Worker = struct {
-    storage: [ring_len]u8 align(std.atomic.cache_line),
-    ring: stdx.log.Ring,
-    logger: Logger,
-
-    /// Starts the worker `index`, whose records repeat the prefix of `root`.
-    fn init(worker: *Worker, root: *const Logger, index: u32) !void {
-        worker.ring.init(&worker.storage);
-        try worker.logger.init_with(root, &worker.ring, .{ .worker = index });
-    }
-
-    /// Captures the record of a request that the worker served at `time`. It formats nothing.
-    fn served(worker: *const Worker, time: stdx.log.Time, status: u16, path: []const u8) void {
-        worker.logger.info(&.{ .time = time }, "served", .{ .status = status, .path = path });
-    }
-};
-```
-
-On another thread, drain the ring into your sink:
-
-```zig
-fn drain_records(ring: *stdx.log.Ring, buffer: []u8, sink: *std.Io.Writer) !void {
-    var drain = ring.drain(buffer);
-    while (drain.next()) |records| try sink.writeAll(records);
-}
-```
-
-When worker 3 serves "/a b" with the status 200, then "/x" with 404, the drain writes the records
-that `format` writes:
-
-```text
-time=2026-12-06T17:04:05.123Z level=info prefix=api msg=served worker=3 status=200 path="/a b"
-time=2026-12-06T17:04:05.123Z level=info prefix=api msg=served worker=3 status=404 path=/x
-```
-
-- One thread captures into a ring, and one other thread drains it. So a logger with a ring
-  belongs to one thread.
-- `format` and `print` change nothing in the logger, so threads can share a logger for them.
-- A record refers to its logger. Keep each logger alive and unchanged until the drain takes its
-  last record.
-- The buffer of a drain holds `record_len_max` bytes or more. Each call of `next` writes as many
-  whole records as fit, so the sink makes one write for many records.
-- A capture copies no byte of a field that `.redact` masks. The drain computes each keyed hash.
-
-When the ring has no room, the capture drops the record and counts it. It never waits for room.
-The drain then writes the count at `warn`, before the next record that the ring takes:
-
-```text
-time=2026-12-06T17:04:05.123Z level=warn prefix=api msg=dropped worker=3 records=2
-time=2026-12-06T17:04:05.123Z level=info prefix=api msg=served worker=3 status=200 path=/
-```
-
-A record that is longer than the empty buffer of a drain drops too, and the next count holds it.
-
-A capture takes a header, the values of the record, and the bytes of each string, `Hex` and list
-item that the record writes. Each record starts at a multiple of 8 bytes. Size a ring for the
-records of your largest burst: in a burst, the drain empties the ring only as fast as `format` and
-your sink go. A `dropped` record shows a ring that was too small.
-
-The picture replays a trace from one of GitHub's runners. Five ways answer the same calls to log,
-on one clock: a capture, `format`, `format` into a buffer of 4 KiB, `format` with a `write` for each
-record, and `std.log`. Under steady load each way keeps pace, since gzip takes most of the time. In
-a burst the capture ends first: its ring fills, and it drops the records that do not fit.
-
-![A race of five lanes on one clock: a capture into stdx's ring, format, format into a buffer, format with a write for each record, and std.log. In a burst the capture ends first, while its ring fills and drops records](https://raw.githubusercontent.com/c4milo/stdx/charts/media/log-race.gif)
-
-The chart gives what one record costs the thread that logs it, at the latest release: a capture,
-`format`, `format` into a buffer of 4 KiB, `format` with a `write`, `std.fmt.bufPrint` and
-`std.log`. A capture leaves the work of `format` and of the `write` to the thread that drains. A
-dot further left is better.
-
-![What one record of stdx's log costs the thread that logs it, against its baselines, at the latest release, on GitHub's Arm runner](https://raw.githubusercontent.com/c4milo/stdx/charts/log-aarch64.svg)
-
-
-![What one record of stdx's log costs the thread that logs it, against its baselines, at the latest release, on GitHub's x86-64 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/log-x86_64.svg)
-
-## Time and caller
-
-`log` reads no clock. Read the time in your program, and give it to the call in a `Stamp`, as the
-milliseconds since 1970-01-01T00:00:00Z:
-
-```zig
-const now: stdx.log.Time = .{ .unix_milliseconds = 1_796_576_645_123 };
-```
-
-`@src()` gives the place of the call, which the `caller` pair writes:
-
-```zig
-fn no_route_record(root: *const Logger, time: stdx.log.Time, output: []u8) ![]const u8 {
-    return root.format(.err, output, &.{ .time = time, .caller = @src() }, "no route", .{ .path = "/x" });
-}
-```
-
-```text
-time=2026-12-06T17:04:05.123Z level=error caller=server.zig:41 prefix=api msg="no route" path=/x
-```
-
-- The time goes out as a `date-time` of RFC 3339 in UTC, to the millisecond.
-- The caller goes out as the last directory and the file of `@src().file`, a colon and the line.
-  `@src().file` is the path from the root of its module.
-- A stamp of `.{}` writes neither.
-
-## Values from the network
-
-A value can come from a peer, so no value changes the shape of its record:
-
-```zig
-const agent = "x\nlevel=error msg=forged \x1b[2J";
-const record = try root.format(.info, &room, &.{}, "user agent", .{ .agent = agent });
-```
-
-```text
-level=info prefix=api msg="user agent" agent="x\nlevel=error msg=forged \u001b[2J"
-```
-
-In text, a value with a line feed goes out as a block, with each of its lines after the mark. Each
-other control character goes out as an escape, and no value starts a style:
-
-![Text records of log whose values hold a line feed, a control sequence and a byte outside UTF-8](https://raw.githubusercontent.com/c4milo/stdx/charts/media/log-network.gif)
-
-- A record of logfmt or JSON holds one line feed, its last byte. In text, each line after the first
-  starts with two spaces, then a field's name or the mark.
-- No C0 or C1 control character and no DEL goes out raw, but a line feed that ends a line of a
-  text record. Each other goes out as an escape.
-- Each byte outside a UTF-8 character goes out as `\ufffd`, the escape of U+FFFD, and does not
-  refuse the record.
-- A string longer than `Options.value_len_max` bytes is cut at the start of a character, and ends
-  with `...`.
-
-A reader of logfmt or JSON turns each escape back into its character. So a record keeps each
-value but the bytes that a cut takes away, and each byte outside a character reads back as U+FFFD.
 
 ## JSON
 
@@ -610,6 +490,36 @@ The style of each part:
 - These are compile errors: another color, a styled name outside the grammar, a name that the
   record writes itself, and a name twice.
 
+## Values from the network
+
+A value can come from a peer, so no value changes the shape of its record:
+
+```zig
+const agent = "x\nlevel=error msg=forged \x1b[2J";
+const record = try root.format(.info, &room, &.{}, "user agent", .{ .agent = agent });
+```
+
+```text
+level=info prefix=api msg="user agent" agent="x\nlevel=error msg=forged \u001b[2J"
+```
+
+In text, a value with a line feed goes out as a block, with each of its lines after the mark. Each
+other control character goes out as an escape, and no value starts a style:
+
+![Text records of log whose values hold a line feed, a control sequence and a byte outside UTF-8](https://raw.githubusercontent.com/c4milo/stdx/charts/media/log-network.gif)
+
+- A record of logfmt or JSON holds one line feed, its last byte. In text, each line after the first
+  starts with two spaces, then a field's name or the mark.
+- No C0 or C1 control character and no DEL goes out raw, but a line feed that ends a line of a
+  text record. Each other goes out as an escape.
+- Each byte outside a UTF-8 character goes out as `\ufffd`, the escape of U+FFFD, and does not
+  refuse the record.
+- A string longer than `Options.value_len_max` bytes is cut at the start of a character, and ends
+  with `...`.
+
+A reader of logfmt or JSON turns each escape back into its character. So a record keeps each
+value but the bytes that a cut takes away, and each byte outside a character reads back as U+FFFD.
+
 ## Masks for personal data
 
 A record keeps each byte of a value. So a field with an email address, a name or a card number
@@ -686,6 +596,103 @@ One email gives the same token in each record, so a reader can link the records:
   from your options.
 - These are compile errors: a masked name outside the grammar, a name that the record writes
   itself, a name twice, and `.keyed_hash` in a build without `crypto`.
+
+## Capture and drain
+
+`format` and `print` write each record on the thread of the call. A server can move that work to
+another thread. Give a logger a `Ring`, and its calls `always`, `err`, `warn`, `info` and `debug`
+capture each record into the ring. These five calls need the ring: on a logger with no ring, an
+assertion stops the program. A capture copies the values of the record, and escapes and formats
+nothing. Another thread then calls `drain`, which formats the records into a buffer that you own.
+
+A ring is a queue in storage that you own. The length of the storage is a power of two, and
+`record_len_max` bytes or more. Give each worker thread a ring of its own:
+
+```zig
+/// A worker that captures each of its records into its own ring. A thread of the program drains
+/// the ring, so the worker's thread formats no record.
+const Worker = struct {
+    storage: [ring_len]u8 align(std.atomic.cache_line),
+    ring: stdx.log.Ring,
+    logger: Logger,
+
+    /// Starts the worker `index`, whose records repeat the prefix of `root`.
+    fn init(worker: *Worker, root: *const Logger, index: u32) !void {
+        worker.ring.init(&worker.storage);
+        try worker.logger.init_with(root, &worker.ring, .{ .worker = index });
+    }
+
+    /// Captures the record of a request that the worker served at `time`. It formats nothing.
+    fn served(worker: *const Worker, time: stdx.log.Time, status: u16, path: []const u8) void {
+        worker.logger.info(&.{ .time = time }, "served", .{ .status = status, .path = path });
+    }
+};
+```
+
+On another thread, drain the ring into your sink:
+
+```zig
+fn drain_records(ring: *stdx.log.Ring, buffer: []u8, sink: *std.Io.Writer) !void {
+    var drain = ring.drain(buffer);
+    while (drain.next()) |records| try sink.writeAll(records);
+}
+```
+
+When worker 3 serves "/a b" with the status 200, then "/x" with 404, the drain writes the records
+that `format` writes:
+
+```text
+time=2026-12-06T17:04:05.123Z level=info prefix=api msg=served worker=3 status=200 path="/a b"
+time=2026-12-06T17:04:05.123Z level=info prefix=api msg=served worker=3 status=404 path=/x
+```
+
+- One thread captures into a ring, and one other thread drains it. So a logger with a ring
+  belongs to one thread.
+- `format` and `print` change nothing in the logger, so threads can share a logger for them.
+- A record refers to its logger. Keep each logger alive and unchanged until the drain takes its
+  last record.
+- The buffer of a drain holds `record_len_max` bytes or more. Each call of `next` writes as many
+  whole records as fit, so the sink makes one write for many records.
+- A capture copies no byte of a field that `.redact` masks. The drain computes each keyed hash.
+
+When the ring has no room, the capture drops the record and counts it. It never waits for room.
+The drain then writes the count at `warn`, before the next record that the ring takes:
+
+```text
+time=2026-12-06T17:04:05.123Z level=warn prefix=api msg=dropped worker=3 records=2
+time=2026-12-06T17:04:05.123Z level=info prefix=api msg=served worker=3 status=200 path=/
+```
+
+A record that is longer than the empty buffer of a drain drops too, and the next count holds it.
+
+A capture takes a header, the values of the record, and the bytes of each string, `Hex` and list
+item that the record writes. Each record starts at a multiple of 8 bytes. Size a ring for the
+records of your largest burst: in a burst, the drain empties the ring only as fast as `format` and
+your sink go. A `dropped` record shows a ring that was too small.
+
+The picture replays a trace from one of GitHub's runners. Five ways answer the same calls to log,
+on one clock: a capture, `format`, `format` into a buffer of 4 KiB, `format` with a `write` for each
+record, and `std.log`. Under steady load each way keeps pace, since gzip takes most of the time. In
+a burst the capture ends first: its ring fills, and it drops the records that do not fit.
+
+![A race of five lanes on one clock: a capture into stdx's ring, format, format into a buffer, format with a write for each record, and std.log. In a burst the capture ends first, while its ring fills and drops records](https://raw.githubusercontent.com/c4milo/stdx/charts/media/log-race.gif)
+
+## Performance
+
+The chart gives what one record costs the thread that logs it, at the latest release: a capture,
+`format`, `format` into a buffer of 4 KiB, `format` with a `write`, `std.fmt.bufPrint` and
+`std.log`. A capture leaves the work of `format` and of the `write` to the thread that drains. A
+dot further left is better. [`docs/benchmarks.md`](../../docs/benchmarks.md#log) says how to read
+the chart and run the benchmark again.
+
+![What one record of stdx's log costs the thread that logs it, against its baselines, at the latest release, on GitHub's Arm runner](https://raw.githubusercontent.com/c4milo/stdx/charts/log-aarch64.svg)
+
+<details>
+<summary>x86-64: the CPU model of the release's job</summary>
+
+![What one record of stdx's log costs the thread that logs it, against its baselines, at the latest release, on GitHub's x86-64 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/log-x86_64.svg)
+
+</details>
 
 ## Claims
 
