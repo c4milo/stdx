@@ -36,12 +36,12 @@ that `zig build test` builds against this tree and runs.
 ## Performance
 
 The chart is the latest release's: one job on each of GitHub's runners, which the `bench` workflow
-runs on each release tag. A blue bar is ahead, a gray bar is level inside the noise, and an orange
-bar is behind. A green ▲ or a red ▼ after a row's name marks a row 5% or more faster or
-slower than at the previous release, where both ran on one CPU model.
-[The page of the branch `charts`](https://github.com/c4milo/stdx/blob/charts/benchmarks.md) lists the counts of each panel, and
-[`docs/benchmarks.md`](../../docs/benchmarks.md#checksums) says how to read the chart and run the
-benchmark again.
+runs on each release tag. A blue bar is ahead, a gray bar is level inside 5% or the noise, and an
+orange bar is behind. A green ▲ or a red ▼ after a row's name marks a row 5% or more faster or
+slower than at the previous release, where both ran on one CPU model. [The page of the branch
+`charts`](https://github.com/c4milo/stdx/blob/charts/benchmarks.md) lists the counts of each panel,
+and [`docs/benchmarks.md`](../../docs/benchmarks.md#checksums) says how to read the chart and run
+the benchmark again.
 
 ![stdx's checksums against its baselines, at the latest release, on GitHub's Arm runner](https://raw.githubusercontent.com/c4milo/stdx/charts/checksum-aarch64.svg)
 

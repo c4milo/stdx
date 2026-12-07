@@ -57,12 +57,12 @@ the wider copies of the check run in variant objects of their own, which the mod
 
 The chart is the latest release's: one job on each of GitHub's runners, which the `bench` workflow
 runs on each release tag. It times `is_valid` over each file whole, at the width the runner's
-features pick, beside simdutf's `validate_utf8` in the same job
-([decision 38](../../../docs/decisions.md)). A blue bar is ahead, a gray bar is level inside the
-noise, and an orange bar is behind. A green ▲ or a red ▼ after a row's name marks a row 5% or more
-faster or slower than at the previous release, where both ran on one CPU model.
-[The page of the branch `charts`](https://github.com/c4milo/stdx/blob/charts/benchmarks.md) lists the counts of each panel, and
-[`docs/benchmarks.md`](../../../docs/benchmarks.md#utf-8) says how to read the chart and run the
+features pick, beside simdutf's `validate_utf8` in the same job ([decision
+38](../../../docs/decisions.md)). A blue bar is ahead, a gray bar is level inside 5% or the noise,
+and an orange bar is behind. A green ▲ or a red ▼ after a row's name marks a row 5% or more faster
+or slower than at the previous release, where both ran on one CPU model. [The page of the branch
+`charts`](https://github.com/c4milo/stdx/blob/charts/benchmarks.md) lists the counts of each panel,
+and [`docs/benchmarks.md`](../../../docs/benchmarks.md#utf-8) says how to read the chart and run the
 benchmark again.
 
 ![stdx's UTF-8 check against simdutf, at the latest release, on GitHub's Arm runner](https://raw.githubusercontent.com/c4milo/stdx/charts/utf8-aarch64.svg)

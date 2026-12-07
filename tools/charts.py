@@ -9,14 +9,15 @@ here, from reports alone, marks no change.
 
 A bar is stdx's speed in multiples of the baseline the panel's title names, in the same row of the
 same job, since decision 20 compares only numbers of one job; with several jobs, the bar is their
-median and a line with caps spans them. Every bar panel of a chart shares one logarithmic axis,
-from 0.25 to 4 at most, and a bar past an edge stops there with an arrow. Each bar grows from that
+median and a line with caps spans them. Every bar panel of a chart shares one logarithmic axis, from
+0.25 to 4 at most, and a bar past an edge stops there with an arrow. Each bar grows from that
 baseline's line at 1. The other baselines are marks of their own shape and color. A row is level
-when its ratio lies inside the noise: the two cells' spread combined, or half the range of the
-jobs. A summary row, a group of JSON workloads, is a median with a line from its lowest member to
-its highest. Each title counts the rows ahead, level and behind, and the members behind under a
-summary row, so a loss changes the title. A checksum's bar is the path the report names as the one
-the CPU runs. A row marked † repeats a file the branch predictor learns (decision 45).
+when its ratio lies inside 5% of 1, or inside the noise where it is wider: the two cells' spread
+combined, or half the range of the jobs. A summary row, a group of JSON workloads, is a median with
+a line from its lowest member to its highest. Each title counts the rows ahead, level and behind,
+and the members behind under a summary row, so a loss changes the title. A checksum's bar is the
+path the report names as the one the CPU runs. A row marked † repeats a file the branch predictor
+learns (decision 45).
 
 A benchmark whose libraries differ by orders of magnitude, regex, is drawn by charts_wide.py,
 which states its own rules. The chart of `log` gives the ns of one record by way, and
@@ -40,6 +41,10 @@ sys.dont_write_bytecode = True
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import chart_change  # noqa: E402
+
+# A row inside 5% of 1 is level: one job's spread does not hold the variance between jobs and CPU
+# models (decision 85 as amended on 2026-12-07). The change marks take the same 5%.
+MARGIN = chart_change.THRESHOLD
 
 # A drawn chart: its SVG, its title, the claim of each panel, each row's change since the previous
 # release as (panel, row, Change), and how it compares with that release (chart_change.py), which
@@ -144,9 +149,9 @@ def label(name):
 
 
 def state(ratio, noise):
-    """Ahead, level or behind: level inside the noise, or where the ratio rounds to 1.00."""
-    noise = max(noise, 0.005)
-    return "ahead" if ratio > 1 + noise else "behind" if ratio < 1 - noise else "level"
+    """Ahead, level or behind: level inside MARGIN of 1, or inside the noise where it is wider."""
+    high, low = max(1 + noise, 1 + MARGIN), min(1 - noise, 1 / (1 + MARGIN))
+    return "ahead" if ratio > high else "behind" if ratio < low else "level"
 
 
 class Row:
@@ -596,10 +601,10 @@ def draw(benchmark, paths, previous=None, previous_tag=None, tag=None):
         body += part
     legend = []
     legend.append(f'<text class="legend" x="16" y="{y + 9}">A bar is stdx:</text>')
-    for x, fill, words in ((104, "stdx", "ahead"), (162, "tie", "level, inside the noise"), (322, "lose", "behind")):
+    for x, fill, words in ((104, "stdx", "ahead"), (162, "tie", f"level, inside {MARGIN:.0%} or the noise"), (358, "lose", "behind")):
         legend.append(f'<rect x="{x}" y="{y}" width="12" height="10" rx="2" fill="var(--{fill})"/><text class="legend" x="{x + 17}" y="{y + 9}">{words}</text>')
     whisker = "the jobs, lowest to highest" if len(paths) > 1 else "the two cells' spread"
-    legend.append(f'<text class="legend" x="400" y="{y + 9}">|—| {whisker}</text>')
+    legend.append(f'<text class="legend" x="436" y="{y + 9}">|—| {whisker}</text>')
     if any_learned:
         y += 18
         legend.append(f'<text class="legend" x="16" y="{y + 9}">† the benchmark repeats this file of 256 KiB or less, so the branch predictor learns it (decision 45)</text>')

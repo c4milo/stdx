@@ -170,7 +170,8 @@ def test_release():
         # The utf8 chart draws the json job's section of the UTF-8 check, which the json chart leaves out.
         utf8 = open(os.path.join(out, "utf8-aarch64.svg")).read()
         assert "UTF-8 validation, in multiples of simdutf's speed" in utf8, utf8
-        assert "ahead on 1, level on 2, behind on 15 of 18 files" in utf8, "stdx's bar over simdutf's"
+        assert "ahead on 0, level on 7, behind on 11 of 18 files" in utf8, "stdx's bar over simdutf's"
+        assert "level, inside 5% or the noise" in utf8, "the legend states the margin"
         assert "simdutf" not in open(os.path.join(out, "json-aarch64.svg")).read()
         assert len(os.listdir(os.path.join(out, "reports"))) == 50
         log = open(os.path.join(out, "log-aarch64.svg")).read()
@@ -285,6 +286,15 @@ def test_wide_spread():
         charts_release.main([os.path.join(folder, "in"), out, "v0.4.0"])
         chart = open(os.path.join(out, "json-x86_64.svg")).read()
         assert "a tree of 341 objects" in chart, "the row with the wide spread is drawn"
+
+
+def test_margin():
+    """A row inside 5% of 1 is level, and a row past it is level only inside a wider noise
+    (decision 85 as amended on 2026-12-07)."""
+    state = charts_release.charts.state
+    assert [state(r, 0.001) for r in (1.049, 1 / 1.049, 1.051, 1 / 1.051)] == ["level", "level", "ahead", "behind"]
+    assert state(1.08, 0.1) == "level" and state(0.91, 0.1) == "level", "a noise wider than the margin"
+    assert state(1.11, 0.1) == "ahead" and state(0.89, 0.1) == "behind"
 
 
 def test_moved_rows():

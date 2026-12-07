@@ -23,7 +23,8 @@ The charts are of three kinds ([decision 85](decisions.md)).
 - The compression, JSON, UTF-8, checksum and base 64 charts each draw one job.
   - A bar is stdx's speed in multiples of the baseline that the panel's title names.
   - A blue bar is ahead, a gray bar is level, and an orange bar is behind. A row is level when
-    its ratio is inside the noise: the spread of the two cells, combined.
+    its ratio is inside 5% of 1, or inside the noise where the noise is wider. The noise is the
+    spread of the two cells, combined.
   - An encoder's panel plots each library's speed against its compression ratio.
 - The log chart draws one job ([decision 91](decisions.md)).
   - A dot is the ns of one record of a way, on a logarithmic axis. A dot further left is better.

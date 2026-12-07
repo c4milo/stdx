@@ -40,12 +40,13 @@ on every host, in every build mode, and for every split of its input.
 ## Performance
 
 The chart is the latest release's: one job on each of GitHub's runners, which the `bench` workflow
-runs on each release tag. A blue bar is ahead, a gray bar is level inside the noise, and an orange
-bar is behind. An encoder's panel plots speed against compression ratio. A green ▲ or a red ▼ after a row's name marks a row 5% or more faster or
-slower than at the previous release, where both ran on one CPU model.
-[The page of the branch `charts`](https://github.com/c4milo/stdx/blob/charts/benchmarks.md) lists the counts of each panel, and
-[`docs/benchmarks.md`](../../../docs/benchmarks.md#deflate-zlib-and-gzip) says how to read the chart and run the
-benchmark again.
+runs on each release tag. A blue bar is ahead, a gray bar is level inside 5% or the noise, and an
+orange bar is behind. An encoder's panel plots speed against compression ratio. A green ▲ or a red ▼
+after a row's name marks a row 5% or more faster or slower than at the previous release, where both
+ran on one CPU model. [The page of the branch
+`charts`](https://github.com/c4milo/stdx/blob/charts/benchmarks.md) lists the counts of each panel,
+and [`docs/benchmarks.md`](../../../docs/benchmarks.md#deflate-zlib-and-gzip) says how to read the
+chart and run the benchmark again.
 
 ![stdx's DEFLATE against its baselines, at the latest release, on GitHub's Arm runner](https://raw.githubusercontent.com/c4milo/stdx/charts/deflate-aarch64.svg)
 

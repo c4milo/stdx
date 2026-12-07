@@ -13021,6 +13021,19 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     7, each `CAUGHT`: no base report taken; a base report of any commit; a commit's name of any
     length; base reports over the archive; the notes and the page each silent on the same jobs;
     the release's own reports taken as the base.
+  - Decision 85 as amended on 2026-12-07 gives each chart of `tools/charts.py` a margin of 5%. A
+    row is level from 1/1.05 to 1.05, or inside the noise where the noise is wider. `MARGIN` is
+    `chart_change.THRESHOLD`, so a state and a mark of change take one 5%. The legend says
+    `level, inside 5% or the noise`, and each page that states the rule says it too.
+    - On the reports of 2026-11-20, the margin moves 26 of Zstandard's 39 rows on the N2 to
+      level. It moves 11 and 10 of DEFLATE's 39, 5 of Zstandard's 39 on x86-64, and 5 of the 18
+      rows of UTF-8 on the N2. Each other chart moves 2 rows or fewer. Each row that moves lies
+      from 0.953 to 1.050.
+    - `test_margin` in `tools/charts_release_test.py` holds the rule, and `test_release` the new
+      count of the UTF-8 chart: 0 ahead, 7 level and 11 behind.
+    - Mutations, 6, each `CAUGHT`: the noise alone; a margin of 10%; the margin above 1 alone;
+      1 - 5% below, in place of 1/1.05; the margin alone, with no wider noise; the legend with no
+      margin.
 
 - **Step 35: chapulin v0.11.0, whose TCP sessions read and seal in place (decision 87 as amended
   an eleventh time).** stdx pins chapulin at v0.11.0, 8f4615ea, with the URL and hash that `zig
