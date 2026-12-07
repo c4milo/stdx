@@ -13931,7 +13931,8 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
   record and count it when the ring has no room. `drain` formats the records into the caller's
   buffer, after a record of the count of dropped records. A capture of a `.redact` field copies no
   byte of its value, and the drain computes each keyed hash (decision 92). stdx adopts pepegrillo's
-  `instructions` tool, and `bench/log/` holds `bench-log`.
+  `instructions` tool, and `bench/log/` holds `bench-log`. A GIF and a chart in the README of `log`
+  show the ring under load (decision 91 as amended on 2026-12-07).
   **Check:** a tool in `tools/` runs a producer thread and a drain thread over seeded records and
   seeded sizes of the ring, and a third thread that sets a `LevelCell` while the producer writes.
   The drain gives each record that did not drop, in order, and the exact count of the records that
@@ -13939,8 +13940,9 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
   goes out the same as on the direct path. The `instructions` cases pin one capture with 0, 4 and 8
   fields, and a call whose level is off at run time. A case off at compile time counts the
   instructions of the loop with no call. `bench-log` gives each of its four ways as a ratio of the
-  loop with no call. Each of claims L1 to L5 stays only where it beats the noise. Mutations for each
-  check.
+  loop with no call. Each of claims L1 to L5 stays only where it beats the noise. The demo's GIF
+  replays a trace that a hosted Linux runner records, and each number in it comes from that
+  runner's report. Mutations for each check.
   - **Part 1: the ring, the capture and the drain.** `Ring` (`ring.zig`) is a queue of one
     producer and one consumer, in storage that the caller gives to `init`. As decision 91 rules,
     `Logger.init` and `init_with` take the ring of the logger's captures, or null. `always`, `err`,

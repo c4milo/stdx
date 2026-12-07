@@ -8243,6 +8243,26 @@ last part lists what still waits on a ruling.
     an array of strings is a value of **Field values**. Entry 94, as amended on 2026-12-07, gives
     the ruling and the form of a list in each format.
 
+    **Amended by the owner on 2026-12-07: a demo of the ring under load.** The owner asked for a
+    demo that shows users the cost of a record on the hot path under high load. The owner ruled
+    through the question prompt, and chose the recommended answer to each question:
+    - **Form:** a GIF and a chart. A tool in `bench/log/` runs a producer thread and a drain thread
+      under load on a hosted Linux runner, and records a trace. HyperFrames replays the trace: the
+      calls each second, the fill of the ring, the drops and the drained records. The chart of
+      `bench-log`'s ways goes beside the GIF.
+    - **Load:** `bench-log`'s loop first, with one record for each 16 KiB body that gzip decodes.
+      Then a burst outruns the drain. The ring fills, records drop, the drain gives their count,
+      and the hot path does not wait.
+    - **Baselines:** `format` on the hot path, and the default `logFn` of `std.log`, which locks
+      stderr and writes each record. Both come with Zig, so neither is a dependency. Item 11's
+      `std.fmt` stays a baseline.
+    - Each number of the GIF comes from the report of a hosted runner (entries 10 and 20). The GIF
+      goes into `media/` of the branch `charts`, as entry 88 as amended on 2026-12-07 asks.
+    - The alternatives refused: a chart alone, with no animation; a program that users run on
+      their own machines, with no number in the README; a steady load alone, or a burst alone;
+      `format` as the one baseline; and the three Zig loggers of other authors, each a new
+      dependency.
+
 92. **Masks in `log` for a field that holds personal data: a fixed mark, or a keyed hash.** Ruled
     by the owner on 2026-12-06, who asked for a deterministic way to mask sensitive data, such as
     PII. The owner ruled each point under **What the owner ruled** that day, through the question
