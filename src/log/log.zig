@@ -33,6 +33,7 @@ pub const constants = @import("constants.zig");
 
 const logger = @import("logger.zig");
 pub const Logger = logger.Logger;
+pub const Claims = @import("claims.zig").Claims;
 pub const Config = logger.Config;
 pub const Options = logger.Options;
 pub const Format = logger.Format;

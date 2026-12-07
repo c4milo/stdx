@@ -10,7 +10,7 @@
 //! record separator (decision 94). In `.text` it is the record that the oracle of
 //! text_oracle_test.zig builds from the same values, with the styles of a color profile that the
 //! fuzzer draws (log_fuzz_text_test.zig). In each format, a capture into a ring and its drain
-//! give the bytes of the direct path (design §8 step 48).
+//! give the bytes of the direct path, and so does a logger with each claim off (design §8 step 48).
 //!
 //! log.zig compiles this file only in a build with `crypto`. `test-log` builds `log` twice, and
 //! Zig's fuzzer locks a corpus by the name of its test, so `--fuzz` cannot run the test twice.
@@ -25,6 +25,7 @@ const constants = @import("constants.zig");
 const logfmt = @import("logfmt.zig");
 const mask = @import("mask.zig");
 const crypto = @import("crypto");
+const Claims = @import("claims.zig").Claims;
 const Logger = @import("logger.zig").Logger;
 const Format = @import("logger.zig").Format;
 const Stamp = @import("logger.zig").Stamp;
@@ -78,6 +79,9 @@ const Shape = packed struct(u8) {
     }
 };
 
+/// Each claim off: a logger whose records must be those of the default claims.
+const all_off: Claims = .{ .comptime_names = false, .digit_pairs = false, .string_vectors = false };
+
 /// The pairs of each record of the property, in order. `holds` says which a record leaves out.
 const pair_names = [_][]const u8{ "time", "level", "caller", "prefix", "msg", "context", "string", "hex", "number", "optional", "redacted", "hashed", "list" };
 
@@ -90,8 +94,9 @@ const list_bit = 2;
 
 /// The logger of the property in `format`. In `.text`, the name `number` is bold in the color of
 /// `ERROR`, and the name `redacted` has no style (log_fuzz_text_test.zig).
-fn Fuzzed(comptime format: Format) type {
+fn Fuzzed(comptime format: Format, comptime claims: Claims) type {
     return Logger(.{
+        .claims = claims,
         .level = .debug,
         .format = format,
         .masks = &.{
@@ -264,10 +269,10 @@ pub const Draw = struct {
 };
 
 /// Writes the record of `draw` in `format` into `output`, and returns it: by the direct path, or
-/// with a ring by a capture and a drain, which give the one record.
-pub fn format_drawn(comptime format: Format, draw: *const Draw, ring: ?*Ring, output: []u8) ![]const u8 {
+/// with a ring by a capture and a drain, which give the one record. `claims` picks the paths.
+pub fn format_drawn(comptime format: Format, comptime claims: Claims, draw: *const Draw, ring: ?*Ring, output: []u8) ![]const u8 {
     var state: u8 = 0;
-    var root: Fuzzed(format) = undefined;
+    var root: Fuzzed(format, claims) = undefined;
     root.init(ring, &.{
         .prefix = draw.prefix,
         .value_len_max = draw.value_len_max,
@@ -275,7 +280,7 @@ pub fn format_drawn(comptime format: Format, draw: *const Draw, ring: ?*Ring, ou
         .features = platform.CpuFeatures.detect(),
         .color_profile = draw.shape.profile(),
     });
-    var child: Fuzzed(format) = undefined;
+    var child: Fuzzed(format, claims) = undefined;
     try child.init_with(&root, ring, .{ .context = draw.string });
     const optional: ?[]const u8 = if (draw.number & 1 == 0) null else draw.string;
     var items: [list_items_max][]const u8 = undefined;
@@ -301,17 +306,18 @@ pub fn format_drawn(comptime format: Format, draw: *const Draw, ring: ?*Ring, ou
     return record;
 }
 
-/// Requires the record of `draw` from a capture and a drain to be the record of the direct path,
-/// in each format.
+/// Requires the record of `draw` from a capture and a drain, and from a logger with each claim off,
+/// to be the record of the direct path, in each format.
 fn expect_drained(draw: *const Draw) !void {
     inline for (.{ Format.logfmt, Format.json, Format.json_sequence, Format.text }) |format| {
         var direct_output: [constants.record_len_max]u8 = undefined;
-        const direct = try format_drawn(format, draw, null, &direct_output);
+        const direct = try format_drawn(format, .{}, draw, null, &direct_output);
+        var other_output: [constants.record_len_max]u8 = undefined;
+        try testing.expectEqualStrings(direct, try format_drawn(format, all_off, draw, null, &other_output));
         var storage: [constants.record_len_max]u8 align(constants.record_align) = undefined;
         var ring: Ring = undefined;
         ring.init(&storage);
-        var drained_output: [constants.record_len_max]u8 = undefined;
-        try testing.expectEqualStrings(direct, try format_drawn(format, draw, &ring, &drained_output));
+        try testing.expectEqualStrings(direct, try format_drawn(format, .{}, draw, &ring, &other_output));
     }
 }
 
@@ -319,7 +325,7 @@ fn reads_back(string: [:0]const u8, prefix: []const u8, value_len_max: u32, numb
     const draw: Draw = .{ .string = string, .prefix = prefix, .value_len_max = value_len_max, .number = number, .milliseconds = milliseconds, .shape = shape };
     var output: [constants.record_len_max]u8 = undefined;
     try expect_drained(&draw);
-    const record = try format_drawn(.logfmt, &draw, null, &output);
+    const record = try format_drawn(.logfmt, .{}, &draw, null, &output);
     const optional: ?[]const u8 = if (number & 1 == 0) null else string;
     const line = draw.line();
     try testing.expectEqual(1, std.mem.count(u8, record, "\n"));

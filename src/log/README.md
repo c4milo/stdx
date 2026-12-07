@@ -651,6 +651,13 @@ One email gives the same token in each record, so a reader can link the records:
 - These are compile errors: a masked name outside the grammar, a name that the record writes
   itself, a name twice, and `.keyed_hash` in a build without `crypto`.
 
+## Claims
+
+`Config.claims` holds the switches of three paths that make a record faster: `comptime_names`
+(claim L1), `digit_pairs` (claim L3) and `string_vectors` (claim L4). Each is on by default, and
+each set of switches writes the same bytes. A benchmark turns one off to time it, and a claim that
+does not beat the noise leaves with its code (decision 91). You do not need to set them.
+
 ## What comes next
 
 A later step of design §8 adds the adapter to `std.log` (step 49).

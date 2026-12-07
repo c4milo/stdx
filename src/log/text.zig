@@ -6,6 +6,7 @@
 const std = @import("std");
 const assert = std.debug.assert;
 const codec = @import("codec");
+const Claims = @import("claims.zig").Claims;
 const unicode = @import("unicode");
 const utf8 = @import("utf8");
 const constants = @import("constants.zig");
@@ -194,11 +195,11 @@ pub const empty_list_text = "[]";
 /// them, and a tag with no name as its integer. Null is `null`, a `Hex` is its digits, and a
 /// number or a bool goes out as logfmt writes it. A list is empty: each other list goes out as a
 /// block.
-pub fn write_value(writer: *codec.Writer, field_value: anytype, value_len_max: u32) error{NoSpaceLeft}!void {
+pub fn write_value(writer: *codec.Writer, comptime claims: Claims, field_value: anytype, value_len_max: u32) error{NoSpaceLeft}!void {
     assert(value_len_max >= constants.value_len_min);
     switch (comptime value.kind_of(@TypeOf(field_value))) {
-        .boolean, .unsigned, .signed, .comptime_integer, .decimal => try value.write_logfmt(writer, field_value, value_len_max),
-        .enumeration => try write_enumeration(writer, field_value, value_len_max),
+        .boolean, .unsigned, .signed, .comptime_integer, .decimal => try value.write_logfmt(writer, claims, field_value, value_len_max),
+        .enumeration => try write_enumeration(writer, claims, field_value, value_len_max),
         .error_name => try write_string(writer, @errorName(field_value), value_len_max),
         .string => try write_string(writer, field_value, value_len_max),
         .hex => try write_hex(writer, field_value.bytes, value_len_max),
@@ -208,7 +209,7 @@ pub fn write_value(writer: *codec.Writer, field_value: anytype, value_len_max: u
             try writer.write_all(empty_list_text);
         },
         .optional => if (field_value) |inner|
-            try write_value(writer, inner, value_len_max)
+            try write_value(writer, claims, inner, value_len_max)
         else
             try writer.write_all(logfmt.null_text),
         .null_value => try writer.write_all(logfmt.null_text),
@@ -217,9 +218,9 @@ pub fn write_value(writer: *codec.Writer, field_value: anytype, value_len_max: u
 
 /// Writes the name of `field_value`'s tag, or its integer when a non-exhaustive enum's value has
 /// no name.
-fn write_enumeration(writer: *codec.Writer, field_value: anytype, value_len_max: u32) error{NoSpaceLeft}!void {
+fn write_enumeration(writer: *codec.Writer, comptime claims: Claims, field_value: anytype, value_len_max: u32) error{NoSpaceLeft}!void {
     const name = std.enums.tagName(@TypeOf(field_value), field_value) orelse {
-        return value.write_logfmt(writer, @intFromEnum(field_value), value_len_max);
+        return value.write_logfmt(writer, claims, @intFromEnum(field_value), value_len_max);
     };
     try write_string(writer, name, value_len_max);
 }
@@ -235,16 +236,20 @@ fn write_hex(writer: *codec.Writer, bytes: []const u8, value_len_max: u32) error
 
 const testing = std.testing;
 const json = @import("json");
+const claim_sets = @import("claims.zig").test_sets;
 
 /// The room of each value that a test writes, and the bytes of a string that it keeps.
 const test_buffer_len = 128;
 const test_value_len_max = 64;
 
+/// Requires each set of claims to write `field_value` as `expected`.
 fn expect_value(expected: []const u8, field_value: anytype) !void {
-    var buffer: [test_buffer_len]u8 = undefined;
-    var writer: codec.Writer = .init(&buffer);
-    try write_value(&writer, field_value, test_value_len_max);
-    try testing.expectEqualStrings(expected, writer.written());
+    inline for (claim_sets) |set| {
+        var buffer: [test_buffer_len]u8 = undefined;
+        var writer: codec.Writer = .init(&buffer);
+        try write_value(&writer, set, field_value, test_value_len_max);
+        try testing.expectEqualStrings(expected, writer.written());
+    }
 }
 
 fn expect_string(expected: []const u8, bytes: []const u8) !void {
@@ -326,9 +331,9 @@ test "each kind of value goes out in a form for people" {
 test "the name of an error and of a tag keep at most value_len_max bytes" {
     var buffer: [test_buffer_len]u8 = undefined;
     var writer: codec.Writer = .init(&buffer);
-    try write_value(&writer, error.OutOfMemory, 4);
-    try write_value(&writer, Method.@"not bare", 3);
-    try write_value(&writer, Method.@"not bare", 4);
+    try write_value(&writer, .{}, error.OutOfMemory, 4);
+    try write_value(&writer, .{}, Method.@"not bare", 3);
+    try write_value(&writer, .{}, Method.@"not bare", 4);
     try testing.expectEqualStrings("OutO...not...\"not ...\"", writer.written());
 }
 

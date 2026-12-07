@@ -14113,6 +14113,40 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     - The first run of the mutations counted nothing: the container's image was gone, and the
       script took the exit of `docker` as a catch. The script now takes exit 1 alone as `CAUGHT`.
     - `zig build test` passed on macOS arm64, with Zig 0.16.0.
+  - **Part 4: the switches of the claims.** As the owner ruled (decision 91 as amended on
+    2026-12-07), `Config.claims` holds a `Claims` (`claims.zig`), with each claim on by default.
+    `log.Claims` and `Config.claims` are new public names.
+    - `comptime_names` is claim L1. Off, the name of each field goes out through
+      `record.write_name_apart`: the separator, the name and the "=" as three writes, after a check
+      of each byte of the name. The function is not inline, so the call reads the name as a slice.
+    - In `.text`, the start and the end of the name's style go out apart too, in a pair and in a
+      block. The record's own pairs keep their comptime strings.
+    - `digit_pairs` is claim L3. Off, `std.fmt.printInt` writes the digits of an integer field.
+      Zig 0.16.0's `printInt` also takes two digits a step, from `std.fmt.digits2`. So the A/B
+      compares the `json` module's writer with that of `std.fmt`, and not with a divide for each
+      digit.
+    - `string_vectors` is claim L4. In JSON it is claim J1 of the `json` module, which
+      `Encoder.encode_with` turns off. Its default is that of J1. logfmt has no vector path yet,
+      and part 5 adds one.
+    - The tests of each record writer write each record with each set of `claims.test_sets`: all
+      on, each one off, and all off. The fuzz property also writes each record with all claims
+      off. The bytes must be those of the default claims.
+    - A switch picks a path, and each path writes the same bytes. So a mutation that ignores a
+      switch writes the same bytes, and no test can catch it. `bench-log` shows such a fault as a
+      ratio of 1.
+
+    **Check:**
+    - `zig build test-log` passes: 129 tests with `crypto`, and 114 without it.
+    - `tools/fuzz.sh 20K` over `log` ran 20,453 runs with no failure.
+    - Mutations, 8, each `CAUGHT` against `zig build test-log`:
+      - The name apart writes the "=" before the name, or its check refuses each name.
+      - In logfmt, JSON and `.text`, the first name apart writes its separator, or the name of
+        `.text` leaves out its "=".
+      - The name of a block in `.text` starts with a space and no indent. The fuzz property alone
+        caught it first, so a unit test now writes a block with each set of claims, in each
+        profile.
+      - `std.fmt` writes the digits in base 16, or the table writes a signed integer as unsigned.
+    - `zig build test` passed on macOS arm64, with Zig 0.16.0.
 
 - **Step 49: the adapter to `std.log` (decision 91).** `log.std_log_fn(sink, adapter)` returns
   a function with the signature of `std.options.logFn`. The scope goes out as the field `scope`.

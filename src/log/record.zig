@@ -6,6 +6,7 @@
 const std = @import("std");
 const assert = std.debug.assert;
 const codec = @import("codec");
+const Claims = @import("claims.zig").Claims;
 const json = @import("json");
 const platform = @import("platform");
 const constants = @import("constants.zig");
@@ -82,13 +83,26 @@ pub fn opening(pair: []const u8, place: Place) []const u8 {
     return pair[@intFromBool(place == .first)..];
 }
 
+/// Writes `before`, `name` and `after` with three writes, after a check of each byte of `name` at
+/// run time: a field's name without claim L1. Not inline, so the name is a slice that the call
+/// reads at run time, as a logger of names from run time reads it.
+pub noinline fn write_name_apart(writer: *codec.Writer, before: []const u8, name: []const u8, after: []const u8) error{NoSpaceLeft}!void {
+    assert(name.len > 0);
+    for (name) |byte| assert(logfmt.is_name_char(byte));
+    try writer.write_all(before);
+    try writer.write_all(name);
+    try writer.write_all(after);
+}
+
 /// Writes one record, or returns `error.NoSpaceLeft`. Its own pairs come in the order of
 /// `value.reserved_names`, and an empty message writes no `msg` (decision 94). A record at
 /// `always` writes no `level`, and a record of no pair is its line feed alone (decision 93). The
 /// record holds one line feed, its last byte (decision 91, **Values from the network**). Each
-/// field that `masks` names writes its mask's text (decision 92).
+/// field that `masks` names writes its mask's text (decision 92). `claims` picks the paths, which
+/// write the same bytes (claims.zig).
 pub fn write(
     writer: *codec.Writer,
+    comptime claims: Claims,
     comptime level: Level,
     comptime masks: []const mask.FieldMask,
     head: *const Head,
@@ -126,7 +140,7 @@ pub fn write(
         try writer.write_all(opening(head.context, place));
         place = .after;
     }
-    try write_fields(writer, masks, head.keyed_hash, fields, head.value_len_max, place);
+    try write_fields(writer, claims, masks, head.keyed_hash, fields, head.value_len_max, place);
     try writer.write_octet('\n');
 }
 
@@ -134,6 +148,7 @@ pub fn write(
 /// `place` is `.first`. A field that `masks` names writes its mask's text in place of its value.
 pub fn write_fields(
     writer: *codec.Writer,
+    comptime claims: Claims,
     comptime masks: []const mask.FieldMask,
     keyed_hash: *const mask.OptionalKeyedHash,
     fields: anytype,
@@ -143,13 +158,17 @@ pub fn write_fields(
     const Fields = @TypeOf(fields);
     comptime value.check_fields(Fields);
     inline for (@typeInfo(Fields).@"struct".fields, 0..) |field, index| {
-        const pair = " " ++ field.name ++ "=";
-        try writer.write_all(if (index == 0) opening(pair, place) else pair);
+        const at: Place = if (index == 0) place else .after;
+        if (comptime claims.comptime_names) {
+            try writer.write_all(opening(" " ++ field.name ++ "=", at));
+        } else {
+            try write_name_apart(writer, opening(" ", at), field.name, "=");
+        }
         const field_value = @field(fields, field.name);
         if (comptime mask.of(masks, field.name)) |field_mask| {
             try mask.write(writer, field_mask, .logfmt, keyed_hash, field_value, value_len_max);
         } else {
-            try value.write_logfmt(writer, field_value, value_len_max);
+            try value.write_logfmt(writer, claims, field_value, value_len_max);
         }
     }
 }
@@ -187,15 +206,18 @@ pub fn caller_file(path: []const u8) []const u8 {
 // Tests.
 
 const testing = std.testing;
+const claim_sets = @import("claims.zig").test_sets;
 
 /// The room of each record that a test writes.
 const test_buffer_len = 256;
 
 fn expect_record(expected: []const u8, comptime level: Level, head: *const Head, stamp: *const Stamp, comptime message: []const u8, fields: anytype) !void {
-    var buffer: [test_buffer_len]u8 = undefined;
-    var writer: codec.Writer = .init(&buffer);
-    try write(&writer, level, &.{}, head, stamp, message, fields);
-    try testing.expectEqualStrings(expected, writer.written());
+    inline for (claim_sets) |set| {
+        var buffer: [test_buffer_len]u8 = undefined;
+        var writer: codec.Writer = .init(&buffer);
+        try write(&writer, set, level, &.{}, head, stamp, message, fields);
+        try testing.expectEqualStrings(expected, writer.written());
+    }
 }
 
 const empty_head: Head = .{ .prefix = "", .context = "", .value_len_max = constants.value_len_max_default, .keyed_hash = &mask.no_keyed_hash };
@@ -251,7 +273,7 @@ test "a masked field writes its mask's text in its place, and the others go out 
     var buffer: [test_buffer_len]u8 = undefined;
     var writer: codec.Writer = .init(&buffer);
     const absent: ?[]const u8 = null;
-    try write(&writer, .info, &masks, &empty_head, &.{}, "signed up", .{
+    try write(&writer, .{}, .info, &masks, &empty_head, &.{}, "signed up", .{
         .email = "alice@example.com",
         .e_mail = "bob@example.com",
         .card = absent,
@@ -294,7 +316,7 @@ test "a record with no room fails at each length, and writes nothing past the bu
     for (0..expected.len) |len| {
         var buffer: [expected.len + 1]u8 = @splat('#');
         var writer: codec.Writer = .init(buffer[0..len]);
-        try testing.expectError(error.NoSpaceLeft, write(&writer, .info, &.{}, &head, &.{}, "served", .{ .path = "/a b" }));
+        try testing.expectError(error.NoSpaceLeft, write(&writer, .{}, .info, &.{}, &head, &.{}, "served", .{ .path = "/a b" }));
         try testing.expectEqual('#', buffer[len]);
     }
 }

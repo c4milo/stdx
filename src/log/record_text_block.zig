@@ -52,8 +52,14 @@ pub fn write(
     value_len_max: u32,
 ) error{NoSpaceLeft}!void {
     assert(std.mem.startsWith(u8, name_text, indent));
-    assert(is_block(field_value, value_len_max));
     try writer.write_all(name_text);
+    try write_body(writer, profile, field_value, value_len_max);
+}
+
+/// Writes the lines of the block of `field_value`, a value that `is_block` takes, after its name: a
+/// line in `profile` for each item or each line of the string.
+pub fn write_body(writer: *codec.Writer, profile: style.ColorProfile, field_value: anytype, value_len_max: u32) error{NoSpaceLeft}!void {
+    assert(is_block(field_value, value_len_max));
     try write_lines(writer, mark_texts[@intFromEnum(profile)], field_value, value_len_max);
 }
 

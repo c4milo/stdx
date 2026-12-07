@@ -6,6 +6,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const codec = @import("codec");
 const json = @import("json");
+const Claims = @import("claims.zig").Claims;
 const constants = @import("constants.zig");
 const list = @import("list.zig");
 const logfmt = @import("logfmt.zig");
@@ -143,28 +144,36 @@ pub fn is_reserved(name: []const u8) bool {
 
 /// Writes `value` as a logfmt value: bare, quoted, or no value for the empty string. Null goes
 /// out as the bare `null` (decision 94). A string or a name keeps at most `value_len_max` of its
-/// bytes.
-pub fn write_logfmt(writer: *codec.Writer, value: anytype, value_len_max: u32) error{NoSpaceLeft}!void {
+/// bytes. `claims` picks the paths, which write the same bytes (claims.zig).
+pub fn write_logfmt(writer: *codec.Writer, comptime claims: Claims, value: anytype, value_len_max: u32) error{NoSpaceLeft}!void {
     assert(value_len_max >= constants.value_len_min);
     const T = @TypeOf(value);
     var digits: json.number_text.Buffer = undefined;
     switch (comptime kind_of(T)) {
         .boolean => try writer.write_all(if (value) "true" else "false"),
-        .unsigned => try writer.write_all(json.number_text.unsigned(&digits, value)),
-        .signed => try writer.write_all(json.number_text.signed(&digits, value)),
+        .unsigned, .signed => try writer.write_all(integer_text(claims, &digits, value)),
         .comptime_integer => try writer.write_all(comptime comptime_integer_text(value)),
         .decimal => try writer.write_all(json.number_text.decimal(&digits, value)),
-        .enumeration => try write_enumeration(writer, value, value_len_max),
+        .enumeration => try write_enumeration(writer, claims, value, value_len_max),
         .error_name => try logfmt.write_string(writer, @errorName(value), value_len_max),
         .string => try logfmt.write_string(writer, value, value_len_max),
         .hex => try logfmt.write_hex(writer, value.bytes, value_len_max),
         .list => try list.write_logfmt(writer, &value, value_len_max),
         .optional => if (value) |inner|
-            try write_logfmt(writer, inner, value_len_max)
+            try write_logfmt(writer, claims, inner, value_len_max)
         else
             try writer.write_all(logfmt.null_text),
         .null_value => try writer.write_all(logfmt.null_text),
     }
+}
+
+/// The decimal digits of the integer `value`, in `digits`: two at a time from the `json` module's
+/// table with claim L3, and through `std.fmt.printInt` without it.
+pub fn integer_text(comptime claims: Claims, digits: *json.number_text.Buffer, value: anytype) []const u8 {
+    const kind = comptime kind_of(@TypeOf(value));
+    comptime assert(kind == .unsigned or kind == .signed);
+    if (comptime !claims.digit_pairs) return digits[0..std.fmt.printInt(digits, value, constants.decimal_base, .lower, .{})];
+    return if (kind == .signed) json.number_text.signed(digits, value) else json.number_text.unsigned(digits, value);
 }
 
 /// The bytes of `value` that a record writes before its escapes, which `.keyed_hash` hashes, or
@@ -218,9 +227,9 @@ pub fn comptime_integer_text(comptime value: comptime_int) []const u8 {
 }
 
 /// Writes the name of `value`'s tag, or its integer when a non-exhaustive enum's value has no name.
-fn write_enumeration(writer: *codec.Writer, value: anytype, value_len_max: u32) error{NoSpaceLeft}!void {
+fn write_enumeration(writer: *codec.Writer, comptime claims: Claims, value: anytype, value_len_max: u32) error{NoSpaceLeft}!void {
     const name = std.enums.tagName(@TypeOf(value), value) orelse {
-        return write_logfmt(writer, @intFromEnum(value), value_len_max);
+        return write_logfmt(writer, claims, @intFromEnum(value), value_len_max);
     };
     try logfmt.write_string(writer, name, value_len_max);
 }
@@ -228,16 +237,20 @@ fn write_enumeration(writer: *codec.Writer, value: anytype, value_len_max: u32) 
 // Tests.
 
 const testing = std.testing;
+const claim_sets = @import("claims.zig").test_sets;
 
 /// The room of each value that a test writes, and the bytes of a string that it keeps.
 const test_buffer_len = 128;
 const test_value_len_max = 64;
 
+/// Requires each set of claims to write `value` as `expected`.
 fn expect_logfmt(expected: []const u8, value: anytype) !void {
-    var buffer: [test_buffer_len]u8 = undefined;
-    var writer: codec.Writer = .init(&buffer);
-    try write_logfmt(&writer, value, test_value_len_max);
-    try testing.expectEqualStrings(expected, writer.written());
+    inline for (claim_sets) |set| {
+        var buffer: [test_buffer_len]u8 = undefined;
+        var writer: codec.Writer = .init(&buffer);
+        try write_logfmt(&writer, set, value, test_value_len_max);
+        try testing.expectEqualStrings(expected, writer.written());
+    }
 }
 
 test "each kind of value writes as logfmt" {
@@ -282,7 +295,7 @@ test "an enum writes its tag's name, or its integer when the tag has no name" {
 test "a string and an error name keep at most value_len_max bytes" {
     var buffer: [64]u8 = undefined;
     var writer: codec.Writer = .init(&buffer);
-    try write_logfmt(&writer, error.OutOfMemory, 3);
+    try write_logfmt(&writer, .{}, error.OutOfMemory, 3);
     try testing.expectEqualStrings("Out...", writer.written());
 }
 

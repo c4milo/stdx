@@ -7,6 +7,7 @@
 const std = @import("std");
 const assert = std.debug.assert;
 const codec = @import("codec");
+const Claims = @import("claims.zig").Claims;
 const json = @import("json");
 const constants = @import("constants.zig");
 const mask = @import("mask.zig");
@@ -82,6 +83,44 @@ fn pair_texts(comptime styles: style.Styles, comptime name: []const u8) [profile
     };
 }
 
+/// The texts around a field's name in each profile, which a record writes apart from the name
+/// without claim L1.
+const NameParts = struct {
+    /// The text before the name, which ends with the start of the name's style.
+    befores: [profile_count][]const u8,
+    /// The end of the name's style, then "=" in `style.separator_style`.
+    afters: [profile_count][]const u8,
+};
+
+/// The texts around the field `name` before its value in each profile, after `before`.
+fn name_parts(comptime styles: style.Styles, comptime name: []const u8, comptime before: []const u8) NameParts {
+    return comptime parts: {
+        const name_style = styles.of_name(name);
+        const separators = style.styled(style.separator_style, "=");
+        var afters: [profile_count][]const u8 = undefined;
+        for (&afters, style.ends(name_style), separators) |*each, end, separator| each.* = end ++ separator;
+        break :parts .{ .befores = around(before, style.starts(name_style), ""), .afters = afters };
+    };
+}
+
+/// Writes the field `name` and "=" in their styles of `profile`, after a space, but for the first
+/// pair when `at` is `.first`: one comptime string with claim L1, and apart without it.
+fn write_pair_name(writer: *codec.Writer, comptime claims: Claims, comptime styles: style.Styles, profile: style.ColorProfile, comptime name: []const u8, at: Place) error{NoSpaceLeft}!void {
+    const index = @intFromEnum(profile);
+    if (comptime claims.comptime_names) return writer.write_all(record.opening((comptime pair_texts(styles, name))[index], at));
+    const parts = comptime name_parts(styles, name, " ");
+    try record.write_name_apart(writer, record.opening(parts.befores[index], at), name, parts.afters[index]);
+}
+
+/// Writes the first line of the block of the field `name` in `profile`: one comptime string with
+/// claim L1, and apart without it.
+fn write_block_name(writer: *codec.Writer, comptime claims: Claims, comptime styles: style.Styles, profile: style.ColorProfile, comptime name: []const u8) error{NoSpaceLeft}!void {
+    const index = @intFromEnum(profile);
+    if (comptime claims.comptime_names) return writer.write_all((comptime block_name_texts(styles, name))[index]);
+    const parts = comptime name_parts(styles, name, record_text_block.indent);
+    try record.write_name_apart(writer, parts.befores[index], name, parts.afters[index]);
+}
+
 /// Writes one record, or returns `error.NoSpaceLeft`. The time goes out in `layout`, as the local
 /// time of `head.utc_offset_minutes`. The parts of decision 94's table go out in `styles`, in the
 /// texts of `head.color_profile`. Each field that `masks` names writes its mask's text, as in
@@ -89,6 +128,7 @@ fn pair_texts(comptime styles: style.Styles, comptime name: []const u8) [profile
 /// line, and a line feed ends the record (decision 94 as amended on 2026-12-07).
 pub fn write(
     writer: *codec.Writer,
+    comptime claims: Claims,
     comptime level: Level,
     comptime masks: []const mask.FieldMask,
     comptime layout: time.Layout,
@@ -131,9 +171,9 @@ pub fn write(
         try writer.write_all(record.opening(head.context, place));
         place = .after;
     }
-    try write_fields(writer, masks, styles, head.color_profile, head.keyed_hash, fields, head.value_len_max, place, .first_line);
+    try write_fields(writer, claims, masks, styles, head.color_profile, head.keyed_hash, fields, head.value_len_max, place, .first_line);
     try writer.write_all(head.context_blocks);
-    try write_fields(writer, masks, styles, head.color_profile, head.keyed_hash, fields, head.value_len_max, .after, .blocks);
+    try write_fields(writer, claims, masks, styles, head.color_profile, head.keyed_hash, fields, head.value_len_max, .after, .blocks);
     try writer.write_octet('\n');
 }
 
@@ -144,6 +184,7 @@ pub fn write(
 /// writes its mask's text in place of its value, in the form of `.logfmt`, on the first line.
 pub fn write_fields(
     writer: *codec.Writer,
+    comptime claims: Claims,
     comptime masks: []const mask.FieldMask,
     comptime styles: style.Styles,
     profile: style.ColorProfile,
@@ -161,17 +202,16 @@ pub fn write_fields(
         const field_mask = comptime mask.of(masks, field.name);
         const is_block = field_mask == null and record_text_block.is_block(field_value, value_len_max);
         if (part == .blocks and is_block) {
-            const name_text = (comptime block_name_texts(styles, field.name))[@intFromEnum(profile)];
-            try record_text_block.write(writer, name_text, profile, field_value, value_len_max);
+            try write_block_name(writer, claims, styles, profile, field.name);
+            try record_text_block.write_body(writer, profile, field_value, value_len_max);
         }
         if (part == .first_line and !is_block) {
-            const pair = (comptime pair_texts(styles, field.name))[@intFromEnum(profile)];
-            try writer.write_all(record.opening(pair, at));
+            try write_pair_name(writer, claims, styles, profile, field.name, at);
             at = .after;
             if (field_mask) |each_mask| {
                 try mask.write(writer, each_mask, .logfmt, keyed_hash, field_value, value_len_max);
             } else {
-                try text.write_value(writer, field_value, value_len_max);
+                try text.write_value(writer, claims, field_value, value_len_max);
             }
         }
     }
@@ -192,6 +232,7 @@ fn write_caller(writer: *codec.Writer, caller: std.builtin.SourceLocation, place
 // Tests.
 
 const testing = std.testing;
+const claim_sets = @import("claims.zig").test_sets;
 
 /// The room of each record that a test writes.
 const test_buffer_len = 256;
@@ -208,10 +249,12 @@ fn expect_record(
     comptime message: []const u8,
     fields: anytype,
 ) !void {
-    var buffer: [test_buffer_len]u8 = undefined;
-    var writer: codec.Writer = .init(&buffer);
-    try write(&writer, level, &.{}, layout, .{}, head, stamp, message, fields);
-    try testing.expectEqualStrings(expected, writer.written());
+    inline for (claim_sets) |set| {
+        var buffer: [test_buffer_len]u8 = undefined;
+        var writer: codec.Writer = .init(&buffer);
+        try write(&writer, set, level, &.{}, layout, .{}, head, stamp, message, fields);
+        try testing.expectEqualStrings(expected, writer.written());
+    }
 }
 
 const empty_head: record.Head = .{ .prefix = "", .context = "", .value_len_max = constants.value_len_max_default, .keyed_hash = &mask.no_keyed_hash };
@@ -288,7 +331,7 @@ test "a masked field writes its mask's text, and the others go out as text value
     var buffer: [test_buffer_len]u8 = undefined;
     var writer: codec.Writer = .init(&buffer);
     const absent: ?[]const u8 = null;
-    try write(&writer, .info, &masks, .clock, .{}, &empty_head, &.{}, "signed up", .{
+    try write(&writer, .{}, .info, &masks, .clock, .{}, &empty_head, &.{}, "signed up", .{
         .email = "alice@example.com",
         .e_mail = "bob example",
         .card = absent,
@@ -308,7 +351,7 @@ test "a record with no room fails at each length, and writes nothing past the bu
     for (0..expected.len) |len| {
         var buffer: [expected.len + 1]u8 = @splat('#');
         var writer: codec.Writer = .init(buffer[0..len]);
-        try testing.expectError(error.NoSpaceLeft, write(&writer, .info, &.{}, .clock, .{}, &head, &stamp, "served", .{ .path = "/a b" }));
+        try testing.expectError(error.NoSpaceLeft, write(&writer, .{}, .info, &.{}, .clock, .{}, &head, &stamp, "served", .{ .path = "/a b" }));
         try testing.expectEqual('#', buffer[len]);
     }
     try expect_record(expected, .info, .clock, &head, &stamp, "served", .{ .path = "/a b" });
@@ -324,10 +367,28 @@ fn expect_styled(
     comptime message: []const u8,
     fields: anytype,
 ) !void {
-    var buffer: [test_buffer_len]u8 = undefined;
-    var writer: codec.Writer = .init(&buffer);
-    try write(&writer, level, masks, .clock, styles, head, stamp, message, fields);
-    try testing.expectEqualStrings(expected, writer.written());
+    inline for (claim_sets) |set| {
+        var buffer: [test_buffer_len]u8 = undefined;
+        var writer: codec.Writer = .init(&buffer);
+        try write(&writer, set, level, masks, .clock, styles, head, stamp, message, fields);
+        try testing.expectEqualStrings(expected, writer.written());
+    }
+}
+
+test "a block and its name go out the same with each set of claims, in each profile" {
+    const hosts: []const []const u8 = &.{ "a", "b" };
+    try expect_record("INFO  served\n  hosts=\n  │ a\n  │ b\n", .info, .clock, &empty_head, &.{}, "served", .{ .hosts = hosts });
+    for (std.enums.values(style.ColorProfile)) |profile| {
+        var head = empty_head;
+        head.color_profile = profile;
+        var on: [test_buffer_len]u8 = undefined;
+        var on_writer: codec.Writer = .init(&on);
+        try write(&on_writer, .{}, .info, &.{}, .clock, .{}, &head, &.{}, "", .{ .n = 1, .hosts = hosts });
+        var off: [test_buffer_len]u8 = undefined;
+        var off_writer: codec.Writer = .init(&off);
+        try write(&off_writer, claim_sets[claim_sets.len - 1], .info, &.{}, .clock, .{}, &head, &.{}, "", .{ .n = 1, .hosts = hosts });
+        try testing.expectEqualStrings(on_writer.written(), off_writer.written());
+    }
 }
 
 test "a record goes out in the styles of decision 94's table, in each profile" {
@@ -420,7 +481,7 @@ test "a styled record with no room fails at each length, and writes nothing past
     for (0..expected.len) |len| {
         var buffer: [expected.len + 1]u8 = @splat('#');
         var writer: codec.Writer = .init(buffer[0..len]);
-        try testing.expectError(error.NoSpaceLeft, write(&writer, .info, &.{}, .clock, .{}, &head, &stamp, "", .{ .n = 1 }));
+        try testing.expectError(error.NoSpaceLeft, write(&writer, .{}, .info, &.{}, .clock, .{}, &head, &stamp, "", .{ .n = 1 }));
         try testing.expectEqual('#', buffer[len]);
     }
     try expect_styled(expected, .info, &.{}, .{}, &head, &stamp, "", .{ .n = 1 });

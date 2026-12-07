@@ -15,13 +15,13 @@ const parser = @import("logfmt_parser_test.zig");
 /// record in `.json_sequence` is the same text after a record separator (RFC 7464 §2.2).
 pub fn expect_json(draw: *const fuzz.Draw, pairs: []const parser.Pair) !void {
     var output: [constants.record_len_max]u8 = undefined;
-    const record = try fuzz.format_drawn(.json, draw, null, &output);
+    const record = try fuzz.format_drawn(.json, .{}, draw, null, &output);
     try testing.expectEqual(1, std.mem.count(u8, record, "\n"));
     try testing.expectEqual('\n', record[record.len - 1]);
     try expect_no_raw_separators(record);
     try expect_members(record, pairs);
     var sequence_output: [constants.record_len_max]u8 = undefined;
-    const sequence = try fuzz.format_drawn(.json_sequence, draw, null, &sequence_output);
+    const sequence = try fuzz.format_drawn(.json_sequence, .{}, draw, null, &sequence_output);
     try testing.expectEqual(json.constants.record_separator, sequence[0]);
     try testing.expectEqualStrings(record, sequence[1..]);
 }

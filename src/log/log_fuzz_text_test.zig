@@ -48,7 +48,7 @@ comptime {
 /// writes with no offset, and its numbers and tokens are those of `pairs`.
 pub fn expect_text(draw: *const fuzz.Draw, pairs: []const parser.Pair) !void {
     var output: [constants.record_len_max]u8 = undefined;
-    const record = try fuzz.format_drawn(.text, draw, null, &output);
+    const record = try fuzz.format_drawn(.text, .{}, draw, null, &output);
     const profile = draw.shape.profile();
     const sequence = &sequences[@intFromEnum(profile)];
     var expected: text_oracle.Record = .{};

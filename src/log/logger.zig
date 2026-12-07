@@ -9,6 +9,7 @@ const assert = std.debug.assert;
 const builtin = @import("builtin");
 const codec = @import("codec");
 const capture = @import("capture.zig");
+const Claims = @import("claims.zig").Claims;
 const constants = @import("constants.zig");
 const platform = @import("platform");
 const logfmt = @import("logfmt.zig");
@@ -87,6 +88,10 @@ pub const Config = struct {
     /// decision 94's table. The caller, the prefix, each other name and each "=" keep the table's
     /// styles (decision 94 as amended on 2026-12-07).
     styles: style.Styles = .{},
+    /// The paths of decision 91's claims L1, L3 and L4, each on by default. Each set of claims
+    /// writes the same bytes: `bench-log` turns a claim off to time it (decision 91 as amended on
+    /// 2026-12-07).
+    claims: Claims = .{},
 };
 
 /// The errors of `print`: the record does not fit in the writer's buffer, or the writer's flush
@@ -138,11 +143,12 @@ fn write_record(
     fields: anytype,
 ) error{NoSpaceLeft}!void {
     const masks = config.masks;
+    const claims = config.claims;
     switch (config.format) {
-        .logfmt => try record.write(writer, level, masks, head, stamp, message, fields),
-        .json => try record_json.write(writer, level, masks, .text, head, stamp, message, fields),
-        .json_sequence => try record_json.write(writer, level, masks, .sequence, head, stamp, message, fields),
-        .text => try record_text.write(writer, level, masks, config.time_layout, config.styles, head, stamp, message, fields),
+        .logfmt => try record.write(writer, claims, level, masks, head, stamp, message, fields),
+        .json => try record_json.write(writer, claims, level, masks, .text, head, stamp, message, fields),
+        .json_sequence => try record_json.write(writer, claims, level, masks, .sequence, head, stamp, message, fields),
+        .text => try record_text.write(writer, claims, level, masks, config.time_layout, config.styles, head, stamp, message, fields),
     }
 }
 
@@ -158,13 +164,14 @@ fn write_context(
     comptime part: record_text.Part,
 ) error{NoSpaceLeft}!void {
     const masks = config.masks;
+    const claims = config.claims;
     const key = head.keyed_hash;
     const len_max = head.value_len_max;
     if (config.format != .text and part == .blocks) return;
     switch (config.format) {
-        .logfmt => try record.write_fields(writer, masks, key, fields, len_max, .after),
-        .json, .json_sequence => try record_json.write_fields(writer, masks, key, head.features, fields, len_max, .after),
-        .text => try record_text.write_fields(writer, masks, config.styles, head.color_profile, key, fields, len_max, .after, part),
+        .logfmt => try record.write_fields(writer, claims, masks, key, fields, len_max, .after),
+        .json, .json_sequence => try record_json.write_fields(writer, claims, masks, key, head.features, fields, len_max, .after),
+        .text => try record_text.write_fields(writer, claims, masks, config.styles, head.color_profile, key, fields, len_max, .after, part),
     }
 }
 

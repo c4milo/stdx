@@ -12,6 +12,7 @@
 const std = @import("std");
 const assert = std.debug.assert;
 const codec = @import("codec");
+const Claims = @import("claims.zig").Claims;
 const json = @import("json");
 const platform = @import("platform");
 const utf8 = @import("utf8");
@@ -36,6 +37,7 @@ const replacement = utf8.encoded(utf8.encoded_len(constants.replacement_characte
 /// `framing` is `.sequence` for `.json_sequence`.
 pub fn write(
     writer: *codec.Writer,
+    comptime claims: Claims,
     comptime level: Level,
     comptime masks: []const mask.FieldMask,
     comptime framing: json.Framing,
@@ -62,26 +64,26 @@ pub fn write(
         place = .after;
     }
     if (stamp.caller) |caller| {
-        try write_caller(writer, head.features, caller, place);
+        try write_caller(writer, claims, head.features, caller, place);
         place = .after;
     }
     if (head.prefix.len > 0) {
         try writer.write_all(record.opening(",\"prefix\":", place));
-        try write_text(writer, head.features, head.prefix, "");
+        try write_text(writer, claims, head.features, head.prefix, "");
         place = .after;
     }
     if (message.len > 0) {
         // The message is UTF-8 with no control character, which `logfmt.message_text` checks.
         _ = comptime logfmt.message_text(message);
         try writer.write_all(record.opening(",\"msg\":", place));
-        try write_text(writer, head.features, message, "");
+        try write_text(writer, claims, head.features, message, "");
         place = .after;
     }
     if (head.context.len > 0) {
         try writer.write_all(record.opening(head.context, place));
         place = .after;
     }
-    try write_fields(writer, masks, head.keyed_hash, head.features, fields, head.value_len_max, place);
+    try write_fields(writer, claims, masks, head.keyed_hash, head.features, fields, head.value_len_max, place);
     try writer.write_all("}\n");
 }
 
@@ -89,6 +91,7 @@ pub fn write(
 /// `place` is `.first`. A field that `masks` names writes its mask's text in place of its value.
 pub fn write_fields(
     writer: *codec.Writer,
+    comptime claims: Claims,
     comptime masks: []const mask.FieldMask,
     keyed_hash: *const mask.OptionalKeyedHash,
     features: *const platform.CpuFeatures,
@@ -99,45 +102,48 @@ pub fn write_fields(
     const Fields = @TypeOf(fields);
     comptime value.check_fields(Fields);
     inline for (@typeInfo(Fields).@"struct".fields, 0..) |field, index| {
-        const member = ",\"" ++ field.name ++ "\":";
-        try writer.write_all(if (index == 0) record.opening(member, place) else member);
+        const at: Place = if (index == 0) place else .after;
+        if (comptime claims.comptime_names) {
+            try writer.write_all(record.opening(",\"" ++ field.name ++ "\":", at));
+        } else {
+            try record.write_name_apart(writer, record.opening(",\"", at), field.name, "\":");
+        }
         const field_value = @field(fields, field.name);
         if (comptime mask.of(masks, field.name)) |field_mask| {
             try mask.write(writer, field_mask, .json, keyed_hash, field_value, value_len_max);
         } else {
-            try write_value(writer, features, field_value, value_len_max);
+            try write_value(writer, claims, features, field_value, value_len_max);
         }
     }
 }
 
 /// Writes `field_value` as a JSON value: a number, `true` or `false`, a string, or `null`. A
 /// string, a name and a `Hex` keep at most `value_len_max` of their bytes, as in `.logfmt`.
-pub fn write_value(writer: *codec.Writer, features: *const platform.CpuFeatures, field_value: anytype, value_len_max: u32) error{NoSpaceLeft}!void {
+pub fn write_value(writer: *codec.Writer, comptime claims: Claims, features: *const platform.CpuFeatures, field_value: anytype, value_len_max: u32) error{NoSpaceLeft}!void {
     assert(value_len_max >= constants.value_len_min);
     const T = @TypeOf(field_value);
     var digits: json.number_text.Buffer = undefined;
     switch (comptime value.kind_of(T)) {
         .boolean => try writer.write_all(if (field_value) "true" else "false"),
-        .unsigned => try writer.write_all(json.number_text.unsigned(&digits, field_value)),
-        .signed => try writer.write_all(json.number_text.signed(&digits, field_value)),
+        .unsigned, .signed => try writer.write_all(value.integer_text(claims, &digits, field_value)),
         .comptime_integer => try writer.write_all(comptime value.comptime_integer_text(field_value)),
         .decimal => try writer.write_all(json.number_text.decimal(&digits, field_value)),
         .enumeration => if (std.enums.tagName(T, field_value)) |name| {
-            try write_string(writer, features, name, value_len_max);
+            try write_string(writer, claims, features, name, value_len_max);
         } else {
-            try write_value(writer, features, @intFromEnum(field_value), value_len_max);
+            try write_value(writer, claims, features, @intFromEnum(field_value), value_len_max);
         },
-        .error_name => try write_string(writer, features, @errorName(field_value), value_len_max),
-        .string => try write_string(writer, features, field_value, value_len_max),
+        .error_name => try write_string(writer, claims, features, @errorName(field_value), value_len_max),
+        .string => try write_string(writer, claims, features, field_value, value_len_max),
         // Hex digits and the cut mark are ASCII that a JSON string holds as it is.
         .hex => {
             try writer.write_octet('"');
             try logfmt.write_hex(writer, field_value.bytes, value_len_max);
             try writer.write_octet('"');
         },
-        .list => try write_list(writer, features, &field_value, value_len_max),
+        .list => try write_list(writer, claims, features, &field_value, value_len_max),
         .optional => if (field_value) |inner| {
-            try write_value(writer, features, inner, value_len_max);
+            try write_value(writer, claims, features, inner, value_len_max);
         } else {
             try writer.write_all(logfmt.null_text);
         },
@@ -148,41 +154,41 @@ pub fn write_value(writer: *codec.Writer, features: *const platform.CpuFeatures,
 /// Writes the list that `list_value` points at as an array of strings (RFC 8259 §5). The array
 /// holds the items that `list.kept_items` keeps, each as `write_string` writes a string, and the
 /// cut item ends with the cut mark.
-fn write_list(writer: *codec.Writer, features: *const platform.CpuFeatures, list_value: anytype, value_len_max: u32) error{NoSpaceLeft}!void {
+fn write_list(writer: *codec.Writer, comptime claims: Claims, features: *const platform.CpuFeatures, list_value: anytype, value_len_max: u32) error{NoSpaceLeft}!void {
     var items = list.kept_items(list_value, value_len_max);
     try writer.write_octet('[');
     for (0..items.items.len) |index| {
         const kept = items.next() orelse break;
         if (index > 0) try writer.write_octet(',');
-        try write_text(writer, features, kept.bytes, list.mark(kept));
+        try write_text(writer, claims, features, kept.bytes, list.mark(kept));
     }
     try writer.write_octet(']');
 }
 
 /// Writes the `caller` member: the last directory and the file of the call, a colon and the line,
 /// as one string (decision 94).
-fn write_caller(writer: *codec.Writer, features: *const platform.CpuFeatures, caller: std.builtin.SourceLocation, place: Place) error{NoSpaceLeft}!void {
+fn write_caller(writer: *codec.Writer, comptime claims: Claims, features: *const platform.CpuFeatures, caller: std.builtin.SourceLocation, place: Place) error{NoSpaceLeft}!void {
     var digits: json.number_text.Buffer = undefined;
     const line = json.number_text.unsigned(&digits, caller.line);
     var tail: [1 + digits.len]u8 = undefined;
     tail[0] = ':';
     @memcpy(tail[1..][0..line.len], line);
     try writer.write_all(record.opening(",\"caller\":", place));
-    try write_text(writer, features, record.caller_file(caller.file), tail[0 .. 1 + line.len]);
+    try write_text(writer, claims, features, record.caller_file(caller.file), tail[0 .. 1 + line.len]);
 }
 
 /// Writes `bytes` as a string. A string longer than `value_len_max` is cut at the start of a
 /// character and ends with `constants.cut_mark` (decision 91).
-pub fn write_string(writer: *codec.Writer, features: *const platform.CpuFeatures, bytes: []const u8, value_len_max: u32) error{NoSpaceLeft}!void {
+pub fn write_string(writer: *codec.Writer, comptime claims: Claims, features: *const platform.CpuFeatures, bytes: []const u8, value_len_max: u32) error{NoSpaceLeft}!void {
     assert(value_len_max >= constants.value_len_min);
     const kept = bytes[0..logfmt.cut_len(bytes, value_len_max)];
-    try write_text(writer, features, kept, if (kept.len < bytes.len) constants.cut_mark else "");
+    try write_text(writer, claims, features, kept, if (kept.len < bytes.len) constants.cut_mark else "");
 }
 
 /// Writes `bytes`, then `tail`, as one JSON string through the `json` module's `Encoder`. Each
 /// byte of `bytes` outside a UTF-8 character goes in as U+FFFD (decision 94, **JSON**). `tail`
 /// is UTF-8.
-fn write_text(writer: *codec.Writer, features: *const platform.CpuFeatures, bytes: []const u8, tail: []const u8) error{NoSpaceLeft}!void {
+fn write_text(writer: *codec.Writer, comptime claims: Claims, features: *const platform.CpuFeatures, bytes: []const u8, tail: []const u8) error{NoSpaceLeft}!void {
     var encoder: json.Encoder = undefined;
     encoder.init(.text, .controls_and_separators, features.*);
     var rest = bytes;
@@ -190,15 +196,15 @@ fn write_text(writer: *codec.Writer, features: *const platform.CpuFeatures, byte
     // take all of them.
     for (0..bytes.len + 1) |_| {
         const run_len = character_run_len(rest, features);
-        try write_piece(&encoder, writer, rest[0..run_len], .more);
+        try write_piece(&encoder, claims, writer, rest[0..run_len], .more);
         rest = rest[run_len..];
         if (rest.len == 0) break;
         // RFC 3629 §4: the byte starts no whole character, so U+FFFD takes its place.
-        try write_piece(&encoder, writer, &replacement, .more);
+        try write_piece(&encoder, claims, writer, &replacement, .more);
         rest = rest[1..];
     }
     assert(rest.len == 0);
-    try write_piece(&encoder, writer, tail, .last);
+    try write_piece(&encoder, claims, writer, tail, .last);
     assert(encoder.is_done());
 }
 
@@ -216,9 +222,11 @@ fn character_run_len(bytes: []const u8, features: *const platform.CpuFeatures) u
 }
 
 /// Gives the `Encoder` one piece of a string, and moves `writer` past what it wrote.
-fn write_piece(encoder: *json.Encoder, writer: *codec.Writer, octets: []const u8, piece: json.Piece) error{NoSpaceLeft}!void {
+fn write_piece(encoder: *json.Encoder, comptime claims: Claims, writer: *codec.Writer, octets: []const u8, piece: json.Piece) error{NoSpaceLeft}!void {
     // Each piece is whole UTF-8 characters, so the `Encoder` refuses none.
-    const progress = encoder.encode(.{ .string = piece }, octets, writer.octets[writer.position..]) catch unreachable;
+    // Claim L4 in JSON is claim J1 of the `json` module.
+    const json_claims: json.Claims = .{ .encoder_string_vectors = claims.string_vectors };
+    const progress = encoder.encode_with(json_claims, .{ .string = piece }, octets, writer.octets[writer.position..]) catch unreachable;
     writer.position += progress.written;
     if (progress.status == .needs_room) return error.NoSpaceLeft;
     assert(progress.consumed == octets.len);
@@ -227,6 +235,7 @@ fn write_piece(encoder: *json.Encoder, writer: *codec.Writer, octets: []const u8
 // Tests.
 
 const testing = std.testing;
+const claim_sets = @import("claims.zig").test_sets;
 
 /// The room of each record that a test writes.
 const test_buffer_len = 256;
@@ -243,10 +252,12 @@ fn expect_record(
     comptime message: []const u8,
     fields: anytype,
 ) !void {
-    var buffer: [test_buffer_len]u8 = undefined;
-    var writer: codec.Writer = .init(&buffer);
-    try write(&writer, level, &.{}, framing, head, stamp, message, fields);
-    try testing.expectEqualStrings(expected, writer.written());
+    inline for (claim_sets) |set| {
+        var buffer: [test_buffer_len]u8 = undefined;
+        var writer: codec.Writer = .init(&buffer);
+        try write(&writer, set, level, &.{}, framing, head, stamp, message, fields);
+        try testing.expectEqualStrings(expected, writer.written());
+    }
 }
 
 const empty_head: Head = .{ .prefix = "", .context = "", .value_len_max = constants.value_len_max_default, .keyed_hash = &mask.no_keyed_hash };
@@ -305,11 +316,13 @@ test "the caller, the prefix and the message take the escapes of a JSON string" 
 }
 
 fn expect_value(expected: []const u8, field_value: anytype, value_len_max: u32) !void {
-    var buffer: [test_buffer_len]u8 = undefined;
-    var writer: codec.Writer = .init(&buffer);
     const features: platform.CpuFeatures = .none();
-    try write_value(&writer, &features, field_value, value_len_max);
-    try testing.expectEqualStrings(expected, writer.written());
+    inline for (claim_sets) |set| {
+        var buffer: [test_buffer_len]u8 = undefined;
+        var writer: codec.Writer = .init(&buffer);
+        try write_value(&writer, set, &features, field_value, value_len_max);
+        try testing.expectEqualStrings(expected, writer.written());
+    }
 }
 
 const Method = enum { get, @"not bare" };
@@ -367,7 +380,7 @@ test "a masked field writes its mask's text as a JSON string, and the others go 
     var buffer: [test_buffer_len]u8 = undefined;
     var writer: codec.Writer = .init(&buffer);
     const absent: ?[]const u8 = null;
-    try write(&writer, .info, &masks, .text, &empty_head, &.{}, "signed up", .{
+    try write(&writer, .{}, .info, &masks, .text, &empty_head, &.{}, "signed up", .{
         .email = "alice@example.com",
         .e_mail = "bob@example.com",
         .card = absent,
@@ -385,12 +398,12 @@ test "a JSON record with no room fails at each length, and writes nothing past t
     const head: Head = .{ .prefix = "api", .context = "", .value_len_max = 64, .keyed_hash = &mask.no_keyed_hash };
     var whole: [expected.len]u8 = undefined;
     var whole_writer: codec.Writer = .init(&whole);
-    try write(&whole_writer, .info, &.{}, .sequence, &head, &.{}, "served", .{ .path = "/a\x7fb" });
+    try write(&whole_writer, .{}, .info, &.{}, .sequence, &head, &.{}, "served", .{ .path = "/a\x7fb" });
     try testing.expectEqualStrings(expected, whole_writer.written());
     for (0..expected.len) |len| {
         var buffer: [expected.len + 1]u8 = @splat('#');
         var writer: codec.Writer = .init(buffer[0..len]);
-        try testing.expectError(error.NoSpaceLeft, write(&writer, .info, &.{}, .sequence, &head, &.{}, "served", .{ .path = "/a\x7fb" }));
+        try testing.expectError(error.NoSpaceLeft, write(&writer, .{}, .info, &.{}, .sequence, &head, &.{}, "served", .{ .path = "/a\x7fb" }));
         try testing.expectEqual('#', buffer[len]);
     }
 }
