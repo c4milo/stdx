@@ -380,6 +380,11 @@ of the byte 0x1B:
 17:04:05 ESC[1;38;5;86mINFOESC[m  ESC[1;2mapi:ESC[m served ESC[1;38;5;192mstatusESC[mESC[2m=ESC[m200
 ```
 
+A terminal shows the records of a server in `.ansi256` as this picture does. A test of
+[`examples/server.zig`](examples/server.zig) requires the bytes of each of its lines.
+
+![A terminal in which a server writes five text records of log, in the styles of .ansi256](https://raw.githubusercontent.com/c4milo/stdx/charts/media/log.gif)
+
 The profiles:
 
 - `.none`: no style.
@@ -475,7 +480,6 @@ level=info msg=paid email=09870f7a555563284d0f3306c0cb1294 card=[redacted] cents
 
 Later steps of design §8 add these parts:
 
-- The rest of step 47: animated pictures of text records on this page.
 - Step 48: a ring. A call copies the values of its record into the ring, and `drain` formats the
   records later, off the hot path.
 - Step 49: the adapter to `std.log`.

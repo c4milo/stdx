@@ -13467,7 +13467,8 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
   that decision 94 as amended gives for each. `print` writes a record into
   the free buffer of a `*std.Io.Writer`, whole or not at all. `Options.features` and the import of
   `platform` arrive here, for the encoder. The styles cite ECMA-48, 5th edition, by its URL and its
-  section (decision 91 as amended).
+  section (decision 91 as amended). The README of `log` shows an animated picture of text records
+  in a terminal (decision 88 as amended on 2026-12-07).
   **Check:** each format has its own vectors, and each difference from Charm that decision 94 keeps
   has a vector (decision 94 as amended on 2026-12-07). Each `.json` record decodes through the
   `json` decoder to the same members. Each `.text` record with no profile equals what an oracle of
@@ -13727,6 +13728,40 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
       parameter, and took a form that compiles.
     - The fuzz property does not reach `print`, and its record writers did not change in this
       part.
+    - `zig build test` passed on macOS arm64, with Zig 0.16.0.
+  - **Part 7: the animated picture of the README (decision 88 as amended on 2026-12-07).** A GIF
+    shows a terminal in which a server writes five text records in `.ansi256`.
+    - `src/log/examples/server.zig` holds `picture_lines`. A test requires that two loggers write
+      these bytes: five records, with a caller, a child's field and the style of `status`.
+    - `tools/log_picture.py` reads the lines and writes the HyperFrames project
+      `tools/log_picture/`. Each SGR sequence becomes the style of a span. The tool knows bold,
+      faint, `38;5;N` and the end of a style.
+    - The tool refuses another sequence, a color of the first 16, a control byte and a style that
+      no sequence ends. The first 16 colors differ from terminal to terminal.
+    - The screen is black, so the color 63 of `DEBUG` has a contrast of 4.57 to 1, over the 4.5
+      of WCAG 2.2 AA. A faint text shows at an opacity of 0.6, which gives 5.24 to 1.
+    - A line comes each 0.8 s from 0.5 s, and the screen goes dark from 8.3 s. The loop lasts 9 s.
+      The GIF is 800 by 250 pixels at 15 frames a second: 135 frames and 142 KB.
+    - `tools/charts_release.sh publish` keeps `media/` of the branch's last commit. The new
+      command `media` adds files to `media/` on top of that commit, and pushes with no force. The
+      owner adds a picture with it, so no release renders one. This command is a choice of this
+      part.
+    - `tools/ci.sh` runs `log_picture.py --check` and the tool's tests. main holds no GIF.
+
+    **Check:**
+    - `zig build readme-check` passes, with the test of `picture_lines` among its 13 tests.
+    - `log_picture_test.py` has 7 tests. They decode the escapes of a Zig string, and give the
+      four colors, the ends of the cube and of the grays. They write each style as a span, and
+      refuse each sequence and byte that the tool does not know. `--check` names each file that
+      differs and writes nothing.
+    - `charts_release_test.py` has 18 tests. A release keeps `media/`, and `media` adds files on
+      top of the last commit, in the name of the checkout's user. A branch that moved after the
+      fetch refuses the push.
+    - `hyperframes check` passes with no error and no warning. The snapshots at 0.2 s, 1 s, 4 s
+      and 8.5 s show the style of each part of each line, as decision 94's table gives it.
+    - Mutations, 31, each `CAUGHT`: 22 of `log_picture.py` against its tests and `--check`, and
+      nine of `charts_release.sh` against its test. At first, `--check` that writes the project
+      was `MISSED`. `main` then took the folder, and a test requires that `--check` writes nothing.
     - `zig build test` passed on macOS arm64, with Zig 0.16.0.
 
 - **Step 48: the ring, the capture and the drain, and their proof (decision 91).** `Ring` is a queue

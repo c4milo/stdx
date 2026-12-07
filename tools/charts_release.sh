@@ -5,6 +5,7 @@
 #   tools/charts_release.sh open <tag>
 #   tools/charts_release.sh previous <tag> <folder>
 #   tools/charts_release.sh publish <out> <tag>
+#   tools/charts_release.sh media <file>...
 #
 # `open` creates the tag's release when it has none, titled "stdx MAJOR.MINOR.PATCH", with the
 # notes of docs/releases/<tag>.md, or with notes GitHub writes when that file is missing. A release
@@ -18,8 +19,15 @@
 # benchmarks.md and an archive of the reports to the release, and a file replaces the asset of its
 # name. It writes the same files as the one commit of the branch `charts`, which the READMEs and
 # docs/benchmarks.md show each chart from: GitHub serves a release's files as downloads, which no
-# page shows as an image. Last, the section notes.md holds replaces the release notes' section of
-# an earlier run, and goes to the run's summary when GITHUB_STEP_SUMMARY names a file.
+# page shows as an image. The commit keeps the folder `media/` of the branch's last commit. Last,
+# the section notes.md holds replaces the release notes' section of an earlier run, and goes to the
+# run's summary when GITHUB_STEP_SUMMARY names a file.
+#
+# `media` adds each file to the folder `media/` of the branch `charts`, which holds the animated
+# pictures of the READMEs (decision 88 as amended on 2026-12-07). A file replaces the file of its
+# name. The new commit goes on top of the branch's last commit, and the push is no force push: it
+# fails when the branch moved after the fetch. The owner runs it with the picture that HyperFrames
+# rendered.
 #
 # It needs git with a remote `origin` it may push to, and gh with GH_TOKEN and GH_REPO set.
 set -eu
@@ -63,14 +71,29 @@ release_attach() {
     rm -f "$1.reports.tar.gz" "$1/bench-reports-$2.tar.gz"
 }
 
+# Reads the folder `media/` of the branch's last commit into the index $1. A remote with no
+# branch `charts` gives nothing. Another failure stops the script at the fetch, so that a release
+# never drops the pictures.
+charts_media() {
+    status=0
+    git ls-remote --exit-code origin "refs/heads/${charts_branch_name}" >/dev/null || status=$?
+    [ "${status}" -ne 2 ] || return 0
+    git fetch -q origin "refs/heads/${charts_branch_name}"
+    if git cat-file -e FETCH_HEAD:media 2>/dev/null; then
+        GIT_INDEX_FILE="$1" git read-tree --prefix=media/ FETCH_HEAD:media
+    fi
+}
+
 # Writes the charts, the page and the reports of the folder $1 as the one commit of the branch
 # `charts`, for the tag $2, and pushes it over the branch's last commit. Each release's charts
-# replace the last release's, and each release keeps its own. The commit is built in an index of
-# its own, so the checkout and its HEAD stay as they were.
+# replace the last release's, and each release keeps its own. The folder `media/` of the last
+# commit stays. The commit is built in an index of its own, so the checkout and its HEAD stay as
+# they were.
 charts_branch() {
     index="$1.index"
     rm -f "${index}"
     GIT_INDEX_FILE="${index}" git read-tree --empty
+    charts_media "${index}"
     (cd "$1" && find . -type f \( -name '*.svg' -o -name '*.md' \) ! -name notes.md | sed 's|^\./||' | sort) >"$1.list"
     while IFS= read -r file; do
         blob="$(git hash-object -w "$1/${file}")"
@@ -81,6 +104,26 @@ charts_branch() {
     commit="$(git -c user.name="${charts_author_name}" -c user.email="${charts_author_email}" \
         commit-tree "${tree}" -m "chore: draw the charts of $2")"
     git push --force origin "${commit}:refs/heads/${charts_branch_name}"
+}
+
+# Adds each file of the arguments to the folder `media/` of the branch `charts`, as a commit on top
+# of the branch's last commit, and pushes it with no force. The commit's author is the user of
+# the checkout.
+charts_media_add() {
+    git fetch -q origin "refs/heads/${charts_branch_name}"
+    parent="$(git rev-parse FETCH_HEAD)"
+    folder="$(mktemp -d)"
+    GIT_INDEX_FILE="${folder}/index" git read-tree "${parent}"
+    names=""
+    for file in "$@"; do
+        blob="$(git hash-object -w "${file}")"
+        GIT_INDEX_FILE="${folder}/index" git update-index --add --cacheinfo "100644,${blob},media/${file##*/}"
+        names="${names}${names:+ }${file##*/}"
+    done
+    tree="$(GIT_INDEX_FILE="${folder}/index" git write-tree)"
+    rm -rf "${folder}"
+    commit="$(git commit-tree "${tree}" -p "${parent}" -m "chore: add ${names} to media")"
+    git push origin "${commit}:refs/heads/${charts_branch_name}"
 }
 
 # Replaces the section of the release's notes that starts at the heading with the text of the
@@ -103,6 +146,15 @@ main() {
     elif [ "${1:-}" = previous ] && [ "$#" -eq 3 ]; then
         mkdir -p "$3"
         set -- previous "$2" "$(cd "$3" && pwd)"
+    elif [ "${1:-}" = media ] && [ "$#" -ge 2 ]; then
+        # Each file as a path from the root.
+        command="$1"
+        shift
+        for file in "$@"; do
+            set -- "$@" "$(cd "$(dirname "${file}")" && pwd)/${file##*/}"
+            shift
+        done
+        set -- "${command}" "$@"
     fi
     cd "$(dirname "$0")/.."
     case "${1:-}" in
@@ -121,8 +173,13 @@ main() {
             charts_branch "$2" "$3"
             release_notes "$2/notes.md" "$3"
             ;;
+        media)
+            [ "$#" -ge 2 ] || { echo "usage: tools/charts_release.sh media <file>..." >&2; exit 2; }
+            shift
+            charts_media_add "$@"
+            ;;
         *)
-            echo "usage: tools/charts_release.sh open <tag> | previous <tag> <folder> | publish <out> <tag>" >&2
+            echo "usage: tools/charts_release.sh open <tag> | previous <tag> <folder> | publish <out> <tag> | media <file>..." >&2
             exit 2
             ;;
     esac

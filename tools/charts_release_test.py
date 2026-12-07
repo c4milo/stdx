@@ -407,6 +407,8 @@ def test_branch():
         git(folder, "init", "-q", "--bare", remote)
         git(folder, "init", "-q", work)
         git(work, "remote", "add", "origin", remote)
+        git(work, "config", "user.name", "Owner")
+        git(work, "config", "user.email", "owner@example.com")
         os.makedirs(os.path.join(out, "reports"))
         for name in ("a.svg", "benchmarks.md", "notes.md", "reports/r.md"):
             open(os.path.join(out, name), "w").write(name)
@@ -419,6 +421,58 @@ def test_branch():
         shell(f'charts_branch "{out}" v9.9.10', work)
         assert git(remote, "rev-list", "--count", "charts").strip() == "1"
         assert "a.svg" not in git(remote, "ls-tree", "-r", "--name-only", "charts")
+        # A release keeps the pictures that `media` added.
+        picture = os.path.join(folder, "log.gif")
+        open(picture, "wb").write(b"GIF89a\x00\x01")
+        shell(f'charts_media_add "{picture}"', work)
+        assert git(remote, "rev-list", "--count", "charts").strip() == "2"
+        assert git(remote, "log", "-1", "--format=%s", "charts").strip() == "chore: add log.gif to media"
+        shell(f'charts_branch "{out}" v9.9.11', work)
+        files = git(remote, "ls-tree", "-r", "--name-only", "charts").split()
+        assert files == ["benchmarks.md", "media/log.gif", "reports/r.md"], files
+        assert git(remote, "rev-list", "--count", "charts").strip() == "1"
+        assert git(remote, "cat-file", "blob", "charts:media/log.gif") == "GIF89a\x00\x01"
+
+
+def test_media():
+    with tempfile.TemporaryDirectory() as folder:
+        remote, work, other = (os.path.join(folder, name) for name in ("remote.git", "work", "other"))
+        git(folder, "init", "-q", "--bare", remote)
+        for checkout in (work, other):
+            git(folder, "init", "-q", checkout)
+            git(checkout, "remote", "add", "origin", remote)
+            git(checkout, "config", "user.name", "Owner")
+            git(checkout, "config", "user.email", "owner@example.com")
+        os.makedirs(os.path.join(folder, "out"))
+        open(os.path.join(folder, "out", "a.svg"), "w").write("a")
+        shell(f'charts_branch "{folder}/out" v9.9.9', work)
+        for name, text in (("log.gif", "one"), ("other.gif", "two")):
+            open(os.path.join(folder, name), "w").write(text)
+        # The command takes a path from the working directory, and each file replaces its name.
+        subprocess.run(["sh", SCRIPT, "media", "log.gif", f"{folder}/other.gif"], cwd=folder, check=True,
+                       capture_output=True, env=dict(os.environ, GIT_DIR=os.path.join(work, ".git")))
+        open(os.path.join(folder, "log.gif"), "w").write("three")
+        shell(f'charts_media_add "{folder}/log.gif"', other)
+        files = git(remote, "ls-tree", "-r", "--name-only", "charts").split()
+        assert files == ["a.svg", "media/log.gif", "media/other.gif"], files
+        assert git(remote, "cat-file", "blob", "charts:media/log.gif") == "three"
+        assert git(remote, "log", "--format=%s|%an", "charts").splitlines() == [
+            "chore: add log.gif to media|Owner",
+            "chore: add log.gif other.gif to media|Owner",
+            "chore: draw the charts of v9.9.9|github-actions[bot]",
+        ]
+        # A branch that moved after the fetch refuses the push, which is no force push. The stand-in
+        # for git moves the branch to a commit of no common history just before the push.
+        tree = subprocess.run(["git", "mktree"], cwd=work, input="", check=True, capture_output=True, text=True).stdout
+        moved = git(work, "commit-tree", tree.strip(), "-m", "moved").strip()
+        mover = f'git() {{ [ "$1" != push ] || command git -C "{work}" push -q --force origin {moved}:refs/heads/charts; command git "$@"; }}'
+        try:
+            shell(f'{mover}; charts_media_add "{folder}/log.gif"', other)
+            pushed = True
+        except subprocess.CalledProcessError:
+            pushed = False
+        assert not pushed
+        assert git(remote, "rev-parse", "charts").strip() == moved
 
 
 STUB = """#!/bin/sh

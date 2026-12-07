@@ -7779,6 +7779,21 @@ last part lists what still waits on a ruling.
     - A page for each module under `docs/`, which a reader of a module's folder does not see.
     - Each root's doc comment alone. GitHub renders no doc comment, and a comment shows no chart.
 
+    **Amended by the owner on 2026-12-07: the animated pictures of a README.** The owner ruled
+    through the question prompt.
+    - HyperFrames draws each animated picture. On 2026-12-06 the owner answered "Hyperframes, as
+      usual", when asked which tool draws the pictures of `log`'s README.
+    - Each picture sits in `media/` on the branch `charts`, and main holds no picture.
+      `tools/charts_release.sh publish` keeps `media/` of the branch's last commit. The owner
+      answered "Release keeps media/". The alternatives refused: a branch of its own, and a
+      render in each release.
+    - The source of each picture sits on main. A tool in `tools/` writes the picture's scene from
+      the bytes that a test of the module's examples requires, and its `--check` runs in
+      `tools/ci.sh`. The owner answered "On main, with a check". The alternative refused: the
+      source beside the picture on the branch `charts`, with no check.
+    - `log` has one picture: a terminal that shows a server's text records in `.ansi256`. The
+      owner answered "One terminal GIF". The alternative refused: a picture for each profile.
+
 89. **No bit-parallel tier for `regex`: the slow rows it could serve need something else.** Ruled
     by the owner on 2026-11-25, after the measurement of design §8 part 22q. The owner asked for
     the tier, and to stop after its measurement where few slow rows qualified.
