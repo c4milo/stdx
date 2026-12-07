@@ -155,11 +155,14 @@ fn wait_empty(io: std.Io, ring: *const log.Ring) error{RingStaysFull}!void {
 }
 
 /// Runs each way `timing.run_count` times, interleaved, with the drain thread running and stderr
-/// at /dev/null.
-fn trace_runs(io: std.Io, load: *const Load, sink: std.c.fd_t, runs: *[trace_ways.len][timing.run_count]Run) !void {
+/// at /dev/null. `cores` are the cores of the process, read before the thread that logs took one.
+fn trace_runs(io: std.Io, load: *const Load, sink: std.c.fd_t, cores: ways.Cores, runs: *[trace_ways.len][timing.run_count]Run) !void {
+    // On Linux the drain thread needs a CPU of its own: on the CPU of the thread that logs, each
+    // pass of the drain would delay the captures.
+    if (cores.logging != null and cores.drain == null) return error.TraceNeedsTwoCores;
     const loggers = load.loggers;
     loggers.drain_pause_microseconds.store(drain_pause_microseconds, .monotonic);
-    var drainer: ways.Drainer = .{ .loggers = loggers, .sink = sink, .core = ways.Cores.of_process().drain, .io = io };
+    var drainer: ways.Drainer = .{ .loggers = loggers, .sink = sink, .core = cores.drain, .io = io };
     {
         const thread = try std.Thread.spawn(.{}, ways.Drainer.run, .{&drainer});
         defer thread.join();
@@ -235,9 +238,9 @@ fn milliseconds(nanoseconds: u64) f64 {
 }
 
 /// Prints the trace of each way: a row for each point, with the time of each way since its start.
-pub fn report(arena: std.mem.Allocator, io: std.Io, out: *std.Io.Writer, load: *const Load, sink: std.c.fd_t) !void {
+pub fn report(arena: std.mem.Allocator, io: std.Io, out: *std.Io.Writer, load: *const Load, sink: std.c.fd_t, cores: ways.Cores) !void {
     const runs = try arena.create([trace_ways.len][timing.run_count]Run);
-    try trace_runs(io, load, sink, runs);
+    try trace_runs(io, load, sink, cores, runs);
     var chosen: [trace_ways.len]*const Run = undefined;
     for (&chosen, runs) |*run, *way_runs| run.* = median_run(way_runs);
     const ring_kibibytes = load.loggers.drained.producer.storage.len / bytes_per_kibibyte;

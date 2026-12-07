@@ -70,11 +70,13 @@ pub fn main(init: std.process.Init) !void {
     const loggers = try arena.create(ways.Loggers);
     loggers.init(features, sink);
     try check_std_fmt(loggers);
-    const rows = try report_loop(arena, io, out, loggers, files, features, sink);
+    // The cores of the process, read before the thread that logs is pinned to one of them.
+    const cores = ways.Cores.of_process();
+    const rows = try report_loop(arena, io, out, loggers, files, features, sink, cores);
     try report_alone(arena, io, out, loggers, sink);
     try claims.report_served(arena, io, out, features);
     try claims.report_text(arena, io, out, files, features);
-    try trace.report(arena, io, out, &rows[0].load, sink);
+    try trace.report(arena, io, out, &rows[0].load, sink, cores);
     try out.flush();
 }
 
@@ -147,13 +149,12 @@ fn print_loop_header(out: *std.Io.Writer, columns: []const ways.LoopColumn) !voi
 
 /// Prints decision 91's loop: each way as a ratio of no call, then the cost of one record. Returns
 /// the rows, whose first the trace logs.
-fn report_loop(arena: std.mem.Allocator, io: std.Io, out: *std.Io.Writer, loggers: *ways.Loggers, files: []const inputs.File, features: platform.CpuFeatures, sink: std.c.fd_t) ![]const LoopRow {
+fn report_loop(arena: std.mem.Allocator, io: std.Io, out: *std.Io.Writer, loggers: *ways.Loggers, files: []const inputs.File, features: platform.CpuFeatures, sink: std.c.fd_t, cores: ways.Cores) ![]const LoopRow {
     var rows: std.ArrayList(LoopRow) = .empty;
     for (try inputs.of(arena, files)) |input| {
         if (is_body_row(input)) try rows.append(arena, try prepare_loop(arena, loggers, input, features));
     }
     if (rows.items.len == 0) return error.UsageNoHttpBodies;
-    const cores = ways.Cores.of_process();
     ways.Cores.pin(cores.logging);
     const drop_records = try time_loop(io, loggers, rows.items, sink, cores);
     try out.print("## Decision 91's loop: one record for each 16 KiB body that gzip decodes\n\n", .{});

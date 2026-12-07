@@ -14364,6 +14364,38 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     - The mutations ran with a burst of 16,384 records and three ways. After the owner's burst of
       8,192 records and the way `format`, `zig build bench-log -Doracles` passed again.
 
+  - **Part 10: a CPU of its own for the drain thread of the trace.** Run 47895800199 ran
+    `bench-log` at e40a1a6 on `ubuntu-26.04` (AMD EPYC 9V74) and on `ubuntu-26.04-arm`
+    (Neoverse-N2). After the burst, the first 64 bodies of the capture took about 1 ms more than
+    those of `format`:
+
+    | Runner | capture, ms | format, ms |
+    |---|---:|---:|
+    | `ubuntu-26.04` | 2.04 | 0.98 |
+    | `ubuntu-26.04-arm` | 1.84 | 0.79 |
+
+    - In that time the drain thread empties a full ring. The trace's drain ran on the CPU of the
+      thread that logs, so each pass of the drain stopped the captures.
+    - The cause: `report_loop` pins the thread that logs to the first CPU of the process. The
+      trace then called `Cores.of_process` again, which reads the mask of the calling thread. That
+      mask now held one CPU, so the drain thread got no CPU. It kept the mask of the thread that
+      started it.
+    - The fix: `main` reads the cores once, before the pin, and gives them to the loop and to the
+      trace.
+    - A guard: on Linux, the trace refuses to run when it has a CPU for the thread that logs and
+      none for the drain (`TraceNeedsTwoCores`).
+    - `bench/results/2026-12-07-log-drain-on-one-cpu-<arch>.md` holds the run's reports. Their
+      trace is not the demo's.
+    - The same run also gives the CPU model of the arm runner as Neoverse-N2, and run 47881892911
+      gave Neoverse-V3. So that runner's model changes from job to job too.
+
+    **Check:**
+    - `zig build bench-log -Doracles` ran on macOS arm64 and passed. There `Cores` gives no CPU,
+      and the scheduler places each thread, so the guard cannot stop the trace.
+    - `zig build lint` and `zig fmt --check` passed.
+    - The guard's mutation did not run: it needs Linux with two CPUs, and no such host runs
+      `bench-log` before the next run of the `bench` workflow.
+
 - **Step 49: the adapter to `std.log` (decision 91).** `log.std_log_fn(sink, adapter)` returns
   a function with the signature of `std.options.logFn`. The scope goes out as the field `scope`.
   Without a ring, a record that does not fit `record_len_max` bytes goes out cut, with `...` at
