@@ -1,12 +1,14 @@
 //! `Logger(config)`: a prefix, a level and the fields of `init_with`, which each record of the
 //! logger repeats (decision 91, **The module**). It gives the direct path: `format` writes a record
 //! into a slice the caller owns (design §8 step 43), and `print` into the free buffer of a
-//! `std.Io.Writer` (step 47).
+//! `std.Io.Writer` (step 47). It gives the capture too: `always`, `err`, `warn`, `info` and `debug`
+//! copy a record's raw values into the logger's ring, which `Ring.drain` formats (step 48).
 
 const std = @import("std");
 const assert = std.debug.assert;
 const builtin = @import("builtin");
 const codec = @import("codec");
+const capture = @import("capture.zig");
 const constants = @import("constants.zig");
 const platform = @import("platform");
 const logfmt = @import("logfmt.zig");
@@ -14,12 +16,18 @@ const mask = @import("mask.zig");
 const record = @import("record.zig");
 const record_json = @import("record_json.zig");
 const record_text = @import("record_text.zig");
+const queue = @import("ring.zig");
 const style = @import("style.zig");
 const time = @import("time.zig");
 const value = @import("value.zig");
 
 pub const Level = record.Level;
 pub const Stamp = record.Stamp;
+pub const Ring = queue.Ring;
+
+/// The message of the record that the drain writes before a record that follows a drop, and the
+/// name of its count of dropped records (decision 91, **Capture and drain**).
+const dropped_message = "dropped";
 
 /// A level that the program changes while it runs, for each logger that points at it (decision
 /// 93, **A level change at run time**). It sits on a cache line of its own, in storage that the
@@ -182,6 +190,56 @@ fn print_record(
     writer.advance(written.len);
 }
 
+/// The body of the capture calls of `Logger`, for a logger of each `Config`.
+fn capture_call(logger: anytype, comptime level: Level, stamp: *const Stamp, comptime message: []const u8, fields: anytype) void {
+    const L = @TypeOf(logger.*);
+    const config = L.logger_config;
+    // A call that the build removes still checks its message and its fields.
+    comptime value.check_fields(@TypeOf(fields));
+    _ = comptime logfmt.message_text(message);
+    if (comptime !config.level.keeps(level)) return;
+    if (!logger.level_now().keeps(level)) return;
+    assert(logger.ring != null);
+    const Captured = capture.Captured(@TypeOf(fields), config.masks);
+    const writers = &Drained(L, level, message, Captured).writers;
+    capture.write(logger.ring.?, writers, logger, stamp, config.masks, logger.value_len_max, fields);
+}
+
+/// The writers of the records of one call of a logger of the type `L`, whose captured fields are
+/// of the type `Captured`. The drain calls them on its own thread.
+fn Drained(comptime L: type, comptime level: Level, comptime message: []const u8, comptime Captured: type) type {
+    return struct {
+        const writers: queue.Writers = .{ .record = write_drained, .dropped = Dropped(L).write };
+
+        fn write_drained(writer: *codec.Writer, header: *const queue.Header) error{NoSpaceLeft}!void {
+            const logger: *const L = @ptrCast(@alignCast(header.logger));
+            const fields = queue.body(Captured, header);
+            try write_record(L.logger_config, writer, level, &logger.head(), &header.stamp, message, fields.*);
+        }
+    };
+}
+
+/// The writer of the record of dropped records of a logger of the type `L`.
+fn Dropped(comptime L: type) type {
+    return struct {
+        /// The config of the record, which no mask hides.
+        const unmasked: Config = unmasked: {
+            var copy = L.logger_config;
+            copy.masks = &.{};
+            break :unmasked copy;
+        };
+
+        /// Writes the record of `count` records that dropped before the record of `header`: at
+        /// `warn`, at that record's time, through that record's logger.
+        fn write(writer: *codec.Writer, header: *const queue.Header, count: u64) error{NoSpaceLeft}!void {
+            assert(count > 0);
+            const logger: *const L = @ptrCast(@alignCast(header.logger));
+            const stamp: Stamp = .{ .time = header.stamp.time };
+            try write_record(unmasked, writer, .warn, &logger.head(), &stamp, dropped_message, .{ .records = count });
+        }
+    };
+}
+
 /// A logger whose format, least severe level and masks `config` fixes.
 pub fn Logger(comptime config: Config) type {
     comptime mask.check(config.masks);
@@ -192,9 +250,14 @@ pub fn Logger(comptime config: Config) type {
         /// Whether the logger keeps a key: a logger with no `.keyed_hash` mask keeps none.
         const needs_key = mask.needs_key(config.masks);
 
+        /// The `Config` of the logger, which the drain's writers read.
+        const logger_config = config;
+
         level: Level,
         /// The copy of `Options.level_cell`, which each child of the logger copies too.
         level_cell: ?*const LevelCell,
+        /// The ring that the captures of the logger go into, or null for the direct path alone.
+        ring: ?*Ring,
         value_len_max: u32,
         prefix_len: u8,
         context_len: u16,
@@ -215,14 +278,17 @@ pub fn Logger(comptime config: Config) type {
         /// The copy of `Options.color_profile`, which `.text` alone reads.
         color_profile: style.ColorProfile,
 
-        /// Copies `options` into the logger, which keeps no pointer to them.
-        pub fn init(self: *Self, options: *const Options) void {
+        /// Copies `options` into the logger, which keeps no pointer to them. The captures of the
+        /// logger go into `ring`, and a logger without a ring has the direct path alone. A ring
+        /// has one producer, so the logger of a ring belongs to one thread.
+        pub fn init(self: *Self, ring: ?*Ring, options: *const Options) void {
             assert(options.prefix.len <= constants.prefix_len_max);
             assert(options.value_len_max >= constants.value_len_min);
             assert(options.value_len_max <= constants.record_len_max);
             assert(@abs(options.utc_offset_minutes) <= constants.utc_offset_minutes_max);
             self.level = options.level;
             self.level_cell = options.level_cell;
+            self.ring = ring;
             self.value_len_max = options.value_len_max;
             self.prefix_len = @intCast(options.prefix.len);
             self.context_len = 0;
@@ -234,19 +300,21 @@ pub fn Logger(comptime config: Config) type {
             self.color_profile = options.color_profile;
         }
 
-        /// Copies `parent` into `child`, then encodes `fields` once at the end of the child's
-        /// context, each masked field as its mask's text. In `.text`, the fields of the first line
-        /// go after those of the parent's first line, and the blocks after the parent's blocks. It
-        /// fails with `error.NoSpaceLeft` when the fields do not fit in `context_len_max` bytes,
-        /// and the child is then a copy of the parent.
-        pub fn init_with(child: *Self, parent: *const Self, fields: anytype) error{NoSpaceLeft}!void {
+        /// Copies `parent` into `child`, whose captures go into `ring`, then encodes `fields` once
+        /// at the end of the child's context, each masked field as its mask's text. In `.text`,
+        /// the fields of the first line go after those of the parent's first line, and the blocks
+        /// after the parent's blocks. It fails with `error.NoSpaceLeft` when the fields do not fit
+        /// in `context_len_max` bytes, and the child then holds the parent's context.
+        pub fn init_with(child: *Self, parent: *const Self, ring: ?*Ring, fields: anytype) error{NoSpaceLeft}!void {
             assert(child != parent);
             assert(parent.context_line_len <= parent.context_len);
             assert(parent.context_len <= constants.context_len_max);
             child.* = parent.*;
-            child.add_context(fields) catch |err| {
+            child.ring = ring;
+            child.add_context(fields) catch |failure| {
                 child.* = parent.*;
-                return err;
+                child.ring = ring;
+                return failure;
             };
             assert(child.context_line_len <= child.context_len);
             assert(child.context_len <= constants.context_len_max);
@@ -309,6 +377,39 @@ pub fn Logger(comptime config: Config) type {
             return print_record(self, level, writer, stamp, message, fields);
         }
 
+        /// Captures a record at `always` into the logger's ring (decision 91, **Capture and
+        /// drain**). It copies the raw values of `fields`, and formats nothing: `Ring.drain`
+        /// writes the record later, as `format` writes it. A level that is off captures nothing.
+        /// When the ring has no room, the record drops, and the ring counts it. The logger must
+        /// have a ring. Keep the logger alive and unchanged until the drain takes its last record.
+        pub fn always(self: *const Self, stamp: *const Stamp, comptime message: []const u8, fields: anytype) void {
+            self.capture_record(.always, stamp, message, fields);
+        }
+
+        /// Captures a record at `err`, as `always` does.
+        pub fn err(self: *const Self, stamp: *const Stamp, comptime message: []const u8, fields: anytype) void {
+            self.capture_record(.err, stamp, message, fields);
+        }
+
+        /// Captures a record at `warn`, as `always` does.
+        pub fn warn(self: *const Self, stamp: *const Stamp, comptime message: []const u8, fields: anytype) void {
+            self.capture_record(.warn, stamp, message, fields);
+        }
+
+        /// Captures a record at `info`, as `always` does.
+        pub fn info(self: *const Self, stamp: *const Stamp, comptime message: []const u8, fields: anytype) void {
+            self.capture_record(.info, stamp, message, fields);
+        }
+
+        /// Captures a record at `debug`, as `always` does.
+        pub fn debug(self: *const Self, stamp: *const Stamp, comptime message: []const u8, fields: anytype) void {
+            self.capture_record(.debug, stamp, message, fields);
+        }
+
+        fn capture_record(self: *const Self, comptime level: Level, stamp: *const Stamp, comptime message: []const u8, fields: anytype) void {
+            capture_call(self, level, stamp, message, fields);
+        }
+
         /// The parts of each record that come from the logger.
         fn head(self: *const Self) record.Head {
             return .{
@@ -336,125 +437,3 @@ pub fn Logger(comptime config: Config) type {
     };
 }
 
-// Tests.
-
-const testing = std.testing;
-
-test "the record of decision 91's example" {
-    const Example = Logger(.{ .format = .logfmt, .level = .info });
-    var root: Example = undefined;
-    root.init(&.{ .prefix = "api" });
-    var worker: Example = undefined;
-    try worker.init_with(&root, .{ .worker = @as(u32, 3) });
-    var buffer: [256]u8 = undefined;
-    const path: []const u8 = "/a b";
-    const line = try worker.format(.info, &buffer, &.{ .time = .{ .unix_milliseconds = 1_796_576_645_123 } }, "served", .{ .status = 200, .path = path });
-    try testing.expectEqualStrings(
-        "time=2026-12-06T17:04:05.123Z level=info prefix=api msg=served worker=3 status=200 path=\"/a b\"\n",
-        line,
-    );
-}
-
-test "a text logger writes the time in Config.time_layout, at the offset of Options" {
-    const Text = Logger(.{ .format = .text, .level = .info, .time_layout = .date_clock });
-    var root: Text = undefined;
-    root.init(&.{ .prefix = "api", .utc_offset_minutes = -330 });
-    var worker: Text = undefined;
-    try worker.init_with(&root, .{ .worker = @as(u32, 3) });
-    var buffer: [256]u8 = undefined;
-    const line = try worker.format(.info, &buffer, &.{ .time = .{ .unix_milliseconds = 1_796_576_645_123 } }, "served", .{ .status = 200 });
-    try testing.expectEqualStrings("2026/12/06 11:34:05 INFO  api: served worker=3 status=200\n", line);
-}
-
-test "a text logger writes the styles of Config.styles in Options.color_profile, its context too" {
-    const Text = Logger(.{ .format = .text, .level = .info, .styles = .{
-        .warn = .{ .faint = true, .color = style.warn_color },
-        .names = &.{.{ .name = "worker", .style = .{ .bold = true } }},
-    } });
-    var root: Text = undefined;
-    root.init(&.{ .prefix = "api", .color_profile = .ansi });
-    var worker: Text = undefined;
-    try worker.init_with(&root, .{ .worker = @as(u32, 3), .zone = "eu" });
-    var buffer: [256]u8 = undefined;
-    const line = try worker.format(.warn, &buffer, &.{}, "slow", .{ .status = 200 });
-    try testing.expectEqualStrings(
-        "\x1b[2;92mWARN\x1b[m  \x1b[1;2mapi:\x1b[m slow \x1b[1mworker\x1b[m\x1b[2m=\x1b[m3 \x1b[2mzone\x1b[m\x1b[2m=\x1b[meu " ++
-            "\x1b[2mstatus\x1b[m\x1b[2m=\x1b[m200\n",
-        line,
-    );
-    // The other formats write no style, whatever the profile.
-    const Logfmt = Logger(.{ .format = .logfmt, .level = .info });
-    var plain: Logfmt = undefined;
-    plain.init(&.{ .prefix = "api", .color_profile = .true_color });
-    var child: Logfmt = undefined;
-    try child.init_with(&plain, .{ .worker = @as(u32, 3) });
-    try testing.expectEqualStrings("level=warn prefix=api msg=slow worker=3 status=200\n", try child.format(.warn, &buffer, &.{}, "slow", .{ .status = 200 }));
-}
-
-test "a context that does not fit leaves the child a copy of its parent" {
-    const Plain = Logger(.{ .level = .debug });
-    var root: Plain = undefined;
-    root.init(&.{ .prefix = "p", .value_len_max = constants.context_len_max });
-    var child: Plain = undefined;
-    const long: [constants.context_len_max]u8 = @splat('a');
-    try testing.expectError(error.NoSpaceLeft, child.init_with(&root, .{ .long = @as([]const u8, &long) }));
-    try testing.expectEqual(root.context_len, child.context_len);
-    var buffer: [64]u8 = undefined;
-    try testing.expectEqualStrings("level=info prefix=p msg=x\n", try child.format(.info, &buffer, &.{}, "x", .{}));
-}
-
-test "a child's context follows its parent's, in order" {
-    const Plain = Logger(.{ .level = .debug });
-    var root: Plain = undefined;
-    root.init(&.{ .value_len_max = 4 });
-    var first: Plain = undefined;
-    try first.init_with(&root, .{ .a = @as([]const u8, "abcdef") });
-    var second: Plain = undefined;
-    try second.init_with(&first, .{ .a = true });
-    var buffer: [64]u8 = undefined;
-    try testing.expectEqualStrings("level=debug msg=x a=abcd... a=true a=1\n", try second.format(.debug, &buffer, &.{}, "x", .{ .a = 1 }));
-}
-
-test "a text child writes the blocks of each context after the first line, in order" {
-    const Text = Logger(.{ .format = .text, .level = .info });
-    var root: Text = undefined;
-    root.init(&.{ .prefix = "api" });
-    var first: Text = undefined;
-    try first.init_with(&root, .{ .hosts = &[_][]const u8{ "a", "b" }, .zone = "eu" });
-    var second: Text = undefined;
-    try second.init_with(&first, .{ .note = "x\ny", .worker = @as(u32, 3) });
-    var buffer: [256]u8 = undefined;
-    try testing.expectEqualStrings(
-        "INFO  api: served zone=eu worker=3 status=200\n  hosts=\n  │ a\n  │ b\n  note=\n  │ x\n  │ y\n" ++
-            "  methods=\n  │ GET\n",
-        try second.format(.info, &buffer, &.{}, "served", .{ .status = 200, .methods = &[_][]const u8{"GET"} }),
-    );
-    // A context that does not fit leaves the child a copy of its parent, its blocks too.
-    var full: Text = undefined;
-    const long: [constants.context_len_max]u8 = @splat('a');
-    try testing.expectError(error.NoSpaceLeft, full.init_with(&second, .{ .more = @as([]const u8, &long) }));
-    try testing.expectEqual(second.context_line_len, full.context_line_len);
-    try testing.expectEqualSlices(u8, second.context[0..second.context_len], full.context[0..full.context_len]);
-    // The first line of this context fits, and its block does not.
-    var lines: [constants.context_len_max]u8 = @splat('a');
-    lines[1] = '\n';
-    try testing.expectError(error.NoSpaceLeft, full.init_with(&second, .{ .tag = "y", .more = @as([]const u8, &lines) }));
-    try testing.expectEqual(second.context_line_len, full.context_line_len);
-    try testing.expectEqualSlices(u8, second.context[0..second.context_len], full.context[0..full.context_len]);
-    // The other formats write each field of a context on its one line.
-    const Plain = Logger(.{ .level = .info });
-    var plain_root: Plain = undefined;
-    plain_root.init(&.{});
-    var plain: Plain = undefined;
-    try plain.init_with(&plain_root, .{ .hosts = &[_][]const u8{ "a", "b" }, .note = "x\ny" });
-    try testing.expectEqual(plain.context_len, plain.context_line_len);
-    try testing.expectEqualStrings("level=info hosts=[a,b] note=\"x\\ny\"\n", try plain.format(.info, &buffer, &.{}, "", .{}));
-}
-
-test "a record with no room returns an error, and writes nothing past the output" {
-    var logger: Logger(.{ .level = .debug }) = undefined;
-    logger.init(&.{});
-    var buffer: [16]u8 = @splat('#');
-    try testing.expectError(error.NoSpaceLeft, logger.format(.info, buffer[0..8], &.{}, "served", .{}));
-    try testing.expectEqualSlices(u8, "########", buffer[8..]);
-}

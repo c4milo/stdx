@@ -11,6 +11,15 @@ pub const context_len_max = 512;
 /// The bytes of the adapter's record on its stack, and the least storage of a ring (decision 91).
 pub const record_len_max = 4096;
 
+/// The alignment of each record in a ring, and of a ring's storage: that of the widest value that a
+/// capture copies, a pointer or an integer of 64 bits (design §8 step 48).
+pub const record_align = 8;
+
+comptime {
+    std.debug.assert(@alignOf(u64) <= record_align);
+    std.debug.assert(@alignOf(usize) <= record_align);
+}
+
 /// The default of `Options.value_len_max`: the bytes of a string value that a record keeps.
 pub const value_len_max_default = 1024;
 

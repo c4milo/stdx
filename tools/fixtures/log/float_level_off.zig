@@ -5,7 +5,7 @@ const log = @import("log");
 
 export fn fixture() void {
     var logger: log.Logger(.{ .level = .err }) = undefined;
-    logger.init(&.{});
+    logger.init(null, &.{});
     var output: [256]u8 = undefined;
     _ = logger.format(.debug, &output, &.{}, "x", .{ .ratio = @as(f64, 0.5) }) catch {};
 }

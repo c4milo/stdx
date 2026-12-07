@@ -15,6 +15,8 @@ text for people, in the colors of a terminal:
   it the time. You then write the record to your own sink: a file, a socket or a pipe.
 - **A level that the build turns off costs nothing.** A call below `Config.level` compiles to
   nothing, as a `std.log` call below `std.options.log_level` does.
+- **The hot path formats nothing.** A call can copy the values of its record into a ring. Another
+  thread then formats the records and writes them to your sink.
 - **No value can forge a record.** A value from the network cannot start a record of its own, and
   cannot send a control sequence to a terminal.
 - **Masks for personal data.** A field that `Config.masks` names goes out as `[redacted]`, or as a
@@ -40,7 +42,7 @@ you own, and returns the record with its line feed:
 ```zig
 fn started_record(port: u16, output: []u8) ![]const u8 {
     var logger: Logger = undefined;
-    logger.init(&.{});
+    logger.init(null, &.{});
     return logger.format(.info, output, &.{}, "server started", .{ .port = port });
 }
 ```
@@ -59,7 +61,7 @@ not at all:
 ```zig
 fn log_started(sink: *std.Io.Writer, port: u16) !void {
     var logger: Logger = undefined;
-    logger.init(&.{});
+    logger.init(null, &.{});
     try logger.print(.info, sink, &.{}, "server started", .{ .port = port });
 }
 ```
@@ -94,7 +96,7 @@ A call at a level that is off returns an empty slice:
 
 ```zig
 var quiet: Logger = undefined;
-quiet.init(&.{ .level = .warn });
+quiet.init(null, &.{ .level = .warn });
 const kept = try quiet.format(.warn, &room, &.{}, "disk almost full", .{ .free_percent = 4 });
 const dropped = try quiet.format(.info, &room, &.{}, "cache warm", .{});
 ```
@@ -114,9 +116,9 @@ its address to `Options.level_cell`. Then the cell's level replaces `Options.lev
 var cell: stdx.log.LevelCell = undefined;
 cell.init(.warn);
 var root: Logger = undefined;
-root.init(&.{ .prefix = "api", .level_cell = &cell });
+root.init(null, &.{ .prefix = "api", .level_cell = &cell });
 var worker: Logger = undefined;
-try worker.init_with(&root, .{ .worker = 3 });
+try worker.init_with(&root, null, .{ .worker = 3 });
 const before = try worker.format(.info, &room, &.{}, "cache warm", .{});
 // From any thread, while the server runs:
 cell.set(.info);
@@ -144,7 +146,7 @@ log must hold, such as the version of the build:
 
 ```zig
 var errors_only: Logger = undefined;
-errors_only.init(&.{ .level = .err });
+errors_only.init(null, &.{ .level = .err });
 const build = try errors_only.format(.always, &room, &.{}, "build", .{ .version = "0.7.0", .commit = "9328af8" });
 ```
 
@@ -278,13 +280,13 @@ repeats:
 
 ```zig
 var root: Logger = undefined;
-root.init(&.{ .prefix = "api" });
+root.init(null, &.{ .prefix = "api" });
 ```
 
 ```zig
 fn served_record(root: *const Logger, worker_index: u32, time: stdx.log.Time, status: u16, path: []const u8, output: []u8) ![]const u8 {
     var worker: Logger = undefined;
-    try worker.init_with(root, .{ .worker = worker_index });
+    try worker.init_with(root, null, .{ .worker = worker_index });
     return worker.format(.info, output, &.{ .time = time }, "served", .{ .status = status, .path = path });
 }
 ```
@@ -302,6 +304,72 @@ A child of a child repeats the fields of both, as `request=7` after `worker=1`:
 
 `init_with` encodes the fields once, and each record of the child copies their bytes. So a call
 pays for its own fields alone. A logger keeps no pointer to its parent or to its options.
+
+## Capture and drain
+
+`format` and `print` write each record on the thread of the call. A server can move that work to
+another thread. Give a logger a `Ring`, and its calls `always`, `err`, `warn`, `info` and `debug`
+capture each record into the ring. A capture copies the values of the record, and escapes and
+formats nothing. Another thread then calls `drain`, which formats the records into a buffer that
+you own.
+
+A ring is a queue in storage that you own. The length of the storage is a power of two, and
+`record_len_max` bytes or more. Give each worker thread a ring of its own:
+
+```zig
+/// A worker that captures each of its records into its own ring. A thread of the program drains
+/// the ring, so the worker's thread formats no record.
+const Worker = struct {
+    storage: [ring_len]u8 align(std.atomic.cache_line),
+    ring: stdx.log.Ring,
+    logger: Logger,
+
+    /// Starts the worker `index`, whose records repeat the prefix of `root`.
+    fn init(worker: *Worker, root: *const Logger, index: u32) !void {
+        worker.ring.init(&worker.storage);
+        try worker.logger.init_with(root, &worker.ring, .{ .worker = index });
+    }
+
+    /// Captures the record of a request that the worker served at `time`. It formats nothing.
+    fn served(worker: *const Worker, time: stdx.log.Time, status: u16, path: []const u8) void {
+        worker.logger.info(&.{ .time = time }, "served", .{ .status = status, .path = path });
+    }
+};
+```
+
+On another thread, drain the ring into your sink:
+
+```zig
+fn drain_records(ring: *stdx.log.Ring, buffer: []u8, sink: *std.Io.Writer) !void {
+    var drain = ring.drain(buffer);
+    while (drain.next()) |records| try sink.writeAll(records);
+}
+```
+
+When worker 3 serves "/a b" with the status 200, then "/x" with 404, the drain writes the records
+that `format` writes:
+
+```text
+time=2026-12-06T17:04:05.123Z level=info prefix=api msg=served worker=3 status=200 path="/a b"
+time=2026-12-06T17:04:05.123Z level=info prefix=api msg=served worker=3 status=404 path=/x
+```
+
+- One thread captures into a ring, and one other thread drains it.
+- A record refers to its logger. Keep each logger alive and unchanged until the drain takes its
+  last record.
+- The buffer of a drain holds `record_len_max` bytes or more. Each call of `next` writes as many
+  whole records as fit, so the sink makes one write for many records.
+- A capture copies no byte of a field that `.redact` masks. The drain computes each keyed hash.
+
+When the ring has no room, the capture drops the record and counts it. It never waits for room.
+The drain then writes the count at `warn`, before the next record that the ring takes:
+
+```text
+time=2026-12-06T17:04:05.123Z level=warn prefix=api msg=dropped worker=3 records=2
+time=2026-12-06T17:04:05.123Z level=info prefix=api msg=served worker=3 status=200 path=/
+```
+
+A record that is longer than the empty buffer of a drain drops too, and the next count holds it.
 
 ## Time and caller
 
@@ -378,7 +446,7 @@ when the program starts, with `stdx.platform.CpuFeatures.detect()`, and give the
 ```zig
 fn json_served_record(features: stdx.platform.CpuFeatures, status: u16, path: []const u8, output: []u8) ![]const u8 {
     var logger: JsonLogger = undefined;
-    logger.init(&.{ .prefix = "api", .features = features });
+    logger.init(null, &.{ .prefix = "api", .features = features });
     return logger.format(.info, output, &.{}, "served", .{ .status = status, .path = path, .cached = false });
 }
 ```
@@ -414,7 +482,7 @@ const TextLogger = stdx.log.Logger(.{ .format = .text, .level = .info, .time_lay
 ```zig
 fn text_served_record(time: stdx.log.Time, utc_offset_minutes: i16, status: u16, path: []const u8, output: []u8) ![]const u8 {
     var logger: TextLogger = undefined;
-    logger.init(&.{ .prefix = "api", .utc_offset_minutes = utc_offset_minutes });
+    logger.init(null, &.{ .prefix = "api", .utc_offset_minutes = utc_offset_minutes });
     return logger.format(.info, output, &.{ .time = time }, "served", .{ .status = status, .path = path });
 }
 ```
@@ -458,7 +526,7 @@ const ColorLogger = stdx.log.Logger(.{ .format = .text, .level = .info, .time_la
 ```zig
 fn color_served_record(profile: stdx.log.ColorProfile, time: stdx.log.Time, status: u16, output: []u8) ![]const u8 {
     var logger: ColorLogger = undefined;
-    logger.init(&.{ .prefix = "api", .color_profile = profile });
+    logger.init(null, &.{ .prefix = "api", .color_profile = profile });
     return logger.format(.info, output, &.{ .time = time }, "served", .{ .status = status });
 }
 ```
@@ -532,7 +600,7 @@ as [the README of `stdx.crypto`](../crypto/README.md) shows. Then give the logge
 
 ```zig
 fn init_payments(logger: *PaymentLogger, crypto: *const stdx.crypto.Context, key: *const [stdx.log.constants.keyed_hash_key_len]u8) void {
-    logger.init(&.{ .keyed_hash = .{ .key = key.*, .hash = crypto.hash } });
+    logger.init(null, &.{ .keyed_hash = .{ .key = key.*, .hash = crypto.hash } });
 }
 ```
 
@@ -585,11 +653,7 @@ One email gives the same token in each record, so a reader can link the records:
 
 ## What comes next
 
-Later steps of design §8 add these parts:
-
-- Step 48: a ring. A call copies the values of its record into the ring, and `drain` formats the
-  records later, off the hot path.
-- Step 49: the adapter to `std.log`.
+A later step of design §8 adds the adapter to `std.log` (step 49).
 
 ## Limits
 
@@ -599,7 +663,7 @@ Each limit is a constant of `stdx.log.constants`.
 |---|---|---|
 | `prefix_len_max` | 32 | A logger's prefix |
 | `context_len_max` | 512 | The fields of `init_with`, encoded |
-| `record_len_max` | 4,096 | The largest `Options.value_len_max` |
+| `record_len_max` | 4,096 | The largest `Options.value_len_max`, and the least storage of a `Ring` and buffer of a drain |
 | `value_len_max_default` | 1,024 | The default of `Options.value_len_max` |
 | `keyed_hash_key_len` | 32 | The key of `.keyed_hash` |
 | `keyed_hash_tag_len` | 16 | The bytes of HMAC-SHA-256's tag that a token keeps |

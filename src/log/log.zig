@@ -4,6 +4,10 @@
 //! - `Logger(config)` holds a prefix, a level and fields that each of its records repeats.
 //!   `format` writes one record into a slice the caller owns: the direct path. `print` writes it
 //!   into the buffer of a `std.Io.Writer`, whole or not at all.
+//! - `always`, `err`, `warn`, `info` and `debug` capture a record into the logger's `Ring`: they
+//!   copy its raw values, and format nothing. On another thread, `Ring.drain` formats the records
+//!   into a buffer the caller owns. A full ring drops a record and counts it, and the drain writes
+//!   the count before the next record (decision 91, **Capture and drain**).
 //! - `Config.format` picks logfmt, one JSON object (RFC 8259), one text of a JSON text sequence
 //!   (RFC 7464), or a line of text for people. The `json` module writes each JSON string, with the
 //!   features of `Options.features`. Text writes its time in the layout of `Config.time_layout`,
@@ -36,6 +40,10 @@ pub const Level = logger.Level;
 pub const LevelCell = logger.LevelCell;
 pub const Stamp = logger.Stamp;
 pub const PrintError = logger.PrintError;
+
+const ring = @import("ring.zig");
+pub const Ring = ring.Ring;
+pub const Drain = ring.Drain;
 
 const time = @import("time.zig");
 pub const Time = time.Time;
@@ -83,7 +91,10 @@ test {
     _ = @import("record_text_block.zig");
     _ = logger;
     _ = @import("logger_print_test.zig");
-    _ = @import("logger_level_test.zig");
+    _ = @import("logger_test.zig");
+    _ = ring;
+    _ = @import("capture.zig");
+    _ = @import("ring_test.zig");
     _ = @import("logfmt_parser_test.zig");
     _ = @import("text_oracle_test.zig");
 }

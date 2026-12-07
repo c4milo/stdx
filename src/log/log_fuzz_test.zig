@@ -9,7 +9,8 @@
 //! order, and holds no raw DEL, C1 control, U+2028 or U+2029. In `.json_sequence` it starts with a
 //! record separator (decision 94). In `.text` it is the record that the oracle of
 //! text_oracle_test.zig builds from the same values, with the styles of a color profile that the
-//! fuzzer draws (log_fuzz_text_test.zig).
+//! fuzzer draws (log_fuzz_text_test.zig). In each format, a capture into a ring and its drain
+//! give the bytes of the direct path (design §8 step 48).
 //!
 //! log.zig compiles this file only in a build with `crypto`. `test-log` builds `log` twice, and
 //! Zig's fuzzer locks a corpus by the name of its test, so `--fuzz` cannot run the test twice.
@@ -27,6 +28,7 @@ const crypto = @import("crypto");
 const Logger = @import("logger.zig").Logger;
 const Format = @import("logger.zig").Format;
 const Stamp = @import("logger.zig").Stamp;
+const Ring = @import("ring.zig").Ring;
 const Hex = @import("value.zig").Hex;
 const parser = @import("logfmt_parser_test.zig");
 const style = @import("style.zig");
@@ -210,6 +212,16 @@ fn fuzz_one(_: void, smith: *testing.Smith) anyerror!void {
     try reads_back(string[0..string_len :0], prefix[0..prefix_len], value_len_max, number, milliseconds, shape);
 }
 
+/// Captures the record of `shape` into the logger's ring, as `format_shaped` writes it.
+fn capture_shaped(child: anytype, shape: Shape, stamp: *const Stamp, fields: anytype) void {
+    if (shape.always) {
+        if (shape.no_message) return child.always(stamp, "", fields);
+        return child.always(stamp, message, fields);
+    }
+    if (shape.no_message) return child.info(stamp, "", fields);
+    return child.info(stamp, message, fields);
+}
+
 /// Writes the record of `shape` at `info` or at `always`, with the message or with none.
 fn format_shaped(child: anytype, shape: Shape, output: []u8, stamp: *const Stamp, fields: anytype) ![]const u8 {
     if (shape.always) {
@@ -251,11 +263,12 @@ pub const Draw = struct {
     }
 };
 
-/// Writes the record of `draw` in `format` into `output`, and returns it.
-pub fn format_drawn(comptime format: Format, draw: *const Draw, output: []u8) ![]const u8 {
+/// Writes the record of `draw` in `format` into `output`, and returns it: by the direct path, or
+/// with a ring by a capture and a drain, which give the one record.
+pub fn format_drawn(comptime format: Format, draw: *const Draw, ring: ?*Ring, output: []u8) ![]const u8 {
     var state: u8 = 0;
     var root: Fuzzed(format) = undefined;
-    root.init(&.{
+    root.init(ring, &.{
         .prefix = draw.prefix,
         .value_len_max = draw.value_len_max,
         .keyed_hash = fuzz_keyed_hash(&state),
@@ -263,7 +276,7 @@ pub fn format_drawn(comptime format: Format, draw: *const Draw, output: []u8) ![
         .color_profile = draw.shape.profile(),
     });
     var child: Fuzzed(format) = undefined;
-    try child.init_with(&root, .{ .context = draw.string });
+    try child.init_with(&root, ring, .{ .context = draw.string });
     const optional: ?[]const u8 = if (draw.number & 1 == 0) null else draw.string;
     var items: [list_items_max][]const u8 = undefined;
     const caller: std.builtin.SourceLocation = .{ .module = "m", .file = draw.string, .fn_name = "f", .line = draw.line(), .column = 1 };
@@ -271,7 +284,7 @@ pub fn format_drawn(comptime format: Format, draw: *const Draw, output: []u8) ![
         .time = if (draw.shape.no_time) null else .{ .unix_milliseconds = draw.milliseconds },
         .caller = if (draw.shape.no_caller) null else caller,
     };
-    return format_shaped(&child, draw.shape, output, &stamp, .{
+    const fields = .{
         .string = draw.string,
         .hex = Hex{ .bytes = draw.string },
         .number = draw.number,
@@ -279,13 +292,34 @@ pub fn format_drawn(comptime format: Format, draw: *const Draw, output: []u8) ![
         .redacted = draw.string,
         .hashed = draw.string,
         .list = draw.list(&items),
-    });
+    };
+    const target = ring orelse return format_shaped(&child, draw.shape, output, &stamp, fields);
+    capture_shaped(&child, draw.shape, &stamp, fields);
+    var drain = target.drain(output);
+    const record = drain.next() orelse return error.TestRecordDropped;
+    try testing.expectEqual(null, drain.next());
+    return record;
+}
+
+/// Requires the record of `draw` from a capture and a drain to be the record of the direct path,
+/// in each format.
+fn expect_drained(draw: *const Draw) !void {
+    inline for (.{ Format.logfmt, Format.json, Format.json_sequence, Format.text }) |format| {
+        var direct_output: [constants.record_len_max]u8 = undefined;
+        const direct = try format_drawn(format, draw, null, &direct_output);
+        var storage: [constants.record_len_max]u8 align(constants.record_align) = undefined;
+        var ring: Ring = undefined;
+        ring.init(&storage);
+        var drained_output: [constants.record_len_max]u8 = undefined;
+        try testing.expectEqualStrings(direct, try format_drawn(format, draw, &ring, &drained_output));
+    }
 }
 
 fn reads_back(string: [:0]const u8, prefix: []const u8, value_len_max: u32, number: i64, milliseconds: i64, shape: Shape) !void {
     const draw: Draw = .{ .string = string, .prefix = prefix, .value_len_max = value_len_max, .number = number, .milliseconds = milliseconds, .shape = shape };
     var output: [constants.record_len_max]u8 = undefined;
-    const record = try format_drawn(.logfmt, &draw, &output);
+    try expect_drained(&draw);
+    const record = try format_drawn(.logfmt, &draw, null, &output);
     const optional: ?[]const u8 = if (number & 1 == 0) null else string;
     const line = draw.line();
     try testing.expectEqual(1, std.mem.count(u8, record, "\n"));

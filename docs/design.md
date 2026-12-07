@@ -13941,6 +13941,67 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
   instructions of the loop with no call. `bench-log` gives each of its four ways as a ratio of the
   loop with no call. Each of claims L1 to L5 stays only where it beats the noise. Mutations for each
   check.
+  - **Part 1: the ring, the capture and the drain.** `Ring` (`ring.zig`) is a queue of one
+    producer and one consumer, in storage that the caller gives to `init`. As decision 91 rules,
+    `Logger.init` and `init_with` take the ring of the logger's captures, or null. `always`, `err`,
+    `warn`, `info` and `debug` capture a record into the ring. `Ring.drain` gives a `Drain`, whose
+    `next` formats the records.
+    - Each record is a `Header`, then a struct of the call's fields (`capture.zig`). The header
+      names the logger, the stamp, and a table of two functions that the comptime builds for each
+      call. One function writes the record, and the other writes a record of dropped records.
+    - The struct has the call's names. A string is a slice into the ring, a list is a slice of such
+      slices, and a value with no pointer keeps its type. The drain gives the struct to the writer
+      of `format`, so the two paths write the same bytes.
+    - A capture copies the bytes of each string, `Hex` and item that its record writes, and one
+      byte more where the record cuts the value. That byte shows the drain where `cut_len` cuts,
+      at the start of a character. Decision 91 says "at most `value_len_max` of its bytes", and this
+      part keeps one byte more.
+    - A field that `.redact` masks becomes a `null` of the comptime, so its capture copies no byte.
+      A field of the comptime, as `.status = 200`, copies no byte either.
+    - A field that `.keyed_hash` masks copies the bytes that its token hashes. Each item of a list
+      takes the cut of its token, as `mask.zig` counts it. The drain computes each HMAC.
+    - `list.Cut.take` counts an item, and both `Cut.keep` and the capture use it.
+    - The stamp goes into the header. Its caller's file must stay alive until the drain, as the
+      static file of `@src()` does.
+    - No record wraps past the end of the storage. The producer skips the bytes there, and marks
+      them with a header when they hold one. A record that does not fit after the skip drops.
+    - Each index counts bytes and wraps. Each sits with the fields of its side on a cache line of
+      its own. The producer loads the consumer's index only when its copy shows too little room.
+    - The ring's `dropped` counts the records that dropped since the ring took a record. The next
+      record's header takes the count. Before that record, the drain writes a record at `warn`, at
+      that record's time, through that record's logger: `msg=dropped records=<count>`. No mask
+      hides the count.
+    - `drain` loads the producer's index once, so `next` takes no record that a capture wrote after
+      `drain` began. Each `next` writes the whole records that fit into the buffer. A record that
+      does not fit an empty buffer drops in the drain, and the next count holds it.
+    - The buffer of a drain holds `record_len_max` bytes or more, so a record of dropped records
+      always fits an empty buffer. A test writes the longest such record, in `.text`.
+    - A capture with no ring fails an assertion.
+    - `logger_level_test.zig` becomes `logger_test.zig`, and takes the tests of `logger.zig`, which
+      would pass 500 lines. The README of `log` adds the section "Capture and drain".
+
+    **Check:**
+    - `zig build test-log` passes: 128 tests with `crypto`, and 113 without it. `ring_test.zig`
+      requires the drain to give `format`'s bytes in each format, over rounds that pass the end of
+      the storage. It also holds the drops, the skip at the end of the storage, a record longer
+      than the ring or the buffer, and the record of dropped records in its longest form.
+    - The fuzz test captures each drawn record into a ring, and requires the drain to give the
+      bytes of the direct path in each format. `tools/fuzz.sh 200K` over `log` ran 200,821 runs
+      with no failure.
+    - A test of `mask_crypto_test.zig` requires the drain to hash a captured field and the items
+      of a captured list as `format` hashes them.
+    - `zig build readme-check` passes. The example's worker captures its records, and a drain
+      writes them to a sink, with a record of dropped records.
+    - Mutations, 31, each `CAUGHT` against `zig build test-log`, and the last against `zig build
+      readme-check`: 15 of the ring, 7 of the capture, 7 of the logger, 1 of `list.Cut.take` and
+      1 of the example.
+      - The mutation of the header of the skipped bytes was `NOT CAUGHT` first. A test now makes
+        the producer skip 128 bytes that hold an old record.
+      - The mutation of the store of the consumer's index hung a test whose loop over `next` had
+        no bound. Each such loop of the tests now has a bound, and fails past it.
+      - The mutation of the ring that `init` takes gave a compile error first. A form that
+        compiles is `CAUGHT`.
+    - `zig build test` passed on macOS arm64, with Zig 0.16.0.
 
 - **Step 49: the adapter to `std.log` (decision 91).** `log.std_log_fn(sink, adapter)` returns
   a function with the signature of `std.options.logFn`. The scope goes out as the field `scope`.

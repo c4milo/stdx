@@ -51,18 +51,25 @@ pub const Cut = struct {
 
     /// The part of `bytes`, the next item, that the record keeps.
     pub fn keep(cut: *Cut, bytes: []const u8) Kept {
+        const room = cut.take(bytes.len) orelse return .{ .bytes = bytes, .cut = false };
+        return .{ .bytes = bytes[0..logfmt.cut_len(bytes, room)], .cut = true };
+    }
+
+    /// Counts the next item, of `len` bytes. It returns null when the item fits whole. Otherwise it
+    /// returns the room after the item's comma, in which the cut keeps the item's first bytes.
+    pub fn take(cut: *Cut, len: usize) ?u32 {
         assert(!cut.ended);
         // The one more that each item but the first counts: the "," before it in logfmt.
         const separator: u32 = @intFromBool(cut.count > 0);
         cut.count += 1;
-        if (bytes.len + separator <= cut.left) {
-            cut.left -= @intCast(bytes.len + separator);
-            return .{ .bytes = bytes, .cut = false };
+        if (len + separator <= cut.left) {
+            cut.left -= @intCast(len + separator);
+            return null;
         }
         const room = cut.left -| separator;
         cut.ended = true;
         cut.left = 0;
-        return .{ .bytes = bytes[0..logfmt.cut_len(bytes, room)], .cut = true };
+        return room;
     }
 };
 

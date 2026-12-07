@@ -70,9 +70,9 @@ const picture_server = [_]Line{
 
 test "the records of the picture of a server" {
     var root: Terminal = undefined;
-    root.init(&.{ .prefix = "api", .color_profile = .ansi256 });
+    root.init(null, &.{ .prefix = "api", .color_profile = .ansi256 });
     var worker: Terminal = undefined;
-    try worker.init_with(&root, .{ .worker = @as(u32, 3) });
+    try worker.init_with(&root, null, .{ .worker = @as(u32, 3) });
     var room: [1024]u8 = undefined;
     var sink: std.Io.Writer = .fixed(&room);
     try root.print(.info, &sink, &at(0), "server started", .{ .port = 8080 });
@@ -96,7 +96,7 @@ const picture_levels = [_]Line{
 
 test "the records of the picture of the levels" {
     var root: Terminal = undefined;
-    root.init(&.{ .prefix = "api", .color_profile = .ansi256 });
+    root.init(null, &.{ .prefix = "api", .color_profile = .ansi256 });
     var room: [1024]u8 = undefined;
     var sink: std.Io.Writer = .fixed(&room);
     try root.print(.debug, &sink, &at(0), "cache miss", .{ .key = "user:42" });
@@ -117,7 +117,7 @@ const picture_fields = [_]Line{
 
 test "the records of the picture of the fields" {
     var root: Terminal = undefined;
-    root.init(&.{ .prefix = "api", .color_profile = .ansi256 });
+    root.init(null, &.{ .prefix = "api", .color_profile = .ansi256 });
     var room: [1024]u8 = undefined;
     var sink: std.Io.Writer = .fixed(&room);
     const user: ?[]const u8 = null;
@@ -142,13 +142,13 @@ const picture_children = [_]Line{
 
 test "the records of the picture of the children" {
     var root: Terminal = undefined;
-    root.init(&.{ .prefix = "api", .color_profile = .ansi256 });
+    root.init(null, &.{ .prefix = "api", .color_profile = .ansi256 });
     var first: Terminal = undefined;
-    try first.init_with(&root, .{ .worker = @as(u32, 1) });
+    try first.init_with(&root, null, .{ .worker = @as(u32, 1) });
     var second: Terminal = undefined;
-    try second.init_with(&root, .{ .worker = @as(u32, 2) });
+    try second.init_with(&root, null, .{ .worker = @as(u32, 2) });
     var request: Terminal = undefined;
-    try request.init_with(&first, .{ .request = @as(u32, 7) });
+    try request.init_with(&first, null, .{ .request = @as(u32, 7) });
     var room: [1024]u8 = undefined;
     var sink: std.Io.Writer = .fixed(&room);
     try root.print(.info, &sink, &at(0), "server started", .{ .port = 8080 });
@@ -175,7 +175,7 @@ test "the records of the picture of the formats" {
     var sink: std.Io.Writer = .fixed(&room);
     inline for (.{ .logfmt, .json, .json_sequence, .text }) |format| {
         var logger: Formatted(format) = undefined;
-        logger.init(&.{ .color_profile = .ansi256 });
+        logger.init(null, &.{ .color_profile = .ansi256 });
         try logger.print(.info, &sink, &.{}, "served", .{ .status = 200, .path = "/a b" });
     }
     try testing.expectEqualStrings(comptime records(&picture_formats), sink.buffered());
@@ -202,7 +202,7 @@ test "the records of the picture of the profiles" {
     var sink: std.Io.Writer = .fixed(&room);
     for ([_]stdx.log.ColorProfile{ .none, .ascii, .ansi, .ansi256 }) |profile| {
         var root: Terminal = undefined;
-        root.init(&.{ .prefix = "api", .color_profile = profile });
+        root.init(null, &.{ .prefix = "api", .color_profile = profile });
         try root.print(.info, &sink, &at(0), "served", .{ .status = 200 });
         const no_route: stdx.log.Stamp = .{ .time = at(930).time, .caller = @src() };
         try root.print(.err, &sink, &no_route, "no route", .{ .status = 404 });
@@ -220,7 +220,7 @@ const picture_lists = [_]Line{
 
 test "the records of the picture of lists and blocks" {
     var root: Terminal = undefined;
-    root.init(&.{ .prefix = "api", .color_profile = .ansi256 });
+    root.init(null, &.{ .prefix = "api", .color_profile = .ansi256 });
     var room: [1024]u8 = undefined;
     var sink: std.Io.Writer = .fixed(&room);
     const hosts = [_][]const u8{ "10.0.0.1:9000", "10.0.0.2:9000" };
@@ -248,7 +248,7 @@ const picture_network = [_]Line{
 
 test "the records of the picture of values from the network" {
     var root: Terminal = undefined;
-    root.init(&.{ .prefix = "api", .color_profile = .ansi256 });
+    root.init(null, &.{ .prefix = "api", .color_profile = .ansi256 });
     var room: [1024]u8 = undefined;
     var sink: std.Io.Writer = .fixed(&room);
     try root.print(.info, &sink, &at(0), "request", .{ .path = "/a\nlevel=error msg=forged" });
@@ -270,7 +270,7 @@ test "the records of the picture of the masks" {
     const crypto = stdx.crypto.init(stdx.platform.CpuFeatures.detect(), .{ .ptr = &state, .fillFn = zeros });
     const key: [stdx.log.constants.keyed_hash_key_len]u8 = @splat(7);
     var payments: MaskedTerminal = undefined;
-    payments.init(&.{ .prefix = "api", .color_profile = .ansi256, .keyed_hash = .{ .key = key, .hash = crypto.hash } });
+    payments.init(null, &.{ .prefix = "api", .color_profile = .ansi256, .keyed_hash = .{ .key = key, .hash = crypto.hash } });
     var room: [1024]u8 = undefined;
     var sink: std.Io.Writer = .fixed(&room);
     try payments.print(.info, &sink, &at(0), "paid", .{ .card = "4111 1111 1111 1111", .cents = 1250 });

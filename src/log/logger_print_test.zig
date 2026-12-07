@@ -64,7 +64,7 @@ const Sink = struct {
 
 test "print writes the record of format after the records that the writer holds" {
     var logger: Plain = undefined;
-    logger.init(&.{ .prefix = "api" });
+    logger.init(null, &.{ .prefix = "api" });
     var buffer: [256]u8 = undefined;
     var writer: Writer = .fixed(&buffer);
     try logger.print(.info, &writer, &.{}, "served", .{ .status = 200 });
@@ -79,14 +79,14 @@ test "print writes the record of format after the records that the writer holds"
     // The logger's level removes `warn`.
     const end = writer.end;
     var quiet: Plain = undefined;
-    quiet.init(&.{ .level = .err });
+    quiet.init(null, &.{ .level = .err });
     try quiet.print(.warn, &writer, &.{}, "off", .{});
     try testing.expectEqual(end, writer.end);
 }
 
 test "print into a fixed writer with too little room writes nothing, at each length" {
     var logger: Plain = undefined;
-    logger.init(&.{});
+    logger.init(null, &.{});
     for (0..served.len) |len| {
         var buffer: [served.len + 1]u8 = @splat('#');
         var writer: Writer = .fixed(buffer[0..len]);
@@ -103,7 +103,7 @@ test "print into a fixed writer with too little room writes nothing, at each len
 
 test "print drains whole records into a sink, at each length of its buffer" {
     var logger: Plain = undefined;
-    logger.init(&.{});
+    logger.init(null, &.{});
     var buffer: [records_max * served.len]u8 = undefined;
     for (served.len..buffer.len + 1) |buffer_len| {
         var sink: Sink = undefined;
@@ -122,7 +122,7 @@ test "print drains whole records into a sink, at each length of its buffer" {
 
 test "a record longer than the writer's buffer goes out not at all, after the records before it" {
     var logger: Plain = undefined;
-    logger.init(&.{});
+    logger.init(null, &.{});
     var buffer: [served.len + 8]u8 = undefined;
     var sink: Sink = undefined;
     sink.init(&buffer);
@@ -136,7 +136,7 @@ test "a record longer than the writer's buffer goes out not at all, after the re
 
 test "a flush that fails gives error.WriteFailed, and the writer holds no byte of the record" {
     var logger: Plain = undefined;
-    logger.init(&.{});
+    logger.init(null, &.{});
     var buffer: [served.len + 8]u8 = undefined;
     var sink: Sink = undefined;
     sink.init(&buffer);

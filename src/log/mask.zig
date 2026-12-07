@@ -128,7 +128,7 @@ fn quoted(comptime form: Form, comptime text: []const u8) []const u8 {
 }
 
 /// The bytes of a token: two hex digits for each byte of the tag that it keeps.
-const token_len = constants.keyed_hash_tag_len * constants.hex_digits_per_byte;
+pub const token_len = constants.keyed_hash_tag_len * constants.hex_digits_per_byte;
 
 /// What a write of tokens did: it wrote each token, or an HMAC failed.
 const Outcome = enum { written, hash_failed };

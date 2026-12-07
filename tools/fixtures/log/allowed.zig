@@ -13,7 +13,7 @@ export fn fixture(bytes: [*]const u8, len: usize, number: i64) void {
     var logger: log.Logger(.{ .masks = &.{.{ .name = "card", .mask = .redact }} }) = undefined;
     var cell: log.LevelCell = undefined;
     cell.init(.info);
-    logger.init(&.{ .level_cell = &cell });
+    logger.init(null, &.{ .level_cell = &cell });
     var output: [1024]u8 = undefined;
     const string = bytes[0..len];
     const optional: ?u16 = if (number > 0) 1 else null;
@@ -48,6 +48,6 @@ export fn fixture(bytes: [*]const u8, len: usize, number: i64) void {
             .{ .name = "card", .style = .{ .color = 204 } },
         },
     } }) = undefined;
-    text.init(&.{ .color_profile = .ansi256 });
+    text.init(null, &.{ .color_profile = .ansi256 });
     _ = text.format(.info, &output, &.{}, "styled", .{ .status = 200, .path = string, .card = string, .hosts = &[_][]const u8{string} }) catch {};
 }

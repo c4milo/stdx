@@ -16,7 +16,7 @@ const Method = enum { get, post };
 /// Writes the record of a server that starts on `port` into `output`, and returns it.
 fn started_record(port: u16, output: []u8) ![]const u8 {
     var logger: Logger = undefined;
-    logger.init(&.{});
+    logger.init(null, &.{});
     return logger.format(.info, output, &.{}, "server started", .{ .port = port });
 }
 
@@ -24,7 +24,7 @@ fn started_record(port: u16, output: []u8) ![]const u8 {
 /// all.
 fn log_started(sink: *std.Io.Writer, port: u16) !void {
     var logger: Logger = undefined;
-    logger.init(&.{});
+    logger.init(null, &.{});
     try logger.print(.info, sink, &.{}, "server started", .{ .port = port });
 }
 
@@ -32,13 +32,42 @@ fn log_started(sink: *std.Io.Writer, port: u16) !void {
 /// and returns it. Each record of `worker` repeats the prefix of `root` and the field `worker`.
 fn served_record(root: *const Logger, worker_index: u32, time: stdx.log.Time, status: u16, path: []const u8, output: []u8) ![]const u8 {
     var worker: Logger = undefined;
-    try worker.init_with(root, .{ .worker = worker_index });
+    try worker.init_with(root, null, .{ .worker = worker_index });
     return worker.format(.info, output, &.{ .time = time }, "served", .{ .status = status, .path = path });
 }
 
 /// Writes the record of a request with no route at `time` into `output`, with the place of the call.
 fn no_route_record(root: *const Logger, time: stdx.log.Time, output: []u8) ![]const u8 {
     return root.format(.err, output, &.{ .time = time, .caller = @src() }, "no route", .{ .path = "/x" });
+}
+
+/// The bytes of a worker's ring: a power of two, and `record_len_max` or more.
+const ring_len = 65_536;
+
+/// A worker that captures each of its records into its own ring. A thread of the program drains
+/// the ring, so the worker's thread formats no record.
+const Worker = struct {
+    storage: [ring_len]u8 align(std.atomic.cache_line),
+    ring: stdx.log.Ring,
+    logger: Logger,
+
+    /// Starts the worker `index`, whose records repeat the prefix of `root`.
+    fn init(worker: *Worker, root: *const Logger, index: u32) !void {
+        worker.ring.init(&worker.storage);
+        try worker.logger.init_with(root, &worker.ring, .{ .worker = index });
+    }
+
+    /// Captures the record of a request that the worker served at `time`. It formats nothing.
+    fn served(worker: *const Worker, time: stdx.log.Time, status: u16, path: []const u8) void {
+        worker.logger.info(&.{ .time = time }, "served", .{ .status = status, .path = path });
+    }
+};
+
+/// Formats the records of `ring` into `buffer`, and writes them to `sink`. Call it on one thread,
+/// the ring's consumer.
+fn drain_records(ring: *stdx.log.Ring, buffer: []u8, sink: *std.Io.Writer) !void {
+    var drain = ring.drain(buffer);
+    while (drain.next()) |records| try sink.writeAll(records);
 }
 
 /// The logger of a collector that reads JSON: each record is one JSON object and a line feed.
@@ -48,7 +77,7 @@ const JsonLogger = stdx.log.Logger(.{ .format = .json, .level = .info });
 /// the program detected once when it started.
 fn json_served_record(features: stdx.platform.CpuFeatures, status: u16, path: []const u8, output: []u8) ![]const u8 {
     var logger: JsonLogger = undefined;
-    logger.init(&.{ .prefix = "api", .features = features });
+    logger.init(null, &.{ .prefix = "api", .features = features });
     return logger.format(.info, output, &.{}, "served", .{ .status = status, .path = path, .cached = false });
 }
 
@@ -59,7 +88,7 @@ const TextLogger = stdx.log.Logger(.{ .format = .text, .level = .info, .time_lay
 /// out as the local time of `utc_offset_minutes`.
 fn text_served_record(time: stdx.log.Time, utc_offset_minutes: i16, status: u16, path: []const u8, output: []u8) ![]const u8 {
     var logger: TextLogger = undefined;
-    logger.init(&.{ .prefix = "api", .utc_offset_minutes = utc_offset_minutes });
+    logger.init(null, &.{ .prefix = "api", .utc_offset_minutes = utc_offset_minutes });
     return logger.format(.info, output, &.{ .time = time }, "served", .{ .status = status, .path = path });
 }
 
@@ -72,7 +101,7 @@ const ColorLogger = stdx.log.Logger(.{ .format = .text, .level = .info, .time_la
 /// its terminal picks, into `output`, and returns it.
 fn color_served_record(profile: stdx.log.ColorProfile, time: stdx.log.Time, status: u16, output: []u8) ![]const u8 {
     var logger: ColorLogger = undefined;
-    logger.init(&.{ .prefix = "api", .color_profile = profile });
+    logger.init(null, &.{ .prefix = "api", .color_profile = profile });
     return logger.format(.info, output, &.{ .time = time }, "served", .{ .status = status });
 }
 
@@ -85,7 +114,7 @@ const PaymentLogger = stdx.log.Logger(.{ .level = .info, .masks = &.{
 /// Starts `logger` with the program's key and the `hash` value of its `stdx.crypto` context. The
 /// program keeps the key apart from its logs.
 fn init_payments(logger: *PaymentLogger, crypto: *const stdx.crypto.Context, key: *const [stdx.log.constants.keyed_hash_key_len]u8) void {
-    logger.init(&.{ .keyed_hash = .{ .key = key.*, .hash = crypto.hash } });
+    logger.init(null, &.{ .keyed_hash = .{ .key = key.*, .hash = crypto.hash } });
 }
 
 /// A fixed source for the context of the tests, which writes zeros. HMAC draws nothing from it. A
@@ -103,7 +132,7 @@ test "a server writes its first record to a sink" {
 
 test "a record holds a field of each kind" {
     var logger: Logger = undefined;
-    logger.init(&.{});
+    logger.init(null, &.{});
     var room: [256]u8 = undefined;
     const user: ?[]const u8 = null;
     const record = try logger.format(.warn, &room, &.{}, "slow request", .{
@@ -127,7 +156,7 @@ test "a record holds a field of each kind" {
 test "a level that is off gives an empty slice" {
     var room: [256]u8 = undefined;
     var quiet: Logger = undefined;
-    quiet.init(&.{ .level = .warn });
+    quiet.init(null, &.{ .level = .warn });
     const kept = try quiet.format(.warn, &room, &.{}, "disk almost full", .{ .free_percent = 4 });
     try testing.expectEqualStrings("level=warn msg=\"disk almost full\" free_percent=4\n", kept);
     const dropped = try quiet.format(.info, &room, &.{}, "cache warm", .{});
@@ -141,9 +170,9 @@ test "one set changes the level of a logger and of each of its children" {
     var cell: stdx.log.LevelCell = undefined;
     cell.init(.warn);
     var root: Logger = undefined;
-    root.init(&.{ .prefix = "api", .level_cell = &cell });
+    root.init(null, &.{ .prefix = "api", .level_cell = &cell });
     var worker: Logger = undefined;
-    try worker.init_with(&root, .{ .worker = 3 });
+    try worker.init_with(&root, null, .{ .worker = 3 });
     var room: [256]u8 = undefined;
     const before = try worker.format(.info, &room, &.{}, "cache warm", .{});
     try testing.expectEqual(0, before.len);
@@ -158,7 +187,7 @@ test "one set changes the level of a logger and of each of its children" {
 
 test "a record at always passes each level, and holds no level pair" {
     var errors_only: Logger = undefined;
-    errors_only.init(&.{ .level = .err });
+    errors_only.init(null, &.{ .level = .err });
     var room: [256]u8 = undefined;
     const build = try errors_only.format(.always, &room, &.{}, "build", .{ .version = "0.7.0", .commit = "9328af8" });
     try testing.expectEqualStrings("msg=build version=0.7.0 commit=9328af8\n", build);
@@ -167,7 +196,7 @@ test "a record at always passes each level, and holds no level pair" {
 test "a child logger repeats the prefix and the fields of its parent" {
     const now: stdx.log.Time = .{ .unix_milliseconds = 1_796_576_645_123 };
     var root: Logger = undefined;
-    root.init(&.{ .prefix = "api" });
+    root.init(null, &.{ .prefix = "api" });
     var room: [256]u8 = undefined;
     try testing.expectEqualStrings(
         "time=2026-12-06T17:04:05.123Z level=info prefix=api msg=served worker=3 status=200 path=\"/a b\"\n",
@@ -175,10 +204,50 @@ test "a child logger repeats the prefix and the fields of its parent" {
     );
 }
 
+test "a worker captures its records into a ring, and a drain writes them to a sink" {
+    const now: stdx.log.Time = .{ .unix_milliseconds = 1_796_576_645_123 };
+    var root: Logger = undefined;
+    root.init(null, &.{ .prefix = "api" });
+    var worker: Worker = undefined;
+    try worker.init(&root, 3);
+    worker.served(now, 200, "/a b");
+    worker.served(now, 404, "/x");
+    var buffer: [stdx.log.constants.record_len_max]u8 = undefined;
+    var sink_buffer: [256]u8 = undefined;
+    var sink: std.Io.Writer = .fixed(&sink_buffer);
+    try drain_records(&worker.ring, &buffer, &sink);
+    try testing.expectEqualStrings(
+        "time=2026-12-06T17:04:05.123Z level=info prefix=api msg=served worker=3 status=200 path=\"/a b\"\n" ++
+            "time=2026-12-06T17:04:05.123Z level=info prefix=api msg=served worker=3 status=404 path=/x\n",
+        sink.buffered(),
+    );
+    // A full ring drops each record and counts it. The drain writes the count before the next
+    // record that the ring takes.
+    var path: [600]u8 = @splat('a');
+    _ = &path;
+    for (0..ring_len / path.len) |_| {
+        worker.served(now, 200, &path);
+        if (worker.ring.producer.dropped > 0) break;
+    }
+    worker.served(now, 200, &path);
+    try testing.expectEqual(2, worker.ring.producer.dropped);
+    var full_buffer: [ring_len]u8 = undefined;
+    var full_sink: std.Io.Writer = .fixed(&full_buffer);
+    try drain_records(&worker.ring, &buffer, &full_sink);
+    worker.served(now, 200, "/");
+    sink = .fixed(&sink_buffer);
+    try drain_records(&worker.ring, &buffer, &sink);
+    try testing.expectEqualStrings(
+        "time=2026-12-06T17:04:05.123Z level=warn prefix=api msg=dropped worker=3 records=2\n" ++
+            "time=2026-12-06T17:04:05.123Z level=info prefix=api msg=served worker=3 status=200 path=/\n",
+        sink.buffered(),
+    );
+}
+
 test "a record holds the time and the place of its call" {
     const now: stdx.log.Time = .{ .unix_milliseconds = 1_796_576_645_123 };
     var root: Logger = undefined;
-    root.init(&.{ .prefix = "api" });
+    root.init(null, &.{ .prefix = "api" });
     var room: [256]u8 = undefined;
     try testing.expectEqualStrings(
         "time=2026-12-06T17:04:05.123Z level=error caller=server.zig:41 prefix=api msg=\"no route\" path=/x\n",
@@ -188,7 +257,7 @@ test "a record holds the time and the place of its call" {
 
 test "no value from the network changes the shape of a record" {
     var root: Logger = undefined;
-    root.init(&.{ .prefix = "api" });
+    root.init(null, &.{ .prefix = "api" });
     var room: [256]u8 = undefined;
     const agent = "x\nlevel=error msg=forged \x1b[2J";
     const record = try root.format(.info, &room, &.{}, "user agent", .{ .agent = agent });
@@ -200,9 +269,9 @@ test "no value from the network changes the shape of a record" {
 
 test "a list of strings goes out as one value in logfmt, and as an array in JSON" {
     var logger: Logger = undefined;
-    logger.init(&.{ .prefix = "api" });
+    logger.init(null, &.{ .prefix = "api" });
     var json_logger: JsonLogger = undefined;
-    json_logger.init(&.{ .prefix = "api", .features = stdx.platform.CpuFeatures.detect() });
+    json_logger.init(null, &.{ .prefix = "api", .features = stdx.platform.CpuFeatures.detect() });
     var room: [256]u8 = undefined;
     const paths = [_][]const u8{ "/a", "/a b" };
     const record = try logger.format(.info, &room, &.{}, "route added", .{
@@ -228,7 +297,7 @@ test "a list of strings goes out as one value in logfmt, and as an array in JSON
 test "a text logger writes a list, and a string with a line feed, as blocks under the first line" {
     const now: stdx.log.Time = .{ .unix_milliseconds = 1_796_576_645_123 };
     var logger: TextLogger = undefined;
-    logger.init(&.{ .prefix = "api" });
+    logger.init(null, &.{ .prefix = "api" });
     var room: [256]u8 = undefined;
     const record = try logger.format(.warn, &room, &.{ .time = now }, "upstream failed", .{
         .status = 502,

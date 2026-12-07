@@ -7,7 +7,7 @@ const Point = struct { x: u8 };
 
 export fn fixture() void {
     var logger: log.Logger(.{ .level = .info }) = undefined;
-    logger.init(&.{});
+    logger.init(null, &.{});
     var output: [256]u8 = undefined;
     _ = logger.format(.info, &output, &.{}, "x", .{ .point = Point{ .x = 1 } }) catch {};
 }
