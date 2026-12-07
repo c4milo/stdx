@@ -8291,6 +8291,14 @@ last part lists what still waits on a ruling.
       ReleaseSafe for Linux, it fails a round where a record drops while the ring had room, and
       each case of 20 instructions or fewer runs 100,000 rounds.
 
+    **Amended by the owner on 2026-12-07: the burst of the demo.** `bench-log` ends with a trace
+    of a steady load, a burst, and the steady load again. Its ring of 1 MiB holds about 6,500
+    records. The owner ruled through the question prompt, and chose the recommended answer: a
+    burst of 8,192 records with nothing between them. The ring fills, and about a fifth of the
+    burst drops. So the GIF shows the fill and the count of drops, and does not suggest that the
+    ring loses most records. The alternatives refused: 16,384 records, of which more than half
+    drop, and 32,768 records.
+
 92. **Masks in `log` for a field that holds personal data: a fixed mark, or a keyed hash.** Ruled
     by the owner on 2026-12-06, who asked for a deterministic way to mask sensitive data, such as
     PII. The owner ruled each point under **What the owner ruled** that day, through the question
