@@ -178,7 +178,7 @@ def test_readme_problems():
     swapped = page.replace("## Levels\n", "## Levels!\n")
     assert log_picture.readme_problems(swapped) == [f"{log_picture.README}: shows no {log_picture.image(levels)} in ## Levels"]
     extra = page + f"![x]({log_picture.MEDIA}log-old.gif)\n"
-    assert log_picture.readme_problems(extra) == [f"{log_picture.README}: shows log-old.gif, which no picture of log_picture.py draws"]
+    assert log_picture.readme_problems(extra) == [f"{log_picture.README}: shows log-old.gif, which neither log_picture.py nor log_race.py draws"]
     # The README shows each picture in its section.
     readme = open(os.path.join(log_picture.ROOT, log_picture.README), encoding="utf-8").read()
     assert log_picture.readme_problems(readme) == []

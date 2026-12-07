@@ -1,0 +1,221 @@
+<!-- Written by tools/log_race.py from the trace of bench/results/2026-12-07-log-race-x86_64.md. Run the tool again after a
+     new trace. -->
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #1a1a19;
+      color: #f0efec;
+      font-family: "Inter", sans-serif;
+    }
+    .text {
+      position: absolute;
+      white-space: nowrap;
+    }
+    .number {
+      font-family: "JetBrains Mono", monospace;
+    }
+    .track {
+      position: absolute;
+      left: 220px;
+      width: 400px;
+      height: 14px;
+      background: #33332f;
+      border-radius: 2px;
+    }
+    .band {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      background: #45453f;
+    }
+    .bar {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 400px;
+      height: 14px;
+      border-radius: 2px;
+      transform-origin: left center;
+    }
+  </style>
+  <div id="root" data-composition-id="race" data-width="800" data-height="536">
+    <div id="race-all" style="position: absolute; inset: 0">
+    <div id="race-title" class="text" style="left: 24px; top: 18px; font-size: 19px; font-weight: 700">Five ways answer 10,240 calls to log, on one clock</div>
+    <div id="race-clock" class="text number" style="right: 24px; top: 16px; font-size: 22px; color: #f0efec">0.000 ms</div>
+    <div id="race-subtitle" class="text" style="left: 24px; top: 48px; font-size: 14px; color: #8f8e86">AMD EPYC 9V45 96-Core Processor, GitHub's x86-64 runner, run 47901438481, stdx v0.6.1+44</div>
+    <div id="race-caption" class="text" style="left: 24px; top: 74px; width: 752px; font-size: 14px; line-height: 20px; white-space: normal; color: #c3c2b7">Each way gets a call to log a record after each of 1,024 bodies of http/html-16kx64 that gzip decodes, then 8,192 calls with nothing between them, then 1,024 bodies again. Each lane replays its median run of 5, and the clock runs 5 times slower than the trace.</div>
+    <div id="race-burst" class="text" style="left: 220.0px; width: 400.0px; top: 148px; font-size: 14px; text-align: center; color: #8f8e86">burst: 8,192 calls with nothing between them</div>
+    <div id="race-name-0" class="text" style="left: 24px; top: 172px; font-size: 15px; color: #f0efec">capture</div>
+    <div class="track" style="top: 175px">
+      <div class="band" style="left: 40.0px; width: 320.0px"></div>
+      <div id="race-bar-0" class="bar" style="background: #3987e5; transform: scaleX(0)"></div>
+    </div>
+    <div id="race-count-0" class="text number" style="left: 636px; top: 172px; font-size: 14px; color: #8f8e86">0 calls</div>
+    <div id="race-name-1" class="text" style="left: 24px; top: 212px; font-size: 15px; color: #c3c2b7">format</div>
+    <div class="track" style="top: 215px">
+      <div class="band" style="left: 40.0px; width: 320.0px"></div>
+      <div id="race-bar-1" class="bar" style="background: #9e9d96; transform: scaleX(0)"></div>
+    </div>
+    <div id="race-count-1" class="text number" style="left: 636px; top: 212px; font-size: 14px; color: #8f8e86">0 calls</div>
+    <div id="race-name-2" class="text" style="left: 24px; top: 252px; font-size: 15px; color: #c3c2b7">format, write each 4 KiB</div>
+    <div class="track" style="top: 255px">
+      <div class="band" style="left: 40.0px; width: 320.0px"></div>
+      <div id="race-bar-2" class="bar" style="background: #9e9d96; transform: scaleX(0)"></div>
+    </div>
+    <div id="race-count-2" class="text number" style="left: 636px; top: 252px; font-size: 14px; color: #8f8e86">0 calls</div>
+    <div id="race-name-3" class="text" style="left: 24px; top: 292px; font-size: 15px; color: #c3c2b7">format and write</div>
+    <div class="track" style="top: 295px">
+      <div class="band" style="left: 40.0px; width: 320.0px"></div>
+      <div id="race-bar-3" class="bar" style="background: #9e9d96; transform: scaleX(0)"></div>
+    </div>
+    <div id="race-count-3" class="text number" style="left: 636px; top: 292px; font-size: 14px; color: #8f8e86">0 calls</div>
+    <div id="race-name-4" class="text" style="left: 24px; top: 332px; font-size: 15px; color: #c3c2b7">std.log</div>
+    <div class="track" style="top: 335px">
+      <div class="band" style="left: 40.0px; width: 320.0px"></div>
+      <div id="race-bar-4" class="bar" style="background: #9e9d96; transform: scaleX(0)"></div>
+    </div>
+    <div id="race-count-4" class="text number" style="left: 636px; top: 332px; font-size: 14px; color: #8f8e86">0 calls</div>
+    <div id="race-ring-name" class="text" style="left: 24px; top: 386px; font-size: 15px; color: #c3c2b7">capture's ring</div>
+    <div class="track" style="top: 389px">
+      <div id="race-ring-bar" class="bar" style="background: #3987e5; opacity: 0.55; transform: scaleX(0)"></div>
+      <div id="race-ring-most" style="position: absolute; left: 0; top: -3px; width: 2px; height: 20px; background: #f0efec"></div>
+    </div>
+    <div id="race-ring-text" class="text number" style="left: 636px; top: 386px; font-size: 14px; color: #8f8e86">0 KiB</div>
+    <div id="race-dropped-name" class="text" style="left: 24px; top: 426px; font-size: 15px; color: #c3c2b7">captures dropped</div>
+    <div id="race-dropped" class="text number" style="left: 220px; top: 423px; font-size: 18px; font-weight: 700; color: #e0663b">0</div>
+    <div id="race-footer" class="text" style="left: 24px; top: 476px; width: 752px; font-size: 14px; line-height: 20px; white-space: normal; color: #8f8e86">A drain thread on another CPU empties the capture's ring of 1,024 KiB. When the ring is full, a capture drops the record. Each other way keeps its thread until the record is out. The white mark gives the most that the ring held.</div>
+    </div>
+  </div>
+  <script>
+    // The state of each frame of the GIF, which tools/log_race.py computes from the trace.
+    const frames = [
+      {"time": 0.0, "clock": "0.000 ms", "shares": [0.0, 0.0, 0.0, 0.0, 0.0], "texts": ["0 calls", "0 calls", "0 calls", "0 calls", "0 calls"], "ended": [false, false, false, false, false], "ring": 0.0, "most": 0.0, "ring_text": "0 KiB", "dropped": "0"},
+      {"time": 0.0667, "clock": "0.333 ms", "shares": [0.0025, 0.0024, 0.0025, 0.0023, 0.0023], "texts": ["25 calls", "24 calls", "25 calls", "23 calls", "23 calls"], "ended": [false, false, false, false, false], "ring": 0.0039, "most": 0.0, "ring_text": "4 KiB", "dropped": "0"},
+      {"time": 0.1333, "clock": "0.667 ms", "shares": [0.005, 0.0048, 0.0049, 0.0047, 0.0045], "texts": ["50 calls", "49 calls", "50 calls", "47 calls", "46 calls"], "ended": [false, false, false, false, false], "ring": 0.0078, "most": 0.0, "ring_text": "8 KiB", "dropped": "0"},
+      {"time": 0.2, "clock": "1.000 ms", "shares": [0.0075, 0.0073, 0.0074, 0.007, 0.0068], "texts": ["76 calls", "74 calls", "75 calls", "72 calls", "69 calls"], "ended": [false, false, false, false, false], "ring": 0.0095, "most": 0.0098, "ring_text": "10 KiB", "dropped": "0"},
+      {"time": 0.2667, "clock": "1.333 ms", "shares": [0.01, 0.0097, 0.0099, 0.0094, 0.0091], "texts": ["101 calls", "99 calls", "101 calls", "96 calls", "92 calls"], "ended": [false, false, false, false, false], "ring": 0.0091, "most": 0.0098, "ring_text": "9 KiB", "dropped": "0"},
+      {"time": 0.3333, "clock": "1.667 ms", "shares": [0.0125, 0.0121, 0.0123, 0.0117, 0.0113], "texts": ["127 calls", "124 calls", "126 calls", "120 calls", "116 calls"], "ended": [false, false, false, false, false], "ring": 0.0086, "most": 0.0098, "ring_text": "9 KiB", "dropped": "0"},
+      {"time": 0.4, "clock": "2.000 ms", "shares": [0.0149, 0.0145, 0.0148, 0.0141, 0.0136], "texts": ["153 calls", "148 calls", "151 calls", "144 calls", "139 calls"], "ended": [false, false, false, false, false], "ring": 0.0076, "most": 0.0098, "ring_text": "8 KiB", "dropped": "0"},
+      {"time": 0.4667, "clock": "2.333 ms", "shares": [0.0174, 0.017, 0.0173, 0.0164, 0.0159], "texts": ["178 calls", "173 calls", "176 calls", "168 calls", "162 calls"], "ended": [false, false, false, false, false], "ring": 0.0065, "most": 0.0098, "ring_text": "7 KiB", "dropped": "0"},
+      {"time": 0.5333, "clock": "2.667 ms", "shares": [0.0199, 0.0194, 0.0197, 0.0188, 0.0182], "texts": ["204 calls", "198 calls", "202 calls", "192 calls", "185 calls"], "ended": [false, false, false, false, false], "ring": 0.0054, "most": 0.0098, "ring_text": "6 KiB", "dropped": "0"},
+      {"time": 0.6, "clock": "3.000 ms", "shares": [0.0224, 0.0218, 0.0222, 0.0211, 0.0204], "texts": ["229 calls", "223 calls", "227 calls", "216 calls", "209 calls"], "ended": [false, false, false, false, false], "ring": 0.0044, "most": 0.0098, "ring_text": "4 KiB", "dropped": "0"},
+      {"time": 0.6667, "clock": "3.333 ms", "shares": [0.0249, 0.0243, 0.0247, 0.0235, 0.0227], "texts": ["255 calls", "248 calls", "252 calls", "240 calls", "232 calls"], "ended": [false, false, false, false, false], "ring": 0.0033, "most": 0.0098, "ring_text": "3 KiB", "dropped": "0"},
+      {"time": 0.7333, "clock": "3.667 ms", "shares": [0.0274, 0.0267, 0.0272, 0.0258, 0.025], "texts": ["280 calls", "273 calls", "278 calls", "264 calls", "255 calls"], "ended": [false, false, false, false, false], "ring": 0.007, "most": 0.0098, "ring_text": "7 KiB", "dropped": "0"},
+      {"time": 0.8, "clock": "4.000 ms", "shares": [0.0299, 0.0291, 0.0297, 0.0282, 0.0273], "texts": ["306 calls", "298 calls", "303 calls", "288 calls", "279 calls"], "ended": [false, false, false, false, false], "ring": 0.0109, "most": 0.0098, "ring_text": "11 KiB", "dropped": "0"},
+      {"time": 0.8667, "clock": "4.333 ms", "shares": [0.0324, 0.0315, 0.0321, 0.0305, 0.0296], "texts": ["332 calls", "322 calls", "329 calls", "312 calls", "302 calls"], "ended": [false, false, false, false, false], "ring": 0.0124, "most": 0.013, "ring_text": "13 KiB", "dropped": "0"},
+      {"time": 0.9333, "clock": "4.667 ms", "shares": [0.0349, 0.034, 0.0346, 0.0329, 0.0318], "texts": ["357 calls", "347 calls", "354 calls", "336 calls", "326 calls"], "ended": [false, false, false, false, false], "ring": 0.0112, "most": 0.013, "ring_text": "11 KiB", "dropped": "0"},
+      {"time": 1.0, "clock": "5.000 ms", "shares": [0.0374, 0.0364, 0.0371, 0.0353, 0.0341], "texts": ["382 calls", "372 calls", "379 calls", "360 calls", "349 calls"], "ended": [false, false, false, false, false], "ring": 0.01, "most": 0.013, "ring_text": "10 KiB", "dropped": "0"},
+      {"time": 1.0667, "clock": "5.333 ms", "shares": [0.0399, 0.0388, 0.0395, 0.0376, 0.0364], "texts": ["408 calls", "397 calls", "404 calls", "385 calls", "372 calls"], "ended": [false, false, false, false, false], "ring": 0.0091, "most": 0.013, "ring_text": "9 KiB", "dropped": "0"},
+      {"time": 1.1333, "clock": "5.667 ms", "shares": [0.0424, 0.0412, 0.042, 0.04, 0.0387], "texts": ["433 calls", "422 calls", "430 calls", "409 calls", "396 calls"], "ended": [false, false, false, false, false], "ring": 0.0083, "most": 0.013, "ring_text": "8 KiB", "dropped": "0"},
+      {"time": 1.2, "clock": "6.000 ms", "shares": [0.0448, 0.0437, 0.0445, 0.0423, 0.0409], "texts": ["459 calls", "447 calls", "455 calls", "433 calls", "419 calls"], "ended": [false, false, false, false, false], "ring": 0.0073, "most": 0.013, "ring_text": "7 KiB", "dropped": "0"},
+      {"time": 1.2667, "clock": "6.333 ms", "shares": [0.0473, 0.0461, 0.0469, 0.0447, 0.0432], "texts": ["484 calls", "472 calls", "480 calls", "457 calls", "442 calls"], "ended": [false, false, false, false, false], "ring": 0.0061, "most": 0.013, "ring_text": "6 KiB", "dropped": "0"},
+      {"time": 1.3333, "clock": "6.667 ms", "shares": [0.0498, 0.0485, 0.0494, 0.047, 0.0455], "texts": ["509 calls", "496 calls", "505 calls", "481 calls", "465 calls"], "ended": [false, false, false, false, false], "ring": 0.005, "most": 0.013, "ring_text": "5 KiB", "dropped": "0"},
+      {"time": 1.4, "clock": "7.000 ms", "shares": [0.0523, 0.051, 0.0519, 0.0494, 0.0478], "texts": ["535 calls", "521 calls", "531 calls", "505 calls", "489 calls"], "ended": [false, false, false, false, false], "ring": 0.0039, "most": 0.013, "ring_text": "4 KiB", "dropped": "0"},
+      {"time": 1.4667, "clock": "7.333 ms", "shares": [0.0548, 0.0534, 0.0543, 0.0518, 0.0501], "texts": ["560 calls", "546 calls", "556 calls", "529 calls", "512 calls"], "ended": [false, false, false, false, false], "ring": 0.0028, "most": 0.013, "ring_text": "3 KiB", "dropped": "0"},
+      {"time": 1.5333, "clock": "7.667 ms", "shares": [0.0573, 0.0558, 0.0568, 0.0541, 0.0523], "texts": ["586 calls", "571 calls", "581 calls", "554 calls", "536 calls"], "ended": [false, false, false, false, false], "ring": 0.0037, "most": 0.013, "ring_text": "4 KiB", "dropped": "0"},
+      {"time": 1.6, "clock": "8.000 ms", "shares": [0.0597, 0.0583, 0.0593, 0.0565, 0.0546], "texts": ["611 calls", "596 calls", "606 calls", "578 calls", "559 calls"], "ended": [false, false, false, false, false], "ring": 0.0076, "most": 0.013, "ring_text": "8 KiB", "dropped": "0"},
+      {"time": 1.6667, "clock": "8.333 ms", "shares": [0.0622, 0.0607, 0.0617, 0.0588, 0.0569], "texts": ["637 calls", "621 calls", "631 calls", "602 calls", "582 calls"], "ended": [false, false, false, false, false], "ring": 0.0115, "most": 0.013, "ring_text": "12 KiB", "dropped": "0"},
+      {"time": 1.7333, "clock": "8.667 ms", "shares": [0.0647, 0.0632, 0.0642, 0.0612, 0.0592], "texts": ["662 calls", "646 calls", "657 calls", "626 calls", "606 calls"], "ended": [false, false, false, false, false], "ring": 0.0109, "most": 0.013, "ring_text": "11 KiB", "dropped": "0"},
+      {"time": 1.8, "clock": "9.000 ms", "shares": [0.0672, 0.0656, 0.0667, 0.0635, 0.0615], "texts": ["688 calls", "671 calls", "682 calls", "650 calls", "629 calls"], "ended": [false, false, false, false, false], "ring": 0.0097, "most": 0.013, "ring_text": "10 KiB", "dropped": "0"},
+      {"time": 1.8667, "clock": "9.333 ms", "shares": [0.0697, 0.068, 0.0692, 0.0659, 0.0638], "texts": ["713 calls", "696 calls", "708 calls", "674 calls", "652 calls"], "ended": [false, false, false, false, false], "ring": 0.0086, "most": 0.013, "ring_text": "9 KiB", "dropped": "0"},
+      {"time": 1.9333, "clock": "9.667 ms", "shares": [0.0722, 0.0705, 0.0716, 0.0683, 0.066], "texts": ["739 calls", "721 calls", "733 calls", "698 calls", "676 calls"], "ended": [false, false, false, false, false], "ring": 0.0077, "most": 0.013, "ring_text": "8 KiB", "dropped": "0"},
+      {"time": 2.0, "clock": "10.000 ms", "shares": [0.0747, 0.0729, 0.0741, 0.0706, 0.0683], "texts": ["765 calls", "746 calls", "758 calls", "723 calls", "699 calls"], "ended": [false, false, false, false, false], "ring": 0.0068, "most": 0.013, "ring_text": "7 KiB", "dropped": "0"},
+      {"time": 2.0667, "clock": "10.333 ms", "shares": [0.0772, 0.0753, 0.0766, 0.073, 0.0706], "texts": ["790 calls", "771 calls", "783 calls", "747 calls", "722 calls"], "ended": [false, false, false, false, false], "ring": 0.0057, "most": 0.013, "ring_text": "6 KiB", "dropped": "0"},
+      {"time": 2.1333, "clock": "10.667 ms", "shares": [0.0797, 0.0778, 0.079, 0.0753, 0.0729], "texts": ["815 calls", "796 calls", "809 calls", "771 calls", "746 calls"], "ended": [false, false, false, false, false], "ring": 0.0046, "most": 0.013, "ring_text": "5 KiB", "dropped": "0"},
+      {"time": 2.2, "clock": "11.000 ms", "shares": [0.0821, 0.0802, 0.0815, 0.0777, 0.0752], "texts": ["841 calls", "821 calls", "834 calls", "795 calls", "769 calls"], "ended": [false, false, false, false, false], "ring": 0.0035, "most": 0.013, "ring_text": "4 KiB", "dropped": "0"},
+      {"time": 2.2667, "clock": "11.333 ms", "shares": [0.0846, 0.0826, 0.084, 0.0801, 0.0774], "texts": ["866 calls", "846 calls", "859 calls", "819 calls", "792 calls"], "ended": [false, false, false, false, false], "ring": 0.0024, "most": 0.013, "ring_text": "2 KiB", "dropped": "0"},
+      {"time": 2.3333, "clock": "11.667 ms", "shares": [0.087, 0.0851, 0.0864, 0.0824, 0.0797], "texts": ["890 calls", "871 calls", "885 calls", "844 calls", "816 calls"], "ended": [false, false, false, false, false], "ring": 0.0013, "most": 0.013, "ring_text": "1 KiB", "dropped": "0"},
+      {"time": 2.4, "clock": "12.000 ms", "shares": [0.0895, 0.0875, 0.0889, 0.0848, 0.082], "texts": ["916 calls", "896 calls", "910 calls", "868 calls", "839 calls"], "ended": [false, false, false, false, false], "ring": 0.0041, "most": 0.013, "ring_text": "4 KiB", "dropped": "0"},
+      {"time": 2.4667, "clock": "12.333 ms", "shares": [0.0919, 0.09, 0.0914, 0.0872, 0.0843], "texts": ["941 calls", "921 calls", "935 calls", "892 calls", "863 calls"], "ended": [false, false, false, false, false], "ring": 0.008, "most": 0.013, "ring_text": "8 KiB", "dropped": "0"},
+      {"time": 2.5333, "clock": "12.667 ms", "shares": [0.0944, 0.0924, 0.0939, 0.0895, 0.0866], "texts": ["966 calls", "946 calls", "961 calls", "916 calls", "886 calls"], "ended": [false, false, false, false, false], "ring": 0.0106, "most": 0.013, "ring_text": "11 KiB", "dropped": "0"},
+      {"time": 2.6, "clock": "13.000 ms", "shares": [0.0968, 0.0948, 0.0963, 0.0919, 0.0888], "texts": ["991 calls", "971 calls", "986 calls", "941 calls", "909 calls"], "ended": [false, false, false, false, false], "ring": 0.0096, "most": 0.013, "ring_text": "10 KiB", "dropped": "0"},
+      {"time": 2.6667, "clock": "13.333 ms", "shares": [0.0993, 0.0973, 0.0988, 0.0943, 0.0911], "texts": ["1,016 calls", "996 calls", "1,011 calls", "965 calls", "933 calls"], "ended": [false, false, false, false, false], "ring": 0.0087, "most": 0.013, "ring_text": "9 KiB", "dropped": "0"},
+      {"time": 2.7333, "clock": "13.667 ms", "shares": [0.9011, 0.0997, 0.3067, 0.0967, 0.0934], "texts": ["9,226 calls", "1,021 calls", "3,141 calls", "989 calls", "956 calls"], "ended": [false, false, false, false, false], "ring": 0.8759, "most": 1.0, "ring_text": "897 KiB", "dropped": "1,697"},
+      {"time": 2.8, "clock": "14.000 ms", "shares": [0.9035, 0.461, 0.7036, 0.099, 0.0957], "texts": ["9,251 calls", "4,720 calls", "7,204 calls", "1,014 calls", "979 calls"], "ended": [false, false, false, false, false], "ring": 0.586, "most": 1.0, "ring_text": "600 KiB", "dropped": "1,704"},
+      {"time": 2.8667, "clock": "14.333 ms", "shares": [0.906, 0.8699, 0.9012, 0.1538, 0.098], "texts": ["9,277 calls", "8,907 calls", "9,228 calls", "1,575 calls", "1,003 calls"], "ended": [false, false, false, false, false], "ring": 0.2961, "most": 1.0, "ring_text": "303 KiB", "dropped": "1,712"},
+      {"time": 2.9333, "clock": "14.667 ms", "shares": [0.9084, 0.9023, 0.9037, 0.2444, 0.1043], "texts": ["9,302 calls", "9,239 calls", "9,254 calls", "2,502 calls", "1,068 calls"], "ended": [false, false, false, false, false], "ring": 0.177, "most": 1.0, "ring_text": "181 KiB", "dropped": "1,713"},
+      {"time": 3.0, "clock": "15.000 ms", "shares": [0.9109, 0.9047, 0.9062, 0.3372, 0.1414], "texts": ["9,327 calls", "9,264 calls", "9,279 calls", "3,452 calls", "1,448 calls"], "ended": [false, false, false, false, false], "ring": 0.0802, "most": 1.0, "ring_text": "82 KiB", "dropped": "1,713"},
+      {"time": 3.0667, "clock": "15.333 ms", "shares": [0.9134, 0.9071, 0.9087, 0.429, 0.1786], "texts": ["9,352 calls", "9,289 calls", "9,304 calls", "4,393 calls", "1,828 calls"], "ended": [false, false, false, false, false], "ring": 0.0151, "most": 1.0, "ring_text": "15 KiB", "dropped": "1,713"},
+      {"time": 3.1333, "clock": "15.667 ms", "shares": [0.9158, 0.9096, 0.9111, 0.5214, 0.2154], "texts": ["9,378 calls", "9,314 calls", "9,329 calls", "5,339 calls", "2,205 calls"], "ended": [false, false, false, false, false], "ring": 0.0108, "most": 1.0, "ring_text": "11 KiB", "dropped": "1,713"},
+      {"time": 3.2, "clock": "16.000 ms", "shares": [0.9183, 0.912, 0.9136, 0.6148, 0.2517], "texts": ["9,403 calls", "9,339 calls", "9,355 calls", "6,295 calls", "2,576 calls"], "ended": [false, false, false, false, false], "ring": 0.0064, "most": 1.0, "ring_text": "7 KiB", "dropped": "1,713"},
+      {"time": 3.2667, "clock": "16.333 ms", "shares": [0.9208, 0.9145, 0.9161, 0.7078, 0.2885], "texts": ["9,428 calls", "9,364 calls", "9,380 calls", "7,248 calls", "2,954 calls"], "ended": [false, false, false, false, false], "ring": 0.0048, "most": 1.0, "ring_text": "5 KiB", "dropped": "1,713"},
+      {"time": 3.3333, "clock": "16.667 ms", "shares": [0.9232, 0.9169, 0.9185, 0.7985, 0.3253], "texts": ["9,453 calls", "9,389 calls", "9,405 calls", "8,176 calls", "3,331 calls"], "ended": [false, false, false, false, false], "ring": 0.0037, "most": 1.0, "ring_text": "4 KiB", "dropped": "1,713"},
+      {"time": 3.4, "clock": "17.000 ms", "shares": [0.9257, 0.9194, 0.921, 0.8903, 0.3621], "texts": ["9,479 calls", "9,414 calls", "9,431 calls", "9,116 calls", "3,707 calls"], "ended": [false, false, false, false, false], "ring": 0.004, "most": 1.0, "ring_text": "4 KiB", "dropped": "1,713"},
+      {"time": 3.4667, "clock": "17.333 ms", "shares": [0.9282, 0.9218, 0.9235, 0.9021, 0.399], "texts": ["9,504 calls", "9,439 calls", "9,456 calls", "9,237 calls", "4,086 calls"], "ended": [false, false, false, false, false], "ring": 0.0079, "most": 1.0, "ring_text": "8 KiB", "dropped": "1,713"},
+      {"time": 3.5333, "clock": "17.667 ms", "shares": [0.9306, 0.9243, 0.9259, 0.9045, 0.4356], "texts": ["9,529 calls", "9,464 calls", "9,481 calls", "9,261 calls", "4,460 calls"], "ended": [false, false, false, false, false], "ring": 0.0117, "most": 1.0, "ring_text": "12 KiB", "dropped": "1,713"},
+      {"time": 3.6, "clock": "18.000 ms", "shares": [0.9331, 0.9267, 0.9284, 0.9069, 0.4724], "texts": ["9,554 calls", "9,489 calls", "9,506 calls", "9,286 calls", "4,837 calls"], "ended": [false, false, false, false, false], "ring": 0.0118, "most": 1.0, "ring_text": "12 KiB", "dropped": "1,713"},
+      {"time": 3.6667, "clock": "18.333 ms", "shares": [0.9356, 0.9292, 0.9309, 0.9092, 0.5094], "texts": ["9,580 calls", "9,514 calls", "9,532 calls", "9,310 calls", "5,215 calls"], "ended": [false, false, false, false, false], "ring": 0.0107, "most": 1.0, "ring_text": "11 KiB", "dropped": "1,713"},
+      {"time": 3.7333, "clock": "18.667 ms", "shares": [0.938, 0.9316, 0.9334, 0.9116, 0.5459], "texts": ["9,605 calls", "9,539 calls", "9,557 calls", "9,334 calls", "5,590 calls"], "ended": [false, false, false, false, false], "ring": 0.0096, "most": 1.0, "ring_text": "10 KiB", "dropped": "1,713"},
+      {"time": 3.8, "clock": "19.000 ms", "shares": [0.9405, 0.9341, 0.9359, 0.914, 0.5828], "texts": ["9,630 calls", "9,564 calls", "9,583 calls", "9,359 calls", "5,968 calls"], "ended": [false, false, false, false, false], "ring": 0.0087, "most": 1.0, "ring_text": "9 KiB", "dropped": "1,713"},
+      {"time": 3.8667, "clock": "19.333 ms", "shares": [0.943, 0.9365, 0.9383, 0.9164, 0.6199], "texts": ["9,656 calls", "9,589 calls", "9,608 calls", "9,383 calls", "6,347 calls"], "ended": [false, false, false, false, false], "ring": 0.0079, "most": 1.0, "ring_text": "8 KiB", "dropped": "1,713"},
+      {"time": 3.9333, "clock": "19.667 ms", "shares": [0.9454, 0.9389, 0.9408, 0.9187, 0.6569], "texts": ["9,681 calls", "9,614 calls", "9,633 calls", "9,407 calls", "6,726 calls"], "ended": [false, false, false, false, false], "ring": 0.0069, "most": 1.0, "ring_text": "7 KiB", "dropped": "1,713"},
+      {"time": 4.0, "clock": "20.000 ms", "shares": [0.9479, 0.9414, 0.9433, 0.9211, 0.6938], "texts": ["9,706 calls", "9,639 calls", "9,659 calls", "9,432 calls", "7,104 calls"], "ended": [false, false, false, false, false], "ring": 0.0058, "most": 1.0, "ring_text": "6 KiB", "dropped": "1,713"},
+      {"time": 4.0667, "clock": "20.333 ms", "shares": [0.9504, 0.9438, 0.9457, 0.9235, 0.731], "texts": ["9,731 calls", "9,664 calls", "9,684 calls", "9,456 calls", "7,485 calls"], "ended": [false, false, false, false, false], "ring": 0.0047, "most": 1.0, "ring_text": "5 KiB", "dropped": "1,713"},
+      {"time": 4.1333, "clock": "20.667 ms", "shares": [0.9529, 0.9463, 0.9482, 0.9259, 0.7681], "texts": ["9,757 calls", "9,689 calls", "9,709 calls", "9,480 calls", "7,864 calls"], "ended": [false, false, false, false, false], "ring": 0.0036, "most": 1.0, "ring_text": "4 KiB", "dropped": "1,713"},
+      {"time": 4.2, "clock": "21.000 ms", "shares": [0.9553, 0.9487, 0.9507, 0.9283, 0.8049], "texts": ["9,782 calls", "9,714 calls", "9,734 calls", "9,505 calls", "8,242 calls"], "ended": [false, false, false, false, false], "ring": 0.0025, "most": 1.0, "ring_text": "3 KiB", "dropped": "1,713"},
+      {"time": 4.2667, "clock": "21.333 ms", "shares": [0.9578, 0.9512, 0.9532, 0.9306, 0.8421], "texts": ["9,807 calls", "9,739 calls", "9,760 calls", "9,529 calls", "8,623 calls"], "ended": [false, false, false, false, false], "ring": 0.0046, "most": 1.0, "ring_text": "5 KiB", "dropped": "1,713"},
+      {"time": 4.3333, "clock": "21.667 ms", "shares": [0.9603, 0.9536, 0.9556, 0.933, 0.8789], "texts": ["9,833 calls", "9,764 calls", "9,785 calls", "9,554 calls", "8,999 calls"], "ended": [false, false, false, false, false], "ring": 0.0084, "most": 1.0, "ring_text": "9 KiB", "dropped": "1,713"},
+      {"time": 4.4, "clock": "22.000 ms", "shares": [0.9627, 0.9561, 0.9581, 0.9354, 0.901], "texts": ["9,858 calls", "9,789 calls", "9,811 calls", "9,578 calls", "9,225 calls"], "ended": [false, false, false, false, false], "ring": 0.0118, "most": 1.0, "ring_text": "12 KiB", "dropped": "1,713"},
+      {"time": 4.4667, "clock": "22.333 ms", "shares": [0.9652, 0.9585, 0.9606, 0.9378, 0.9032], "texts": ["9,883 calls", "9,815 calls", "9,836 calls", "9,603 calls", "9,249 calls"], "ended": [false, false, false, false, false], "ring": 0.0107, "most": 1.0, "ring_text": "11 KiB", "dropped": "1,713"},
+      {"time": 4.5333, "clock": "22.667 ms", "shares": [0.9676, 0.9609, 0.9631, 0.9402, 0.9055], "texts": ["9,908 calls", "9,840 calls", "9,861 calls", "9,627 calls", "9,272 calls"], "ended": [false, false, false, false, false], "ring": 0.0097, "most": 1.0, "ring_text": "10 KiB", "dropped": "1,713"},
+      {"time": 4.6, "clock": "23.000 ms", "shares": [0.9701, 0.9634, 0.9655, 0.9426, 0.9078], "texts": ["9,933 calls", "9,865 calls", "9,887 calls", "9,652 calls", "9,295 calls"], "ended": [false, false, false, false, false], "ring": 0.0087, "most": 1.0, "ring_text": "9 KiB", "dropped": "1,713"},
+      {"time": 4.6667, "clock": "23.333 ms", "shares": [0.9725, 0.9658, 0.968, 0.945, 0.9101], "texts": ["9,958 calls", "9,890 calls", "9,912 calls", "9,676 calls", "9,319 calls"], "ended": [false, false, false, false, false], "ring": 0.0079, "most": 1.0, "ring_text": "8 KiB", "dropped": "1,713"},
+      {"time": 4.7333, "clock": "23.667 ms", "shares": [0.975, 0.9683, 0.9705, 0.9474, 0.9123], "texts": ["9,983 calls", "9,915 calls", "9,937 calls", "9,700 calls", "9,342 calls"], "ended": [false, false, false, false, false], "ring": 0.0071, "most": 1.0, "ring_text": "7 KiB", "dropped": "1,713"},
+      {"time": 4.8, "clock": "24.000 ms", "shares": [0.9774, 0.9707, 0.973, 0.9497, 0.9146], "texts": ["10,009 calls", "9,940 calls", "9,963 calls", "9,725 calls", "9,365 calls"], "ended": [false, false, false, false, false], "ring": 0.0061, "most": 1.0, "ring_text": "6 KiB", "dropped": "1,713"},
+      {"time": 4.8667, "clock": "24.333 ms", "shares": [0.9799, 0.9732, 0.9755, 0.9521, 0.9169], "texts": ["10,034 calls", "9,965 calls", "9,988 calls", "9,749 calls", "9,389 calls"], "ended": [false, false, false, false, false], "ring": 0.005, "most": 1.0, "ring_text": "5 KiB", "dropped": "1,713"},
+      {"time": 4.9333, "clock": "24.667 ms", "shares": [0.9823, 0.9756, 0.9779, 0.9545, 0.9192], "texts": ["10,059 calls", "9,990 calls", "10,014 calls", "9,774 calls", "9,412 calls"], "ended": [false, false, false, false, false], "ring": 0.004, "most": 1.0, "ring_text": "4 KiB", "dropped": "1,713"},
+      {"time": 5.0, "clock": "25.000 ms", "shares": [0.9848, 0.9781, 0.9804, 0.9569, 0.9215], "texts": ["10,084 calls", "10,015 calls", "10,039 calls", "9,798 calls", "9,436 calls"], "ended": [false, false, false, false, false], "ring": 0.003, "most": 1.0, "ring_text": "3 KiB", "dropped": "1,713"},
+      {"time": 5.0667, "clock": "25.333 ms", "shares": [0.9872, 0.9805, 0.9829, 0.9593, 0.9238], "texts": ["10,109 calls", "10,040 calls", "10,064 calls", "9,823 calls", "9,459 calls"], "ended": [false, false, false, false, false], "ring": 0.002, "most": 1.0, "ring_text": "2 KiB", "dropped": "1,713"},
+      {"time": 5.1333, "clock": "25.667 ms", "shares": [0.9897, 0.983, 0.9854, 0.9617, 0.9261], "texts": ["10,134 calls", "10,065 calls", "10,090 calls", "9,847 calls", "9,482 calls"], "ended": [false, false, false, false, false], "ring": 0.0052, "most": 1.0, "ring_text": "5 KiB", "dropped": "1,713"},
+      {"time": 5.2, "clock": "26.000 ms", "shares": [0.9921, 0.9854, 0.9878, 0.9641, 0.9284], "texts": ["10,159 calls", "10,090 calls", "10,115 calls", "9,872 calls", "9,506 calls"], "ended": [false, false, false, false, false], "ring": 0.009, "most": 1.0, "ring_text": "9 KiB", "dropped": "1,713"},
+      {"time": 5.2667, "clock": "26.333 ms", "shares": [0.9945, 0.9879, 0.9903, 0.9665, 0.9306], "texts": ["10,184 calls", "10,115 calls", "10,140 calls", "9,896 calls", "9,529 calls"], "ended": [false, false, false, false, false], "ring": 0.0113, "most": 1.0, "ring_text": "12 KiB", "dropped": "1,713"},
+      {"time": 5.3333, "clock": "26.667 ms", "shares": [0.997, 0.9903, 0.9928, 0.9689, 0.9329], "texts": ["10,209 calls", "10,140 calls", "10,165 calls", "9,921 calls", "9,553 calls"], "ended": [false, false, false, false, false], "ring": 0.0102, "most": 1.0, "ring_text": "10 KiB", "dropped": "1,713"},
+      {"time": 5.4, "clock": "27.000 ms", "shares": [0.9995, 0.9928, 0.9952, 0.9713, 0.9352], "texts": ["10,234 calls", "10,166 calls", "10,191 calls", "9,945 calls", "9,576 calls"], "ended": [false, false, false, false, false], "ring": 0.0092, "most": 1.0, "ring_text": "9 KiB", "dropped": "1,713"},
+      {"time": 5.4667, "clock": "27.333 ms", "shares": [1.0, 0.9952, 0.9977, 0.9736, 0.9375], "texts": ["done, 27.072 ms", "10,191 calls", "10,216 calls", "9,970 calls", "9,599 calls"], "ended": [true, false, false, false, false], "ring": 0.009, "most": 1.0, "ring_text": "9 KiB", "dropped": "1,713"},
+      {"time": 5.5333, "clock": "27.667 ms", "shares": [1.0, 0.9977, 1.0, 0.976, 0.9398], "texts": ["done, 27.072 ms", "10,216 calls", "done, 27.645 ms", "9,994 calls", "9,623 calls"], "ended": [true, false, true, false, false], "ring": 0.009, "most": 1.0, "ring_text": "9 KiB", "dropped": "1,713"},
+      {"time": 5.6, "clock": "28.000 ms", "shares": [1.0, 1.0, 1.0, 0.9784, 0.9421], "texts": ["done, 27.072 ms", "done, 27.985 ms", "done, 27.645 ms", "10,019 calls", "9,646 calls"], "ended": [true, true, true, false, false], "ring": 0.009, "most": 1.0, "ring_text": "9 KiB", "dropped": "1,713"},
+      {"time": 5.6667, "clock": "28.333 ms", "shares": [1.0, 1.0, 1.0, 0.9808, 0.9444], "texts": ["done, 27.072 ms", "done, 27.985 ms", "done, 27.645 ms", "10,043 calls", "9,670 calls"], "ended": [true, true, true, false, false], "ring": 0.009, "most": 1.0, "ring_text": "9 KiB", "dropped": "1,713"},
+      {"time": 5.7333, "clock": "28.667 ms", "shares": [1.0, 1.0, 1.0, 0.9832, 0.9467], "texts": ["done, 27.072 ms", "done, 27.985 ms", "done, 27.645 ms", "10,068 calls", "9,693 calls"], "ended": [true, true, true, false, false], "ring": 0.009, "most": 1.0, "ring_text": "9 KiB", "dropped": "1,713"},
+      {"time": 5.8, "clock": "29.000 ms", "shares": [1.0, 1.0, 1.0, 0.9856, 0.9489], "texts": ["done, 27.072 ms", "done, 27.985 ms", "done, 27.645 ms", "10,092 calls", "9,717 calls"], "ended": [true, true, true, false, false], "ring": 0.009, "most": 1.0, "ring_text": "9 KiB", "dropped": "1,713"},
+      {"time": 5.8667, "clock": "29.333 ms", "shares": [1.0, 1.0, 1.0, 0.988, 0.9512], "texts": ["done, 27.072 ms", "done, 27.985 ms", "done, 27.645 ms", "10,117 calls", "9,740 calls"], "ended": [true, true, true, false, false], "ring": 0.009, "most": 1.0, "ring_text": "9 KiB", "dropped": "1,713"},
+      {"time": 5.9333, "clock": "29.667 ms", "shares": [1.0, 1.0, 1.0, 0.9904, 0.9535], "texts": ["done, 27.072 ms", "done, 27.985 ms", "done, 27.645 ms", "10,141 calls", "9,764 calls"], "ended": [true, true, true, false, false], "ring": 0.009, "most": 1.0, "ring_text": "9 KiB", "dropped": "1,713"},
+      {"time": 6.0, "clock": "30.000 ms", "shares": [1.0, 1.0, 1.0, 0.9928, 0.9558], "texts": ["done, 27.072 ms", "done, 27.985 ms", "done, 27.645 ms", "10,166 calls", "9,787 calls"], "ended": [true, true, true, false, false], "ring": 0.009, "most": 1.0, "ring_text": "9 KiB", "dropped": "1,713"},
+      {"time": 6.0667, "clock": "30.333 ms", "shares": [1.0, 1.0, 1.0, 0.9952, 0.9581], "texts": ["done, 27.072 ms", "done, 27.985 ms", "done, 27.645 ms", "10,190 calls", "9,811 calls"], "ended": [true, true, true, false, false], "ring": 0.009, "most": 1.0, "ring_text": "9 KiB", "dropped": "1,713"},
+      {"time": 6.1333, "clock": "30.667 ms", "shares": [1.0, 1.0, 1.0, 0.9976, 0.9604], "texts": ["done, 27.072 ms", "done, 27.985 ms", "done, 27.645 ms", "10,215 calls", "9,834 calls"], "ended": [true, true, true, false, false], "ring": 0.009, "most": 1.0, "ring_text": "9 KiB", "dropped": "1,713"},
+      {"time": 6.2, "clock": "31.000 ms", "shares": [1.0, 1.0, 1.0, 1.0, 0.9627], "texts": ["done, 27.072 ms", "done, 27.985 ms", "done, 27.645 ms", "done, 31.000 ms", "9,857 calls"], "ended": [true, true, true, true, false], "ring": 0.009, "most": 1.0, "ring_text": "9 KiB", "dropped": "1,713"},
+      {"time": 6.2667, "clock": "31.333 ms", "shares": [1.0, 1.0, 1.0, 1.0, 0.965], "texts": ["done, 27.072 ms", "done, 27.985 ms", "done, 27.645 ms", "done, 31.000 ms", "9,881 calls"], "ended": [true, true, true, true, false], "ring": 0.009, "most": 1.0, "ring_text": "9 KiB", "dropped": "1,713"},
+      {"time": 6.3333, "clock": "31.667 ms", "shares": [1.0, 1.0, 1.0, 1.0, 0.9673], "texts": ["done, 27.072 ms", "done, 27.985 ms", "done, 27.645 ms", "done, 31.000 ms", "9,904 calls"], "ended": [true, true, true, true, false], "ring": 0.009, "most": 1.0, "ring_text": "9 KiB", "dropped": "1,713"},
+      {"time": 6.4, "clock": "32.000 ms", "shares": [1.0, 1.0, 1.0, 1.0, 0.9696], "texts": ["done, 27.072 ms", "done, 27.985 ms", "done, 27.645 ms", "done, 31.000 ms", "9,928 calls"], "ended": [true, true, true, true, false], "ring": 0.009, "most": 1.0, "ring_text": "9 KiB", "dropped": "1,713"},
+      {"time": 6.4667, "clock": "32.333 ms", "shares": [1.0, 1.0, 1.0, 1.0, 0.9719], "texts": ["done, 27.072 ms", "done, 27.985 ms", "done, 27.645 ms", "done, 31.000 ms", "9,951 calls"], "ended": [true, true, true, true, false], "ring": 0.009, "most": 1.0, "ring_text": "9 KiB", "dropped": "1,713"},
+      {"time": 6.5333, "clock": "32.667 ms", "shares": [1.0, 1.0, 1.0, 1.0, 0.9742], "texts": ["done, 27.072 ms", "done, 27.985 ms", "done, 27.645 ms", "done, 31.000 ms", "9,975 calls"], "ended": [true, true, true, true, false], "ring": 0.009, "most": 1.0, "ring_text": "9 KiB", "dropped": "1,713"},
+      {"time": 6.6, "clock": "33.000 ms", "shares": [1.0, 1.0, 1.0, 1.0, 0.9764], "texts": ["done, 27.072 ms", "done, 27.985 ms", "done, 27.645 ms", "done, 31.000 ms", "9,998 calls"], "ended": [true, true, true, true, false], "ring": 0.009, "most": 1.0, "ring_text": "9 KiB", "dropped": "1,713"},
+      {"time": 6.6667, "clock": "33.333 ms", "shares": [1.0, 1.0, 1.0, 1.0, 0.9787], "texts": ["done, 27.072 ms", "done, 27.985 ms", "done, 27.645 ms", "done, 31.000 ms", "10,022 calls"], "ended": [true, true, true, true, false], "ring": 0.009, "most": 1.0, "ring_text": "9 KiB", "dropped": "1,713"},
+      {"time": 6.7333, "clock": "33.667 ms", "shares": [1.0, 1.0, 1.0, 1.0, 0.981], "texts": ["done, 27.072 ms", "done, 27.985 ms", "done, 27.645 ms", "done, 31.000 ms", "10,045 calls"], "ended": [true, true, true, true, false], "ring": 0.009, "most": 1.0, "ring_text": "9 KiB", "dropped": "1,713"},
+      {"time": 6.8, "clock": "34.000 ms", "shares": [1.0, 1.0, 1.0, 1.0, 0.9833], "texts": ["done, 27.072 ms", "done, 27.985 ms", "done, 27.645 ms", "done, 31.000 ms", "10,069 calls"], "ended": [true, true, true, true, false], "ring": 0.009, "most": 1.0, "ring_text": "9 KiB", "dropped": "1,713"},
+      {"time": 6.8667, "clock": "34.333 ms", "shares": [1.0, 1.0, 1.0, 1.0, 0.9856], "texts": ["done, 27.072 ms", "done, 27.985 ms", "done, 27.645 ms", "done, 31.000 ms", "10,092 calls"], "ended": [true, true, true, true, false], "ring": 0.009, "most": 1.0, "ring_text": "9 KiB", "dropped": "1,713"},
+      {"time": 6.9333, "clock": "34.667 ms", "shares": [1.0, 1.0, 1.0, 1.0, 0.9879], "texts": ["done, 27.072 ms", "done, 27.985 ms", "done, 27.645 ms", "done, 31.000 ms", "10,116 calls"], "ended": [true, true, true, true, false], "ring": 0.009, "most": 1.0, "ring_text": "9 KiB", "dropped": "1,713"},
+      {"time": 7.0, "clock": "35.000 ms", "shares": [1.0, 1.0, 1.0, 1.0, 0.9902], "texts": ["done, 27.072 ms", "done, 27.985 ms", "done, 27.645 ms", "done, 31.000 ms", "10,139 calls"], "ended": [true, true, true, true, false], "ring": 0.009, "most": 1.0, "ring_text": "9 KiB", "dropped": "1,713"},
+      {"time": 7.0667, "clock": "35.333 ms", "shares": [1.0, 1.0, 1.0, 1.0, 0.9925], "texts": ["done, 27.072 ms", "done, 27.985 ms", "done, 27.645 ms", "done, 31.000 ms", "10,163 calls"], "ended": [true, true, true, true, false], "ring": 0.009, "most": 1.0, "ring_text": "9 KiB", "dropped": "1,713"},
+      {"time": 7.1333, "clock": "35.667 ms", "shares": [1.0, 1.0, 1.0, 1.0, 0.9948], "texts": ["done, 27.072 ms", "done, 27.985 ms", "done, 27.645 ms", "done, 31.000 ms", "10,186 calls"], "ended": [true, true, true, true, false], "ring": 0.009, "most": 1.0, "ring_text": "9 KiB", "dropped": "1,713"},
+      {"time": 7.2, "clock": "36.000 ms", "shares": [1.0, 1.0, 1.0, 1.0, 0.9971], "texts": ["done, 27.072 ms", "done, 27.985 ms", "done, 27.645 ms", "done, 31.000 ms", "10,210 calls"], "ended": [true, true, true, true, false], "ring": 0.009, "most": 1.0, "ring_text": "9 KiB", "dropped": "1,713"},
+      {"time": 7.2667, "clock": "36.333 ms", "shares": [1.0, 1.0, 1.0, 1.0, 0.9994], "texts": ["done, 27.072 ms", "done, 27.985 ms", "done, 27.645 ms", "done, 31.000 ms", "10,233 calls"], "ended": [true, true, true, true, false], "ring": 0.009, "most": 1.0, "ring_text": "9 KiB", "dropped": "1,713"},
+      {"time": 7.3333, "clock": "36.425 ms", "shares": [1.0, 1.0, 1.0, 1.0, 1.0], "texts": ["done, 27.072 ms", "done, 27.985 ms", "done, 27.645 ms", "done, 31.000 ms", "done, 36.425 ms"], "ended": [true, true, true, true, true], "ring": 0.009, "most": 1.0, "ring_text": "9 KiB", "dropped": "1,713"}
+    ];
+    const tl = gsap.timeline({ paused: true });
+    for (const frame of frames) {
+      tl.set("#race-clock", { textContent: frame.clock }, frame.time);
+      frame.shares.forEach((share, lane) => {
+        tl.set(`#race-bar-${lane}`, { scaleX: share }, frame.time);
+        tl.set(`#race-count-${lane}`, { textContent: frame.texts[lane], color: frame.ended[lane] ? "#f0efec" : "#8f8e86" }, frame.time);
+      });
+      tl.set("#race-ring-bar", { scaleX: frame.ring }, frame.time);
+      tl.set("#race-ring-most", { x: frame.most * 400 }, frame.time);
+      tl.set("#race-ring-text", { textContent: frame.ring_text }, frame.time);
+      tl.set("#race-dropped", { textContent: frame.dropped }, frame.time);
+    }
+    tl.fromTo("#race-all", { opacity: 1 }, { opacity: 0, duration: 0.5, ease: "power1.in" }, 9.83333);
+    window.__timelines["race"] = tl;
+  </script>
+</template>

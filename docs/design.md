@@ -14529,6 +14529,45 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     `chart_docs_test.py` and `charts_release_test.py` passed. Mutations, 1, `CAUGHT`: the old name
     in `RUNNERS`, by the test and by `--check`.
 
+  - **Part 14: the race of the README (decision 91 as amended on 2026-12-07, three times).**
+    `tools/log_race.py` writes the HyperFrames project `tools/log_race/` from the trace of
+    `bench/results/2026-12-07-log-race-x86_64.md` (run 47901438481, part 10). "Capture and drain"
+    in the README of `log` shows the GIF from `media/` of the branch `charts`.
+    - This part takes the trace of `ubuntu-26.04`, whose burst gives the widest spread: 0.094 ms
+      for the capture and 7.231 ms for `std.log`.
+    - The race counts calls, not records. A capture that drops its record still ends its call, so
+      the title, the lanes and the caption say calls.
+    - The clock gives 0.2 s of the picture to each ms of the trace, for each lane. So the picture
+      keeps the ratio of each two times. The race takes 7.3 s, and the GIF 10.5 s.
+    - The tool computes the state of each frame at 15 frames a second, and the scene only sets it.
+      Between two rows of the trace, a lane moves on the straight line between them.
+    - A frame is 0.333 ms of the trace, and the capture's burst takes 0.094 ms, so no frame shows
+      the full ring. A white mark on the gauge gives the most that the ring held, and a counter
+      gives the drops.
+    - The colors are the dark palette of `tools/charts.py`, and the bars of the other ways are
+      lighter than its gray, so that they show over the burst's band. Each text has 14 px or more.
+    - `log_picture.py` accepts the race's name in the README. `tools/ci.sh` runs
+      `log_race.py --check` and the tool's tests.
+
+    **Check:**
+    - `python3 tools/log_race_test.py` passed: 9 tests. `log_picture_test.py`,
+      `log_race.py --check` and `log_picture.py --check` passed. A test found that
+      6 × 0.2 × 15 gives 18.000000000000004, so the tool rounds the count of frames.
+    - `npx hyperframes check tools/log_race` passed. Two craft warnings stay: the caption and the
+      footer show for 10.2 s, under the time to read each once. The GIF loops, so a reader sees
+      them again.
+    - The render gives a GIF of 800 by 536 pixels, 158 frames and 468 KB. Its frame 41 shows
+      13.667 ms, the capture at 9,226 calls, the ring at 897 KiB and 1,697 drops, as `test_burst`
+      requires.
+    - Mutations, 15, each `CAUGHT`, after two changes. A mutation of the phases showed that the
+      tests gave only two phases, so a test now gives three phases with other names. Another
+      mutation found a branch of `place` that no call reaches, and this part removes it.
+    - The 15: a step at each row; the later of two rows of one time; a clock past the last lane;
+      the ring's most over the whole trace; the drops and a lane's count rounded up; a lane that
+      ends after its last time; the count of frames without the rounding; two lanes swapped; a
+      time that goes back; any phases; a hidden folder in the project; the race in any section; a
+      clock 4 times slower; `log_picture.py` that flags the race.
+
 - **Step 49: the adapter to `std.log` (decision 91).** `log.std_log_fn(sink, adapter)` returns
   a function with the signature of `std.options.logFn`. The scope goes out as the field `scope`.
   Without a ring, a record that does not fit `record_len_max` bytes goes out cut, with `...` at

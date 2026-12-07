@@ -371,9 +371,17 @@ time=2026-12-06T17:04:05.123Z level=info prefix=api msg=served worker=3 status=2
 
 A record that is longer than the empty buffer of a drain drops too, and the next count holds it.
 
+The picture replays a trace from one of GitHub's runners. Five ways answer the same calls to log,
+on one clock: a capture, `format`, `format` into a buffer of 4 KiB, `format` with a `write` for each
+record, and `std.log`. Under steady load each way keeps pace, since gzip takes most of the time. In
+a burst the capture ends first: its ring fills, and it drops the records that do not fit.
+
+![A race of five lanes on one clock: a capture into stdx's ring, format, format into a buffer, format with a write for each record, and std.log. In a burst the capture ends first, while its ring fills and drops records](https://raw.githubusercontent.com/c4milo/stdx/charts/media/log-race.gif)
+
 The chart gives what one record costs the thread that logs it, at the latest release: a capture,
-`format`, `format` with a `write`, `std.fmt.bufPrint` and `std.log`. A capture leaves the work of
-`format` and of the `write` to the thread that drains. A dot further left is better.
+`format`, `format` into a buffer of 4 KiB, `format` with a `write`, `std.fmt.bufPrint` and
+`std.log`. A capture leaves the work of `format` and of the `write` to the thread that drains. A
+dot further left is better.
 
 ![What one record of stdx's log costs the thread that logs it, against its baselines, at the latest release, on GitHub's Arm runner](https://raw.githubusercontent.com/c4milo/stdx/charts/log-aarch64.svg)
 

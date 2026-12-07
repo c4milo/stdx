@@ -31,6 +31,11 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# The tool runs from a checkout, which keeps no compiled copy of the files it imports, and
+# `python3 -I` puts no folder of the script on the path.
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import log_race  # noqa: E402
 SOURCE = os.path.join("src", "log", "examples", "demo.zig")
 PROJECT = os.path.join(ROOT, "tools", "log_picture")
 README = os.path.join("src", "log", "README.md")
@@ -477,10 +482,11 @@ def readme_problems(text):
             places = [section for section in sections if section.startswith(picture.section + "\n")]
         if not any(image(picture) in place for place in places):
             out.append(f"{README}: shows no {image(picture)} in {picture.section or 'its first lines'}")
-    names = {picture.name for picture in PICTURES}
+    # tools/log_race.py draws the race, and checks its place in the README.
+    names = {picture.name for picture in PICTURES} | {log_race.NAME}
     for name in re.findall(re.escape(MEDIA) + r"([^)]+)\.gif", text):
         if name not in names:
-            out.append(f"{README}: shows {name}.gif, which no picture of log_picture.py draws")
+            out.append(f"{README}: shows {name}.gif, which neither log_picture.py nor log_race.py draws")
     return out
 
 

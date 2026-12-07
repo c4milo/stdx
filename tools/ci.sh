@@ -70,6 +70,10 @@ run_check "charts version tests" python3 -I tools/charts_version_test.py
 # bytes that a test of src/log/examples/demo.zig requires.
 run_check "log picture" python3 -I tools/log_picture.py --check
 run_check "log picture tests" python3 -I tools/log_picture_test.py
+# The race of log's README (decision 91 as amended on 2026-12-07): each frame comes from the trace of
+# a hosted runner's report.
+run_check "log race" python3 -I tools/log_race.py --check
+run_check "log race tests" python3 -I tools/log_race_test.py
 run_check "test" zig build test
 # The unit tests built by Zig's own x86-64 backend, a caller's Debug default on x86-64 Linux: run
 # there, and only compiled on every other runner. The summary shows which, module by module.

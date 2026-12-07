@@ -7,3 +7,4 @@ costs-report.md
 fuzz-report.md
 bench-report.md
 tools/log_picture/*/.hyperframes/
+tools/log_race/.hyperframes/
