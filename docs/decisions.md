@@ -6008,6 +6008,16 @@ last part lists what still waits on a ruling.
       - The version in the title. The titles already carry each chart's subject and runner, and
         the four projects put the version in one place.
 
+    - Amended by the owner on 2026-12-07: a margin of 5% on each chart of `tools/charts.py`. A
+      review of the charts by a data scientist found that a chart of one job called a row ahead
+      or behind past 0.5%. One job's spread does not hold the variance between jobs and between
+      CPU models, so two jobs on one model could give two verdicts. The owner ruled through the
+      question prompt, and chose the recommended answer:
+      - A row is level when its ratio lies inside 5% of 1, from 1/1.05 to 1.05, or inside the
+        noise where the noise is wider. A row is ahead or behind only past both.
+      - Each chart states the margin in its legend. The regex chart keeps its own rule above.
+      - The alternative refused: the noise alone, as before.
+
     The alternatives refused:
     - A Zig program, which the owner judged too large for the task.
     - One axis for each panel, which makes two panels of one chart look alike at different scales.
@@ -8334,6 +8344,13 @@ last part lists what still waits on a ruling.
       the capture and `format`, each as its ratio to `std.fmt` in the same job. It compares two
       releases only where their reports name one Zig version, since `std.fmt` changes with Zig.
       The alternatives refused: five jobs on each runner and the ns of each, and no mark.
+
+    **Amended by the owner on 2026-12-07: a lane for the way with a buffer.** The trace now times
+    five ways, with the way that writes each 4 KiB. The owner ruled through the question prompt,
+    and chose the recommended answer: the GIF's race has five lanes, and the way with a buffer
+    gets the fifth. Without it, the race shows a direct logger only with one `write` for each
+    record, which the review called a strawman. The alternatives refused: the buffer in the lane
+    of `format and write`, and four lanes as ruled.
 
 92. **Masks in `log` for a field that holds personal data: a fixed mark, or a keyed hash.** Ruled
     by the owner on 2026-12-06, who asked for a deterministic way to mask sensitive data, such as
