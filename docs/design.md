@@ -13854,7 +13854,8 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     - `.keyed_hash` on a list names decision 92 in a compile error: chapulin's HMAC takes one
       slice in one call. A token for each item, or one token over a canonical form of the list,
       wait for the owner. The fixture `keyed_hash_list.zig` compiles against the graph with
-      `crypto`, so `build/log_refusals.zig` adds `crypto_refusals`.
+      `crypto`, so `build/log_refusals.zig` adds `crypto_refusals`. Part 10 replaces this
+      refusal, as the owner ruled.
     - Invariant 22 changes for `.text`: each line after the first starts with two spaces and no
       third.
     - The picture `log-lists` shows a list of hosts, a body of two lines, and a list of methods
@@ -13893,6 +13894,35 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
       A test now holds each. Five did not compile at first, as each left a name unused. Two did not
       apply, as their text occurs twice. Each then ran in a new form.
     - `tools/fuzz.sh 200K` over `log`: 201,845 runs, and no failure.
+    - `zig build test` passed on macOS arm64, with Zig 0.16.0.
+  - **Part 10: a token for each item of a list (decision 92 as amended on 2026-12-07).** A
+    `.keyed_hash` mask on a list writes a token for each item, in place of the compile error of
+    part 9.
+    - Each item takes the token of a string with its bytes: HMAC-SHA-256 of the item up to its cut
+      at `value_len_max`. So one email gives one token, alone or in a list.
+    - The tokens take the cut of a list, as the items of a list with no mask do. The first token
+      counts 32 bytes, and each other token 33. The token that does not fit keeps the digits that
+      fit, then the cut mark, and no token follows it.
+    - So the tokens and their commas hold `value_len_max` bytes at most, and no HMAC runs for an
+      item after the cut. This choice of this part keeps a record short. A token for each item
+      that the cut of the items keeps would give up to `value_len_max` tokens for empty items.
+    - `list.Cut` holds the cut, one item at a time. `KeptItems` and the tokens both use it.
+    - logfmt and text write a bare list, `[token,token]`. JSON writes an array of strings. Text
+      writes the list on the first line, as it writes each masked field.
+    - When an HMAC fails, the writer goes back to the start of the value, and the field writes
+      the mark. So no part of the list goes out with the mark.
+    - An optional list with no value writes null. With no key, a list writes the mark.
+    - The fixture `keyed_hash_list.zig` and the refusals of part 9 with `crypto` go.
+
+    **Check:**
+    - `zig build test-log` passes: 114 tests with `crypto`, and 100 without it. Four new tests hold
+      each token of a list to `std.crypto`'s HMAC-SHA-256. They give each form of a list, an item
+      longer than `value_len_max`, the cut of the tokens, a failed HMAC, and the three formats.
+    - `zig build readme-check` passes. The README's example of masks adds a list of two emails.
+      Python's `hmac` gives the same two tokens under the key of 32 bytes of 7.
+    - Mutations, 10, each `CAUGHT` against `zig build test-log`: of the cut of the tokens, of the
+      rollback, of the hash of an item up to its cut, of the JSON form, of an optional list with no
+      value, of the digits of the tag, and of `list.Cut`.
     - `zig build test` passed on macOS arm64, with Zig 0.16.0.
 
 - **Step 48: the ring, the capture and the drain, and their proof (decision 91).** `Ring` is a queue

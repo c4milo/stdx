@@ -259,6 +259,13 @@ test "a masked field writes a token or the mark in place of its value" {
         "level=info msg=paid email=09870f7a555563284d0f3306c0cb1294 card=[redacted] cents=1250\n",
         record,
     );
+    const refund = try payments.format(.info, &room, &.{}, "refund", .{
+        .email = [_][]const u8{ "alice@example.com", "bob@example.com" },
+    });
+    try testing.expectEqualStrings(
+        "level=info msg=refund email=[09870f7a555563284d0f3306c0cb1294,d8c0c77537d81a8d9f536fd88d595f0b]\n",
+        refund,
+    );
 }
 
 test "a JSON logger writes each record as one JSON object" {

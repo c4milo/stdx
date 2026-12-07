@@ -4,8 +4,7 @@
 //! A compile that succeeds, or that fails with another error, fails the check.
 //!
 //! The fixtures compile against the host's graph, which has no `crypto`. So `.keyed_hash` is one of
-//! the refusals there, as it is for a dependent that does not pass `.crypto = true`. The refusals
-//! of `crypto_refusals` compile against the build's graph with `crypto`, when the build has it.
+//! the refusals there, as it is for a dependent that does not pass `.crypto = true`.
 //!
 //! The control, `allowed.zig`, passes a field of each type that the decision allows, and must
 //! compile. Without it, a fixture that failed for another cause, such as a wrong import, could
@@ -50,16 +49,10 @@ pub const refusals = [_]Refusal{
     .{ .fixture = "list_items.zig", .message = "error: decision 91: an array whose items are not strings: [2]u32" },
 };
 
-/// Each refusal that needs a graph with `crypto`, whose `.keyed_hash` compiles.
-pub const crypto_refusals = [_]Refusal{
-    .{ .fixture = "keyed_hash_list.zig", .message = "error: decision 92: a .keyed_hash mask on a list: []const []const u8" },
-};
-
 const fixtures_directory = "tools/fixtures/log/";
 
-/// Adds the step, and returns it. `log` and `json` are the modules of the host's graph, and
-/// `crypto_log` is `log` of the build's graph with `crypto`, or null for a build without it.
-pub fn add(b: *std.Build, log: *std.Build.Module, json: *std.Build.Module, crypto_log: ?*std.Build.Module) *std.Build.Step {
+/// Adds the step, and returns it. `log` and `json` are the modules of the host's graph.
+pub fn add(b: *std.Build, log: *std.Build.Module, json: *std.Build.Module) *std.Build.Step {
     const step = b.step("log-refusals-check", "Require each field, message, mask and style that decisions 91, 92 and 94 refuse to fail to compile");
     const control = fixture_object(b, "allowed.zig", log, json);
     step.dependOn(&control.step);
@@ -68,22 +61,15 @@ pub fn add(b: *std.Build, log: *std.Build.Module, json: *std.Build.Module, crypt
         object.expect_errors = .{ .contains = refusal.message };
         step.dependOn(&object.step);
     }
-    const with_crypto = crypto_log orelse return step;
-    for (crypto_refusals) |refusal| {
-        const object = fixture_object(b, refusal.fixture, with_crypto, json);
-        object.expect_errors = .{ .contains = refusal.message };
-        step.dependOn(&object.step);
-    }
     return step;
 }
 
-/// The object of `fixture`, for the target of `log`.
 fn fixture_object(b: *std.Build, fixture: []const u8, log: *std.Build.Module, json: *std.Build.Module) *std.Build.Step.Compile {
     return b.addObject(.{
         .name = std.fs.path.stem(fixture),
         .root_module = b.createModule(.{
             .root_source_file = b.path(b.fmt("{s}{s}", .{ fixtures_directory, fixture })),
-            .target = log.resolved_target orelse b.graph.host,
+            .target = b.graph.host,
             .optimize = .Debug,
             .imports = &.{
                 .{ .name = "log", .module = log },

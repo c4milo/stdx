@@ -37,40 +37,60 @@ pub const Kept = struct {
     cut: bool,
 };
 
-/// The items of a list that a record keeps, in order (design §8 step 47, part 9). The
-/// first item counts its bytes, and each other item its bytes and one more. The item that does not
-/// fit in what `value_len_max` leaves keeps the bytes that fit, cut at the start of a character,
-/// then the cut mark. No item follows it.
+/// The cut of a list, one item at a time (design §8 step 47, part 9). The first item counts its
+/// bytes, and each other item its bytes and one more. The item that does not fit in what
+/// `value_len_max` leaves keeps the bytes that fit, cut at the start of a character, then the cut
+/// mark. No item follows it.
+pub const Cut = struct {
+    /// The count of `value_len_max` that the items kept before left.
+    left: u32,
+    /// The items kept before.
+    count: usize = 0,
+    /// Whether an item was cut, so that no item follows it.
+    ended: bool = false,
+
+    /// The part of `bytes`, the next item, that the record keeps.
+    pub fn keep(cut: *Cut, bytes: []const u8) Kept {
+        assert(!cut.ended);
+        // The one more that each item but the first counts: the "," before it in logfmt.
+        const separator: u32 = @intFromBool(cut.count > 0);
+        cut.count += 1;
+        if (bytes.len + separator <= cut.left) {
+            cut.left -= @intCast(bytes.len + separator);
+            return .{ .bytes = bytes, .cut = false };
+        }
+        const room = cut.left -| separator;
+        cut.ended = true;
+        cut.left = 0;
+        return .{ .bytes = bytes[0..logfmt.cut_len(bytes, room)], .cut = true };
+    }
+};
+
+/// The cut of a list in `value_len_max` bytes.
+pub fn cut_of(value_len_max: u32) Cut {
+    assert(value_len_max >= constants.value_len_min);
+    return .{ .left = value_len_max };
+}
+
+/// The items of a list that a record keeps, in order, as `Cut` keeps them.
 pub fn KeptItems(comptime ItemType: type) type {
     return struct {
         items: []const ItemType,
         index: usize,
-        /// The count of `value_len_max` that the items before `index` left.
-        left: u32,
+        cut: Cut,
 
         /// The next item that the record keeps, or null after the last.
         pub fn next(kept: *@This()) ?Kept {
-            if (kept.index == kept.items.len) return null;
-            const bytes: []const u8 = kept.items[kept.index];
-            // The one more that each item but the first counts: the "," before it in logfmt.
-            const separator: u32 = @intFromBool(kept.index > 0);
+            if (kept.index == kept.items.len or kept.cut.ended) return null;
             kept.index += 1;
-            if (bytes.len + separator <= kept.left) {
-                kept.left -= @intCast(bytes.len + separator);
-                return .{ .bytes = bytes, .cut = false };
-            }
-            const room = kept.left -| separator;
-            kept.index = kept.items.len;
-            kept.left = 0;
-            return .{ .bytes = bytes[0..logfmt.cut_len(bytes, room)], .cut = true };
+            return kept.cut.keep(kept.items[kept.index - 1]);
         }
     };
 }
 
 /// The items that a record keeps of the list that `list` points at.
 pub fn kept_items(list: anytype, value_len_max: u32) KeptItems(Item(@TypeOf(list.*))) {
-    assert(value_len_max >= constants.value_len_min);
-    return .{ .items = items_of(list), .index = 0, .left = value_len_max };
+    return .{ .items = items_of(list), .index = 0, .cut = cut_of(value_len_max) };
 }
 
 /// The text that the cut mark of `kept` adds after its bytes: the mark, or nothing.

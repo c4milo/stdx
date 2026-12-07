@@ -3,7 +3,8 @@
 //! field of that name: the fields of a call, and the fields of `init_with`.
 //!
 //! `.keyed_hash` calls `stdx.crypto.hash.hmac`, so it needs a build with `crypto`. In a build
-//! without it, `log` works as before, and a `.keyed_hash` mask is a compile error.
+//! without it, `log` works as before, and a `.keyed_hash` mask is a compile error. A list takes a
+//! token for each item (decision 92 as amended on 2026-12-07).
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -11,6 +12,7 @@ const codec = @import("codec");
 const json = @import("json");
 const stdx_options = @import("stdx_options");
 const constants = @import("constants.zig");
+const list = @import("list.zig");
 const logfmt = @import("logfmt.zig");
 const value = @import("value.zig");
 
@@ -24,7 +26,8 @@ pub const Mask = enum {
     /// The fixed mark `[redacted]`, for each value and for no value.
     redact,
     /// The first `keyed_hash_tag_len` bytes of HMAC-SHA-256 of the value under the program's key,
-    /// as lowercase hex digits. No value writes null, and no key writes the mark of `.redact`.
+    /// as lowercase hex digits, and a token for each item of a list. No value writes null, and no
+    /// key writes the mark of `.redact`.
     keyed_hash,
 };
 
@@ -124,21 +127,89 @@ fn quoted(comptime form: Form, comptime text: []const u8) []const u8 {
     };
 }
 
-/// Writes the token of `field_value`: null for no value, and the mark with no key or when HMAC
-/// fails, so a fault never sends a raw value (decision 92, **The key**).
+/// The bytes of a token: two hex digits for each byte of the tag that it keeps.
+const token_len = constants.keyed_hash_tag_len * constants.hex_digits_per_byte;
+
+/// What a write of tokens did: it wrote each token, or an HMAC failed.
+const Outcome = enum { written, hash_failed };
+
+/// Writes the token of `field_value`, or a token for each item of a list: null for no value, and
+/// the mark with no key or when HMAC fails, so a fault never sends a raw value (decision 92,
+/// **The key**).
 fn write_token(writer: *codec.Writer, comptime form: Form, keyed_hash: *const OptionalKeyedHash, field_value: anytype, value_len_max: u32) error{NoSpaceLeft}!void {
     const key = if (keyed_hash.*) |*present| present else return write_mark(writer, form);
+    const start = writer.position;
+    switch (try write_tokens(writer, form, key, field_value, value_len_max)) {
+        .written => {},
+        .hash_failed => {
+            // The writer takes back the tokens of a list that went out before the HMAC failed.
+            assert(start <= writer.position);
+            writer.position = start;
+            try write_mark(writer, form);
+        },
+    }
+}
+
+/// Writes the token of `field_value` under `key`, or a token for each item of a list.
+fn write_tokens(writer: *codec.Writer, comptime form: Form, key: *const KeyedHash, field_value: anytype, value_len_max: u32) error{NoSpaceLeft}!Outcome {
+    switch (comptime value.kind_of(@TypeOf(field_value))) {
+        .list => return write_list_tokens(writer, form, key, &field_value, value_len_max),
+        .optional => {
+            const inner = field_value orelse {
+                try writer.write_all(logfmt.null_text);
+                return .written;
+            };
+            return write_tokens(writer, form, key, inner, value_len_max);
+        },
+        else => {},
+    }
     var digits: json.number_text.Buffer = undefined;
-    const bytes = value.plain_bytes(&digits, field_value, value_len_max) orelse return writer.write_all(logfmt.null_text);
-    var tag: [crypto.hash.sha256_len]u8 = undefined;
-    key.hash.hmac(&tag, &.{ .algorithm = .sha256, .key = &key.key, .message = bytes }) catch {
-        return write_mark(writer, form);
+    const bytes = value.plain_bytes(&digits, field_value, value_len_max) orelse {
+        try writer.write_all(logfmt.null_text);
+        return .written;
     };
-    const tag_digits = constants.keyed_hash_tag_len * constants.hex_digits_per_byte;
+    const text = token(key, bytes) orelse return .hash_failed;
     // Hex digits are ASCII that a JSON string holds as it is.
     if (form == .json) try writer.write_octet('"');
-    try logfmt.write_hex(writer, tag[0..constants.keyed_hash_tag_len], tag_digits);
+    try writer.write_all(&text);
     if (form == .json) try writer.write_octet('"');
+    return .written;
+}
+
+/// Writes a token for each item of the list that `list_value` points at: a logfmt list, as
+/// `[token,token]`, or a JSON array of strings. Each token hashes its item as the token of a
+/// string does, up to the cut. The tokens take the cut of a list (`list.Cut`), so the tokens and
+/// their commas hold `value_len_max` bytes at most (decision 92 as amended on 2026-12-07).
+fn write_list_tokens(writer: *codec.Writer, comptime form: Form, key: *const KeyedHash, list_value: anytype, value_len_max: u32) error{NoSpaceLeft}!Outcome {
+    var cut = list.cut_of(value_len_max);
+    var digits: json.number_text.Buffer = undefined;
+    try writer.write_octet('[');
+    for (list.items_of(list_value), 0..) |item, index| {
+        // No item follows the cut, so no HMAC runs for it.
+        if (cut.ended) break;
+        const text = token(key, value.plain_bytes(&digits, item, value_len_max).?) orelse return .hash_failed;
+        const kept = cut.keep(&text);
+        if (index > 0) try writer.write_octet(',');
+        if (form == .json) try writer.write_octet('"');
+        try writer.write_all(kept.bytes);
+        try writer.write_all(list.mark(kept));
+        if (form == .json) try writer.write_octet('"');
+    }
+    try writer.write_octet(']');
+    return .written;
+}
+
+/// The token of `bytes`: the first `keyed_hash_tag_len` bytes of HMAC-SHA-256 of `bytes` under the
+/// key, as lowercase hex digits. Null when the HMAC fails.
+fn token(key: *const KeyedHash, bytes: []const u8) ?[token_len]u8 {
+    var tag: [crypto.hash.sha256_len]u8 = undefined;
+    key.hash.hmac(&tag, &.{ .algorithm = .sha256, .key = &key.key, .message = bytes }) catch return null;
+    var text: [token_len]u8 = undefined;
+    var writer: codec.Writer = .init(&text);
+    // `text` holds each digit of the tag that a token keeps.
+    logfmt.write_hex(&writer, tag[0..constants.keyed_hash_tag_len], token_len) catch unreachable;
+    assert(writer.written().len == token_len);
+    return text;
 }
 
 // Tests. Those of `.keyed_hash` are in mask_crypto_test.zig, which a build with `crypto` runs.

@@ -8347,6 +8347,21 @@ last part lists what still waits on a ruling.
     The alternative refused for each point: a mask that finds personal data by a pattern, such as
     a regex for email addresses. It is a guess, it costs time in each record, and it needs `regex`.
 
+    **Amended by the owner on 2026-12-07: a token for each item of a list.** Design §8 step 47,
+    part 9, made a list of strings a value (entry 94 as amended that day). That part refused a
+    `.keyed_hash` mask on a list in a compile error, since chapulin's HMAC takes one slice in one
+    call. The owner then ruled through the question prompt: "A token for each item".
+    - Each item of a list takes the token of a string with its bytes. So one email gives one
+      token, alone or in a list, and a reader can follow each item across records.
+    - Each item takes one HMAC.
+    - logfmt and text write the tokens as a list, `[token,token]`. JSON writes an array of strings.
+    - With no key, or when HMAC fails for an item, the field writes the mark of `.redact`.
+
+    The alternatives refused:
+    - The compile error of part 9. A list with personal data then takes `.redact` alone.
+    - One token over one canonical text of the list. A reader then links two records only when
+      their lists are equal.
+
 93. **Four features of Charm's `log` that entry 91 left out: its text layout, a time layout, a
     level change at run time, and a record with no level.** Ruled by the owner on 2026-12-06, who
     asked whether `log` has the features and the format of Charm's `log`. The owner ruled each

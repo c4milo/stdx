@@ -361,10 +361,8 @@ Change this section when a step adds or renames a command.
   passes `log` a field name, a field value, a message, a mask or a style that decision 91, 92 or
   94 refuses. Each compile must fail with the whole text of its refusal, which
   `build/log_refusals.zig` names. The fixtures compile against a graph with no `crypto`, so
-  `.keyed_hash` is a refusal there. The fixtures of `crypto_refusals` compile against the graph
-  with `crypto`, where `.keyed_hash` on a list is a refusal. The control, `allowed.zig`, passes a
-  field of each type that the decisions allow, a `.redact` mask, and a style of each color, and
-  must compile.
+  `.keyed_hash` is a refusal there. The control, `allowed.zig`, passes a field of each type that
+  the decisions allow, a `.redact` mask, and a style of each color, and must compile.
 - Platform: `zig build platform-check` requires `platform.CpuFeatures.detect()` to give the
   features the host reports: /proc/cpuinfo on Linux and `sysctl` on macOS. It builds `platform`
   for the generic CPU of the host's architecture, and on Linux runs without libc and with it

@@ -550,6 +550,18 @@ With a key of 32 bytes of 7, the record is this line:
 level=info msg=paid email=09870f7a555563284d0f3306c0cb1294 card=[redacted] cents=1250
 ```
 
+A list takes a token for each item, so a reader can follow each email:
+
+```zig
+const refund = try payments.format(.info, &room, &.{}, "refund", .{
+    .email = [_][]const u8{ "alice@example.com", "bob@example.com" },
+});
+```
+
+```text
+level=info msg=refund email=[09870f7a555563284d0f3306c0cb1294,d8c0c77537d81a8d9f536fd88d595f0b]
+```
+
 One email gives the same token in each record, so a reader can link the records:
 
 ![Text records of log with a redacted card, and an email as the same keyed hash in two records](https://raw.githubusercontent.com/c4milo/stdx/charts/media/log-masks.gif)
@@ -559,14 +571,17 @@ One email gives the same token in each record, so a reader can link the records:
 - The hash reads the bytes that the record writes before its escapes: the bytes of a string up to
   its cut, the bytes of a `Hex`, the digits of a number, or the name of a tag or an error. A field
   with no value writes `null`.
-- With no key, or when HMAC fails, a `.keyed_hash` field writes `[redacted]`. So a fault never
-  sends a raw value.
+- Each item of a list takes the token of a string with its bytes. The tokens take the cut of a
+  list: the tokens and their commas hold `Options.value_len_max` bytes at most. JSON writes them
+  as an array of strings, and text on the first line of the record.
+- With no key, or when HMAC fails, a `.keyed_hash` field writes `[redacted]`, a list too. So a
+  fault never sends a raw value.
 - You own the key, and you keep it apart from your logs. A new key gives new tokens, so records
   under two keys do not link.
 - No mask applies to the message or to the prefix. The message is comptime, and the prefix comes
   from your options.
 - These are compile errors: a masked name outside the grammar, a name that the record writes
-  itself, a name twice, `.keyed_hash` in a build without `crypto`, and `.keyed_hash` on a list.
+  itself, a name twice, and `.keyed_hash` in a build without `crypto`.
 
 ## What comes next
 

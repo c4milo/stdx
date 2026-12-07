@@ -183,8 +183,8 @@ pub fn plain_bytes(digits: *json.number_text.Buffer, value: anytype, value_len_m
         .error_name => cut(@errorName(value), value_len_max),
         .string => cut(value, value_len_max),
         .hex => value.bytes[0..@min(value.bytes.len, value_len_max / constants.hex_digits_per_byte)],
-        // HMAC takes one run of bytes, which a list does not hold.
-        .list => @compileError("decision 92: a .keyed_hash mask on a list: " ++ @typeName(T)),
+        // mask.zig hashes each item of a list, as a string.
+        .list => @compileError("a list holds no bytes of its own to hash: " ++ @typeName(T)),
         .optional => if (value) |inner| plain_bytes(digits, inner, value_len_max) else null,
         .null_value => null,
     };

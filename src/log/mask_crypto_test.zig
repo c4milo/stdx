@@ -137,6 +137,110 @@ test "a failed HMAC writes the mark, so a fault never sends a raw value" {
     try testing.expectEqualStrings("\"[redacted]\"", try written_as(.json, &optional, "alice@example.com", constants.value_len_max_default, &buffer));
 }
 
+/// The room of each list of tokens that a test writes.
+const list_buffer_len = 256;
+
+/// Requires the tokens of the list `field_value` to be "[", the oracle's tokens of `items` one ","
+/// apart, then "]", and the same tokens as the strings of a JSON array.
+fn expect_tokens(items: []const []const u8, field_value: anytype) !void {
+    var state: u8 = 0;
+    const keyed_hash: mask.OptionalKeyedHash = test_keyed_hash(&state);
+    var expected: [list_buffer_len]u8 = undefined;
+    var expected_json: [list_buffer_len]u8 = undefined;
+    var list_writer: codec.Writer = .init(&expected);
+    var json_writer: codec.Writer = .init(&expected_json);
+    try list_writer.write_octet('[');
+    try json_writer.write_octet('[');
+    for (items, 0..) |item, index| {
+        const separator = if (index > 0) "," else "";
+        const item_token = oracle_token(&test_key, item);
+        try list_writer.write_all(separator);
+        try list_writer.write_all(&item_token);
+        try json_writer.write_all(separator);
+        try json_writer.write_all("\"" ++ item_token ++ "\"");
+    }
+    try list_writer.write_octet(']');
+    try json_writer.write_octet(']');
+    var buffer: [list_buffer_len]u8 = undefined;
+    const default = constants.value_len_max_default;
+    try testing.expectEqualStrings(list_writer.written(), try written(&keyed_hash, field_value, default, &buffer));
+    try testing.expectEqualStrings(json_writer.written(), try written_as(.json, &keyed_hash, field_value, default, &buffer));
+}
+
+test "a list writes a token for each item, the token of the item as a string" {
+    try expect_tokens(&.{ "alice@example.com", "bob@example.com" }, [_][]const u8{ "alice@example.com", "bob@example.com" });
+    try expect_tokens(&.{""}, @as([]const []const u8, &.{""}));
+    try expect_tokens(&.{ "c", "d" }, &[_]*const [1:0]u8{ "c", "d" });
+    try expect_tokens(&.{}, [_][]const u8{});
+    const present: ?[]const []const u8 = &.{ "a", "b" };
+    try expect_tokens(&.{ "a", "b" }, present);
+    var state: u8 = 0;
+    const keyed_hash: mask.OptionalKeyedHash = test_keyed_hash(&state);
+    const absent: ?[]const []const u8 = null;
+    var buffer: [list_buffer_len]u8 = undefined;
+    try testing.expectEqualStrings("null", try written(&keyed_hash, absent, constants.value_len_max_default, &buffer));
+    try testing.expectEqualStrings("[redacted]", try written(&mask.no_keyed_hash, present, constants.value_len_max_default, &buffer));
+}
+
+test "each item hashes its bytes up to the cut, and the tokens take the cut of a list" {
+    var state: u8 = 0;
+    const keyed_hash: mask.OptionalKeyedHash = test_keyed_hash(&state);
+    const a = oracle_token(&test_key, "a");
+    const b = oracle_token(&test_key, "b");
+    const items = [_][]const u8{ "a", "b", "c" };
+    var buffer: [list_buffer_len]u8 = undefined;
+    // An item longer than value_len_max hashes its first bytes, as a string does.
+    const long = [_][]const u8{"a" ** 40 ++ "b"};
+    try testing.expectEqualStrings("[" ++ oracle_token(&test_key, "a" ** 40) ++ "]", try written(&keyed_hash, long, 40, &buffer));
+    // The second token needs 33 bytes and finds 8: it keeps 7 digits, then the cut mark, and no
+    // token follows it.
+    try testing.expectEqualStrings("[" ++ a ++ "," ++ b[0..7] ++ "...]", try written(&keyed_hash, items, 40, &buffer));
+    try testing.expectEqualStrings("[\"" ++ a ++ "\",\"" ++ b[0..7] ++ "...\"]", try written_as(.json, &keyed_hash, items, 40, &buffer));
+    try testing.expectEqualStrings("[" ++ a ++ "," ++ b ++ ",...]", try written(&keyed_hash, items, 65, &buffer));
+    try testing.expectEqualStrings("[" ++ a[0..1] ++ "...]", try written(&keyed_hash, items, 1, &buffer));
+}
+
+test "a failed HMAC takes back the start of a list, and writes the mark" {
+    var state: u8 = 0;
+    var keyed_hash = test_keyed_hash(&state);
+    // A description that no CPU gives, which chapulin refuses.
+    keyed_hash.hash.description.stated_bits = std.math.maxInt(u32);
+    keyed_hash.hash.description.unstated_bits = std.math.maxInt(u32);
+    const optional: mask.OptionalKeyedHash = keyed_hash;
+    const emails = [_][]const u8{ "alice@example.com", "bob@example.com" };
+    var buffer: [list_buffer_len]u8 = undefined;
+    try testing.expectEqualStrings("[redacted]", try written(&optional, emails, constants.value_len_max_default, &buffer));
+    try testing.expectEqualStrings("\"[redacted]\"", try written_as(.json, &optional, emails, constants.value_len_max_default, &buffer));
+}
+
+test "each format writes the tokens of a masked list on one line" {
+    const masks: []const mask.FieldMask = &.{ .{ .name = "email", .mask = .keyed_hash }, .{ .name = "card", .mask = .redact } };
+    const fields = .{ .email = [_][]const u8{ "alice@example.com", "bob@example.com" }, .card = [_][]const u8{"4111"} };
+    const alice = oracle_token(&test_key, "alice@example.com");
+    const bob = oracle_token(&test_key, "bob@example.com");
+    var state: u8 = 0;
+    var buffer: [constants.record_len_max]u8 = undefined;
+    var plain: Logger(.{ .level = .info, .masks = masks }) = undefined;
+    plain.init(&.{ .keyed_hash = test_keyed_hash(&state) });
+    try testing.expectEqualStrings(
+        "level=info msg=refund email=[" ++ alice ++ "," ++ bob ++ "] card=[redacted]\n",
+        try plain.format(.info, &buffer, &.{}, "refund", fields),
+    );
+    var json_logger: Logger(.{ .level = .info, .format = .json, .masks = masks }) = undefined;
+    json_logger.init(&.{ .keyed_hash = test_keyed_hash(&state) });
+    try testing.expectEqualStrings(
+        "{\"level\":\"info\",\"msg\":\"refund\",\"email\":[\"" ++ alice ++ "\",\"" ++ bob ++ "\"],\"card\":\"[redacted]\"}\n",
+        try json_logger.format(.info, &buffer, &.{}, "refund", fields),
+    );
+    // In text, a masked list goes out on the first line, and never as a block.
+    var text: Logger(.{ .level = .info, .format = .text, .masks = masks }) = undefined;
+    text.init(&.{ .keyed_hash = test_keyed_hash(&state) });
+    try testing.expectEqualStrings(
+        "INFO  refund email=[" ++ alice ++ "," ++ bob ++ "] card=[redacted]\n",
+        try text.format(.info, &buffer, &.{}, "refund", fields),
+    );
+}
+
 test "a logger masks the fields of each call and of init_with, under the key of its options" {
     const Masked = Logger(.{ .level = .info, .masks = &.{
         .{ .name = "email", .mask = .keyed_hash },
