@@ -3,7 +3,8 @@
 //! last byte. Each value reads back as its bytes, or, when it was cut, as its first bytes and the
 //! cut mark (decision 91, **Values from the network**). Each byte outside a UTF-8 character reads
 //! back as U+FFFD (decision 94). A redacted field reads back as the mark, and a hashed one as the
-//! token of `std.crypto`'s HMAC-SHA-256 (decision 92).
+//! token of `std.crypto`'s HMAC-SHA-256 (decision 92). A record may leave out its time, its
+//! caller, its message and its level, so each of its pairs can come first (decision 93).
 //!
 //! log.zig compiles this file only in a build with `crypto`. `test-log` builds `log` twice, and
 //! Zig's fuzzer locks a corpus by the name of its test, so `--fuzz` cannot run the test twice.
@@ -16,6 +17,7 @@ const logfmt = @import("logfmt.zig");
 const mask = @import("mask.zig");
 const crypto = @import("crypto");
 const Logger = @import("logger.zig").Logger;
+const Stamp = @import("logger.zig").Stamp;
 const Hex = @import("value.zig").Hex;
 const parser = @import("logfmt_parser_test.zig");
 
@@ -37,7 +39,24 @@ const decimal_base = 10;
 /// U+FFFD's UTF-8, which a reader gets for each byte outside a character (decision 94).
 const replacement = "\u{fffd}";
 
-/// The pairs of each record of the property, in order.
+/// The message of a record that holds one.
+const message = "fuzzed record";
+
+/// The pairs of a record that the property leaves out. A record at `always` writes no `level`.
+const Shape = packed struct(u8) {
+    no_time: bool,
+    no_caller: bool,
+    always: bool,
+    no_message: bool,
+    unused: u4,
+
+    /// The shape of the low byte of `bits`.
+    fn of(bits: u64) Shape {
+        return @bitCast(@as(u8, @truncate(bits)));
+    }
+};
+
+/// The pairs of each record of the property, in order. `holds` says which a record leaves out.
 const pair_names = [_][]const u8{ "time", "level", "caller", "prefix", "msg", "context", "string", "hex", "number", "optional", "redacted", "hashed" };
 
 const Fuzzed = Logger(.{ .level = .debug, .masks = &.{
@@ -60,32 +79,43 @@ fn fuzz_keyed_hash(state: *u8) mask.KeyedHash {
 }
 
 test "fuzz a record of any bytes against the independent reader" {
-    try testing.fuzz({}, fuzz_one, .{ .corpus = &.{
-        seed("", "", 64, 0, 0),
-        seed("served", "api", 64, 200, 1_796_576_645_123),
-        seed("a b\n\r\t\"\\", "a=b", 3, 7, 0),
-        seed("\x00\x1b[2J\x7f\xc2\x9b\xff", "\x1b", 80, 1 << 63, 0),
-        seed("ab€d€€", "ñ", 5, 3, 1),
-        seed("\xe2\x82\xe2\x82\xac", "", 2, 9, 2),
-        seed("😀", "", 3, 4, 3),
-        seed("null", "null", 64, 5, 4),
-        seed("a\\b\xc2\xa0\xef\xbf\xbd", "a\\b", 64, 6, 5),
-        seed("src/a b/main.zig", "\xef\xbf\xbd", 4, 1, 6),
-        seed("😀\x80\x80", "", 4, 1, 7),
-    } });
+    try testing.fuzz({}, fuzz_one, .{
+        .corpus = &.{
+            seed("", "", 64, 0, 0, 0),
+            seed("served", "api", 64, 200, 1_796_576_645_123, 0),
+            seed("a b\n\r\t\"\\", "a=b", 3, 7, 0, 0),
+            seed("\x00\x1b[2J\x7f\xc2\x9b\xff", "\x1b", 80, 1 << 63, 0, 0),
+            seed("ab€d€€", "ñ", 5, 3, 1, 0),
+            seed("\xe2\x82\xe2\x82\xac", "", 2, 9, 2, 0),
+            seed("😀", "", 3, 4, 3, 0),
+            seed("null", "null", 64, 5, 4, 0),
+            seed("a\\b\xc2\xa0\xef\xbf\xbd", "a\\b", 64, 6, 5, 0),
+            seed("src/a b/main.zig", "\xef\xbf\xbd", 4, 1, 6, 0),
+            seed("😀\x80\x80", "", 4, 1, 7, 0),
+            // A record at `always`, whose first pair is the time.
+            seed("served", "api", 64, 200, 1_796_576_645_123, 0b0100),
+            // No time: the first pair is the level, the caller, the prefix, the message or the context.
+            seed("x", "", 64, 1, 0, 0b0001),
+            seed("served", "", 64, 200, 0, 0b0101),
+            seed("x", "api", 64, 1, 0, 0b0111),
+            seed("x", "", 64, 1, 0, 0b0111),
+            seed("a b", "", 64, 7, 0, 0b1111),
+        },
+    });
 }
 
 /// The entry that `fuzz_one` reads as these values. `value_len_max` and `milliseconds` are
-/// offsets from the least value each takes.
+/// offsets from the least value each takes, and `shape` holds the bits of a `Shape`.
 fn seed(
     comptime string: []const u8,
     comptime prefix: []const u8,
     comptime value_len_max: u64,
     comptime number: u64,
     comptime milliseconds: u64,
+    comptime shape: u64,
 ) []const u8 {
     return fuzz_input.slice(string) ++ fuzz_input.slice(prefix) ++ fuzz_input.value(value_len_max - 1) ++
-        fuzz_input.value(number) ++ fuzz_input.value(milliseconds);
+        fuzz_input.value(number) ++ fuzz_input.value(milliseconds) ++ fuzz_input.value(shape);
 }
 
 fn fuzz_one(_: void, smith: *testing.Smith) anyerror!void {
@@ -99,10 +129,21 @@ fn fuzz_one(_: void, smith: *testing.Smith) anyerror!void {
     const number: i64 = @bitCast(smith.value(u64));
     const span: u64 = @intCast(constants.unix_milliseconds_max - constants.unix_milliseconds_min + 1);
     const milliseconds = constants.unix_milliseconds_min + @as(i64, @intCast(smith.value(u64) % span));
-    try reads_back(string[0..string_len :0], prefix[0..prefix_len], value_len_max, number, milliseconds);
+    const shape = Shape.of(smith.value(u64));
+    try reads_back(string[0..string_len :0], prefix[0..prefix_len], value_len_max, number, milliseconds, shape);
 }
 
-fn reads_back(string: [:0]const u8, prefix: []const u8, value_len_max: u32, number: i64, milliseconds: i64) !void {
+/// Writes the record of `shape` at `info` or at `always`, with the message or with none.
+fn format_shaped(child: *const Fuzzed, shape: Shape, output: []u8, stamp: *const Stamp, fields: anytype) ![]const u8 {
+    if (shape.always) {
+        if (shape.no_message) return child.format(.always, output, stamp, "", fields);
+        return child.format(.always, output, stamp, message, fields);
+    }
+    if (shape.no_message) return child.format(.info, output, stamp, "", fields);
+    return child.format(.info, output, stamp, message, fields);
+}
+
+fn reads_back(string: [:0]const u8, prefix: []const u8, value_len_max: u32, number: i64, milliseconds: i64, shape: Shape) !void {
     var state: u8 = 0;
     var root: Fuzzed = undefined;
     root.init(&.{ .prefix = prefix, .value_len_max = value_len_max, .keyed_hash = fuzz_keyed_hash(&state) });
@@ -112,7 +153,11 @@ fn reads_back(string: [:0]const u8, prefix: []const u8, value_len_max: u32, numb
     const optional: ?[]const u8 = if (number & 1 == 0) null else string;
     const line: u32 = @truncate(@as(u64, @bitCast(number)));
     const caller: std.builtin.SourceLocation = .{ .module = "m", .file = string, .fn_name = "f", .line = line, .column = 1 };
-    const record = try child.format(.info, &output, &.{ .time = .{ .unix_milliseconds = milliseconds }, .caller = caller }, "fuzzed record", .{
+    const stamp: Stamp = .{
+        .time = if (shape.no_time) null else .{ .unix_milliseconds = milliseconds },
+        .caller = if (shape.no_caller) null else caller,
+    };
+    const record = try format_shaped(&child, shape, &output, &stamp, .{
         .string = string,
         .hex = Hex{ .bytes = string },
         .number = number,
@@ -124,12 +169,12 @@ fn reads_back(string: [:0]const u8, prefix: []const u8, value_len_max: u32, numb
     var parsed: parser.Parsed = .{};
     try parser.parse(record, &parsed);
     const pairs = parsed.slice();
-    try expect_pairs(pairs, prefix.len > 0);
+    try expect_pairs(pairs, shape, prefix.len > 0);
     var expected: [string_len_max * replacement.len]u8 = undefined;
     if (prefix.len > 0) try testing.expectEqualStrings(replaced(prefix, &expected), value_of(pairs, "prefix").?);
-    try testing.expectEqualStrings("info", value_of(pairs, "level").?);
-    try expect_caller(string, line, value_of(pairs, "caller").?);
-    try testing.expectEqualStrings("fuzzed record", value_of(pairs, "msg").?);
+    if (!shape.always) try testing.expectEqualStrings("info", value_of(pairs, "level").?);
+    if (!shape.no_caller) try expect_caller(string, line, value_of(pairs, "caller").?);
+    if (!shape.no_message) try testing.expectEqualStrings(message, value_of(pairs, "msg").?);
     try expect_cut(string, value_len_max, value_of(pairs, "context").?);
     try expect_cut(string, value_len_max, value_of(pairs, "string").?);
     try expect_hex(string, value_len_max, value_of(pairs, "hex").?);
@@ -148,18 +193,28 @@ fn value_of(pairs: []const parser.Pair, name: []const u8) ?[]const u8 {
     unreachable;
 }
 
-/// Checks that the pairs are those of `pair_names`, in order, with no `prefix` when the logger has
-/// none.
-fn expect_pairs(pairs: []const parser.Pair, has_prefix: bool) !void {
-    const pair_count = if (has_prefix) pair_names.len else pair_names.len - 1;
-    try testing.expectEqual(pair_count, pairs.len);
+/// Whether a record of `shape` holds the pair `name`, with a `prefix` only when the logger has
+/// one. The context and each field are in each record.
+fn holds(shape: Shape, has_prefix: bool, name: []const u8) bool {
+    if (std.mem.eql(u8, name, "time")) return !shape.no_time;
+    if (std.mem.eql(u8, name, "level")) return !shape.always;
+    if (std.mem.eql(u8, name, "caller")) return !shape.no_caller;
+    if (std.mem.eql(u8, name, "prefix")) return has_prefix;
+    if (std.mem.eql(u8, name, "msg")) return !shape.no_message;
+    return true;
+}
+
+/// Checks that the pairs are those of `pair_names` that the record holds, in order.
+fn expect_pairs(pairs: []const parser.Pair, shape: Shape, has_prefix: bool) !void {
     var index: usize = 0;
     for (pair_names) |name| {
-        if (!has_prefix and std.mem.eql(u8, name, "prefix")) continue;
+        if (!holds(shape, has_prefix, name)) continue;
+        try testing.expect(index < pairs.len);
         try testing.expectEqualStrings(name, pairs[index].name);
         index += 1;
     }
-    try testing.expectEqual(constants.time_text_len, value_of(pairs, "time").?.len);
+    try testing.expectEqual(index, pairs.len);
+    if (!shape.no_time) try testing.expectEqual(constants.time_text_len, value_of(pairs, "time").?.len);
 }
 
 /// `bytes` as a reader gets them back: each byte outside a UTF-8 character turns into U+FFFD. It

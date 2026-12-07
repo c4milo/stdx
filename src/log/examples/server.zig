@@ -100,6 +100,33 @@ test "a level that is off gives an empty slice" {
     try testing.expectEqual(0, debug_record.len);
 }
 
+test "one set changes the level of a logger and of each of its children" {
+    var cell: stdx.log.LevelCell = undefined;
+    cell.init(.warn);
+    var root: Logger = undefined;
+    root.init(&.{ .prefix = "api", .level_cell = &cell });
+    var worker: Logger = undefined;
+    try worker.init_with(&root, .{ .worker = 3 });
+    var room: [256]u8 = undefined;
+    const before = try worker.format(.info, &room, &.{}, "cache warm", .{});
+    try testing.expectEqual(0, before.len);
+    // From any thread, while the server runs:
+    cell.set(.info);
+    const after = try worker.format(.info, &room, &.{}, "cache warm", .{});
+    try testing.expectEqualStrings("level=info prefix=api msg=\"cache warm\" worker=3\n", after);
+    // `Config.level` is `info`, so no `set` turns this call on.
+    cell.set(.debug);
+    try testing.expectEqual(0, (try worker.format(.debug, &room, &.{}, "not kept", .{})).len);
+}
+
+test "a record at always passes each level, and holds no level pair" {
+    var errors_only: Logger = undefined;
+    errors_only.init(&.{ .level = .err });
+    var room: [256]u8 = undefined;
+    const build = try errors_only.format(.always, &room, &.{}, "build", .{ .version = "0.7.0", .commit = "9328af8" });
+    try testing.expectEqualStrings("msg=build version=0.7.0 commit=9328af8\n", build);
+}
+
 test "a child logger repeats the prefix and the fields of its parent" {
     const now: stdx.log.Time = .{ .unix_milliseconds = 1_796_576_645_123 };
     var root: Logger = undefined;

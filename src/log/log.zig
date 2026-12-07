@@ -3,6 +3,8 @@
 //!
 //! - `Logger(config)` holds a prefix, a level and fields that each of its records repeats.
 //!   `format` writes one record into a slice the caller owns: the direct path.
+//! - A `LevelCell` changes the level of a logger and of its children while the program runs, and
+//!   a record at `always` passes each level and holds no level pair (decision 93).
 //! - `Stamp` holds what a call adds: a `Time` from the caller's clock and the call's location.
 //! - A field's value is a bool, an integer of at most 64 bits, a `json.Decimal`, an enum, an
 //!   error, a string, a `Hex`, or an optional of one of these. Another type is a compile error.
@@ -20,6 +22,7 @@ pub const Config = logger.Config;
 pub const Options = logger.Options;
 pub const Format = logger.Format;
 pub const Level = logger.Level;
+pub const LevelCell = logger.LevelCell;
 pub const Stamp = logger.Stamp;
 
 const time = @import("time.zig");

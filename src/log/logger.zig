@@ -15,6 +15,34 @@ const value = @import("value.zig");
 pub const Level = record.Level;
 pub const Stamp = record.Stamp;
 
+/// A level that the program changes while it runs, for each logger that points at it (decision
+/// 93, **A level change at run time**). It sits on a cache line of its own, in storage that the
+/// program owns. Keep it alive while a logger reads it. It holds nothing to release.
+pub const LevelCell = struct {
+    /// The integer of a `Level`. An atomic value takes no 3-bit enum, so the cell keeps a byte.
+    level: std.atomic.Value(u8) align(std.atomic.cache_line),
+
+    comptime {
+        assert(@sizeOf(LevelCell) == std.atomic.cache_line);
+    }
+
+    /// Starts the cell at `level`.
+    pub fn init(cell: *LevelCell, level: Level) void {
+        cell.* = .{ .level = .init(@intFromEnum(level)) };
+    }
+
+    /// Changes the cell's level, from any thread. A record can see the old level for a short time
+    /// after the change.
+    pub fn set(cell: *LevelCell, level: Level) void {
+        cell.level.store(@intFromEnum(level), .monotonic);
+    }
+
+    /// The cell's level, with relaxed order: one plain load on x86_64 and arm64.
+    pub fn get(cell: *const LevelCell) Level {
+        return @enumFromInt(cell.level.load(.monotonic));
+    }
+};
+
 /// The format of each record of a logger (decision 91, **The formats**).
 pub const Format = enum {
     /// `name=value` pairs, one space apart, by decision 94's grammar.
@@ -24,8 +52,9 @@ pub const Format = enum {
 /// What a `Logger` type fixes when the program builds.
 pub const Config = struct {
     format: Format = .logfmt,
-    /// The least severe level that the binary keeps. A call below it compiles to nothing. The
-    /// default is that of `std.log`: `debug` in a Debug build, and `info` in the others.
+    /// The least severe level that the binary keeps. A call below it compiles to nothing, and
+    /// `.always` keeps the calls at `always` alone. The default is that of `std.log`: `debug` in a
+    /// Debug build, and `info` in the others.
     level: Level = if (builtin.mode == .Debug) .debug else .info,
     /// The fields that hold personal data, each with its mask. Each record of the logger writes
     /// the mask's text in place of the value of each field of that name (decision 92).
@@ -35,8 +64,12 @@ pub const Config = struct {
 /// What `init` copies into a logger. Each field has a default.
 pub const Options = struct {
     /// The least severe level that the logger writes at run time. The default keeps each level
-    /// that `Config.level` keeps.
+    /// that `Config.level` keeps. With `level_cell`, the cell's level replaces it.
     level: Level = .debug,
+    /// A level that the program changes while it runs. `init` copies the pointer, and `init_with`
+    /// copies it to the child, so one `set` reaches a logger and each of its children (decision
+    /// 93). A `set` cannot turn on a call that `Config.level` removes.
+    level_cell: ?*const LevelCell = null,
     /// The value of each record's `prefix` pair: `prefix_len_max` bytes at most. A record of an
     /// empty prefix has no `prefix` pair.
     prefix: []const u8 = "",
@@ -59,6 +92,8 @@ pub fn Logger(comptime config: Config) type {
         const needs_key = mask.needs_key(config.masks);
 
         level: Level,
+        /// The copy of `Options.level_cell`, which each child of the logger copies too.
+        level_cell: ?*const LevelCell,
         value_len_max: u32,
         prefix_len: u8,
         context_len: u16,
@@ -74,6 +109,7 @@ pub fn Logger(comptime config: Config) type {
             assert(options.value_len_max >= constants.value_len_min);
             assert(options.value_len_max <= constants.record_len_max);
             self.level = options.level;
+            self.level_cell = options.level_cell;
             self.value_len_max = options.value_len_max;
             self.prefix_len = @intCast(options.prefix.len);
             self.context_len = 0;
@@ -90,14 +126,15 @@ pub fn Logger(comptime config: Config) type {
             assert(parent.context_len <= constants.context_len_max);
             child.* = parent.*;
             var writer: codec.Writer = .init(child.context[child.context_len..]);
-            try record.write_fields(&writer, config.masks, child.key(), fields, child.value_len_max);
+            try record.write_fields(&writer, config.masks, child.key(), fields, child.value_len_max, .after);
             child.context_len += @intCast(writer.written().len);
             assert(child.context_len <= constants.context_len_max);
         }
 
         /// Writes a record at `level` into `output`, and returns it. It returns an empty slice when
-        /// `Config.level` or the logger's level is less severe than `level`. It returns
-        /// `error.NoSpaceLeft`, and no record, when the record does not fit.
+        /// `Config.level` or the logger's level is less severe than `level`. A record at `always`
+        /// passes each level, and holds no level pair. It returns `error.NoSpaceLeft`, and no
+        /// record, when the record does not fit.
         pub fn format(
             self: *const Self,
             comptime level: Level,
@@ -110,7 +147,7 @@ pub fn Logger(comptime config: Config) type {
             comptime value.check_fields(@TypeOf(fields));
             _ = comptime logfmt.message_text(message);
             if (comptime !config.level.keeps(level)) return output[0..0];
-            if (!self.level.keeps(level)) return output[0..0];
+            if (!self.level_now().keeps(level)) return output[0..0];
             var writer: codec.Writer = .init(output);
             const head: record.Head = .{
                 .prefix = self.prefix[0..self.prefix_len],
@@ -122,6 +159,12 @@ pub fn Logger(comptime config: Config) type {
             const written = writer.written();
             assert(written[written.len - 1] == '\n');
             return written;
+        }
+
+        /// The level of the logger's cell, or its own level when it has no cell.
+        fn level_now(self: *const Self) Level {
+            const cell = self.level_cell orelse return self.level;
+            return cell.get();
         }
 
         /// The key of each `.keyed_hash` field, or none for a logger that keeps no key.
@@ -192,4 +235,66 @@ test "a record with no room returns an error, and writes nothing past the output
     var buffer: [16]u8 = @splat('#');
     try testing.expectError(error.NoSpaceLeft, logger.format(.info, buffer[0..8], &.{}, "served", .{}));
     try testing.expectEqualSlices(u8, "########", buffer[8..]);
+}
+
+test "a set reaches a child that init_with made before it" {
+    var cell: LevelCell = undefined;
+    cell.init(.info);
+    var root: Logger(.{ .level = .debug }) = undefined;
+    root.init(&.{ .level = .err, .level_cell = &cell });
+    var child: Logger(.{ .level = .debug }) = undefined;
+    try child.init_with(&root, .{ .worker = 3 });
+    var buffer: [64]u8 = undefined;
+    // The cell replaces `Options.level`, which is `err`.
+    try testing.expectEqualStrings("level=info msg=x worker=3\n", try child.format(.info, &buffer, &.{}, "x", .{}));
+    cell.set(.warn);
+    try testing.expectEqual(.warn, cell.get());
+    try testing.expectEqual(0, (try child.format(.info, &buffer, &.{}, "x", .{})).len);
+    try testing.expectEqual(0, (try root.format(.info, &buffer, &.{}, "x", .{})).len);
+    try testing.expectEqualStrings("level=warn msg=x worker=3\n", try child.format(.warn, &buffer, &.{}, "x", .{}));
+    cell.set(.debug);
+    try testing.expectEqualStrings("level=debug msg=x\n", try root.format(.debug, &buffer, &.{}, "x", .{}));
+}
+
+test "a set below Config.level turns no call on" {
+    var cell: LevelCell = undefined;
+    cell.init(.debug);
+    var logger: Logger(.{ .level = .info }) = undefined;
+    logger.init(&.{ .level_cell = &cell });
+    var buffer: [64]u8 = undefined;
+    try testing.expectEqual(0, (try logger.format(.debug, &buffer, &.{}, "x", .{})).len);
+    try testing.expectEqualStrings("level=info msg=x\n", try logger.format(.info, &buffer, &.{}, "x", .{}));
+}
+
+test "a record at always passes each level of Config.level, of Options.level and of a cell" {
+    const levels = @typeInfo(Level).@"enum".fields;
+    var buffer: [64]u8 = undefined;
+    inline for (levels) |config_field| {
+        const Each = Logger(.{ .level = @enumFromInt(config_field.value) });
+        inline for (levels) |options_field| {
+            const level: Level = @enumFromInt(options_field.value);
+            var logger: Each = undefined;
+            logger.init(&.{ .level = level });
+            try testing.expectEqualStrings("msg=x a=1\n", try logger.format(.always, &buffer, &.{}, "x", .{ .a = 1 }));
+            var cell: LevelCell = undefined;
+            cell.init(level);
+            var with_cell: Each = undefined;
+            with_cell.init(&.{ .level = .debug, .level_cell = &cell });
+            try testing.expectEqualStrings("msg=x a=1\n", try with_cell.format(.always, &buffer, &.{}, "x", .{ .a = 1 }));
+        }
+    }
+}
+
+test "a logger at always writes the records at always alone" {
+    var buffer: [64]u8 = undefined;
+    var build_always: Logger(.{ .level = .always }) = undefined;
+    build_always.init(&.{});
+    try testing.expectEqual(0, (try build_always.format(.err, &buffer, &.{}, "x", .{})).len);
+    try testing.expectEqualStrings("msg=x\n", try build_always.format(.always, &buffer, &.{}, "x", .{}));
+    var cell: LevelCell = undefined;
+    cell.init(.always);
+    var run_always: Logger(.{ .level = .debug }) = undefined;
+    run_always.init(&.{ .level_cell = &cell });
+    try testing.expectEqual(0, (try run_always.format(.err, &buffer, &.{}, "x", .{})).len);
+    try testing.expectEqualStrings("\n", try run_always.format(.always, &buffer, &.{}, "", .{}));
 }

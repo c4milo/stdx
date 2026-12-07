@@ -61,6 +61,7 @@ When a record does not fit in its slice, `format` returns `error.NoSpaceLeft` an
 
 | Level | The record's `level` |
 |---|---|
+| `.always` | No `level` pair. No filter removes the record |
 | `.err` | `error` |
 | `.warn` | `warn` |
 | `.info` | `info` |
@@ -71,6 +72,7 @@ Two filters decide which records a logger writes:
 - `Config.level`, at compile time. A call below it compiles to nothing. Its default is that of
   `std.log`: `debug` in a Debug build, and `info` in the others.
 - `Options.level`, at run time. Its default, `debug`, keeps each level that `Config.level` keeps.
+  A `LevelCell` can take its place, as the next section shows.
 
 A call at a level that is off returns an empty slice:
 
@@ -86,6 +88,57 @@ const dropped = try quiet.format(.info, &room, &.{}, "cache warm", .{});
 ```text
 level=warn msg="disk almost full" free_percent=4
 ```
+
+## A level that changes while the program runs
+
+A `LevelCell` holds a level that the program changes while it runs. Start it with `init`, and give
+its address to `Options.level_cell`. Then the cell's level replaces `Options.level`:
+
+```zig
+var cell: stdx.log.LevelCell = undefined;
+cell.init(.warn);
+var root: Logger = undefined;
+root.init(&.{ .prefix = "api", .level_cell = &cell });
+var worker: Logger = undefined;
+try worker.init_with(&root, .{ .worker = 3 });
+const before = try worker.format(.info, &room, &.{}, "cache warm", .{});
+// From any thread, while the server runs:
+cell.set(.info);
+const after = try worker.format(.info, &room, &.{}, "cache warm", .{});
+```
+
+`before` is empty, and `after` is this record:
+
+```text
+level=info prefix=api msg="cache warm" worker=3
+```
+
+- `init_with` copies the pointer to the child. So one `set` reaches a logger and each of its
+  children, the older ones too.
+- A call loads the level with relaxed order, which is one plain load on x86_64 and arm64. A record
+  can see the old level for a short time after a `set`.
+- `Config.level` still removes the calls below it when the program builds. No `set` turns them on.
+- The cell sits on a cache line of its own. Keep it alive while a logger reads it. It holds nothing
+  to release, so it has no `deinit`.
+
+## A record with no level
+
+A record at `.always` passes each filter, and holds no `level` pair. Use it for a record that each
+log must hold, such as the version of the build:
+
+```zig
+var errors_only: Logger = undefined;
+errors_only.init(&.{ .level = .err });
+const build = try errors_only.format(.always, &room, &.{}, "build", .{ .version = "0.7.0", .commit = "9328af8" });
+```
+
+The logger keeps the errors alone, and `build` is still this record:
+
+```text
+msg=build version=0.7.0 commit=9328af8
+```
+
+With `Config.level = .always`, the binary keeps the calls at `.always` alone.
 
 ## Fields
 
@@ -271,8 +324,6 @@ level=info msg=paid email=09870f7a555563284d0f3306c0cb1294 card=[redacted] cents
 
 Later steps of design §8 add these parts:
 
-- Step 46: a level change at run time through a `LevelCell`, and a record with no level
-  ([decision 93](../../docs/decisions.md)).
 - Step 47: JSON, JSON text sequences (RFC 7464), and a text layout for people, with colors and a
   time layout. This page then shows animated pictures of text records.
 - Step 48: a ring. A call copies the values of its record into the ring, and `drain` formats the

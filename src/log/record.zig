@@ -1,6 +1,7 @@
 //! A record of the `.logfmt` format: the pairs that a record writes itself, then the logger's
 //! context, then the fields of the call, then a line feed (decision 94, **The order and the
-//! names**). Each name, with its separators, is one comptime string (claim L1).
+//! names**). Each name, with its separators, is one comptime string (claim L1). A space separates
+//! two pairs, and the first pair takes none, whichever pair it is (decision 93).
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -13,15 +14,18 @@ const time = @import("time.zig");
 const value = @import("value.zig");
 
 /// The severity of a record, the most severe first, as `std.log`'s levels are.
-pub const Level = enum(u2) {
+pub const Level = enum(u3) {
+    /// A record that no filter removes, and that holds no level pair (decision 93).
+    always,
     err,
     warn,
     info,
     debug,
 
-    /// The value of a record's `level` pair.
-    pub fn text(level: Level) []const u8 {
+    /// The value of a record's `level` pair, or null for `always`, which writes none.
+    pub fn text(level: Level) ?[]const u8 {
         return switch (level) {
+            .always => null,
             .err => "error",
             .warn => "warn",
             .info => "info",
@@ -54,10 +58,20 @@ pub const Head = struct {
     keyed_hash: *const mask.OptionalKeyedHash,
 };
 
+/// Whether a pair is the first of its record, which takes no space before it (decision 93).
+pub const Place = enum { first, after };
+
+/// `pair`, which starts with its space, without that space when the pair comes `first`.
+fn opening(pair: []const u8, place: Place) []const u8 {
+    assert(pair[0] == ' ');
+    return pair[@intFromBool(place == .first)..];
+}
+
 /// Writes one record, or returns `error.NoSpaceLeft`. Its own pairs come in the order of
-/// `value.reserved_names`, and an empty message writes no `msg` (decision 94). The record holds
-/// one line feed, its last byte (decision 91, **Values from the network**). Each field that
-/// `masks` names writes its mask's text (decision 92).
+/// `value.reserved_names`, and an empty message writes no `msg` (decision 94). A record at
+/// `always` writes no `level`, and a record of no pair is its line feed alone (decision 93). The
+/// record holds one line feed, its last byte (decision 91, **Values from the network**). Each
+/// field that `masks` names writes its mask's text (decision 92).
 pub fn write(
     writer: *codec.Writer,
     comptime level: Level,
@@ -69,36 +83,52 @@ pub fn write(
 ) error{NoSpaceLeft}!void {
     assert(head.prefix.len <= constants.prefix_len_max);
     assert(head.context.len <= constants.context_len_max);
+    var place: Place = .first;
     if (stamp.time) |stamp_time| {
         try writer.write_all("time=");
         try time.write(writer, stamp_time);
-        try writer.write_octet(' ');
+        place = .after;
     }
-    try writer.write_all(comptime "level=" ++ level.text());
-    if (stamp.caller) |caller| try write_caller(writer, caller);
+    if (comptime level.text()) |word| {
+        try writer.write_all(opening(" level=" ++ word, place));
+        place = .after;
+    }
+    if (stamp.caller) |caller| {
+        try write_caller(writer, caller, place);
+        place = .after;
+    }
     if (head.prefix.len > 0) {
-        try writer.write_all(" prefix=");
+        try writer.write_all(opening(" prefix=", place));
         try logfmt.write_string(writer, head.prefix, constants.prefix_len_max);
+        place = .after;
     }
-    if (message.len > 0) try writer.write_all(comptime " msg=" ++ logfmt.message_text(message));
-    try writer.write_all(head.context);
-    try write_fields(writer, masks, head.keyed_hash, fields, head.value_len_max);
+    if (message.len > 0) {
+        try writer.write_all(opening(comptime " msg=" ++ logfmt.message_text(message), place));
+        place = .after;
+    }
+    if (head.context.len > 0) {
+        try writer.write_all(opening(head.context, place));
+        place = .after;
+    }
+    try write_fields(writer, masks, head.keyed_hash, fields, head.value_len_max, place);
     try writer.write_octet('\n');
 }
 
-/// Writes each field of `fields` as a pair, a space before it. A field that `masks` names writes
-/// its mask's text in place of its value.
+/// Writes each field of `fields` as a pair, a space before it, but before the first field when
+/// `place` is `.first`. A field that `masks` names writes its mask's text in place of its value.
 pub fn write_fields(
     writer: *codec.Writer,
     comptime masks: []const mask.FieldMask,
     keyed_hash: *const mask.OptionalKeyedHash,
     fields: anytype,
     value_len_max: u32,
+    place: Place,
 ) error{NoSpaceLeft}!void {
     const Fields = @TypeOf(fields);
     comptime value.check_fields(Fields);
-    inline for (@typeInfo(Fields).@"struct".fields) |field| {
-        try writer.write_all(" " ++ field.name ++ "=");
+    inline for (@typeInfo(Fields).@"struct".fields, 0..) |field, index| {
+        const pair = " " ++ field.name ++ "=";
+        try writer.write_all(if (index == 0) opening(pair, place) else pair);
         const field_value = @field(fields, field.name);
         if (comptime mask.of(masks, field.name)) |field_mask| {
             try mask.write(writer, field_mask, keyed_hash, field_value, value_len_max);
@@ -110,11 +140,11 @@ pub fn write_fields(
 
 /// Writes the `caller` pair: the last directory and the file of the call, a colon and the line,
 /// as one value (decision 94).
-fn write_caller(writer: *codec.Writer, caller: std.builtin.SourceLocation) error{NoSpaceLeft}!void {
+fn write_caller(writer: *codec.Writer, caller: std.builtin.SourceLocation, place: Place) error{NoSpaceLeft}!void {
     var digits: json.number_text.Buffer = undefined;
     const line = json.number_text.unsigned(&digits, caller.line);
     const file = caller_file(caller.file);
-    try writer.write_all(" caller=");
+    try writer.write_all(opening(" caller=", place));
     // The colon and the line are `bare-char`s, so the file alone decides the quotes.
     if (logfmt.all_bare(file)) {
         try writer.write_all(file);
@@ -168,6 +198,26 @@ test "a record writes its own pairs, then the context, then the fields" {
     );
 }
 
+test "a record at always writes no level pair, and its first pair takes no space" {
+    const time_stamp: Stamp = .{ .time = .{ .unix_milliseconds = 1_796_576_645_123 } };
+    const head: Head = .{ .prefix = "api", .context = " worker=3", .value_len_max = 64, .keyed_hash = &mask.no_keyed_hash };
+    const context_only: Head = .{ .prefix = "", .context = " worker=3", .value_len_max = 64, .keyed_hash = &mask.no_keyed_hash };
+    try expect_record("time=2026-12-06T17:04:05.123Z prefix=api msg=x worker=3 a=1\n", .always, &head, &time_stamp, "x", .{ .a = 1 });
+    try expect_record("caller=a/b.zig:7 msg=x\n", .always, &empty_head, &.{ .caller = location("a/b.zig", 7) }, "x", .{});
+    try expect_record("caller=\"a b.zig:7\"\n", .always, &empty_head, &.{ .caller = location("a b.zig", 7) }, "", .{});
+    try expect_record("prefix=api worker=3\n", .always, &head, &.{}, "", .{});
+    try expect_record("msg=served\n", .always, &empty_head, &.{}, "served", .{});
+    try expect_record("worker=3 a=1 b=true\n", .always, &context_only, &.{}, "", .{ .a = 1, .b = true });
+    try expect_record("a=1 b=true\n", .always, &empty_head, &.{}, "", .{ .a = 1, .b = true });
+    try expect_record("\n", .always, &empty_head, &.{}, "", .{});
+}
+
+test "a record's first pair takes no space at each level" {
+    inline for (.{ Level.err, Level.warn, Level.info, Level.debug }) |level| {
+        try expect_record("level=" ++ comptime level.text().? ++ "\n", level, &empty_head, &.{}, "", .{});
+    }
+}
+
 fn location(file: [:0]const u8, line: u32) std.builtin.SourceLocation {
     return .{ .module = "m", .file = file, .fn_name = "f", .line = line, .column = 1 };
 }
@@ -207,12 +257,19 @@ test "the caller keeps the last directory and the file" {
 }
 
 test "the level's text and its filter" {
-    try testing.expectEqualStrings("error", Level.err.text());
-    try testing.expectEqualStrings("warn", Level.warn.text());
+    try testing.expectEqualStrings("error", Level.err.text().?);
+    try testing.expectEqualStrings("warn", Level.warn.text().?);
+    try testing.expectEqual(null, Level.always.text());
     try testing.expect(Level.info.keeps(.err));
     try testing.expect(Level.info.keeps(.info));
     try testing.expect(!Level.info.keeps(.debug));
     try testing.expect(!Level.err.keeps(.warn));
+    // No filter removes `always`, and a filter at `always` keeps it alone.
+    inline for (@typeInfo(Level).@"enum".fields) |field| {
+        const level: Level = @enumFromInt(field.value);
+        try testing.expect(level.keeps(.always));
+        try testing.expectEqual(level == .always, Level.always.keeps(level));
+    }
 }
 
 test "a record with no room fails at each length, and writes nothing past the buffer" {

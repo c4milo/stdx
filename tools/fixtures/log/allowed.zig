@@ -1,7 +1,7 @@
 //! The control of `zig build log-refusals-check` (build/log_refusals.zig): a field of each type
 //! that decision 91 allows, `source`, which decision 94 frees, and a `.redact` mask of decision 92,
-//! which a build without `crypto` allows. The compile must succeed, or the refusals that fail prove
-//! nothing.
+//! which a build without `crypto` allows. It reads its level from a `LevelCell`, and writes a record
+//! at `always` (decision 93). The compile must succeed, or the refusals that fail prove nothing.
 
 const log = @import("log");
 const json = @import("json");
@@ -10,7 +10,9 @@ const Method = enum { get, post };
 
 export fn fixture(bytes: [*]const u8, len: usize, number: i64) void {
     var logger: log.Logger(.{ .masks = &.{.{ .name = "card", .mask = .redact }} }) = undefined;
-    logger.init(&.{});
+    var cell: log.LevelCell = undefined;
+    cell.init(.info);
+    logger.init(&.{ .level_cell = &cell });
     var output: [1024]u8 = undefined;
     const string = bytes[0..len];
     const optional: ?u16 = if (number > 0) 1 else null;
@@ -30,4 +32,6 @@ export fn fixture(bytes: [*]const u8, len: usize, number: i64) void {
         .source = 1,
         .card = string,
     }) catch {};
+    cell.set(.err);
+    _ = logger.format(.always, &output, &.{}, "", .{ .card = string }) catch {};
 }

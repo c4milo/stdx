@@ -5,10 +5,8 @@
 
 const std = @import("std");
 const testing = std.testing;
-const codec = @import("codec");
 const constants = @import("constants.zig");
 const Logger = @import("logger.zig").Logger;
-const mask = @import("mask.zig");
 const record = @import("record.zig");
 const testdata = @import("testdata_test.zig");
 
@@ -18,11 +16,13 @@ const Plain = Logger(.{ .level = .debug });
 /// The time of each recorded record: 2026-12-06T17:04:05.123Z.
 const recorded_milliseconds = 1_796_576_645_123;
 
-/// The file that a recorded caller names, and the lines of its calls at `info` and at `error`.
-/// A change to `tools/charm/main.go` that moves the calls changes these lines.
+/// The file that a recorded caller names, and the lines of its calls at `info`, at `error`, and
+/// of `Print`, which writes a record at `always`. A change to `tools/charm/main.go` that moves the
+/// calls changes these lines.
 const charm_file = "tools/charm/main.go";
 const info_line = 87;
 const error_line = 91;
+const print_line = 93;
 
 /// The numbers and the length of the recorded fields, as `tools/charm/main.go` gives them.
 const worker = 3;
@@ -68,6 +68,7 @@ const cases = .{
     .{ Case{ .name = "level-info", .message = "served" }, .{}, .{} },
     .{ Case{ .name = "level-warn", .level = .warn, .message = "served" }, .{}, .{} },
     .{ Case{ .name = "level-error", .level = .err, .message = "served" }, .{}, .{} },
+    .{ Case{ .name = "level-print", .level = .always, .message = "served" }, .{}, .{} },
     .{ Case{ .name = "timestamp", .message = "served", .time = true, .difference = time_difference }, .{}, .{} },
     .{ Case{ .name = "caller", .message = "served", .caller_line = info_line }, .{}, .{} },
     .{ Case{ .name = "prefix", .message = "served", .prefix = "api" }, .{}, .{} },
@@ -75,9 +76,11 @@ const cases = .{
     .{ Case{ .name = "prefix-escape", .message = "m", .prefix = "a\x1bb" }, .{}, .{} },
     .{ Case{ .name = "prefix-newline", .message = "m", .prefix = "a\nb" }, .{}, .{} },
     .{ full("full", .info, "served", info_line), .{ .worker = worker, .status = status, .path = "/a b" }, .{} },
+    .{ full("full-print", .always, "served", print_line), .{ .status = status }, .{} },
     .{ full("full-error", .err, "no route", error_line), .{ .err = error.boom }, .{} },
     .{ Case{ .name = "with", .message = "served" }, .{ .status = status }, .{ .worker = worker } },
     .{ Case{ .name = "empty-info", .message = "" }, .{}, .{} },
+    .{ Case{ .name = "empty-print", .level = .always, .message = "" }, .{}, .{} },
     .{ Case{ .name = "message-space", .message = "request done" }, .{}, .{} },
     .{ Case{ .name = "message-empty", .message = "" }, .{ .a = 1 }, .{} },
     .{ Case{ .name = "message-quote", .message = "say \"hi\"" }, .{}, .{} },
@@ -116,9 +119,6 @@ const Unwritten = struct {
 };
 
 const unwritten = [_]Unwritten{
-    .{ .name = "level-print", .reason = "a record with no level waits for `always` (design §8 step 46)" },
-    .{ .name = "full-print", .reason = "a record with no level waits for `always` (design §8 step 46)" },
-    .{ .name = "empty-print", .reason = "a record with no level waits for `always` (design §8 step 46)" },
     .{ .name = "message-newline", .reason = "a message with a control character is a compile error (decision 91)" },
     .{ .name = "float", .reason = "a float is a compile error (decision 91)" },
     .{ .name = "key-space", .reason = "a field name outside the grammar is a compile error (decision 91)" },
@@ -202,6 +202,9 @@ test "each recorded case is written or listed with its reason, and logfmt has no
 }
 
 test "each recorded value is Charm's bytes in logfmt, or a kept difference" {
+    // Charm recorded each value through `Print`, so each record here is at `always`.
+    var logger: Plain = undefined;
+    logger.init(&.{});
     var rows = std.mem.splitScalar(u8, testdata.values, '\n');
     var differences: usize = 0;
     while (rows.next()) |row| {
@@ -213,11 +216,7 @@ test "each recorded value is Charm's bytes in logfmt, or a kept difference" {
         var charm_buffer: [constants.record_len_max]u8 = undefined;
         const charm = try testdata.unquote(row_columns[testdata.logfmt_column], &charm_buffer);
         var output: [constants.record_len_max]u8 = undefined;
-        var writer: codec.Writer = .init(&output);
-        try record.write_fields(&writer, &.{}, &mask.no_keyed_hash, .{ .s = value }, constants.value_len_max_default);
-        try writer.write_octet('\n');
-        // `write_fields` puts a space before each pair, and Charm's record holds the pair alone.
-        const ours = writer.written()[1..];
+        const ours = try logger.format(.always, &output, &.{}, "", .{ .s = value });
         differences += try expect_value(value, charm, ours);
     }
     try testing.expectEqual(value_differences.len, differences);

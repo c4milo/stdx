@@ -13404,10 +13404,52 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
   level then replaces `Options.level`. Each call loads it with relaxed order. `Level` gains
   `always`, the most severe level, and becomes `enum(u3)`. `format(.always, ...)` writes a record
   with no level pair. `src/log/README.md` gives both a section.
-  **Check:** a `set` reaches a child that `init_with` made before it, and a `set` below
-  `Config.level` turns no call on. A record at `always` passes each level of `Config.level`, of
-  `Options.level` and of a cell, and holds no level pair. The reader of step 43 reads each record
-  with no level. Mutations for each check.
+  - An atomic value takes no 3-bit enum, so the cell keeps the level's integer in a byte. On
+    macOS arm64, the cell is 128 bytes: one cache line.
+  - With no level pair, any pair can come first. The first pair of a record takes no space before
+    it, whichever pair it is. A record of no pair is its line feed alone.
+  - `record.write_fields` takes the place of its first field: `.first` or `.after`. `init_with`
+    gives `.after`, because the context follows another pair in each record.
+
+  New public names: `LevelCell`, with `init`, `set` and `get`, `Options.level_cell`, and
+  `Level.always`. `Level.text` now returns null for `always`.
+  **Check:**
+  - `zig build test-log`: 57 tests pass in the graph with `crypto`, and 50 in the graph without
+    it.
+    - A record at `always` writes no `level`. Each of its pairs can come first: the time, the
+      caller, the prefix, the message, the context and a field. A record of no pair is `\n`.
+    - A `set` reaches a child that `init_with` made before it. A `set` below `Config.level` turns
+      no call on.
+    - A record at `always` passes each of the 25 pairs of `Config.level` and `Options.level`, and
+      each of the 25 pairs of `Config.level` and a cell's level. It holds no level pair.
+    - A logger at `always`, by `Config.level` or by a cell, writes the records at `always` alone.
+  - `src/log/logfmt_charm_test.zig` now writes the three cases of Charm's `Print`. Each equals
+    Charm's bytes, but for the time of `full-print`. 42 cases are now written, and six stay
+    unwritten.
+    - Each of the 166 values now goes out in a record at `always`, as `Print` wrote it. The test
+      no longer cuts the space before the pair.
+  - The fuzz property draws a shape: with or without the time, the caller and the message, at
+    `info` or at `always`. Six new seeds put each pair first. The independent reader refuses a
+    space before the first pair.
+  - `tools/fuzz.sh 200K` over `log`: 200,767 runs, and no failure.
+  - `zig build log-refusals-check`: each of the 18 fixtures still fails with the whole text of
+    its refusal. The control now reads its level from a `LevelCell`, and writes a record at
+    `always`.
+  - `src/log/examples/server.zig` adds two tests, whose code and records the README shows.
+  - Mutations, 27, each `CAUGHT` against `zig build test-log`:
+    - 16 break the space before a pair. Six leave the next pair first, after the time, the level,
+      the caller, the prefix, the message or the context. Six keep the space of a first pair: the
+      level, the caller, the prefix, the message, the context or a field.
+    - The other four of these keep each space, take off each space, take the space off the second
+      field, or encode the context of `init_with` with no space.
+    - Four break `always`: it writes `level=always`, it is the least severe level, a filter
+      removes it, or a filter at `always` keeps each level.
+    - Seven break the cell. `set` stores nothing, `init` starts it at another level, and `init`
+      or `init_with` copies no pointer. A logger ignores its cell, `format` reads
+      `Options.level`, and a `set` turns on a call below `Config.level`.
+  - Not yet: a thread that sets the cell while the producer writes, which the ring's tool of step
+    48 runs.
+  - `zig build test` passed on macOS arm64, with Zig 0.16.0.
 
 - **Step 47: `.json`, `.json_sequence` and `.text`, and `print` (decisions 91, 93 and 94).** The
   `json` module's `Encoder` writes each `.json` record. `.json_sequence` frames it as RFC 7464 §2.2
