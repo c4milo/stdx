@@ -1,5 +1,6 @@
 //! The control of `zig build log-refusals-check` (build/log_refusals.zig): a field of each type
-//! that decision 91 allows. The compile must succeed, or the refusals that fail prove nothing.
+//! that decision 91 allows, and `source`, which decision 94 frees. The compile must succeed, or the
+//! refusals that fail prove nothing.
 
 const log = @import("log");
 const json = @import("json");
@@ -25,5 +26,6 @@ export fn fixture(bytes: [*]const u8, len: usize, number: i64) void {
         .hex = log.Hex{ .bytes = string },
         .optional = optional,
         .none = null,
+        .source = 1,
     }) catch {};
 }

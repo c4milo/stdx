@@ -15,8 +15,9 @@ const Refusal = struct {
     message: []const u8,
 };
 
-/// Each refusal of decision 91, **Field values** and **The formats**. Zig matches the end of an
-/// error's line, so each message is the whole text after the error's location.
+/// Each refusal of decision 91, **Field values** and **The formats**, with the names that decision
+/// 94 reserves. Zig matches the end of an error's line, so each message is the whole text after
+/// the error's location.
 pub const refusals = [_]Refusal{
     .{ .fixture = "float.zig", .message = "error: decision 91: a float, which needs an algorithm no RFC gives: f64" },
     .{ .fixture = "float_level_off.zig", .message = "error: decision 91: a float, which needs an algorithm no RFC gives: f64" },
@@ -27,6 +28,7 @@ pub const refusals = [_]Refusal{
     .{ .fixture = "wide_comptime_integer.zig", .message = "error: decision 91: an integer of more than 64 bits: 18446744073709551616" },
     .{ .fixture = "name_outside_grammar.zig", .message = "error: decision 91: a field name outside the grammar: \"a b\"" },
     .{ .fixture = "reserved_name.zig", .message = "error: decision 91: a field name that a record writes itself: msg" },
+    .{ .fixture = "reserved_caller.zig", .message = "error: decision 91: a field name that a record writes itself: caller" },
     .{ .fixture = "tuple.zig", .message = "error: decision 91: a field needs a name, which a tuple does not give" },
     .{ .fixture = "fields_not_struct.zig", .message = "error: decision 91: fields are a struct, not a u8" },
     .{ .fixture = "message_control.zig", .message = "error: decision 91: a message holds a control character" },

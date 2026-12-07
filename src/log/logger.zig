@@ -16,7 +16,7 @@ pub const Stamp = record.Stamp;
 
 /// The format of each record of a logger (decision 91, **The formats**).
 pub const Format = enum {
-    /// `name=value` pairs, one space apart, by decision 91's grammar.
+    /// `name=value` pairs, one space apart, by decision 94's grammar.
     logfmt,
 };
 

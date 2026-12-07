@@ -3,7 +3,7 @@
 //!
 //! - `Logger(config)` holds a prefix, a level and fields that each of its records repeats.
 //!   `format` writes one record into a slice the caller owns: the direct path.
-//! - `Stamp` holds what a call adds: a `Time` from the caller's clock and a source location.
+//! - `Stamp` holds what a call adds: a `Time` from the caller's clock and the call's location.
 //! - A field's value is a bool, an integer of at most 64 bits, a `json.Decimal`, an enum, an
 //!   error, a string, a `Hex`, or an optional of one of these. Another type is a compile error.
 //!
@@ -35,4 +35,6 @@ test {
     _ = logger;
     _ = @import("logfmt_parser_test.zig");
     _ = @import("log_fuzz_test.zig");
+    _ = @import("testdata_test.zig");
+    _ = @import("logfmt_charm_test.zig");
 }

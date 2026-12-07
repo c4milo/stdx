@@ -8400,14 +8400,15 @@ last part lists what still waits on a ruling.
       proxy.golang.org, which Go's checksum database checked. Go 1.27.4 built them on macOS arm64.
     - A program wrote each kind of record in each format and each color profile, through the API
       that the README and `go doc` give. It read no file of Charm's source.
-    - `tools/charm/` keeps the programs, and `src/log/testdata/` keeps what they wrote. The tests
+    - `tools/charm/` keeps the program, and `src/log/testdata/` keeps what it wrote. The tests
       compare each record that stdx can write with those bytes. No check runs Go.
 
     **The order and the names.** Each format writes a record's own parts in this order: `time`,
     `level`, `caller`, `prefix`, `msg`. The fields of `init_with`, then the fields of the call,
     follow.
     - `caller` replaces entry 91's `source`. Its value is the last directory and the file of
-      `@src().file`, then a colon and the line, as `log/logger.zig:42`.
+      `@src().file`, then a colon and the line, as `sub/inner.zig:42`. `@src().file` is the path
+      from the root of its module, so a file at that root goes out alone, as `main.zig:42`.
     - An empty message writes no `msg`, and a record at `always` writes no `level`.
     - A record that holds none of its own parts and no field is an empty line in logfmt and text,
       and `{}` in JSON.

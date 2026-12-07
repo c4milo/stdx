@@ -67,8 +67,9 @@ fn is_string(comptime T: type) bool {
     };
 }
 
-/// The names that a record writes itself, which no field may take (decision 91).
-pub const reserved_names = [_][]const u8{ "time", "level", "prefix", "msg", "source" };
+/// The names that a record writes itself, in the order that it writes them. No field may take
+/// one (decision 94, **The order and the names**).
+pub const reserved_names = [_][]const u8{ "time", "level", "caller", "prefix", "msg" };
 
 /// Checks the type of a struct of fields, and the name and the type of each field. A refused one
 /// is a compile error that names decision 91.
@@ -84,7 +85,7 @@ pub fn check_fields(comptime Fields: type) void {
     }
 }
 
-/// Checks that `name` is a `name` of decision 91's grammar, and none of `reserved_names`.
+/// Checks that `name` is a `name` of decision 94's grammar, and none of `reserved_names`.
 pub fn check_name(comptime name: []const u8) void {
     if (comptime !logfmt.is_name(name)) @compileError("decision 91: a field name outside the grammar: \"" ++ name ++ "\"");
     if (comptime is_reserved(name)) @compileError("decision 91: a field name that a record writes itself: " ++ name);
@@ -98,8 +99,9 @@ pub fn is_reserved(name: []const u8) bool {
     return false;
 }
 
-/// Writes `value` as a logfmt value: bare, quoted, or nothing for null (decision 91). A string or
-/// a name keeps at most `value_len_max` of its bytes.
+/// Writes `value` as a logfmt value: bare, quoted, or no value for the empty string. Null goes
+/// out as the bare `null` (decision 94). A string or a name keeps at most `value_len_max` of its
+/// bytes.
 pub fn write_logfmt(writer: *codec.Writer, value: anytype, value_len_max: u32) error{NoSpaceLeft}!void {
     assert(value_len_max >= constants.value_len_min);
     const T = @TypeOf(value);
@@ -114,8 +116,11 @@ pub fn write_logfmt(writer: *codec.Writer, value: anytype, value_len_max: u32) e
         .error_name => try logfmt.write_string(writer, @errorName(value), value_len_max),
         .string => try logfmt.write_string(writer, value, value_len_max),
         .hex => try logfmt.write_hex(writer, value.bytes, value_len_max),
-        .optional => if (value) |inner| try write_logfmt(writer, inner, value_len_max),
-        .null_value => {},
+        .optional => if (value) |inner|
+            try write_logfmt(writer, inner, value_len_max)
+        else
+            try writer.write_all(logfmt.null_text),
+        .null_value => try writer.write_all(logfmt.null_text),
     }
 }
 
@@ -172,9 +177,13 @@ test "each kind of value writes as logfmt" {
     try expect_logfmt("\"a b\"", @as([]const u8, "a b"));
     try expect_logfmt("00ff", Hex{ .bytes = "\x00\xff" });
     try expect_logfmt("OutOfMemory", error.OutOfMemory);
-    try expect_logfmt("", null);
-    try expect_logfmt("", @as(?u8, null));
+    try expect_logfmt("", @as([]const u8, ""));
+    try expect_logfmt("\"null\"", @as([]const u8, "null"));
+    try expect_logfmt("null", null);
+    try expect_logfmt("null", @as(?u8, null));
+    try expect_logfmt("null", @as(??u8, @as(?u8, null)));
     try expect_logfmt("9", @as(?u8, 9));
+    try expect_logfmt("", Hex{ .bytes = "" });
 }
 
 const Method = enum { get, @"not bare" };
@@ -209,6 +218,6 @@ test "kind_of names the kind of each allowed type" {
 }
 
 test "each name that a record writes itself is reserved, and no other" {
-    inline for (.{ "time", "level", "prefix", "msg", "source" }) |name| try testing.expect(is_reserved(name));
-    inline for (.{ "times", "lev", "message", "scope", "src" }) |name| try testing.expect(!is_reserved(name));
+    inline for (.{ "time", "level", "caller", "prefix", "msg" }) |name| try testing.expect(is_reserved(name));
+    inline for (.{ "times", "lev", "message", "source", "call" }) |name| try testing.expect(!is_reserved(name));
 }

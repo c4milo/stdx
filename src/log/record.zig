@@ -1,6 +1,6 @@
 //! A record of the `.logfmt` format: the pairs that a record writes itself, then the logger's
-//! context, then the fields of the call, then a line feed (decision 91, **The formats**). Each
-//! name, with its separators, is one comptime string (claim L1).
+//! context, then the fields of the call, then a line feed (decision 94, **The order and the
+//! names**). Each name, with its separators, is one comptime string (claim L1).
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -35,11 +35,11 @@ pub const Level = enum(u2) {
     }
 };
 
-/// What a call adds to its record: a time from the caller's clock (decision 5), and a source
-/// location from `@src()`. A stamp of `.{}` writes neither.
+/// What a call adds to its record: a time from the caller's clock (decision 5), and the location
+/// of the call from `@src()`, which the `caller` pair names. A stamp of `.{}` writes neither.
 pub const Stamp = struct {
     time: ?time.Time = null,
-    source: ?std.builtin.SourceLocation = null,
+    caller: ?std.builtin.SourceLocation = null,
 };
 
 /// The parts of a record that come from its logger.
@@ -51,8 +51,9 @@ pub const Head = struct {
     value_len_max: u32,
 };
 
-/// Writes one record, or returns `error.NoSpaceLeft`. The record holds one line feed, its last
-/// byte (decision 91, **Values from the network**).
+/// Writes one record, or returns `error.NoSpaceLeft`. Its own pairs come in the order of
+/// `value.reserved_names`, and an empty message writes no `msg` (decision 94). The record holds
+/// one line feed, its last byte (decision 91, **Values from the network**).
 pub fn write(
     writer: *codec.Writer,
     comptime level: Level,
@@ -69,12 +70,12 @@ pub fn write(
         try writer.write_octet(' ');
     }
     try writer.write_all(comptime "level=" ++ level.text());
+    if (stamp.caller) |caller| try write_caller(writer, caller);
     if (head.prefix.len > 0) {
         try writer.write_all(" prefix=");
         try logfmt.write_string(writer, head.prefix, constants.prefix_len_max);
     }
-    try writer.write_all(comptime " msg=" ++ logfmt.message_text(message));
-    if (stamp.source) |source| try write_source(writer, source);
+    if (message.len > 0) try writer.write_all(comptime " msg=" ++ logfmt.message_text(message));
     try writer.write_all(head.context);
     try write_fields(writer, fields, head.value_len_max);
     try writer.write_octet('\n');
@@ -90,22 +91,34 @@ pub fn write_fields(writer: *codec.Writer, fields: anytype, value_len_max: u32) 
     }
 }
 
-/// Writes the `source` pair: the file, a colon and the line, as one value.
-fn write_source(writer: *codec.Writer, source: std.builtin.SourceLocation) error{NoSpaceLeft}!void {
+/// Writes the `caller` pair: the last directory and the file of the call, a colon and the line,
+/// as one value (decision 94).
+fn write_caller(writer: *codec.Writer, caller: std.builtin.SourceLocation) error{NoSpaceLeft}!void {
     var digits: json.number_text.Buffer = undefined;
-    const line = json.number_text.unsigned(&digits, source.line);
-    try writer.write_all(" source=");
-    if (logfmt.is_bare(source.file)) {
-        try writer.write_all(source.file);
+    const line = json.number_text.unsigned(&digits, caller.line);
+    const file = caller_file(caller.file);
+    try writer.write_all(" caller=");
+    // The colon and the line are `bare-char`s, so the file alone decides the quotes.
+    if (logfmt.all_bare(file)) {
+        try writer.write_all(file);
         try writer.write_octet(':');
         try writer.write_all(line);
         return;
     }
     try writer.write_octet('"');
-    try logfmt.write_quoted(writer, source.file);
+    try logfmt.write_quoted(writer, file);
     try writer.write_octet(':');
     try writer.write_all(line);
     try writer.write_octet('"');
+}
+
+/// The last directory and the file of `path`: the bytes after its last "/" but one, or all of
+/// them when it holds one "/" or none.
+fn caller_file(path: []const u8) []const u8 {
+    const last = std.mem.lastIndexOfScalar(u8, path, '/') orelse return path;
+    const before = std.mem.lastIndexOfScalar(u8, path[0..last], '/') orelse return path;
+    assert(before < last);
+    return path[before + 1 ..];
 }
 
 // Tests.
@@ -126,6 +139,8 @@ const empty_head: Head = .{ .prefix = "", .context = "", .value_len_max = consta
 
 test "a record writes its own pairs, then the context, then the fields" {
     try expect_record("level=info msg=served\n", .info, &empty_head, &.{}, "served", .{});
+    try expect_record("level=info a=1\n", .info, &empty_head, &.{}, "", .{ .a = 1 });
+    try expect_record("level=warn\n", .warn, &empty_head, &.{}, "", .{});
     try expect_record(
         "time=2026-12-06T17:04:05.123Z level=error prefix=\"a b\" msg=\"no route\" worker=3 status=404\n",
         .err,
@@ -136,11 +151,25 @@ test "a record writes its own pairs, then the context, then the fields" {
     );
 }
 
-test "the source location goes out as one value" {
-    const source: std.builtin.SourceLocation = .{ .module = "m", .file = "a/b.zig", .fn_name = "f", .line = 7, .column = 1 };
-    try expect_record("level=debug msg=x source=a/b.zig:7\n", .debug, &empty_head, &.{ .source = source }, "x", .{});
-    const spaced: std.builtin.SourceLocation = .{ .module = "m", .file = "a b.zig", .fn_name = "f", .line = 12, .column = 1 };
-    try expect_record("level=warn msg=x source=\"a b.zig:12\"\n", .warn, &empty_head, &.{ .source = spaced }, "x", .{});
+fn location(file: [:0]const u8, line: u32) std.builtin.SourceLocation {
+    return .{ .module = "m", .file = file, .fn_name = "f", .line = line, .column = 1 };
+}
+
+test "the caller goes out as one value, before the prefix" {
+    const head: Head = .{ .prefix = "api", .context = "", .value_len_max = 64 };
+    try expect_record("level=debug caller=a/b.zig:7 prefix=api msg=x\n", .debug, &head, &.{ .caller = location("a/b.zig", 7) }, "x", .{});
+    try expect_record("level=warn caller=\"a b.zig:12\" msg=x\n", .warn, &empty_head, &.{ .caller = location("a b.zig", 12) }, "x", .{});
+    try expect_record("level=info caller=null:1\n", .info, &empty_head, &.{ .caller = location("null", 1) }, "", .{});
+    try expect_record("level=info caller=:3\n", .info, &empty_head, &.{ .caller = location("", 3) }, "", .{});
+}
+
+test "the caller keeps the last directory and the file" {
+    try testing.expectEqualStrings("main.zig", caller_file("main.zig"));
+    try testing.expectEqualStrings("sub/inner.zig", caller_file("sub/inner.zig"));
+    try testing.expectEqualStrings("charm/main.go", caller_file("/a/tools/charm/main.go"));
+    try testing.expectEqualStrings("b/", caller_file("a/b/"));
+    try testing.expectEqualStrings("/a", caller_file("/a"));
+    try testing.expectEqualStrings("", caller_file(""));
 }
 
 test "the level's text and its filter" {

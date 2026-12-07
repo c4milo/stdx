@@ -42,8 +42,9 @@ that `zig build test` builds against this tree and runs.
   copies their bytes.
 - `Logger.format` writes one record into a slice that the caller owns, and returns it. It returns
   an empty slice for a level that is off, and `error.NoSpaceLeft` when the record does not fit.
-- `Stamp`: a `Time` from the caller's clock, and a source location from `@src()`. A stamp of
-  `.{}` writes neither.
+- `Stamp`: a `Time` from the caller's clock, and the location of the call from `@src()`. The
+  `caller` pair writes its last directory and its file, a colon and the line, as `sub/inner.zig:42`.
+  A stamp of `.{}` writes neither.
 - `Level`: `err`, `warn`, `info` and `debug`, as `std.log` has them.
 - `Hex`: bytes that a field writes as hex digits.
 
@@ -52,12 +53,17 @@ string, a `Hex`, or an optional of one of these. A float, a pointer, a struct or
 compile error, and so is a field name outside the grammar of decision 91. The message is comptime.
 A message that holds a control character, or that is not UTF-8, is a compile error too.
 
+A record writes its own pairs in this order: `time`, `level`, `caller`, `prefix` and `msg`. The
+fields of `init_with`, then the fields of the call, follow. An empty message writes no `msg`. The
+empty string goes out as `name=`, null as the bare `null`, and the string "null" quoted. Each
+record holds the bytes of Charm's `log` v2.0.1 for the same call, but where a rule of stdx differs
+([decision 94](../../docs/decisions.md)).
+
 Later steps of design §8 add the masks of a field that holds personal data
 ([decision 92](../../docs/decisions.md)), and the capture into a ring, which formats each record on
 another thread. They also add the JSON and text formats, the adapter to `std.log`, and four features
 of Charm's `log` ([decision 93](../../docs/decisions.md)): its text layout, a time layout, a level
-change at run time, and a record with no level. Each format then writes the bytes of Charm's `log`
-v2.0.1, but where a rule of stdx differs ([decision 94](../../docs/decisions.md)).
+change at run time, and a record with no level.
 
 ## Values from the network
 
@@ -65,12 +71,13 @@ A value can come from a peer, so no value changes the shape of its record:
 
 - Each record holds one line feed, its last byte.
 - No C0 or C1 control character and no DEL goes out raw. Each goes out as an escape.
-- A byte outside a UTF-8 character goes out as a `\x` escape, and does not refuse the record.
+- Each byte outside a UTF-8 character goes out as `\ufffd`, the escape of U+FFFD, and does not
+  refuse the record.
 - A string longer than `Options.value_len_max` bytes is cut at the start of a character, and ends
   with `...`.
 
-A reader turns each escape back into its byte, so a record keeps each byte of a value but the
-bytes that a cut takes away.
+A reader turns each escape back into its character. So a record keeps each value but the bytes
+that a cut takes away, and each byte outside a character reads back as U+FFFD.
 
 ## Limits
 

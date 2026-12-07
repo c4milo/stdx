@@ -20,8 +20,12 @@ pub const cut_mark = "...";
 /// The least `Options.value_len_max`: a cut keeps one byte or more of a value.
 pub const value_len_min = 1;
 
-/// The hex digits of one byte, in a `Hex` value and in a `\x` escape.
+/// The hex digits of one byte, in a `Hex` value and in each byte of a `\u` escape.
 pub const hex_digits_per_byte = 2;
+
+/// U+FFFD, the character that a `\u` escape writes for each byte outside a UTF-8 character
+/// (decision 94, **logfmt**).
+pub const replacement_character: u21 = 0xfffd;
 
 /// DEL, the one control character among the visible ASCII (ECMA-48 §5.2).
 pub const del: u8 = 0x7f;

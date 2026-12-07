@@ -13282,16 +13282,53 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
       refusal of U+009F raw `NOT CAUGHT`. A test now gives it U+0080 and U+009F raw.
   - `zig build lint` passed on macOS arm64, with Zig 0.16.0.
 
-- **Step 44: Charm's bytes in logfmt (decision 94).** `tools/charm/` keeps the Go programs that
-  recorded Charm's `log` v2.0.1, and `src/log/testdata/` keeps their output. The record writes
-  `caller` in place of `source`, before `prefix`, as the last directory and the file. An empty
-  message writes no `msg`. logfmt takes decision 94's grammar, and the reader of step 43 takes it
-  too. A bare value can hold `\` and non-ASCII characters. The empty string is `name=`, and null is
-  `null`. A control goes out as `\u` and four digits, and each byte outside a character as one
-  `\ufffd`.
-  **Check:** each logfmt case of `src/log/testdata/` equals Charm's bytes, or differs only as
-  decision 94 lists, with a vector for each difference. The fuzz property reads back each record.
-  The refusal of the name `caller` joins `log-refusals-check`. Mutations for each check.
+- **Step 44: Charm's bytes in logfmt (decision 94).** `tools/charm/main.go` recorded Charm's
+  `log` v2.0.1 through its documented API, by Go 1.27.4 on macOS arm64. `src/log/testdata/` keeps
+  what it wrote: `charm_records.tsv`, 48 cases in each format and color profile, and
+  `charm_values.tsv`, the field `s` of 166 values in each format.
+  - The record writes `caller` in place of `source`, before `prefix`. Its value is the last
+    directory and the file of `@src().file`, a colon and the line. An empty message writes no
+    `msg`.
+  - logfmt takes decision 94's grammar, and the reader of step 43 takes it too. A bare value can
+    hold `\` and each character but a control and U+FFFD. The empty string is `name=`, null is the
+    bare `null`, and the string "null" goes out quoted.
+  - A control goes out as `\u` and four digits. U+FFFD and each byte outside a character go out as
+    `\ufffd`, so a reader gets U+FFFD back for each such byte. The `\x` escapes are gone.
+  - `@src().file` is the path from the root of its module, not from the tree. So decision 94's
+    example of a caller now reads `sub/inner.zig:42`, in place of `log/logger.zig:42`.
+
+  New public name: `Stamp.caller` replaces `Stamp.source`. A field may now take the name `source`.
+  **Check:**
+  - `zig build test-log`: 42 tests pass.
+    - `src/log/logfmt_charm_test.zig` writes 39 recorded cases. 35 equal Charm's bytes. Four differ
+      in one pair, each a vector of both pairs: three in the time, which stays RFC 3339, and one in
+      a C1 control, which goes out escaped.
+    - Nine cases stdx does not write, each listed with its reason. Three wait for `always`, step
+      46. Six are compile errors of decisions 91 and 94: a message with a line feed, a float, two
+      names outside the grammar, a reserved name, and a name with no value.
+    - Each of the 166 values equals Charm's bytes but U+0085, a C1 control, which goes out escaped.
+      Each logfmt record of Charm's is the same with no colors and with true color.
+    - A vector holds a value cut at `value_len_max`, where Charm writes it whole.
+    - `src/log/testdata_test.zig` reads Go's `%q` quotes back into bytes, and refuses quotes
+      outside Go's form.
+  - The reader refuses 30 records outside the grammar, and reads the empty record.
+  - `tools/fuzz.sh 200K` over `log`: 201,142 runs, and no failure. The property now writes a
+    caller, whose file is the string that the fuzzer draws.
+  - `zig build log-refusals-check`: each of 14 fixtures fails to compile with the whole text of its
+    refusal. `reserved_caller.zig` is new. The control now passes a field named `source`.
+  - Mutations, 89, each `CAUGHT`:
+    - 37 are new. They break each part of `name-char` and `bare-char`, null and the empty string,
+      each escape and the bytes of `\u`, and the escapes of a message. Others break the order of
+      the record's pairs, the empty message, the caller's file and its quotes, and the reserved
+      names. Five break the reader, and two run against `log-refusals-check`: `caller` allowed,
+      and `source` still reserved, which fails the control.
+    - 52 are step 43's that still apply, their patterns moved to the new code: 41 against
+      `zig build test-log`, three of them against the reader, and 11 against
+      `log-refusals-check`. Three of step 43's no longer apply: null that writes a value, the
+      reserved name `source`, and empty hex in quotes. New mutations take their places.
+    - The first run reported two that needed a second run. One failed the control, which the
+      script did not read as a fixture. The other did not compile, and now does.
+  - `zig build test` passed on macOS arm64, with Zig 0.16.0.
 
 - **Step 45: the masks of a field that holds personal data (decision 92).** `Config.masks`
   names fields, each with `.redact` or `.keyed_hash`. `.redact` writes `[redacted]`.
