@@ -13461,21 +13461,21 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
   character is printable, and the module graph, its lint and design §3 add the edge.
   `Config.time_layout` picks `.rfc3339`, `.date_clock` or `.clock` for `.text`, and
   `Options.utc_offset_minutes` moves its time by a fixed offset. `Options.color_profile` replaces
-  `Options.colors`, and `Config.styles` holds Charm's styles of decision 94 for each profile. A
-  color in `Config.styles` is one of the four of Charm's styles, and the `.ansi` profile writes the
-  code that Charm's recording shows for each (decision 94 as amended). `print` writes a record into
+  `Options.colors`, and `Config.styles` holds the styles of decision 94 for each profile. A color
+  in `Config.styles` is one of the four of those styles, and the `.ansi` profile writes the code
+  that decision 94 as amended gives for each. `print` writes a record into
   the free buffer of a `*std.Io.Writer`, whole or not at all. `Options.features` and the import of
   `platform` arrive here, for the encoder. The styles cite ECMA-48, 5th edition, by its URL and its
   section (decision 91 as amended).
-  **Check:** each `.text` and `.json` case of `src/log/testdata/` equals Charm's bytes in each
-  profile. A record differs only as decision 94 lists, with a vector for each difference. Each
-  `.json` record decodes through the `json` decoder to the same members. The reader of step 43 reads
-  each `.text` record with no profile, but a value that holds a backslash. Each mask of step 45 goes
-  out the same in each format. Vectors cover each part of the text layout and each time layout. They
-  cover both ends of the range of a `Time`, with offsets of −1439, 0 and +1439 minutes. The day walk
-  of step 43 checks `.date_clock`. A record with the profile `.none` holds no ESC byte, and one with
-  another profile holds only the styles' sequences. The fuzz property covers each format. `print`
-  into a writer with too little room writes nothing. Mutations for each check.
+  **Check:** each format has its own vectors, and each difference from Charm that decision 94 keeps
+  has a vector (decision 94 as amended on 2026-12-07). Each `.json` record decodes through the
+  `json` decoder to the same members. The reader of step 43 reads each `.text` record with no
+  profile, but a value that holds a backslash. Each mask of step 45 goes out the same in each
+  format. Vectors cover each part of the text layout and each time layout. They cover both ends of
+  the range of a `Time`, with offsets of −1439, 0 and +1439 minutes. The day walk of step 43 checks
+  `.date_clock`. A record with the profile `.none` holds no ESC byte, and one with another profile
+  holds only the styles' sequences. The fuzz property covers each format. `print` into a writer with
+  too little room writes nothing. Mutations for each check.
   - **Part 1: the escapes of decision 94 in the `json` module's `Encoder`.** `Encoder.init` takes
     `Escapes`: `.required`, or `.controls_and_separators`. The second also writes DEL, each C1
     control, U+2028 and U+2029 as `\u` and four lowercase digits.
@@ -13562,6 +13562,22 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
       of its own fixed the seeds, and a vector of `record_json.zig` covers the case too. Three
       mutations first failed `zig ast-check` and took a form that compiles.
     - `tools/fuzz.sh 200K` over `log`, with the fixed seeds: 200,974 runs, and no failure.
+    - `zig build test` passed on macOS arm64, with Zig 0.16.0.
+  - **Part 3: no test compares a record with Charm's recordings (decision 94 as amended on
+    2026-12-07).** `tools/charm/` and `src/log/testdata/` are gone, with `testdata_test.zig`,
+    `charm_cases_test.zig`, `logfmt_charm_test.zig` and `json_charm_test.zig`. The rules that the
+    recordings found stay in decision 94, and the vectors of each format hold them.
+    - A test of `record.zig` took a path in `tools/charm/` as the file of a caller. It now takes a
+      path in `tools/lint/`.
+    - CLAUDE.md no longer names the Go program or its command.
+
+    **Check:**
+    - `zig build test-log` passes: 59 tests in the graph with `crypto`, and 50 in the graph
+      without it.
+    - The mutations of steps 44, 45 and 46 and of part 2 ran again without the comparisons: 187,
+      each `CAUGHT`. 169 ran against `zig build test-log`, and 18 against `log-refusals-check`.
+      15 no longer matched the code that a later step changed, and took the same change in the
+      code of now.
     - `zig build test` passed on macOS arm64, with Zig 0.16.0.
 
 - **Step 48: the ring, the capture and the drain, and their proof (decision 91).** `Ring` is a queue

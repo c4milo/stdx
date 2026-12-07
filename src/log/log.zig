@@ -56,8 +56,4 @@ test {
     _ = @import("record_json.zig");
     _ = logger;
     _ = @import("logfmt_parser_test.zig");
-    _ = @import("testdata_test.zig");
-    _ = @import("charm_cases_test.zig");
-    _ = @import("logfmt_charm_test.zig");
-    _ = @import("json_charm_test.zig");
 }

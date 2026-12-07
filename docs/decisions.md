@@ -8567,3 +8567,16 @@ last part lists what still waits on a ruling.
       94 for 63, 92 for 86, 92 for 192 and 91 for 204.
     - The alternative refused: a run of Lip Gloss that records the code of the 16 colors for each of
       the 256. That run needs Lip Gloss, which `tools/charm/` does not download now.
+
+    **Amended by the owner on 2026-12-07: no test compares a record with Charm's recordings.** The
+    owner said in a session: "No need to do differential testing with charm". The owner then ruled
+    through the question prompt: "Remove all of them".
+    - The rules of this entry stay as they are. A run of Charm's library found them, and each
+      format's own vectors now hold them.
+    - `tools/charm/` and `src/log/testdata/` are gone. No test reads Charm's bytes.
+    - These checks replace the first check under **The checks**:
+      - Each format has its own vectors, and each difference that this entry keeps has a vector.
+      - The fuzz property decodes each JSON record. It compares each text record with an oracle,
+        which is written from the rules under **Text** alone.
+    - The alternatives refused: keep the comparisons of logfmt, JSON and text, and add none for the
+      colors; or keep the comparisons of logfmt and JSON alone.

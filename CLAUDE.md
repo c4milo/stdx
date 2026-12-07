@@ -195,8 +195,7 @@ body or in the step's entry in design §8. A `NOT CAUGHT` means a test is missin
   checks of stdx against them, and `tools/corpus/` the corpus fetcher, the corpus's names and the
   tool that cuts the HTTP payloads. `tools/unicode/` holds the generator of the `unicode` module's
   tables, and `tools/unicode/ucd/` its input: Unicode 17.0.0's data files, unmodified, with their
-  SHA-256 sums and license. `tools/charm/` holds the Go program that recorded the bytes of Charm's
-  `log` v2.0.1, and `src/log/testdata/` what it wrote (decision 94).
+  SHA-256 sums and license.
 - `bench/` holds the benchmarks, their scripts and their committed results. The baselines are
   compiled here and in `tools/`, and nowhere else. `bench/costs/` measures docs/costs.md.
 - `.github/workflows/` runs `tools/ci.sh` on each push (decision 19), the costs on request
@@ -364,9 +363,6 @@ Change this section when a step adds or renames a command.
   The fixtures compile against a graph with no `crypto`, so `.keyed_hash` is a refusal there. The
   control, `allowed.zig`, passes a field of each type that the decisions allow, and a `.redact`
   mask, and must compile.
-- Charm's bytes: `go run . ../../src/log/testdata` in `tools/charm/` writes the recordings that
-  `log`'s tests compare with (decision 94). It needs go and the modules that its `go.sum` names.
-  No check runs it, and a change to the program changes the recordings it writes.
 - Platform: `zig build platform-check` requires `platform.CpuFeatures.detect()` to give the
   features the host reports: /proc/cpuinfo on Linux and `sysctl` on macOS. It builds `platform`
   for the generic CPU of the host's architecture, and on Linux runs without libc and with it

@@ -257,7 +257,7 @@ test "a masked field writes its mask's text in its place, and the others go out 
 test "the caller keeps the last directory and the file" {
     try testing.expectEqualStrings("main.zig", caller_file("main.zig"));
     try testing.expectEqualStrings("sub/inner.zig", caller_file("sub/inner.zig"));
-    try testing.expectEqualStrings("charm/main.go", caller_file("/a/tools/charm/main.go"));
+    try testing.expectEqualStrings("lint/main.zig", caller_file("/a/tools/lint/main.zig"));
     try testing.expectEqualStrings("b/", caller_file("a/b/"));
     try testing.expectEqualStrings("/a", caller_file("/a"));
     try testing.expectEqualStrings("", caller_file(""));
