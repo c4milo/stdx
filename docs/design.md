@@ -14600,8 +14600,7 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
       After `std.options.log_level`, the logger's `Config.level`, then its level or its cell,
       filter each message.
     - The scope `.default`, of `std.log.info` and the other calls with no scope, gives no field,
-      as `std.log.defaultLog` writes none. Decision 91 says that the scope goes out as the field
-      `scope`, and names no exception. This entry adds the exception.
+      as `std.log.defaultLog` writes none. Decision 91 as amended on 2026-12-07 rules it.
     - `std.fmt` writes the message into a fixed `std.Io.Writer` of `value_len_max + 1` bytes on
       the stack. The last byte shows the cut.
     - `record.Head.runtime_message` holds the message. Each writer writes it as a string value in

@@ -8352,6 +8352,12 @@ last part lists what still waits on a ruling.
     record, which the review called a strawman. The alternatives refused: the buffer in the lane
     of `format and write`, and four lanes as ruled.
 
+    **Amended by the owner on 2026-12-07: the scope `.default` of the adapter.** The owner ruled
+    through the question prompt, and chose the recommended answer. A message of `std.log` in the
+    scope `.default`, as `std.log.info` writes it, goes out with no `scope` field. Each other
+    scope goes out as the field `scope`. `std.log.defaultLog` also writes no scope for `.default`.
+    The alternative refused: the field `scope=default` in each such record.
+
 92. **Masks in `log` for a field that holds personal data: a fixed mark, or a keyed hash.** Ruled
     by the owner on 2026-12-06, who asked for a deterministic way to mask sensitive data, such as
     PII. The owner ruled each point under **What the owner ruled** that day, through the question
