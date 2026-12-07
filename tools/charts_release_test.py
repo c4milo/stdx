@@ -461,6 +461,22 @@ def test_media():
             "chore: add log.gif other.gif to media|Owner",
             "chore: draw the charts of v9.9.9|github-actions[bot]",
         ]
+        # Names that do not fit the subject's 72 columns go in the body. A subject of 72 columns fits.
+        fits = "f" * 48 + ".gif"
+        open(os.path.join(folder, fits), "w").write(fits)
+        shell(f'charts_media_add "{folder}/{fits}"', other)
+        message = git(remote, "log", "-1", "--format=%B", "charts")
+        assert message == f"chore: add {fits} to media\n\n" and len(message.splitlines()[0]) == 72, repr(message)
+        names = ["l" * 49 + ".gif", "a.gif", "b.gif"]
+        for name in names:
+            open(os.path.join(folder, name), "w").write(name)
+        shell(f'charts_media_add "{folder}/{names[0]}"', other)
+        message = git(remote, "log", "-1", "--format=%B", "charts")
+        assert message == f"chore: add files to media\n\n- {names[0]}\n\n", repr(message)
+        shell("charts_media_add " + " ".join(f'"{folder}/{name}"' for name in names), other)
+        message = git(remote, "log", "-1", "--format=%B", "charts")
+        assert message == "chore: add files to media\n\n" + "".join(f"- {name}\n" for name in names) + "\n", repr(message)
+        assert all(f"media/{name}" in git(remote, "ls-tree", "-r", "--name-only", "charts") for name in names)
         # A branch that moved after the fetch refuses the push, which is no force push. The stand-in
         # for git moves the branch to a commit of no common history just before the push.
         tree = subprocess.run(["git", "mktree"], cwd=work, input="", check=True, capture_output=True, text=True).stdout

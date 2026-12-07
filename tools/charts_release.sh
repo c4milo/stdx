@@ -38,6 +38,8 @@ charts_author_name="github-actions[bot]"
 charts_author_email="41898182+github-actions[bot]@users.noreply.github.com"
 # The heading of the notes' section, which tools/charts_release.py writes first.
 notes_heading="## Benchmarks"
+# The most columns of a commit's subject that the commit linter allows.
+subject_columns_max=72
 
 # Creates the release of the tag $1 when it has none.
 release_open() {
@@ -108,7 +110,7 @@ charts_branch() {
 
 # Adds each file of the arguments to the folder `media/` of the branch `charts`, as a commit on top
 # of the branch's last commit, and pushes it with no force. The commit's author is the user of
-# the checkout.
+# the checkout. Its subject names the files. When the names do not fit, the body lists each name.
 charts_media_add() {
     git fetch -q origin "refs/heads/${charts_branch_name}"
     parent="$(git rev-parse FETCH_HEAD)"
@@ -122,7 +124,15 @@ charts_media_add() {
     done
     tree="$(GIT_INDEX_FILE="${folder}/index" git write-tree)"
     rm -rf "${folder}"
-    commit="$(git commit-tree "${tree}" -p "${parent}" -m "chore: add ${names} to media")"
+    subject="chore: add ${names} to media"
+    if [ "${#subject}" -le "${subject_columns_max}" ]; then
+        commit="$(git commit-tree "${tree}" -p "${parent}" -m "${subject}")"
+    else
+        commit="$({
+            printf 'chore: add files to media\n\n'
+            for file in "$@"; do printf -- '- %s\n' "${file##*/}"; done
+        } | git commit-tree "${tree}" -p "${parent}" -F -)"
+    fi
     git push origin "${commit}:refs/heads/${charts_branch_name}"
 }
 

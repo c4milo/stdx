@@ -13790,9 +13790,14 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     - `--check` fails where the README does not show a picture in its section, or shows a GIF that
       no picture draws. It fails where `tools/log_picture/` holds a folder of no picture.
     - The GIFs are 800 pixels wide, from 84 KB to 222 KB, about 1 MB in all.
+    - The subject of a commit of `charts_release.sh media` names the files when they fit the 72
+      columns of the commit linter. Else its body lists each name. The pre-push hook refused the
+      first push of the eight GIFs, whose subject had 137 columns.
 
     **Check:**
     - `zig build readme-check` passes with 21 tests, eight of them of the pictures.
+    - `charts_release_test.py` has 18 tests. A subject of 72 columns keeps its names, and the
+      body lists the names of a longer one. Mutations of the script, 14, each `CAUGHT`.
     - `log_picture_test.py` has 9 tests. They give the 16 colors, the colors of `.ansi`, the box
       of RS, a caption, the columns of a line, and the timing and height of a canvas. They place
       each picture in its section, and refuse a picture in another section or a GIF of no
