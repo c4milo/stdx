@@ -8465,7 +8465,11 @@ last part lists what still waits on a ruling.
       a text value that holds a backslash. logfmt and JSON read back exactly.
     - U+FFFD goes out as it is, in quotes. Each byte outside a character goes out as `\ufffd`.
     - The prefix and the file of the caller take the same escapes, without the quotation marks.
-    - Null goes out as `<nil>`, as Charm writes Go's `nil`.
+    - A value that is not a string goes out in a form for people, not in Zig's syntax:
+      - null as `null`, not as `<nil>`, which Charm writes for Go's `nil`;
+      - an error as its name, such as `OutOfMemory`, not `error.OutOfMemory`;
+      - an enum as its tag's name, such as `warn`, not `.warn`;
+      - a tag with no name as its integer, such as `9`, not `@enumFromInt(9)`.
 
     **Colors.** `Options.color_profile` replaces entry 91's `Options.colors`. The program's own
     check of its terminal picks the profile. Its values are those of Charm's `colorprofile`:
@@ -8498,6 +8502,7 @@ last part lists what still waits on a ruling.
     kept.
     - No C0 or C1 control and no DEL goes out raw. Charm's logfmt and JSON write C1 and DEL raw.
     - Each record is one line. Charm's text writes a value with a line feed over several lines.
+    - Text writes null as `null`, where Charm writes Go's `<nil>`.
     - Each byte outside a character goes out as U+FFFD, also in text, where Charm writes the raw
       byte or nothing.
     - The time of logfmt and JSON stays RFC 3339 in UTC (entry 93). The default of `.text` stays
@@ -8527,3 +8532,8 @@ last part lists what still waits on a ruling.
        layout as the default.
     7. `log` imports `unicode`. The alternative refused: no new edge, and text that writes the
        characters that are not printable raw.
+    8. Five color profiles, as Charm's `colorprofile` has. The alternatives refused: four, with no
+       `.true_color`, three, and two.
+    9. Text writes each value in a form for people, as the list under **Text** gives. The
+       alternatives refused: Go's `<nil>`, and Zig's syntax, such as `error.OutOfMemory` and
+       `.warn`.
