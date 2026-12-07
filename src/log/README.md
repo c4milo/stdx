@@ -64,6 +64,9 @@ When a record does not fit in its slice, `format` returns `error.NoSpaceLeft` an
   ([Capture and drain](#capture-and-drain)). On a logger with no ring, use `format` or `print`.
   There, these five calls stop the program at an assertion.
 
+In the examples below, `room` is a `[256]u8`, and `Method` is `enum { get, post }`. `logger` and
+`root` are loggers that `init` started, with the prefix that their records show.
+
 To write to a `std.Io.Writer`, use `print`. It writes the record into the writer's buffer, whole or
 not at all:
 
@@ -143,8 +146,8 @@ level=info prefix=api msg="cache warm" worker=3
 
 - `init_with` copies the pointer to the child. So one `set` reaches a logger and each of its
   children, the older ones too.
-- A call loads the level with relaxed order, which is one plain load on x86_64 and arm64. A record
-  can see the old level for a short time after a `set`.
+- A call loads the level with relaxed order, which is one plain load on x86-64 and on Arm. A
+  record can see the old level for a short time after a `set`.
 - `Config.level` still removes the calls below it when the program builds. No `set` turns them on.
 - The cell sits on a cache line of its own. Keep it alive while a logger reads it. It holds nothing
   to release, so it has no `deinit`.
@@ -199,7 +202,7 @@ In [text](#text), the same fields go out in three records:
 |---|---|
 | A bool | `true` or `false` |
 | An integer of 64 bits or fewer | its decimal digits |
-| A `json.Decimal` | its digits, with its point |
+| A `stdx.encoding.json.Decimal` | its digits, with its point |
 | An enum | the name of its tag, or the integer of a tag with no name |
 | An error | its name, as `Timeout` |
 | A string | its bytes: bare, or in quotation marks |
@@ -209,11 +212,12 @@ In [text](#text), the same fields go out in three records:
 
 - A string goes out bare when it can, as `plain`. It goes out in quotation marks when it holds a
   space, `"`, `=`, a control character or U+FFFD.
-- The empty string goes out as `name=`. The string "null" goes out quoted, so that a reader can
-  tell it from null.
-- These are compile errors: a float, a struct, a union, an array or a slice whose items are not
-  strings, and each other pointer. So is a field name outside the grammar of decision 94, or a
-  name that the record writes itself: `time`, `level`, `caller`, `prefix` and `msg`.
+- The empty string goes out as `name=`. The string "null" goes out in quotation marks, so that a
+  reader can tell it from null.
+- These are compile errors: a float, an integer of more than 64 bits, a struct, a union, an array
+  or a slice whose items are not strings, and each other pointer. So are fields with no names, as
+  in a tuple, a field name outside the grammar of decision 94, and a name that the record writes
+  itself: `time`, `level`, `caller`, `prefix` and `msg`.
 - A name of decision 94's grammar is one or more visible ASCII characters except `"`, `=` and
   `\`. A masked name and a styled name take the same grammar.
 - The message is a comptime string. A message that holds a control character, or that is not
@@ -271,7 +275,8 @@ A JSON logger writes each list as an array of strings:
 
 - Each item goes out in the syntax of a logfmt value, and a comma separates two items.
 - A list goes out bare when each of its items can. Else the whole list goes out in quotation
-  marks, and each item in quotes takes its escapes again: `"/a b"` goes out as `\"/a b\"`.
+  marks, and each item in quotation marks takes its escapes again: `"/a b"` goes out as
+  `\"/a b\"`.
 - An empty list goes out as `[]`.
 - The items of a list and the commas between them hold `Options.value_len_max` bytes at most. A
   longer list keeps each item that fits, then the start of the next item and `...`.
@@ -303,7 +308,8 @@ const record = try logger.format(.warn, &room, &.{ .time = now }, "upstream fail
   string, goes out on a line of its own, after the mark `│`, U+2502.
 - Each line of a block starts with two spaces, then the name or the mark. So no value starts a
   line that reads as a record.
-- A line of a block takes the escapes of a value in quotes, but `"` goes out as it is.
+- A line of a block takes the escapes of a value in quotation marks, except that `"` goes out as
+  it is.
 - An empty list goes out as `[]` on the first line. A string with no line feed goes out on the
   first line too.
 - The blocks of the fields of `init_with` come first, then the blocks of the call's fields. Each
@@ -416,11 +422,11 @@ record is this line:
 - `Options.utc_offset_minutes` gives the offset of the local time, from -1439 to +1439 minutes.
   `.rfc3339` then writes the offset, as `2026-12-06T18:04:05.123+01:00`. `log` reads no time zone
   database, so a program that changes its offset makes a new logger.
-- A value goes out in quotes when it is empty, or when it holds a space, `"`, `=`, a character
-  that is not printable, or a byte outside a UTF-8 character. Else it goes out bare.
-- In quotes, each control character goes out as an escape, such as `\n`, `\x1b` or `\u0085`. Each
-  byte outside a character goes out as `\ufffd`. The prefix and the caller take the same escapes,
-  with no quotes.
+- A value goes out in quotation marks when it is empty, or when it holds a space, `"`, `=`, a
+  character that is not printable, or a byte outside a UTF-8 character. Else it goes out bare.
+- In quotation marks, each control character goes out as an escape, such as `\n`, `\x1b` or
+  `\u0085`. Each byte outside a character goes out as `\ufffd`. The prefix and the caller take the
+  same escapes, with no quotation marks.
 - A backslash goes out as it is, so a program cannot read back each text value. A program that
   reads the log back reads logfmt or JSON.
 - Null goes out as `null`, an error as its name, and an enum as the name of its tag.
@@ -477,6 +483,7 @@ The style of each part:
 | The `=` after it | faint | |
 | The mark `│` of a block | faint | |
 
+- In `.ansi`, `INFO` and `WARN` both take 92, as decision 94 rules.
 - A style goes out as SGR of ECMA-48: `ESC [`, then 1 for bold, 2 for faint and the color,
   joined by `;`, then `m`. In `.ansi256` and `.true_color`, color N goes out as `38;5;N`. After
   the styled text, `ESC [ m` ends the style.
@@ -510,15 +517,16 @@ other control character goes out as an escape, and no value starts a style:
 
 - A record of logfmt or JSON holds one line feed, its last byte. In text, each line after the first
   starts with two spaces, then a field's name or the mark.
-- No C0 or C1 control character and no DEL goes out raw, but a line feed that ends a line of a
-  text record. Each other goes out as an escape.
+- No C0 or C1 control character and no DEL goes out raw, except a line feed that ends a line of a
+  text record. Each other control character goes out as an escape.
 - Each byte outside a UTF-8 character goes out as `\ufffd`, the escape of U+FFFD, and does not
   refuse the record.
 - A string longer than `Options.value_len_max` bytes is cut at the start of a character, and ends
   with `...`.
 
 A reader of logfmt or JSON turns each escape back into its character. So a record keeps each
-value but the bytes that a cut takes away, and each byte outside a character reads back as U+FFFD.
+value except the bytes that a cut takes away, and each byte outside a character reads back as
+U+FFFD.
 
 ## Masks for personal data
 
@@ -558,7 +566,8 @@ const record = try payments.format(.info, &room, &.{}, "paid", .{
 });
 ```
 
-With a key of 32 bytes of 7, the record is this line:
+`payments` is a `PaymentLogger` that `init_payments` started. With a key of 32 bytes of 7, the
+record is this line:
 
 ```text
 level=info msg=paid email=09870f7a555563284d0f3306c0cb1294 card=[redacted] cents=1250
@@ -606,7 +615,8 @@ assertion stops the program. A capture copies the values of the record, and esca
 nothing. Another thread then calls `drain`, which formats the records into a buffer that you own.
 
 A ring is a queue in storage that you own. The length of the storage is a power of two, and
-`record_len_max` bytes or more. Give each worker thread a ring of its own:
+`record_len_max` bytes or more, as the 65,536 bytes of `ring_len` below. Give each worker thread a
+ring of its own:
 
 ```zig
 /// A worker that captures each of its records into its own ring. A thread of the program drains
@@ -696,14 +706,15 @@ the chart and run the benchmark again.
 
 ## Claims
 
-`Config.claims` holds the switches of three paths that make a record faster: `comptime_names`
-(claim L1), `digit_pairs` (claim L3) and `string_vectors` (claim L4). Each is on by default, and
-each set of switches writes the same bytes. A benchmark turns one off to time it, and a claim that
-does not beat the noise leaves with its code (decision 91). You do not need to set them.
+Leave `Config.claims` at its default. It holds the switches of three paths that make a record
+faster: `comptime_names`, `digit_pairs` and `string_vectors`. Each is on by default, and each set
+of switches writes the same bytes. `bench-log` turns one off to time it, and a path that does not
+beat the noise leaves with its code (decision 91).
 
 ## What comes next
 
-A later step of design §8 adds the adapter to `std.log` (step 49).
+There is no adapter for `std.log` yet: the messages of `std.log` do not reach a logger. Design §8
+step 49 plans the adapter.
 
 ## Config and Options
 
