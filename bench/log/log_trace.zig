@@ -17,8 +17,10 @@ const timing = @import("timing");
 const ways = @import("log_ways.zig");
 
 /// The ways of the trace: a capture, and the baselines of the demo, `format` and `std.log`. A
-/// program that logs directly formats each record and writes it, so `format and write` runs too.
-const trace_ways = [_]ways.Way{ .capture, .format, .format_write, .std_log };
+/// program that logs directly formats each record and writes it, so `format and write` runs too,
+/// and so does `format, write each 4 KiB`, which writes many records at once (decision 91 as
+/// amended on 2026-12-07).
+const trace_ways = [_]ways.Way{ .capture, .format, .format_write, .format_batch, .std_log };
 
 /// The place of the capture in `trace_ways`.
 const capture_index = 0;

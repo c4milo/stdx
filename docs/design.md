@@ -14396,6 +14396,30 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     - The guard's mutation did not run: it needs Linux with two CPUs, and no such host runs
       `bench-log` before the next run of the `bench` workflow.
 
+  - **Part 11: a way that writes each 4 KiB (decision 91 as amended on 2026-12-07, the chart after
+    a review).** `format and write` makes one `write` for each record. On `ubuntu-26.04` that call
+    took 447.7 ns of the way's 552.7 ns a record (run 47881892911), 81%. A program that logs
+    directly with a buffer makes one `write` for many records. So the capture's gain over
+    `format and write` was a gain over a program with no buffer.
+    - The way `format, write each 4 KiB` formats each record after the records that wait in a
+      buffer, and writes the buffer to /dev/null when it holds 4,096 bytes or more. The buffer
+      has room for one record of `record_len_max` bytes after those 4,096, so `format` writes in
+      place and copies nothing.
+    - The loop, the table of one record alone and the trace each have the way.
+    - A check stops the program after the table of one record alone, and again after the trace:
+      the way must write each byte that it formatted, but those that wait in its buffer
+      (`BatchUnwritten`).
+
+    **Check:**
+    - `zig build bench-log -Doracles` ran on macOS arm64 and passed, with each check. The Mac
+      publishes no number (decision 10). On it, one record alone took 118.1 ns with the buffer,
+      101.5 ns with `format` alone, and 619.3 ns with a `write` for each record.
+    - `zig build lint` and `zig fmt --check` passed.
+    - Mutations, 1, `CAUGHT` against `zig build bench-log -Doracles`, after a run with no
+      mutation passed: the way writes no batch. The program stopped with `BatchUnwritten`, after
+      312,326,440 bytes formatted and none written. Before the check, a way that never wrote
+      passed each check, since no check reads /dev/null.
+
 - **Step 49: the adapter to `std.log` (decision 91).** `log.std_log_fn(sink, adapter)` returns
   a function with the signature of `std.options.logFn`. The scope goes out as the field `scope`.
   Without a ring, a record that does not fit `record_len_max` bytes goes out cut, with `...` at

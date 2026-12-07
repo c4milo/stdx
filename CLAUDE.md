@@ -560,10 +560,12 @@ Change this section when a step adds or renames a command.
   that logs it (`bench/log/log.zig`, decision 91). Decision 91's loop decodes the 16 KiB HTTP
   bodies with gzip and logs a record after each body. The ways are no call, the level off, a
   capture with a drain thread that pauses 1 ms or 100 µs, `format`, `format` with a `write` to
-  /dev/null, `std.fmt.bufPrint` and `std.log`'s default `logFn`. It then times one record of each
+  /dev/null, `format` into a buffer of 4 KiB with a `write` when the buffer is full,
+  `std.fmt.bufPrint` and `std.log`'s default `logFn`. It then times one record of each
   way alone, and claims L1 to L4 each off against all on, in logfmt and JSON. Claim L4 also runs
   with the corpus's text files as values. Last, it traces a capture, `format`, `format` with a
-  `write` and `std.log` under a steady load, a burst and the steady load again, for the demo
+  `write`, `format` with a `write` of each 4 KiB and `std.log` under a steady load, a burst and the
+  steady load again, for the demo
   (`bench/log/log_trace.zig`). `bench/run.sh` pins it to two cores, and on Linux the drain thread
   takes the second. The `bench` workflow offers it.
 - CI: `tools/ci.sh [report.md]` runs every check above that needs no fixed machine, builds every

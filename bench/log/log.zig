@@ -74,9 +74,11 @@ pub fn main(init: std.process.Init) !void {
     const cores = ways.Cores.of_process();
     const rows = try report_loop(arena, io, out, loggers, files, features, sink, cores);
     try report_alone(arena, io, out, loggers, sink);
+    try loggers.check_batches();
     try claims.report_served(arena, io, out, features);
     try claims.report_text(arena, io, out, files, features);
     try trace.report(arena, io, out, &rows[0].load, sink, cores);
+    try loggers.check_batches();
     try out.flush();
 }
 

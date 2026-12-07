@@ -1,5 +1,5 @@
 //! bench-log's ways (decision 91, **The proof**, as amended on 2026-12-07): what one record costs
-//! the thread that logs it, six ways.
+//! the thread that logs it, seven ways.
 //!
 //! - `no call` logs nothing.
 //! - `level off` calls `info` on a logger whose `LevelCell` is at `warn`.
@@ -7,6 +7,9 @@
 //! - `format` formats the record into a buffer: the direct path.
 //! - `format and write` then writes the record to /dev/null in one `write`, as a program on the
 //!   direct path writes each record. The capture leaves this write to the drain (claim L5).
+//! - `format, write each 4 KiB` formats the record into a buffer of `batch_len` bytes, and writes
+//!   the buffer to /dev/null when it holds `batch_len` bytes or more. A program on the direct path
+//!   with a buffer makes one `write` for many records (decision 91 as amended on 2026-12-07).
 //! - `std.fmt` prints the same line into the same buffer with `std.fmt.bufPrint`, as a program's
 //!   own `logFn` does (decision 91, item 11). It escapes no value.
 //! - `std.log` calls `std.log.info`. Its default `logFn` locks stderr and writes its own line,
@@ -30,10 +33,10 @@ const gzip = @import("gzip");
 const log = @import("log");
 
 /// The ways, in the order of each table's columns.
-pub const Way = enum { no_call, level_off, capture, format, format_write, std_fmt, std_log };
+pub const Way = enum { no_call, level_off, capture, format, format_write, format_batch, std_fmt, std_log };
 
 /// The name of each way in a table.
-pub const way_names = [_][]const u8{ "no call", "level off", "capture", "format", "format and write", "std.fmt", "std.log" };
+pub const way_names = [_][]const u8{ "no call", "level off", "capture", "format", "format and write", "format, write each 4 KiB", "std.fmt", "std.log" };
 
 comptime {
     std.debug.assert(way_names.len == @typeInfo(Way).@"enum".fields.len);
@@ -59,6 +62,7 @@ pub const loop_columns = [_]LoopColumn{
     .{ .way = .capture, .drain_pause_microseconds = drain_pause_short_microseconds, .name = "capture, drain each 100 µs" },
     .{ .way = .format, .name = "format" },
     .{ .way = .format_write, .name = "format and write" },
+    .{ .way = .format_batch, .name = "format, write each 4 KiB" },
     .{ .way = .std_fmt, .name = "std.fmt" },
     .{ .way = .std_log, .name = "std.log" },
 };
@@ -127,6 +131,9 @@ pub fn std_fmt_line(buffer: []u8, record: *const Record) std.fmt.BufPrintError![
     });
 }
 
+/// The bytes that `format, write each 4 KiB` holds before it writes them: a page.
+const batch_len = 4096;
+
 /// The bytes of the ring that the drain thread empties: room for the records of a long pause of
 /// the drain.
 const drained_ring_len = 1 << 20;
@@ -161,6 +168,14 @@ pub const Loggers = struct {
     /// The logger of `format`, with no ring.
     direct: Served,
     buffer: [log.constants.record_len_max]u8,
+    /// The records of `format, write each 4 KiB` that wait for a `write`, and room after them for
+    /// one record more.
+    batch: [batch_len + log.constants.record_len_max]u8,
+    /// The bytes of `batch` that wait for a `write`: fewer than `batch_len` between two calls.
+    batch_used: usize,
+    /// The bytes that `format, write each 4 KiB` formatted, and those that it wrote.
+    batch_formatted: u64,
+    batch_written: u64,
     /// The pause of the drain thread, which each column of a capture sets.
     drain_pause_microseconds: std.atomic.Value(u32),
     /// /dev/null, where `format and write` writes.
@@ -177,6 +192,32 @@ pub const Loggers = struct {
         loggers.direct.init(null, &.{ .prefix = prefix, .features = features });
         loggers.drain_pause_microseconds = .init(drain_pause_long_microseconds);
         loggers.sink = sink;
+        loggers.batch_used = 0;
+        loggers.batch_formatted = 0;
+        loggers.batch_written = 0;
+    }
+
+    /// Refuses a way with a buffer that formatted no record, or that did not write each byte that
+    /// it formatted, but those that wait in `batch`.
+    pub fn check_batches(loggers: *const Loggers) error{BatchUnwritten}!void {
+        if (loggers.batch_written > 0 and loggers.batch_written + loggers.batch_used == loggers.batch_formatted) return;
+        std.debug.print("bench-log: the way with a buffer formatted {d} bytes, wrote {d}, and holds {d}\n", .{ loggers.batch_formatted, loggers.batch_written, loggers.batch_used });
+        return error.BatchUnwritten;
+    }
+
+    /// Formats `record` after the records that wait in `batch`, and writes the batch when it holds
+    /// `batch_len` bytes or more.
+    fn format_batched(loggers: *Loggers, stamp: *const log.Stamp, record: *const Record) void {
+        std.debug.assert(loggers.batch_used < batch_len);
+        const room = loggers.batch[loggers.batch_used..];
+        const line = loggers.direct.format(.info, room, stamp, message, fields(record)) catch unreachable;
+        loggers.batch_used += line.len;
+        loggers.batch_formatted += line.len;
+        if (loggers.batch_used < batch_len) return;
+        const result = std.c.write(loggers.sink, &loggers.batch, loggers.batch_used);
+        std.debug.assert(result == @as(isize, @intCast(loggers.batch_used)));
+        loggers.batch_written += loggers.batch_used;
+        loggers.batch_used = 0;
     }
 
     /// Starts the ring of `Alone` anew, after a run that dropped no record.
@@ -199,6 +240,7 @@ pub inline fn log_one(comptime way: Way, loggers: *Loggers, capture: *const Serv
             const result = std.c.write(loggers.sink, line.ptr, line.len);
             std.debug.assert(result == @as(isize, @intCast(line.len)));
         },
+        .format_batch => loggers.format_batched(&stamp, record),
         .std_fmt => std.mem.doNotOptimizeAway(std_fmt_line(&loggers.buffer, record) catch unreachable),
         .std_log => std.log.info(message ++ " path={s} status={d} bytes={d} cached={s}", .{ record.path, record.status, record.bytes, bool_text(record.cached) }),
     }
