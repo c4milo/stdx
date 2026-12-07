@@ -7855,3 +7855,337 @@ last part lists what still waits on a ruling.
     - The alternative refused: connect-zig makes a module of its own from this file, by its path in
       stdx's package. stdx's names stay as they were, but connect-zig then reads a file that stdx
       does not export, and a move of the folder, as on 2026-12-03, breaks its build at its next pin.
+
+91. **A `log` module: records of a structured log, captured on the hot path and formatted off it.**
+    Ruled by the owner on 2026-12-06, who asked for a logger after Charm's `log`, a package for Go.
+    The owner ruled each point under **What the owner ruled** that day, through the question
+    prompt. It amends entries 1, 2, 4, 6 and 13, as entry 86 did for `regex`, and design §3.
+
+    **Why.** Zig 0.16's `std.log` has four levels, a scope for each message, a filter at compile
+    time, and one sink for each program: `std.options.logFn`. A message holds no fields, no time
+    and no source location, and the sink writes one text format. A program that wants more writes
+    its own `logFn`, with its own copy of the escapes. Entry 27 found that such copies drift.
+
+    The owner's requirement: the library must not slow the application that uses it. A level that
+    is off costs nothing. A level that is on cannot cost nothing, so the format and the write move
+    off the application's thread. A check holds the cost that stays (**The proof**, below).
+
+    **What it takes from Charm.** This entry reads Charm's README alone, never its source (entry 9).
+    It takes:
+    - a record of a level, a message and fields, each field a name and a value;
+    - a logger that holds a prefix and fields that each of its records repeats, as Charm's `With`
+      makes;
+    - three formats: text with styles, logfmt and JSON;
+    - a struct of styles, with one style for each level and one for each field name.
+
+    It leaves out:
+    - `Fatal`, which ends the process. No module of stdx ends a process (entry 2).
+    - The package's default logger, and a logger kept in a `context.Context`. Each one is state of
+      the process, which entry 6 refuses (invariant 4).
+    - The check for a terminal, which is I/O. The caller says whether colors are on.
+    - The adapters to Go's `slog` and `log`. In Zig, the equivalent is `std.log`, below.
+
+    **The module.** `log` sits at `src/log/`, with no category, as `regex` does. `stdx` names it
+    `stdx.log`, as `std` names `std.log`. It imports `codec`, `json`, `utf8`, `platform` for
+    `platform.CpuFeatures` alone, and `fuzz_input` for its tests. No module but `stdx` imports it.
+    It reads no clock, makes no syscall, starts no thread and allocates nothing.
+
+    A record takes one of two paths:
+    - **Capture and drain.** On the application's thread, a call copies the record's raw values
+      into a `Ring` that the caller places. Later, a thread of the program calls `drain`, which
+      formats the records and gives them to the program's sink. This is the path for a server.
+    - **Direct.** A call formats the record at once into a slice the caller owns, and returns it.
+      This is the path for a tool and a test. It uses the same formatter as `drain`.
+
+    ```zig
+    const Logger = log.Logger(.{ .format = .logfmt, .level = .info });
+
+    // Once, when the program starts.
+    var root: Logger = undefined;
+    root.init(null, &.{ .prefix = "api", .features = features });
+
+    // On each worker thread: a ring of its own, and a logger that captures into it.
+    var ring_storage: [65536]u8 align(64) = undefined;
+    var ring: log.Ring = undefined;
+    ring.init(&ring_storage);
+    var worker: Logger = undefined;
+    try worker.init_with(&root, &ring, .{ .worker = worker_index });
+
+    // On the hot path.
+    worker.info(&.{ .time = now }, "served", .{ .status = 200, .path = path });
+
+    // On the program's drain thread, or in its event loop when the loop has no work.
+    var records = ring.drain(&buffer);
+    while (records.next()) |bytes| sink(bytes);
+    ```
+
+    With `now` at 2026-12-06T17:04:05.123Z, `worker_index` 3 and `path` "/a b", the drain gives
+    this line and its line feed:
+
+    ```text
+    time=2026-12-06T17:04:05.123Z level=info prefix=api msg=served worker=3 status=200 path="/a b"
+    ```
+
+    - `Logger(config)` is a type for each comptime `Config`: the format, the least severe level the
+      binary keeps, and the styles. A call below `Config.level` compiles to nothing, as a
+      `std.log` call below `std.options.log_level` does.
+    - `init(logger, ring, options)` copies these fields of `Options`, and keeps no pointer to them.
+      Each field has a default.
+      - `level`: the least severe level that the logger writes at run time.
+      - `prefix`, and `colors`, which says whether the styles go out.
+      - `value_len_max`, below.
+      - `features`: the `platform.CpuFeatures` that pick the vector paths.
+    - `ring` is the `?*Ring` that the logger's captures go into. A logger without a ring has the
+      direct path alone.
+    - `init_with(child, parent, ring, fields)` copies the parent, then encodes the fields once into
+      the child's context, an array of `context_len_max` bytes. It fails with
+      `error.NoSpaceLeft` when the fields do not fit.
+    - `err`, `warn`, `info` and `debug` capture. Each takes a `*const Stamp`, a comptime message
+      and a struct of fields, and returns nothing.
+    - `format(level, output, stamp, message, fields)` is the direct path. It returns the record, or
+      `error.NoSpaceLeft` with no record.
+    - `print` does the same as `format` into a `*std.Io.Writer`, as pepegrillo's `docs/api.md`
+      §4.9 asks for a stream. It encodes into the writer's free buffer, so a record reaches the
+      writer whole or not at all.
+    - A `Stamp` holds an optional `Time` and an optional `std.builtin.SourceLocation`, which the
+      caller gets from `@src()`. The caller reads its own clock (entry 5). A stamp of `.{}` writes
+      neither.
+    - A call changes nothing in the logger. Threads can share a logger for the direct path. A
+      logger with a ring belongs to one thread, since its ring has one producer.
+    - The logger holds nothing to release, so it has no `deinit` (`docs/api.md` §4.3).
+
+    **Capture and drain.**
+    - A `Ring` is a queue of one producer and one consumer, in storage that the caller gives to
+      `init`. The storage's length is a power of two, and at least `record_len_max` bytes.
+    - The producer's index and the consumer's index each sit on a cache line of its own, so the
+      two threads write no shared line.
+    - A capture writes a header and the raw values. An integer goes in as its bytes, and a string
+      as its length and at most `value_len_max` of its bytes. It escapes nothing and formats
+      nothing.
+    - The header names a comptime layout: the level, the message, the field names, their types and
+      their formatter. It also names the logger, so `drain` reads the prefix and the context there.
+    - A capture then stores the producer's index with release order. It reads the consumer's index
+      only when its own copy of that index shows too little room.
+    - When the ring has no room, the capture drops the record and adds one to the ring's `dropped`
+      count. A record larger than the ring drops the same way.
+    - Before the next record, `drain` writes a record of its own at level `warn` that gives the
+      count of dropped records.
+    - `drain(buffer)` returns an iterator. Each `next()` formats as many whole records as fit into
+      `buffer`, stores the consumer's index, and returns their bytes. So the sink makes one write
+      for many records.
+    - A record holds a reference to its logger, not a copy of the logger's context. Keep a logger
+      alive and unchanged until `drain` takes the logger's last record.
+    - The references stay in the ring. No pointer value reaches a record's bytes, so entry 5
+      holds.
+    - The records of one ring keep their order. The records of two rings have no order but their
+      times.
+
+    **What stays on the application's thread.** A capture whose level is on costs:
+    - a compare of the level, which a `Config.level` above it removes at compile time;
+    - a copy of the header and the values, which the fields and `value_len_max` bound;
+    - a store of the producer's index, and a load of the consumer's index when the ring looks full;
+    - the caller's read of its clock, when the stamp holds a time.
+
+    The format, the escapes and the sink's write run on the drain's thread. Their CPU time and
+    their memory bandwidth move to another core. They do not go away, so a machine with each core
+    busy still pays them.
+
+    **Time.** A `Time` holds the milliseconds since 1970-01-01T00:00:00Z, as Unix time counts
+    them, with no leap seconds. Each format writes it as a `date-time` of RFC 3339 §5.6, in UTC,
+    with three digits of fraction.
+
+    **Field values.** The names and the types of the fields are comptime-known. Each format writes
+    a field's name, its separators and its style as one comptime string. A value is one of:
+    - a bool, an unsigned or signed integer of at most 64 bits, or a `json.Decimal`;
+    - an enum, written as its tag's name, or an error, written as its name;
+    - `[]const u8`, written as a string, or `log.Hex`, whose bytes go out as hex digits;
+    - an optional of one of these, written as null when it holds no value.
+
+    These are compile errors:
+    - a float, which needs an algorithm no RFC gives (entry 27);
+    - a pointer other than a slice, since its value would break entry 5;
+    - a union or a struct;
+    - a field name outside the grammar below, or one of the names a record writes itself: `time`,
+      `level`, `prefix`, `msg` and `source`.
+
+    A field of `init_with` and a field of a call can have the same name. The record keeps both, in
+    order. RFC 8259 §4 says that names should be unique, not that they must be.
+
+    **Values from the network.** A value can come from a peer, so no value may change the shape of
+    its record. Each format writes every value so that:
+    - the record holds one line feed, its last byte, so a value cannot add a record (CWE-117);
+    - no C0 or C1 control character and no DEL reaches the output raw, so a value cannot send a
+      control sequence to a terminal (ECMA-48);
+    - a byte outside a UTF-8 character (RFC 3629 §4) changes the value, but does not refuse the
+      record. A refusal would let a peer suppress the record of its own request;
+    - a string longer than `Options.value_len_max` is cut at a character boundary, and ends with
+      `...`. A caller then sizes its buffer from its fields, and no value can push a record out.
+
+    **The formats.** Each record is one line, and ends with a line feed.
+    - `.logfmt` writes `name=value` pairs, one space apart, by the grammar below.
+    - `.json` writes one JSON text (RFC 8259 §2), an object with one member for each field in
+      order, then a line feed. The `json` module's `Encoder` writes it, so both modules share one
+      copy of the escapes and the UTF-8 check. A byte outside a UTF-8 character goes out as
+      U+FFFD, because a JSON string holds characters alone (RFC 8259 §7).
+    - `.json_sequence` writes the same object as one record of RFC 7464 §2.2.
+    - `.text` writes the time, the level, the prefix and the message, then the fields as `.logfmt`
+      does. The message goes out as it is, and a control character in it is a compile error.
+    - With colors on, each style of `.text` is an SGR sequence of ECMA-48, a comptime string that
+      the `Config` fixes. With colors off, a record holds no escape byte.
+
+    logfmt has no RFC, so this entry writes its grammar, in the ABNF of RFC 5234. Code that
+    applies one of its rules cites "decision 91" where other code cites an RFC section.
+
+    ```abnf
+    record     = pair *(SP pair) LF
+    pair       = name "=" [value]        ; no value: null
+    name       = 1*bare-char
+    value      = bare / quoted
+    bare       = 1*bare-char
+    bare-char  = %x21 / %x23-3C / %x3E-5B / %x5D-7E
+                 ; visible ASCII but DQUOTE, "=" and "\"
+    quoted     = DQUOTE *(plain / escape) DQUOTE
+    plain      = %x20-21 / %x23-5B / %x5D-7E / text-2 / UTF8-3 / UTF8-4
+    text-2     = %xC2 %xA0-BF / %xC3-DF UTF8-tail
+                 ; UTF8-2 but the C1 controls; UTF8-tail, UTF8-3 and UTF8-4: RFC 3629 §4
+    escape     = "\" (DQUOTE / "\" / "n" / "r" / "t" / "x" 2hex)
+    hex        = DIGIT / %x61-66         ; lowercase
+    ```
+
+    - A value that matches `bare` goes out bare. Each other value goes out quoted, and the empty
+      string is `""`.
+    - `\x` and two digits write one byte. They write:
+      - a C0 control byte that has no shorter escape, and DEL;
+      - each byte of a C1 control character;
+      - each byte outside a UTF-8 character.
+    - A reader turns each escape back into its byte. So logfmt and `.text` keep each byte of a
+      value, except the bytes that `value_len_max` cuts.
+
+    **The adapter to `std.log`.** `log.std_log_fn(sink, adapter)` returns a function with the
+    signature of `std.options.logFn`. A program sets it in its root's `std_options`. Then the
+    messages of each library it links reach `sink` as records.
+    - `sink` is a comptime function of the program's, which takes a record. It writes the record,
+      and it may lock.
+    - `Adapter` holds a `Config`, an `Options`, an optional comptime `clock` and an optional
+      `ring`, below. `clock` is a function of the program's that returns a `Time`. Each field has
+      a default.
+    - The scope goes out as the `scope` field. The message is the text that `std.fmt` makes from
+      the format and its arguments.
+    - Without a ring, the function encodes into an array of `record_len_max` bytes on its stack,
+      and calls `sink`. A record that does not fit goes out cut, with `...` at its end, since
+      `logFn` returns no error.
+    - `Adapter.ring` is an optional comptime function of the program's, which returns the ring of
+      the thread that calls it. The program owns that storage for each thread (invariant 4).
+    - With a ring, the function formats the message on the thread of the call. Its arguments can
+      point at memory that changes before the drain. It captures the message's text, so only the
+      sink's write moves to the drain.
+    - `tools/lint/io.zig` then allows `std.log.Level` as a whole chain, as entry 56 allows three
+      chains under `std.Io`. Invariant 2 changes the same way.
+
+    **The limits.** Each one is a constant in `log`'s `constants.zig`. The owner accepted each
+    value on 2026-12-06.
+    - `prefix_len_max`: 32 bytes.
+    - `context_len_max`: 512 bytes, the context of `init_with`.
+    - `record_len_max`: 4,096 bytes, the adapter's array on the stack, and the least storage of
+      a `Ring`.
+    - `value_len_max_default`: 1,024 bytes, the default of `Options.value_len_max`.
+
+    A `Logger` then takes about 570 bytes, so `init` writes it in place.
+
+    **Where the speed comes from.** The claims below follow entry 14's form. Each claim stays only
+    where a benchmark shows it faster than the noise, on each runner of entry 20 (entry 21).
+
+    | Claim | Cost it removes | Test |
+    |---|---|---|
+    | L1. Each field's name, separators and style are one comptime string | A write of the name and a check of its bytes, for each field of each record | A/B against names written at run time |
+    | L2. `init_with` encodes its fields once, and each record copies their bytes | An encode of each fixed field for each record | A/B against fields encoded for each record |
+    | L3. An integer's digits come two at a time from a table | A divide for each digit | A/B against `std.fmt` |
+    | L4. A string's run of bytes that need no quote and no escape is found a vector at a time: claim J1's path for JSON, and a twin of it for logfmt | A compare and a branch for each byte | A/B on the corpus's text files as values |
+    | L5. A capture copies the raw values and formats nothing | The format, the escapes and the write of each record, on the application's thread | The instructions of a capture against those of `format`, below |
+
+    **The proof, as the owner chose.**
+    - stdx adopts pepegrillo's `instructions` tool (entry 7). It counts instructions under
+      cachegrind, so a count is the same on a busy runner and on a quiet one.
+    - Its cases pin the cost of one capture with 0, 4 and 8 fields, and of one call whose level is
+      off at run time. A case that grows past the threshold against the baseline file that stdx
+      commits fails the check.
+    - A case with its level off at compile time must count the same instructions as the same loop
+      with no call.
+    - `bench-log` times a loop that decodes the 16 KiB HTTP bodies with gzip, with one record for
+      each body. It runs the loop four ways: with no call, with the level off, with captures, and
+      with `format`. It gives each way as a ratio of the loop with no call.
+    - The `bench` workflow runs `bench-log` on the hosted runners (entry 20).
+
+    The baseline is `std.fmt.bufPrint` of the same line into the same buffer, which is what a
+    program's own `logFn` does today. Three Zig loggers of other authors can join as baselines in
+    `bench/` (entry 8): karlseguin's log.zig, candrewlee14's zlog and nexlog. Each one is a
+    dependency, so CLAUDE.md asks the owner first, and item 11 below holds the ruling.
+
+    **The checks.**
+    - An independent parser in the tests, written from the grammar above, reads each `.logfmt` and
+      `.text` record back to its fields. Each `.json` record decodes through the `json` decoder
+      to the same members.
+    - Seeded and fuzzed values of any bytes give records that the parser accepts, each with one
+      line feed, its last byte. A new invariant holds this, and both checks prove it.
+    - A fixture for each refused type and name must fail to compile, as the fixtures of
+      `graph-check` do.
+    - A check in `tools/` runs a producer thread and a drain thread over seeded records and seeded
+      sizes of the ring. The drain must give each record that did not drop, in order, and the
+      exact count of the records that dropped. `src/` starts no thread, so the check lives in
+      `tools/`.
+    - A mutation proves each check, as CLAUDE.md asks.
+
+    **What else changes.**
+    - Design §3 adds `log` and its imports, and `stdx` names it. `tools/lint/module_graph.zig`
+      adds the same row, and `graph-check` adds a fixture that shows `json` cannot import `log`.
+    - `src/log/README.md` holds the module's details, and `README.md` gives it a line, as entry 88
+      asks.
+    - `docs/specs/` adds ECMA-48, 5th edition, June 1991, unmodified and with its SHA-256, as entry
+      18 added xxHash's document. The styles cite its sections.
+    - `log` joins the commit scopes in CLAUDE.md.
+    - `tools/instructions.zig` holds the cases of **The proof**, and `bench/log/` holds
+      `bench-log`. The Linux runners install valgrind for the count. `tools/ci.sh` runs the count.
+      The `bench` workflow offers `bench-log`, and runs it on each release tag (entry 85).
+
+    **What the owner ruled.** On 2026-12-06, through the question prompt:
+    1. The logger is an encoder in stdx. The alternatives refused are at the end of this entry.
+    2. An entry of this file writes logfmt's grammar. The alternative refused: no logfmt, since
+       logfmt has no RFC.
+    3. A formatter's call has no streaming call under it, which entry 4 asks for. A record must
+       reach the sink in one write, so two threads never mix their lines, and `value_len_max`
+       bounds each record. The alternative refused: a call that resumes inside a record, which
+       gives the sink part of a record.
+    4. The message is comptime, where Charm's is a string at run time. The encoder escapes it once,
+       when the program builds. Each value from run time goes in a field, where a query can find
+       it. The alternative refused: a message from run time, escaped for each record.
+    5. A long value is cut, and not refused. The alternative refused, `error.NoSpaceLeft`, lets a
+       peer suppress a record with one long value.
+    6. The library must not slow the application. So a record takes the capture and the drain,
+       and the direct path stays for tools and tests. The alternatives refused:
+       - the capture and the drain alone, which make each small tool own a ring and a drain;
+       - the direct path alone, which keeps the format and the write on the application's thread.
+    7. A full ring drops the record and counts it. The alternatives refused:
+       - a capture that waits for room, which lets a slow sink stop the application's thread;
+       - a capture that writes over the oldest record, which puts a contended atomic operation
+         on the hot path.
+    8. The proof is the count of instructions and the benchmark above. The alternative refused: the
+       benchmark alone. Its times vary on a busy runner, so it cannot stop a commit.
+    9. Version one has no binary format. A binary format needs a layout of its own and a tool that
+       decodes it, which a later entry can decide.
+    10. The limits above, as proposed.
+    11. `std.fmt` is the one baseline for now. A later check finds whether the three Zig loggers
+        of other authors build with Zig 0.16. The owner rules on each one before it joins.
+
+    The alternatives refused:
+    - A new project that owns the sink, the clock and the check for a terminal. The owner chose
+      stdx on 2026-12-06.
+    - `std.log` alone, with a `logFn` in each program: no fields, and a copy of the escapes in
+      each program.
+    - A Zig logger of another author as a dependency. The library imports no package but the
+      owner's own chapulin (entry 87), and stdx's rules do not reach code it does not write.
+    - Fields as a slice of names and values at run time, as Charm's calls take them. Each record
+      would check and escape each name at run time, the cost that claim L1 removes.
+    - JSON written by `log` itself: a second copy of the escapes, which entry 27 refused.
+    - One ring for all threads. Its producers would contend on one index, on the hot path.
+    - A thread in stdx that drains the rings. Entry 2 refuses a thread, and the program knows best
+      when it has a core with no work.
