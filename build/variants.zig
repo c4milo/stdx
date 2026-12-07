@@ -113,10 +113,14 @@ pub fn object(
 ) *std.Build.Step.Compile {
     const options = b.addOptions();
     options.addOption(Level, "level", level);
+    // Position-independent, so the object links into a PIE or a shared library too. The check of
+    // the log's ring under ThreadSanitizer links a PIE (build/log_ring_check.zig), and on x86_64 a
+    // PIE refuses an object that is not.
     const root = b.createModule(.{
         .root_source_file = b.path("src/" ++ directory ++ "/variants.zig"),
         .target = level_target(b, target, level),
         .optimize = optimize,
+        .pic = true,
     });
     root.addOptions("variant_level", options);
     add_imports(b, root, directory, level_target(b, target, level), optimize);

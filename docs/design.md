@@ -14050,6 +14050,16 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
         producer's store of its index, the drain's load of it, the consumer's store of its
         index, and the producer's load of it. ThreadSanitizer reports a data race for each.
     - `zig build test` passed on macOS arm64, with Zig 0.16.0.
+
+    **The fix of the link on x86_64.** The `ci` run of the push failed on `ubuntu-26.04`. The
+    check under ThreadSanitizer links a PIE, and the variant objects of decision 21 were not
+    position-independent. On x86_64 the linker refused them, with "recompile with -fPIC". On
+    aarch64 it took them. `build/variants.zig` now builds each variant object with `.pic = true`.
+    So a dependent can link stdx into a PIE or a shared library too.
+    - A build of the check with `-Dtarget=x86_64-linux-gnu` on the Mac gave the error of the
+      runner before the fix, and links after it. The Mac cannot run that build, so the runner
+      runs it.
+    - The count of part 3 holds each of its 21 cases at +0.0% with the fix.
   - **Part 3: the count of the hot path.** stdx adopts pepegrillo's `instructions` tool, as
     decision 91's **The proof** asks. `zig build instructions` runs it.
     - `bench/log/log_count.zig` runs one case for a given number of rounds. Each round runs the
