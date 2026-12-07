@@ -61,6 +61,19 @@ fn text_served_record(time: stdx.log.Time, utc_offset_minutes: i16, status: u16,
     return logger.format(.info, output, &.{ .time = time }, "served", .{ .status = status, .path = path });
 }
 
+/// The logger of a terminal that shows colors. The name `status` is bold, in the color of `WARN`.
+const ColorLogger = stdx.log.Logger(.{ .format = .text, .level = .info, .time_layout = .clock, .styles = .{
+    .names = &.{.{ .name = "status", .style = .{ .bold = true, .color = stdx.log.warn_color } }},
+} });
+
+/// Writes the record of a request at `time` as text in `profile`, which the program's own check of
+/// its terminal picks, into `output`, and returns it.
+fn color_served_record(profile: stdx.log.ColorProfile, time: stdx.log.Time, status: u16, output: []u8) ![]const u8 {
+    var logger: ColorLogger = undefined;
+    logger.init(&.{ .prefix = "api", .color_profile = profile });
+    return logger.format(.info, output, &.{ .time = time }, "served", .{ .status = status });
+}
+
 /// The logger of payments: each record hashes the field `email` and redacts the field `card`.
 const PaymentLogger = stdx.log.Logger(.{ .level = .info, .masks = &.{
     .{ .name = "email", .mask = .keyed_hash },
@@ -216,4 +229,14 @@ test "a text logger writes each record as a line for people, in local time" {
         "2026/12/06 18:04:05 INFO  api: served status=200 path=\"/a b\"\n",
         try text_served_record(now, 60, 200, "/a b", &room),
     );
+}
+
+test "a text logger writes its styles in the color profile of the terminal" {
+    const now: stdx.log.Time = .{ .unix_milliseconds = 1_796_576_645_123 };
+    var room: [256]u8 = undefined;
+    try testing.expectEqualStrings(
+        "17:04:05 \x1b[1;38;5;86mINFO\x1b[m  \x1b[1;2mapi:\x1b[m served \x1b[1;38;5;192mstatus\x1b[m\x1b[2m=\x1b[m200\n",
+        try color_served_record(.ansi256, now, 200, &room),
+    );
+    try testing.expectEqualStrings("17:04:05 INFO  api: served status=200\n", try color_served_record(.none, now, 200, &room));
 }

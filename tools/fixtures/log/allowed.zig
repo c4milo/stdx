@@ -1,7 +1,8 @@
 //! The control of `zig build log-refusals-check` (build/log_refusals.zig): a field of each type
 //! that decision 91 allows, `source`, which decision 94 frees, and a `.redact` mask of decision 92,
 //! which a build without `crypto` allows. It reads its level from a `LevelCell`, and writes a record
-//! at `always` (decision 93). The compile must succeed, or the refusals that fail prove nothing.
+//! at `always` (decision 93). A text logger writes in a color profile, with `Config.styles` of each
+//! color that decision 94 allows. The compile must succeed, or the refusals that fail prove nothing.
 
 const log = @import("log");
 const json = @import("json");
@@ -34,4 +35,14 @@ export fn fixture(bytes: [*]const u8, len: usize, number: i64) void {
     }) catch {};
     cell.set(.err);
     _ = logger.format(.always, &output, &.{}, "", .{ .card = string }) catch {};
+    var text: log.Logger(.{ .format = .text, .styles = .{
+        .debug = .{ .faint = true, .color = 86 },
+        .names = &.{
+            .{ .name = "status", .style = .{ .bold = true, .color = 63 } },
+            .{ .name = "path", .style = .{ .faint = true, .color = 192 } },
+            .{ .name = "card", .style = .{ .color = 204 } },
+        },
+    } }) = undefined;
+    text.init(&.{ .color_profile = .ansi256 });
+    _ = text.format(.info, &output, &.{}, "styled", .{ .status = 200, .path = string, .card = string }) catch {};
 }

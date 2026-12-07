@@ -13639,6 +13639,63 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
       ast-check`, and took a form that compiles.
     - `tools/fuzz.sh 200K` over `log`: 200,864 runs, and no failure.
     - `zig build test` passed on macOS arm64, with Zig 0.16.0.
+  - **Part 5: the styles of `.text` (decision 94, **Colors**, as amended on 2026-12-07).**
+    `style.zig` writes each style as SGR of ECMA-48 §8.3.117, after CSI of §8.3.16. Each text of
+    a style is a comptime string, in a table with one entry for each profile.
+    - `Options.color_profile` picks the profile. `.none`, the default, writes no ESC byte. A
+      logger copies the profile, and `init_with` writes its context in it. The other formats
+      write no style.
+    - `Config.styles` holds a style for each level's word, and a list of names, each with a
+      style. The caller, the prefix, each other name and each "=" keep decision 94's table.
+    - `style.check` refuses a color outside the four, a styled name outside the grammar, a name
+      that a record writes itself, and a name twice. These checks of a name are those of the
+      masks (decision 92), so that each name of the list can name a field.
+    - The padding of a level's word goes after the end of its style.
+    - New public names: `ColorProfile`, `Style`, `Styles`, `FieldStyle`, `debug_color`,
+      `info_color`, `warn_color`, `error_color`, `Config.styles` and `Options.color_profile`. A
+      MINOR change before 1.0 (decision 65).
+
+    **Check:**
+    - `zig build test-log` passes: 89 tests in the graph with `crypto`, and 79 in the graph
+      without it.
+    - `style.zig` has a vector of each level's style in each profile, of the fixed styles, of the
+      order of the parameters, and of a style with no parameter in a profile.
+    - `record_text.zig` has a vector of a whole record in each profile. Others hold each level's
+      word, `Config.styles`, the escapes inside a style, a mask's text, a first field, and
+      `error.NoSpaceLeft` at each length.
+    - `logger.zig`: a text logger writes its context and its fields in `Config.styles`, in
+      `Options.color_profile`. A logfmt logger with a profile writes no style.
+    - `log-refusals-check` has five new fixtures in `tools/fixtures/log/style/`. They hold a color
+      outside the four for a level and for a name, a name outside the grammar, a reserved name,
+      and a name twice. The control adds a text logger with a style of each color.
+    - The fuzz property draws a profile from three bits of its shape. Each text record must equal
+      the oracle's record, with each sequence of decision 94's table in its place. The test writes
+      these sequences out from the decision, not from `style.zig`. Five new seeds hold each
+      profile, and a value and a prefix with the bytes of a sequence.
+    - The README's example writes a record in `.ansi256` and in `.none`.
+    - Mutations, 45. 44 are `CAUGHT`: 38 against `zig build test-log`, and six against `zig build
+      log-refusals-check`.
+      - 17 break a sequence: the parameters of bold and faint, their order and separator, the
+        color in `.ascii`, `38;5;N` in `.ansi`, the 16 colors in `.true_color`, each code of the
+        16, a style with no parameter, the end of a text, a named style, and the styles of the
+        prefix, the caller and `INFO`.
+      - 14 break the record. The padding goes inside the style, and the level's word, a name or
+        the fields ignore `Config.styles`. The caller has no style, or ends it before its
+        bracket. The prefix's colon goes out after the end, or the prefix takes the caller's
+        style. "=" takes the name's style or comes before it. The record, a field or the fields
+        ignore the profile, and `.none` takes the texts of `.ascii`.
+      - One breaks the head: its default profile is `.ansi`.
+      - Six break the logger. The default of `Options` is `.ascii`, and `init` or the head drops
+        the profile. A record ignores `Config.styles`, and a context ignores it or the profile.
+      - Six break a refusal: the check of the grammar, of a reserved name, of a name twice, of a
+        name's color and of a level's color, and the logger's call to the check. Each fails its
+        own fixture alone, and the control compiles.
+    - The other mutation, `.none` writes the sequences, fails to compile: a comptime assert of
+      `style.zig` holds it. So the record of `.none` that takes the texts of `.ascii` stands in for
+      it. Five mutations first failed `zig ast-check` on an unused parameter, and took a form that
+      compiles.
+    - `tools/fuzz.sh 200K` over `log`: 200,450 runs, and no failure.
+    - `zig build test` passed on macOS arm64, with Zig 0.16.0.
 
 - **Step 48: the ring, the capture and the drain, and their proof (decision 91).** `Ring` is a queue
   of one producer and one consumer, in storage that the caller gives it. `init` takes the ring.

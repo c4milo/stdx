@@ -8,7 +8,8 @@
 //! record in `.json` decodes through the `json` module's reader to the same members, in the same
 //! order, and holds no raw DEL, C1 control, U+2028 or U+2029. In `.json_sequence` it starts with a
 //! record separator (decision 94). In `.text` it is the record that the oracle of
-//! text_oracle_test.zig builds from the same values.
+//! text_oracle_test.zig builds from the same values, with the styles of a color profile that the
+//! fuzzer draws (log_fuzz_text_test.zig).
 //!
 //! log.zig compiles this file only in a build with `crypto`. `test-log` builds `log` twice, and
 //! Zig's fuzzer locks a corpus by the name of its test, so `--fuzz` cannot run the test twice.
@@ -27,7 +28,8 @@ const Format = @import("logger.zig").Format;
 const Stamp = @import("logger.zig").Stamp;
 const Hex = @import("value.zig").Hex;
 const parser = @import("logfmt_parser_test.zig");
-const text_oracle = @import("text_oracle_test.zig");
+const style = @import("style.zig");
+const fuzz_text = @import("log_fuzz_text_test.zig");
 
 /// The longest string the fuzzer gives.
 const string_len_max = 256;
@@ -48,31 +50,48 @@ const decimal_base = 10;
 const replacement = "\u{fffd}";
 
 /// The message of a record that holds one.
-const message = "fuzzed record";
+pub const message = "fuzzed record";
 
-/// The pairs of a record that the property leaves out. A record at `always` writes no `level`.
+/// The pairs of a record that the property leaves out, and the color profile of its logger. A
+/// record at `always` writes no `level`.
 const Shape = packed struct(u8) {
     no_time: bool,
     no_caller: bool,
     always: bool,
     no_message: bool,
-    unused: u4,
+    /// The integer of the color profile, modulo the count of profiles.
+    profile_bits: u3,
+    unused: u1,
 
     /// The shape of the low byte of `bits`.
     fn of(bits: u64) Shape {
         return @bitCast(@as(u8, @truncate(bits)));
+    }
+
+    /// The color profile of the logger of the record. Only `.text` writes its styles.
+    pub fn profile(shape: Shape) style.ColorProfile {
+        return @enumFromInt(shape.profile_bits % style.profile_count);
     }
 };
 
 /// The pairs of each record of the property, in order. `holds` says which a record leaves out.
 const pair_names = [_][]const u8{ "time", "level", "caller", "prefix", "msg", "context", "string", "hex", "number", "optional", "redacted", "hashed" };
 
-/// The logger of the property in `format`.
+/// The logger of the property in `format`. In `.text`, the name `number` is bold in the color of
+/// `ERROR`, and the name `redacted` has no style (log_fuzz_text_test.zig).
 fn Fuzzed(comptime format: Format) type {
-    return Logger(.{ .level = .debug, .format = format, .masks = &.{
-        .{ .name = "redacted", .mask = .redact },
-        .{ .name = "hashed", .mask = .keyed_hash },
-    } });
+    return Logger(.{
+        .level = .debug,
+        .format = format,
+        .masks = &.{
+            .{ .name = "redacted", .mask = .redact },
+            .{ .name = "hashed", .mask = .keyed_hash },
+        },
+        .styles = .{ .names = &.{
+            .{ .name = "number", .style = .{ .bold = true, .color = style.error_color } },
+            .{ .name = "redacted", .style = .{} },
+        } },
+    });
 }
 
 /// Each byte of the property's key.
@@ -113,6 +132,13 @@ test "fuzz a record of any bytes against the independent reader" {
             seed("a b", "", 64, 7, 0, 0b1111),
             // The escapes of `.text`: a letter's, `\x`, `\u` and `\U`, and a backslash as it is.
             seed("\x07\x0b\x1f\u{a0}\u{10ffff}\u{e0001}\\x =\"", "a b\\", 64, 0xffff_ffff, 8, 0b0100),
+            // Each color profile, its integer in bits 4 to 6. A value and a prefix with the bytes
+            // of a sequence go out escaped, and a first field takes its style with no space.
+            seed("served", "api", 64, 200, 1_796_576_645_123, 0b001_0000),
+            seed("a\x1b[1mb", "\x1b[m", 64, 7, 3, 0b010_0000),
+            seed("x", "", 64, 1, 0, 0b011_0111),
+            seed("😀", "api", 3, 4, 3, 0b100_0000),
+            seed("x", "", 64, 1, 0, 0b111_1111),
         },
     });
 }
@@ -178,7 +204,7 @@ fn format_shaped(child: anytype, shape: Shape, output: []u8, stamp: *const Stamp
 }
 
 /// The values that `fuzz_one` draws for one record.
-const Draw = struct {
+pub const Draw = struct {
     string: [:0]const u8,
     prefix: []const u8,
     value_len_max: u32,
@@ -187,13 +213,13 @@ const Draw = struct {
     shape: Shape,
 
     /// The line of the caller, from the number.
-    fn line(draw: *const Draw) u32 {
+    pub fn line(draw: *const Draw) u32 {
         return @truncate(@as(u64, @bitCast(draw.number)));
     }
 };
 
 /// Writes the record of `draw` in `format` into `output`, and returns it.
-fn format_drawn(comptime format: Format, draw: *const Draw, output: []u8) ![]const u8 {
+pub fn format_drawn(comptime format: Format, draw: *const Draw, output: []u8) ![]const u8 {
     var state: u8 = 0;
     var root: Fuzzed(format) = undefined;
     root.init(&.{
@@ -201,6 +227,7 @@ fn format_drawn(comptime format: Format, draw: *const Draw, output: []u8) ![]con
         .value_len_max = draw.value_len_max,
         .keyed_hash = fuzz_keyed_hash(&state),
         .features = platform.CpuFeatures.detect(),
+        .color_profile = draw.shape.profile(),
     });
     var child: Fuzzed(format) = undefined;
     try child.init_with(&root, .{ .context = draw.string });
@@ -248,64 +275,7 @@ fn reads_back(string: [:0]const u8, prefix: []const u8, value_len_max: u32, numb
         try expect_cut(string, value_len_max, value_of(pairs, "optional").?);
     }
     try expect_json(&draw, pairs);
-    try expect_text(&draw, pairs);
-}
-
-/// Checks that the record of `draw` in `.text` is the record that the oracle builds from the same
-/// values. Its time is the `time` of `pairs`, which `.rfc3339` writes with no offset, and its
-/// numbers and tokens are those of `pairs`.
-fn expect_text(draw: *const Draw, pairs: []const parser.Pair) !void {
-    var output: [constants.record_len_max]u8 = undefined;
-    const record = try format_drawn(.text, draw, &output);
-    var expected: text_oracle.Record = .{};
-    if (!draw.shape.no_time) {
-        expected.part();
-        expected.append(value_of(pairs, "time").?);
-    }
-    if (!draw.shape.always) {
-        expected.part();
-        expected.append("INFO ");
-    }
-    if (!draw.shape.no_caller) {
-        var digits: json.number_text.Buffer = undefined;
-        expected.part();
-        expected.append("<");
-        expected.escaped(draw.string[caller_start(draw.string)..]);
-        expected.append(":");
-        expected.append(try std.fmt.bufPrint(&digits, "{d}", .{draw.line()}));
-        expected.append(">");
-    }
-    if (draw.prefix.len > 0) {
-        expected.part();
-        expected.escaped(draw.prefix);
-        expected.append(":");
-    }
-    if (!draw.shape.no_message) {
-        expected.part();
-        expected.append(message);
-    }
-    expect_text_fields(&expected, draw, pairs);
-    try testing.expectEqualStrings(expected.written(), record);
-}
-
-/// Appends to `expected` the fields of each record of the property, as `.text` writes them.
-fn expect_text_fields(expected: *text_oracle.Record, draw: *const Draw, pairs: []const parser.Pair) void {
-    const kept_len = logfmt.cut_len(draw.string, draw.value_len_max);
-    const hex = value_of(pairs, "hex").?;
-    expected.part();
-    expected.append("context=");
-    expected.value(draw.string, kept_len);
-    expected.append(" string=");
-    expected.value(draw.string, kept_len);
-    expected.append(" hex=");
-    expected.value(hex, hex.len);
-    expected.append(" number=");
-    expected.append(value_of(pairs, "number").?);
-    expected.append(" optional=");
-    if (draw.number & 1 == 0) expected.append("null") else expected.value(draw.string, kept_len);
-    expected.append(" redacted=" ++ constants.redact_mark ++ " hashed=");
-    expected.append(value_of(pairs, "hashed").?);
-    expected.append("\n");
+    try fuzz_text.expect_text(&draw, pairs);
 }
 
 /// Checks that the record of `draw` in `.json` holds the members of `pairs`, and that the
@@ -360,7 +330,7 @@ fn expect_members(record: []const u8, pairs: []const parser.Pair) !void {
 }
 
 /// The value of the first pair named `name`. `expect_pairs` checked that each name is there.
-fn value_of(pairs: []const parser.Pair, name: []const u8) ?[]const u8 {
+pub fn value_of(pairs: []const parser.Pair, name: []const u8) ?[]const u8 {
     for (pairs) |pair| {
         if (std.mem.eql(u8, pair.name, name)) return pair.value;
     }
@@ -417,7 +387,7 @@ fn character_len(rest: []const u8) usize {
 }
 
 /// Where the last directory and the file of `file` start: after its last "/" but one, or at 0.
-fn caller_start(file: []const u8) usize {
+pub fn caller_start(file: []const u8) usize {
     const last = std.mem.lastIndexOfScalar(u8, file, '/') orelse return 0;
     const before = std.mem.lastIndexOfScalar(u8, file[0..last], '/') orelse return 0;
     return before + 1;

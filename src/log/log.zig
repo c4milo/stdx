@@ -7,6 +7,9 @@
 //!   (RFC 7464), or a line of text for people. The `json` module writes each JSON string, with the
 //!   features of `Options.features`. Text writes its time in the layout of `Config.time_layout`,
 //!   at the offset of `Options.utc_offset_minutes` (decisions 93 and 94).
+//! - Text writes the level's word, the caller, the prefix and each field's name in styles of
+//!   ECMA-48: those of `Config.styles`, in the `ColorProfile` of `Options.color_profile`. The
+//!   default, `.none`, writes no ESC byte (decision 94).
 //! - A `LevelCell` changes the level of a logger and of its children while the program runs, and
 //!   a record at `always` passes each level and holds no level pair (decision 93).
 //! - `Stamp` holds what a call adds: a `Time` from the caller's clock and the call's location.
@@ -33,6 +36,18 @@ const time = @import("time.zig");
 pub const Time = time.Time;
 pub const TimeLayout = time.Layout;
 
+const style = @import("style.zig");
+pub const ColorProfile = style.ColorProfile;
+pub const Style = style.Style;
+pub const Styles = style.Styles;
+pub const FieldStyle = style.FieldStyle;
+/// The four colors of decision 94's styles, of the 256: those of `DEBUG`, `INFO`, `WARN` and
+/// `ERROR`. A `Style` takes one of them or none.
+pub const debug_color = style.debug_color;
+pub const info_color = style.info_color;
+pub const warn_color = style.warn_color;
+pub const error_color = style.error_color;
+
 const value = @import("value.zig");
 pub const Hex = value.Hex;
 
@@ -48,6 +63,7 @@ test {
     _ = @import("logfmt.zig");
     _ = @import("text.zig");
     _ = time;
+    _ = style;
     _ = value;
     _ = mask;
     // These two need `crypto`, which a build of `log` may not have (decision 92).

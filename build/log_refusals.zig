@@ -1,6 +1,6 @@
-//! `zig build log-refusals-check`: the refusals of decisions 91 and 92 at compile time. Each
-//! fixture in `tools/fixtures/log/` passes the `log` module a field name, a field value, a message
-//! or a mask that a decision refuses. Its compile must fail with the error that names the refusal.
+//! `zig build log-refusals-check`: the refusals of decisions 91, 92 and 94 at compile time. Each
+//! fixture in `tools/fixtures/log/` passes the `log` module a field name, a field value, a message,
+//! a mask or a style that a decision refuses. Its compile must fail with the error that names the refusal.
 //! A compile that succeeds, or that fails with another error, fails the check.
 //!
 //! The fixtures compile against the host's graph, which has no `crypto`. So `.keyed_hash` is one of
@@ -19,8 +19,9 @@ const Refusal = struct {
 };
 
 /// Each refusal of decision 91, **Field values** and **The formats**, with the names that decision
-/// 94 reserves, and each refusal of decision 92, **Which fields**. Zig matches the end of an error's line, so each message is the whole text after
-/// the error's location.
+/// 94 reserves, each refusal of decision 92, **Which fields**, and each refusal of decision 94's
+/// styles. Zig matches the end of an error's line, so each message is the whole text after the
+/// error's location.
 pub const refusals = [_]Refusal{
     .{ .fixture = "float.zig", .message = "error: decision 91: a float, which needs an algorithm no RFC gives: f64" },
     .{ .fixture = "float_level_off.zig", .message = "error: decision 91: a float, which needs an algorithm no RFC gives: f64" },
@@ -40,13 +41,18 @@ pub const refusals = [_]Refusal{
     .{ .fixture = "mask_reserved_name.zig", .message = "error: decision 92: a masked name that a record writes itself: msg" },
     .{ .fixture = "mask_twice.zig", .message = "error: decision 92: a name that the masks hold twice: email" },
     .{ .fixture = "keyed_hash_without_crypto.zig", .message = "error: decision 92: .keyed_hash needs stdx.crypto: pass .crypto = true to stdx's dependency" },
+    .{ .fixture = "style/style_color.zig", .message = "error: decision 94: a color outside 63, 86, 192 and 204: 100" },
+    .{ .fixture = "style/style_name_color.zig", .message = "error: decision 94: a color outside 63, 86, 192 and 204: 1" },
+    .{ .fixture = "style/style_outside_grammar.zig", .message = "error: decision 94: a styled name outside the grammar: \"a b\"" },
+    .{ .fixture = "style/style_reserved_name.zig", .message = "error: decision 94: a styled name that a record writes itself: level" },
+    .{ .fixture = "style/style_twice.zig", .message = "error: decision 94: a name that the styles hold twice: status" },
 };
 
 const fixtures_directory = "tools/fixtures/log/";
 
 /// Adds the step, and returns it. `log` and `json` are the modules of the host's graph.
 pub fn add(b: *std.Build, log: *std.Build.Module, json: *std.Build.Module) *std.Build.Step {
-    const step = b.step("log-refusals-check", "Require each field, message and mask that decisions 91 and 92 refuse to fail to compile");
+    const step = b.step("log-refusals-check", "Require each field, message, mask and style that decisions 91, 92 and 94 refuse to fail to compile");
     const control = fixture_object(b, "allowed.zig", log, json);
     step.dependOn(&control.step);
     for (refusals) |refusal| {

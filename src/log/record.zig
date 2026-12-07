@@ -11,6 +11,7 @@ const platform = @import("platform");
 const constants = @import("constants.zig");
 const logfmt = @import("logfmt.zig");
 const mask = @import("mask.zig");
+const style = @import("style.zig");
 const time = @import("time.zig");
 const value = @import("value.zig");
 
@@ -62,6 +63,8 @@ pub const Head = struct {
     features: *const platform.CpuFeatures = &no_features,
     /// The offset from UTC of the local time that `.text` writes. The other formats write UTC.
     utc_offset_minutes: i16 = 0,
+    /// The profile of the styles that `.text` writes. The other formats write no style.
+    color_profile: style.ColorProfile = .none,
 };
 
 const no_features: platform.CpuFeatures = .none();

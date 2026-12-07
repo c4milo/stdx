@@ -8591,3 +8591,13 @@ last part lists what still waits on a ruling.
         which is written from the rules under **Text** alone.
     - The alternatives refused: keep the comparisons of logfmt, JSON and text, and add none for the
       colors; or keep the comparisons of logfmt and JSON alone.
+
+    **Amended by the owner on 2026-12-07: what `Config.styles` holds.** The owner ruled in a
+    session, through the question prompt: "Levels and named fields".
+    - `Config.styles` holds a style for each of the four levels, and a list of field names, each
+      with a style. The style of a name replaces the faint of the table for each field of that
+      name. The "=" after it stays faint.
+    - The caller, the prefix, a field name that the list does not hold, and "=" keep the styles of
+      the table. A program cannot change them.
+    - The alternatives refused: a style for each part of the table, and a style for each level
+      alone.

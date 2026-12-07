@@ -13,6 +13,7 @@ const mask = @import("mask.zig");
 const record = @import("record.zig");
 const record_json = @import("record_json.zig");
 const record_text = @import("record_text.zig");
+const style = @import("style.zig");
 const time = @import("time.zig");
 const value = @import("value.zig");
 
@@ -73,6 +74,10 @@ pub const Config = struct {
     /// The layout of the time in `.text` (decision 93, **The time layout**). `.logfmt` and JSON
     /// write a `date-time` of RFC 3339 §5.6 in UTC, whatever the layout.
     time_layout: time.Layout = .rfc3339,
+    /// The style of each level's word in `.text`, and of the names in `names`. The default is
+    /// decision 94's table. The caller, the prefix, each other name and each "=" keep the table's
+    /// styles (decision 94 as amended on 2026-12-07).
+    styles: style.Styles = .{},
 };
 
 /// What `init` copies into a logger. Each field has a default.
@@ -103,6 +108,10 @@ pub const Options = struct {
     /// The offset stays the same for the logger's life, so a program that changes its offset
     /// makes a new logger.
     utc_offset_minutes: i16 = 0,
+    /// What the program's terminal shows, which the program's own check of its terminal picks
+    /// (decision 94, **Colors**). `.text` writes the styles of `Config.styles` in it, and with
+    /// `.none` a record holds no ESC byte. The other formats write no style.
+    color_profile: style.ColorProfile = .none,
 };
 
 /// Writes one record in the format of `config`.
@@ -120,30 +129,32 @@ fn write_record(
         .logfmt => try record.write(writer, level, masks, head, stamp, message, fields),
         .json => try record_json.write(writer, level, masks, .text, head, stamp, message, fields),
         .json_sequence => try record_json.write(writer, level, masks, .sequence, head, stamp, message, fields),
-        .text => try record_text.write(writer, level, masks, config.time_layout, head, stamp, message, fields),
+        .text => try record_text.write(writer, level, masks, config.time_layout, config.styles, head, stamp, message, fields),
     }
 }
 
-/// Writes the fields of `init_with` in `format`, each with its separator before it.
+/// Writes the fields of `init_with` in the format of `config`, each with its separator before it.
+/// `head` gives the key, the features, the profile and `value_len_max`.
 fn write_context(
-    comptime format: Format,
+    comptime config: Config,
     writer: *codec.Writer,
-    comptime masks: []const mask.FieldMask,
-    keyed_hash: *const mask.OptionalKeyedHash,
-    features: *const platform.CpuFeatures,
+    head: *const record.Head,
     fields: anytype,
-    value_len_max: u32,
 ) error{NoSpaceLeft}!void {
-    switch (format) {
-        .logfmt => try record.write_fields(writer, masks, keyed_hash, fields, value_len_max, .after),
-        .json, .json_sequence => try record_json.write_fields(writer, masks, keyed_hash, features, fields, value_len_max, .after),
-        .text => try record_text.write_fields(writer, masks, keyed_hash, fields, value_len_max, .after),
+    const masks = config.masks;
+    const key = head.keyed_hash;
+    const len_max = head.value_len_max;
+    switch (config.format) {
+        .logfmt => try record.write_fields(writer, masks, key, fields, len_max, .after),
+        .json, .json_sequence => try record_json.write_fields(writer, masks, key, head.features, fields, len_max, .after),
+        .text => try record_text.write_fields(writer, masks, config.styles, head.color_profile, key, fields, len_max, .after),
     }
 }
 
 /// A logger whose format, least severe level and masks `config` fixes.
 pub fn Logger(comptime config: Config) type {
     comptime mask.check(config.masks);
+    comptime style.check(config.styles);
     return struct {
         const Self = @This();
 
@@ -167,6 +178,8 @@ pub fn Logger(comptime config: Config) type {
         features: platform.CpuFeatures,
         /// The copy of `Options.utc_offset_minutes`, which `.text` alone reads.
         utc_offset_minutes: i16,
+        /// The copy of `Options.color_profile`, which `.text` alone reads.
+        color_profile: style.ColorProfile,
 
         /// Copies `options` into the logger, which keeps no pointer to them.
         pub fn init(self: *Self, options: *const Options) void {
@@ -183,6 +196,7 @@ pub fn Logger(comptime config: Config) type {
             if (needs_key) self.keyed_hash = options.keyed_hash;
             self.features = options.features;
             self.utc_offset_minutes = options.utc_offset_minutes;
+            self.color_profile = options.color_profile;
         }
 
         /// Copies `parent` into `child`, then encodes `fields` once at the end of the child's
@@ -194,7 +208,7 @@ pub fn Logger(comptime config: Config) type {
             assert(parent.context_len <= constants.context_len_max);
             child.* = parent.*;
             var writer: codec.Writer = .init(child.context[child.context_len..]);
-            try write_context(config.format, &writer, config.masks, child.key(), &child.features, fields, child.value_len_max);
+            try write_context(config, &writer, &child.head(), fields);
             child.context_len += @intCast(writer.written().len);
             assert(child.context_len <= constants.context_len_max);
         }
@@ -217,18 +231,23 @@ pub fn Logger(comptime config: Config) type {
             if (comptime !config.level.keeps(level)) return output[0..0];
             if (!self.level_now().keeps(level)) return output[0..0];
             var writer: codec.Writer = .init(output);
-            const head: record.Head = .{
+            try write_record(config, &writer, level, &self.head(), stamp, message, fields);
+            const written = writer.written();
+            assert(written[written.len - 1] == '\n');
+            return written;
+        }
+
+        /// The parts of each record that come from the logger.
+        fn head(self: *const Self) record.Head {
+            return .{
                 .prefix = self.prefix[0..self.prefix_len],
                 .context = self.context[0..self.context_len],
                 .value_len_max = self.value_len_max,
                 .keyed_hash = self.key(),
                 .features = &self.features,
                 .utc_offset_minutes = self.utc_offset_minutes,
+                .color_profile = self.color_profile,
             };
-            try write_record(config, &writer, level, &head, stamp, message, fields);
-            const written = writer.written();
-            assert(written[written.len - 1] == '\n');
-            return written;
         }
 
         /// The level of the logger's cell, or its own level when it has no cell.
@@ -272,6 +291,31 @@ test "a text logger writes the time in Config.time_layout, at the offset of Opti
     var buffer: [256]u8 = undefined;
     const line = try worker.format(.info, &buffer, &.{ .time = .{ .unix_milliseconds = 1_796_576_645_123 } }, "served", .{ .status = 200 });
     try testing.expectEqualStrings("2026/12/06 11:34:05 INFO  api: served worker=3 status=200\n", line);
+}
+
+test "a text logger writes the styles of Config.styles in Options.color_profile, its context too" {
+    const Text = Logger(.{ .format = .text, .level = .info, .styles = .{
+        .warn = .{ .faint = true, .color = style.warn_color },
+        .names = &.{.{ .name = "worker", .style = .{ .bold = true } }},
+    } });
+    var root: Text = undefined;
+    root.init(&.{ .prefix = "api", .color_profile = .ansi });
+    var worker: Text = undefined;
+    try worker.init_with(&root, .{ .worker = @as(u32, 3), .zone = "eu" });
+    var buffer: [256]u8 = undefined;
+    const line = try worker.format(.warn, &buffer, &.{}, "slow", .{ .status = 200 });
+    try testing.expectEqualStrings(
+        "\x1b[2;92mWARN\x1b[m  \x1b[1;2mapi:\x1b[m slow \x1b[1mworker\x1b[m\x1b[2m=\x1b[m3 \x1b[2mzone\x1b[m\x1b[2m=\x1b[meu " ++
+            "\x1b[2mstatus\x1b[m\x1b[2m=\x1b[m200\n",
+        line,
+    );
+    // The other formats write no style, whatever the profile.
+    const Logfmt = Logger(.{ .format = .logfmt, .level = .info });
+    var plain: Logfmt = undefined;
+    plain.init(&.{ .prefix = "api", .color_profile = .true_color });
+    var child: Logfmt = undefined;
+    try child.init_with(&plain, .{ .worker = @as(u32, 3) });
+    try testing.expectEqualStrings("level=warn prefix=api msg=slow worker=3 status=200\n", try child.format(.warn, &buffer, &.{}, "slow", .{ .status = 200 }));
 }
 
 test "a level off at compile time or at run time gives no record" {

@@ -344,6 +344,67 @@ record is this line:
 - Null goes out as `null`, an error as its name, and an enum as the name of its tag.
 - logfmt and JSON write the time in UTC, as RFC 3339, whatever the layout.
 
+## Colors
+
+`Options.color_profile` says what the terminal shows, and `.text` writes its styles in that
+profile. Your program picks the profile with its own check of its terminal: `log` reads no
+environment. The default, `.none`, writes no ESC byte.
+
+```zig
+/// The logger of a terminal that shows colors. The name `status` is bold, in the color of `WARN`.
+const ColorLogger = stdx.log.Logger(.{ .format = .text, .level = .info, .time_layout = .clock, .styles = .{
+    .names = &.{.{ .name = "status", .style = .{ .bold = true, .color = stdx.log.warn_color } }},
+} });
+```
+
+```zig
+fn color_served_record(profile: stdx.log.ColorProfile, time: stdx.log.Time, status: u16, output: []u8) ![]const u8 {
+    var logger: ColorLogger = undefined;
+    logger.init(&.{ .prefix = "api", .color_profile = profile });
+    return logger.format(.info, output, &.{ .time = time }, "served", .{ .status = status });
+}
+```
+
+In `.ansi256`, at 17:04:05 UTC with the status 200, the record is this line, with `ESC` in place
+of the byte 0x1B:
+
+```text
+17:04:05 ESC[1;38;5;86mINFOESC[m  ESC[1;2mapi:ESC[m served ESC[1;38;5;192mstatusESC[mESC[2m=ESC[m200
+```
+
+The profiles:
+
+- `.none`: no style.
+- `.ascii`: bold and faint, with no color.
+- `.ansi`: bold, faint and the 16 colors.
+- `.ansi256` and `.true_color`: bold, faint and the 256 colors. Both write the same bytes.
+
+The style of each part:
+
+| Part | Style | Color in `.ansi` |
+|---|---|---|
+| `DEBUG` | bold, color 63 | 94 |
+| `INFO` | bold, color 86 | 92 |
+| `WARN` | bold, color 192 | 92 |
+| `ERROR` | bold, color 204 | 91 |
+| The caller | faint | |
+| The prefix and its colon | bold and faint | |
+| A field's name | faint | |
+| The `=` after it | faint | |
+
+- A style goes out as SGR of ECMA-48: `ESC [`, then 1 for bold, 2 for faint and the color,
+  joined by `;`, then `m`. In `.ansi256` and `.true_color`, color N goes out as `38;5;N`. After
+  the styled text, `ESC [ m` ends the style.
+- The padding of a level's word comes after the end of its style.
+- The time, the message and each value have no style. A value's ESC goes out as `\x1b`, so no
+  value starts a style.
+- `Config.styles` changes the style of each level's word, and of each name in its list, as
+  `status` above. A color is one of `debug_color`, `info_color`, `warn_color` and
+  `error_color`: 63, 86, 192 and 204. The caller, the prefix, each other name and each `=` keep
+  their styles.
+- These are compile errors: another color, a styled name outside the grammar, a name that the
+  record writes itself, and a name twice.
+
 ## Masks for personal data
 
 A record keeps each byte of a value. So a field with an email address, a name or a card number
@@ -406,8 +467,8 @@ level=info msg=paid email=09870f7a555563284d0f3306c0cb1294 card=[redacted] cents
 
 Later steps of design §8 add these parts:
 
-- The rest of step 47: the colors of a text record, and `print`, which writes a record to a
-  `std.Io.Writer`. This page then shows animated pictures of text records.
+- The rest of step 47: `print`, which writes a record to a `std.Io.Writer`. This page then shows
+  animated pictures of text records.
 - Step 48: a ring. A call copies the values of its record into the ring, and `drain` formats the
   records later, off the hot path.
 - Step 49: the adapter to `std.log`.
