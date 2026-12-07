@@ -436,4 +436,3 @@ pub fn Logger(comptime config: Config) type {
         }
     };
 }
-
