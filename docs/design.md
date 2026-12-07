@@ -13255,8 +13255,8 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
   - A refused name, value type or message is a compile error that names decision 91. A call at a
     level that the build removes still checks them.
 
-  Two parts of decision 91's API wait for their steps. `init` takes no ring until step 47 adds
-  the ring. `Options.features` and the import of `platform` come with step 46, whose JSON
+  Two parts of decision 91's API wait for their steps. `init` takes no ring until step 48 adds
+  the ring. `Options.features` and the import of `platform` come with step 47, whose JSON
   encoder takes the features. New public names: `stdx.log` and the names of its root, and
   `json.number_text`. New invariant: INV-22.
   **Check:**
@@ -13282,7 +13282,18 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
       refusal of U+009F raw `NOT CAUGHT`. A test now gives it U+0080 and U+009F raw.
   - `zig build lint` passed on macOS arm64, with Zig 0.16.0.
 
-- **Step 44: the masks of a field that holds personal data (decision 92).** `Config.masks`
+- **Step 44: Charm's bytes in logfmt (decision 94).** `tools/charm/` keeps the Go programs that
+  recorded Charm's `log` v2.0.1, and `src/log/testdata/` keeps their output. The record writes
+  `caller` in place of `source`, before `prefix`, as the last directory and the file. An empty
+  message writes no `msg`. logfmt takes decision 94's grammar, and the reader of step 43 takes it
+  too. A bare value can hold `\` and non-ASCII characters. The empty string is `name=`, and null is
+  `null`. A control goes out as `\u` and four digits, and each byte outside a character as one
+  `\ufffd`.
+  **Check:** each logfmt case of `src/log/testdata/` equals Charm's bytes, or differs only as
+  decision 94 lists, with a vector for each difference. The fuzz property reads back each record.
+  The refusal of the name `caller` joins `log-refusals-check`. Mutations for each check.
+
+- **Step 45: the masks of a field that holds personal data (decision 92).** `Config.masks`
   names fields, each with `.redact` or `.keyed_hash`. `.redact` writes `[redacted]`.
   `.keyed_hash` writes the first 16 bytes of HMAC-SHA-256 under the key of
   `Options.keyed_hash`, as 32 hex digits, from `stdx.crypto.hash.hmac`. With no key, or when
@@ -13296,7 +13307,7 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
   the grammar, a reserved name, a name twice, and `.keyed_hash` without `crypto`. Mutations for
   each check.
 
-- **Step 45: a level change at run time, and a record with no level (decision 93).** `LevelCell`
+- **Step 46: a level change at run time, and a record with no level (decision 93).** `LevelCell`
   holds a `Level` as an atomic value, on a cache line of its own, in storage that the program
   owns. `Options.level_cell` points at it, `init` and `init_with` copy the pointer, and the cell's
   level then replaces `Options.level`. Each call loads it with relaxed order. `Level` gains
@@ -13307,25 +13318,32 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
   `Options.level` and of a cell, and holds no level pair. The reader of step 43 reads each record
   with no level. Mutations for each check.
 
-- **Step 46: `.json`, `.json_sequence` and `.text`, and `print` (decisions 91 and 93).** The `json`
-  module's `Encoder` writes each `.json` record, and `.json_sequence` frames it as RFC 7464 §2.2
-  asks. `.text` writes Charm's layout of decision 93: the time, the level in capitals, the source as
-  `<file:line>`, the prefix and a colon, and the message, then the fields as `.logfmt` does.
+- **Step 47: `.json`, `.json_sequence` and `.text`, and `print` (decisions 91, 93 and 94).** The
+  `json` module's `Encoder` writes each `.json` record. `.json_sequence` frames it as RFC 7464 §2.2
+  asks. The `Encoder` gains decision 94's option, which escapes DEL, the C1 controls, U+2028 and
+  U+2029. `log` writes one U+FFFD for each byte outside a character, before the `Encoder` reads a
+  string. `.text` writes the layout of decisions 93 and 94. Its parts are the time, the level's word
+  in capitals, the caller as `<dir/file:line>`, the prefix and a colon, the message and the fields.
+  A text value takes decision 94's quotes and escapes. `log` imports `unicode` to test whether a
+  character is printable, and the module graph, its lint and design §3 add the edge.
   `Config.time_layout` picks `.rfc3339`, `.date_clock` or `.clock` for `.text`, and
-  `Options.utc_offset_minutes` moves its time by a fixed offset. `Config.styles` holds ECMA-48's SGR
-  sequences, which go out only with `Options.colors` on. `print` writes a record into the free
-  buffer of a `*std.Io.Writer`, whole or not at all. `Options.features` and the import of `platform`
-  arrive here, for the encoder. `docs/specs/` adds ECMA-48, 5th edition, with its SHA-256.
-  **Check:** each `.json` record decodes through the `json` decoder to the same members, and a byte
-  outside a character reads back as U+FFFD. The reader of step 43 reads each `.text` record with
-  colors off. Each mask of step 44 goes out the same in each format. Vectors cover each part of the
-  text layout and each time layout, at both ends of the range of a `Time`, with offsets of −1439, 0
-  and +1439 minutes, and the day walk of step 43 checks `.date_clock`. A record with colors off
-  holds no ESC byte, and one with colors on holds only the styles' sequences. The fuzz property
-  covers each format. `print` into a writer with too little room writes nothing. Mutations for each
-  check.
+  `Options.utc_offset_minutes` moves its time by a fixed offset. `Options.color_profile` replaces
+  `Options.colors`, and `Config.styles` holds Charm's styles of decision 94 for each profile. A run
+  of Lip Gloss records which of the 16 colors it writes for each of the 256, the table of the
+  `.ansi` profile. `print` writes a record into the free buffer of a `*std.Io.Writer`, whole or not
+  at all. `Options.features` and the import of `platform` arrive here, for the encoder.
+  `docs/specs/` adds ECMA-48, 5th edition, with its SHA-256.
+  **Check:** each `.text` and `.json` case of `src/log/testdata/` equals Charm's bytes in each
+  profile. A record differs only as decision 94 lists, with a vector for each difference. Each
+  `.json` record decodes through the `json` decoder to the same members. The reader of step 43 reads
+  each `.text` record with no profile, but a value that holds a backslash. Each mask of step 45 goes
+  out the same in each format. Vectors cover each part of the text layout and each time layout. They
+  cover both ends of the range of a `Time`, with offsets of −1439, 0 and +1439 minutes. The day walk
+  of step 43 checks `.date_clock`. A record with the profile `.none` holds no ESC byte, and one with
+  another profile holds only the styles' sequences. The fuzz property covers each format. `print`
+  into a writer with too little room writes nothing. Mutations for each check.
 
-- **Step 47: the ring, the capture and the drain, and their proof (decision 91).** `Ring` is a queue
+- **Step 48: the ring, the capture and the drain, and their proof (decision 91).** `Ring` is a queue
   of one producer and one consumer, in storage that the caller gives it. `init` takes the ring.
   `always`, `err`, `warn`, `info` and `debug` copy a record's raw values into the ring, and drop the
   record and count it when the ring has no room. `drain` formats the records into the caller's
@@ -13342,7 +13360,7 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
   loop with no call. Each of claims L1 to L5 stays only where it beats the noise. Mutations for each
   check.
 
-- **Step 48: the adapter to `std.log` (decision 91).** `log.std_log_fn(sink, adapter)` returns
+- **Step 49: the adapter to `std.log` (decision 91).** `log.std_log_fn(sink, adapter)` returns
   a function with the signature of `std.options.logFn`. The scope goes out as the field `scope`.
   Without a ring, a record that does not fit `record_len_max` bytes goes out cut, with `...` at
   its end. `tools/lint/io.zig` allows the chain `std.log.Level`, and invariant 2 changes with it.

@@ -56,7 +56,8 @@ Later steps of design §8 add the masks of a field that holds personal data
 ([decision 92](../../docs/decisions.md)), and the capture into a ring, which formats each record on
 another thread. They also add the JSON and text formats, the adapter to `std.log`, and four features
 of Charm's `log` ([decision 93](../../docs/decisions.md)): its text layout, a time layout, a level
-change at run time, and a record with no level.
+change at run time, and a record with no level. Each format then writes the bytes of Charm's `log`
+v2.0.1, but where a rule of stdx differs ([decision 94](../../docs/decisions.md)).
 
 ## Values from the network
 

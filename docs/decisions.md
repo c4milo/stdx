@@ -8388,3 +8388,142 @@ last part lists what still waits on a ruling.
        own, which a program must set in each logger.
     4. `always`, with no level pair. The alternative refused: `level=always`, which a query can
        find, but which Charm's `Print` does not write.
+
+94. **`log` writes the bytes of Charm's `log` v2.0.1, which a run of that library recorded.** Ruled
+    by the owner on 2026-12-06, who asked that the colors and the format of each record match
+    Charm's. The owner ruled each point under **What the owner ruled** that day, through the
+    question prompt. It amends entries 91 and 93.
+
+    **How the bytes were found.** Entry 9 forbids reading another implementation's source, and
+    Charm's README shows its colors only in pictures. So the bytes come from a run, as a black box:
+    - `charm.land/log/v2` v2.0.1, commit 394fd9b15aba, and its modules came from
+      proxy.golang.org, which Go's checksum database checked. Go 1.27.4 built them on macOS arm64.
+    - A program wrote each kind of record in each format and each color profile, through the API
+      that the README and `go doc` give. It read no file of Charm's source.
+    - `tools/charm/` keeps the programs, and `src/log/testdata/` keeps what they wrote. The tests
+      compare each record that stdx can write with those bytes. No check runs Go.
+
+    **The order and the names.** Each format writes a record's own parts in this order: `time`,
+    `level`, `caller`, `prefix`, `msg`. The fields of `init_with`, then the fields of the call,
+    follow.
+    - `caller` replaces entry 91's `source`. Its value is the last directory and the file of
+      `@src().file`, then a colon and the line, as `log/logger.zig:42`.
+    - An empty message writes no `msg`, and a record at `always` writes no `level`.
+    - A record that holds none of its own parts and no field is an empty line in logfmt and text,
+      and `{}` in JSON.
+    - The names that a record writes itself are `time`, `level`, `caller`, `prefix` and `msg`.
+
+    **logfmt.** This grammar replaces entry 91's. A value is bare unless it needs quotes.
+
+    ```abnf
+    record     = [pair *(SP pair)] LF
+    pair       = name "=" [value]        ; no value: the empty string
+    name       = 1*name-char             ; entry 91's bare-char, unchanged
+    value      = bare / quoted
+    bare       = 1*bare-char
+    bare-char  = %x21 / %x23-3C / %x3E-7E / text-2 / UTF8-3 / UTF8-4
+                 ; visible ASCII but DQUOTE and "=", and UTF-8 but the C1 controls and U+FFFD
+    quoted     = DQUOTE *(plain / escape) DQUOTE
+    plain      = %x20-21 / %x23-5B / %x5D-7E / text-2 / UTF8-3 / UTF8-4
+                 ; text-2: entry 91's; U+FFFD goes out as an escape
+    escape     = "\" (DQUOTE / "\" / "n" / "r" / "t" / "u" 4hex)
+    hex        = DIGIT / %x61-66         ; lowercase
+    ```
+
+    - The bare value `null` is null, so the string "null" goes out quoted.
+    - The empty string goes out as `name=`, with no value.
+    - `\u` and four digits write a C0 control that has no shorter escape, DEL, and each C1
+      control. A bare value can hold `\`, which a quoted value escapes.
+    - `\ufffd` writes U+FFFD, and one `\ufffd` writes each byte outside a UTF-8 character.
+    - A reader turns each escape back into its character. So logfmt keeps each value, but each
+      byte outside a character, which reads back as U+FFFD.
+
+    **JSON.** The `json` module's `Encoder` writes each record, as entry 91 says.
+    - A string escapes what RFC 8259 §7 asks for, with the short escapes `\b`, `\f`, `\n`, `\r`
+      and `\t`. It also escapes DEL, the C1 controls, U+2028 and U+2029 as `\u` and four digits.
+      The `Encoder` gains an option for these escapes, and `log` sets it.
+    - The `Encoder` refuses bytes that are not UTF-8 (RFC 8259 §8.1). So `log` writes one U+FFFD
+      for each byte outside a UTF-8 character, and gives the `Encoder` UTF-8 alone.
+
+    **Text.** The layout of entry 93 holds, with these parts of Charm's:
+    - The level's word is padded with spaces to five columns: `DEBUG`, `INFO `, `WARN ` and
+      `ERROR`. A space then comes before the next part.
+    - A value goes out quoted when it is empty, or when it holds one of these. Else it goes out
+      bare.
+      - a space, DQUOTE or "=";
+      - a character that is not printable, or U+FFFD;
+      - a byte outside a character.
+    - A character is printable when its general category is a letter, a mark, a number, a
+      punctuation or a symbol, and so is U+0020. `log` imports `unicode` for the categories, whose
+      version, 17.0.0, is Go 1.27's.
+    - In quotes, these are the escapes:
+      - `\"`, `\a`, `\b`, `\f`, `\n`, `\r`, `\t` and `\v`;
+      - `\x` and two digits for another C0 control;
+      - `\u` and four digits for DEL, a C1 control and another character that is not printable;
+      - `\U` and eight digits for such a character above U+FFFF.
+    - A backslash stays as it is, even in quotes, as Charm writes it. So a reader cannot read back
+      a text value that holds a backslash. logfmt and JSON read back exactly.
+    - U+FFFD goes out as it is, in quotes. Each byte outside a character goes out as `\ufffd`.
+    - The prefix and the file of the caller take the same escapes, without the quotation marks.
+    - Null goes out as `<nil>`, as Charm writes Go's `nil`.
+
+    **Colors.** `Options.color_profile` replaces entry 91's `Options.colors`. The program's own
+    check of its terminal picks the profile. Its values are those of Charm's `colorprofile`:
+    - `.none`, the default: no escape byte.
+    - `.ascii`: bold and faint, with no color.
+    - `.ansi`: the 16 colors.
+    - `.ansi256` and `.true_color`: the 256 colors. Charm writes the same bytes in both.
+
+    The styles of `.text`, as Charm writes them:
+
+    | Part | `.ascii` | `.ansi` | `.ansi256` and `.true_color` |
+    |---|---|---|---|
+    | `DEBUG` | bold | bold, 94 | bold, 38;5;63 |
+    | `INFO` | bold | bold, 92 | bold, 38;5;86 |
+    | `WARN` | bold | bold, 92 | bold, 38;5;192 |
+    | `ERROR` | bold | bold, 91 | bold, 38;5;204 |
+    | The caller | faint | faint | faint |
+    | The prefix and its colon | bold and faint | bold and faint | bold and faint |
+    | A field's name | faint | faint | faint |
+    | The "=" after it | faint | faint | faint |
+
+    - A style writes `ESC [`, then bold as 1, faint as 2 and the color, joined by ";", then `m`.
+      After the styled text, `ESC [ m` ends it. The padding of a level's word comes after the end.
+    - The time, the message and each value have no style.
+    - `Config.styles` keeps entry 91's style for each level and each field name. A color in it is
+      one of the 256. The `.ansi` profile turns it into one of the 16, by a table that a run of
+      Lip Gloss records the same way.
+
+    **What stays different from Charm.** Each difference below is a rule of stdx that the owner
+    kept.
+    - No C0 or C1 control and no DEL goes out raw. Charm's logfmt and JSON write C1 and DEL raw.
+    - Each record is one line. Charm's text writes a value with a line feed over several lines.
+    - Each byte outside a character goes out as U+FFFD, also in text, where Charm writes the raw
+      byte or nothing.
+    - The time of logfmt and JSON stays RFC 3339 in UTC (entry 93). The default of `.text` stays
+      `.rfc3339`, and `.date_clock` gives Charm's layout.
+    - A long value is cut at `value_len_max` (entry 91), and the message is comptime.
+    - A float, a slice and `Fatal` stay refused (entry 91).
+
+    **The checks.**
+    - For each case of `src/log/testdata/` that stdx can write, the record equals Charm's bytes,
+      or differs only where the list above says. Each difference has its own vector.
+    - The reader of design §8 step 43 reads the new grammar, and the fuzz property reads back each
+      logfmt record.
+    - A vector for each profile and each part of the table above.
+    - A mutation proves each check, as CLAUDE.md asks.
+
+    **What the owner ruled.** On 2026-12-06, through the question prompt:
+    1. The bytes come from a run of Charm's library. The alternative refused: a read of Charm's
+       `styles.go`, an exception to entry 9.
+    2. Text, logfmt and JSON each match Charm. The alternative refused: text alone. This changes
+       the logfmt of design §8 step 43, which origin holds.
+    3. A color profile in `Options`. The alternative refused: the 256 colors alone.
+    4. Both safety rules of entry 91 stay. The alternatives refused: raw C1 and DEL, and a value
+       over several lines.
+    5. U+FFFD for each byte outside a character, as Charm writes it in logfmt and JSON. The
+       alternative refused: entry 91's `\x` escapes, which keep each byte.
+    6. Entry 93's times stay. The alternative refused: one layout for each format, with Charm's
+       layout as the default.
+    7. `log` imports `unicode`. The alternative refused: no new edge, and text that writes the
+       characters that are not printable raw.
