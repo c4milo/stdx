@@ -8202,6 +8202,13 @@ last part lists what still waits on a ruling.
     - A thread in stdx that drains the rings. Entry 2 refuses a thread, and the program knows best
       when it has a core with no work.
 
+    **Amended by the owner on 2026-12-06: ECMA-48 is cited, with no copy.** The owner ruled in a
+    session, through the question prompt: "Cite it, no file".
+    - `docs/specs/` adds no copy of ECMA-48. Each style cites ECMA-48, 5th edition, June 1991, by
+      its URL, <https://ecma-international.org/publications-and-standards/standards/ecma-48/>, and
+      by its section.
+    - The alternative refused: a copy in `docs/specs/` with its SHA-256, which this entry asked for.
+
 92. **Masks in `log` for a field that holds personal data: a fixed mark, or a keyed hash.** Ruled
     by the owner on 2026-12-06, who asked for a deterministic way to mask sensitive data, such as
     PII. The owner ruled each point under **What the owner ruled** that day, through the question
@@ -8550,3 +8557,12 @@ last part lists what still waits on a ruling.
     9. Text writes each value in a form for people, as the list under **Text** gives. The
        alternatives refused: Go's `<nil>`, and Zig's syntax, such as `error.OutOfMemory` and
        `.warn`.
+
+    **Amended by the owner on 2026-12-06: the four colors of Charm's styles, and no run of Lip
+    Gloss.** The owner ruled in a session, through the question prompt: "No download".
+    - A color in `Config.styles` is one of the four that Charm's styles use: 63, 86, 192 and 204.
+      Each other color of the 256 is a compile error, in each profile.
+    - The `.ansi` profile writes the code of the 16 colors that Charm's recording shows for each:
+      94 for 63, 92 for 86, 92 for 192 and 91 for 204.
+    - The alternative refused: a run of Lip Gloss that records the code of the 16 colors for each of
+      the 256. That run needs Lip Gloss, which `tools/charm/` does not download now.

@@ -13461,11 +13461,12 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
   character is printable, and the module graph, its lint and design §3 add the edge.
   `Config.time_layout` picks `.rfc3339`, `.date_clock` or `.clock` for `.text`, and
   `Options.utc_offset_minutes` moves its time by a fixed offset. `Options.color_profile` replaces
-  `Options.colors`, and `Config.styles` holds Charm's styles of decision 94 for each profile. A run
-  of Lip Gloss records which of the 16 colors it writes for each of the 256, the table of the
-  `.ansi` profile. `print` writes a record into the free buffer of a `*std.Io.Writer`, whole or not
-  at all. `Options.features` and the import of `platform` arrive here, for the encoder.
-  `docs/specs/` adds ECMA-48, 5th edition, with its SHA-256.
+  `Options.colors`, and `Config.styles` holds Charm's styles of decision 94 for each profile. A
+  color in `Config.styles` is one of the four of Charm's styles, and the `.ansi` profile writes the
+  code that Charm's recording shows for each (decision 94 as amended). `print` writes a record into
+  the free buffer of a `*std.Io.Writer`, whole or not at all. `Options.features` and the import of
+  `platform` arrive here, for the encoder. The styles cite ECMA-48, 5th edition, by its URL and its
+  section (decision 91 as amended).
   **Check:** each `.text` and `.json` case of `src/log/testdata/` equals Charm's bytes in each
   profile. A record differs only as decision 94 lists, with a vector for each difference. Each
   `.json` record decodes through the `json` decoder to the same members. The reader of step 43 reads
