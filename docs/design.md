@@ -82,7 +82,7 @@ threads, and formats that are not the four HTTP codings, but for JSON (decision 
 | `platform` | What the CPU a program runs on offers, read once when the program starts: `probe`'s answers, the one call that may make a syscall (decision 40), and `CpuFeatures`, the CPU features each codec's `init` takes (decision 21 as amended); the vector `memset` a program exports on Linux under Zig 0.16 (decision 41 as amended) | nothing | none |
 | `fuzz_input` | The entries of a fuzz property's corpus, in the form `std.testing.Smith` reads; only tests call it, and its folder is `src/testing/fuzz_input/` (decision 90 as amended) | nothing | none |
 | `regex` | Regular expressions matched in time linear in the text: a compiler, a matcher for a text in pieces and a searcher for a text in one slice (decision 86) | `codec`, `utf8`, `unicode`, `platform`, `fuzz_input` | 9485 |
-| `log` | The records of a structured log: a logger with a prefix and fields that each record repeats, and records in logfmt, whose values cannot change a record's shape (decision 91) | `codec`, `json`, `utf8`, `fuzz_input` | 3339 §5.6, 3629 |
+| `log` | The records of a structured log: a logger with a prefix and fields that each record repeats, and records in logfmt, whose values cannot change a record's shape (decision 91), with masks for the fields that hold personal data (decision 92) | `codec`, `json`, `utf8`, `fuzz_input`, the build's options, and `crypto` in a build that has it | 3339 §5.6, 3629, 2104 §5 |
 | `crypto` | chapulin's Zig module under stdx's names: TLS 1.3 over TCP and QUIC, JSON Web Signatures, DNSSEC, SCRAM's calls, and the hashes, HMAC and HKDF of chapulin's key schedule, and `init`, the value of the CPU and the random source each call takes, for a dependent that passes `.crypto = true` (decision 87) | the package chapulin, `platform` | none |
 | `stdx` | The root a program imports: every module above under its category, `compress`, `hash`, `unicode`, `json`, `base64`, `regex`, `log`, `platform`, `codec`, `testing` and `crypto`, as `std` groups its own (decision 6 as amended) | every module above, and the build's options | none |
 
@@ -100,8 +100,10 @@ reaches nothing, for its tests' seeds alone (decision 90). `stdx` names it as
 (decision 90 as amended on 2026-12-04). The graph cannot keep its `probe` and `CpuFeatures.detect` out of a codec's reach, so the
 lint rule `cpu-probe` does: outside `platform`, only a test under `src/` calls either (invariant
 14). `log` reaches `json` for the text of each number and for `json.Decimal`, so one copy of the
-digits serves both, and `utf8` for the length of each character of a value (decision 91). No
-codec reaches `log`. No module reaches `regex`, `log`, `crypto` or `stdx`. One library module receives a package:
+digits serves both, and `utf8` for the length of each character of a value (decision 91). `log`
+reaches `crypto` for `hash.hmac` alone, the keyed hash of a masked field, and only in a build that
+has `crypto` (decision 92). No codec reaches `log`. No module reaches `regex` or `log`, and no
+module but `log` and `stdx` reaches `crypto`. No module reaches `stdx`. One library module receives a package:
 `crypto` receives chapulin's module, and only when a build passes `.crypto = true` (decision 87).
 pepegrillo, the oracles and the corpora are requested by `build.zig` for `tools/` and `bench/`
 only, after the point a dependent's build stops.
@@ -13337,12 +13339,64 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
   `hmac` fails, the field writes the mark of `.redact`. `init_with` masks its fields when it
   encodes them. `log` imports `crypto` in a build that has it: `build/modules.zig`, the graph
   lint and its tests, and design §3 add the edge. `src/log/README.md` gives the masks a section.
-  **Check:** `test-log` in a build with `crypto` and in one without. Each token equals the first
-  16 bytes of `std.crypto`'s HMAC-SHA-256, an independent oracle, and RFC 4231 §4.6 gives the
-  vector of the cut. The fuzz property masks a field of any bytes, and its pair reads back as the
-  mark or the oracle's token. `log-refusals-check` adds a fixture for each refusal: a name outside
-  the grammar, a reserved name, a name twice, and `.keyed_hash` without `crypto`. Mutations for
-  each check.
+  - The hash reads the bytes of `value.plain_bytes`: the bytes that the record writes before its
+    escapes, up to the cut, without the cut mark.
+  - `build/modules.zig` makes one module, `stdx_options`, that says whether `crypto` is there.
+    Both `stdx` and `log` import it.
+  - `src/log/examples/server.zig` adds `PaymentLogger`, which the README shows. `tools/consumer/`
+    now builds the examples over stdx with `.crypto = true`.
+
+  New public names: `Mask`, `FieldMask`, `KeyedHash`, `Config.masks` and `Options.keyed_hash`, and
+  the constants `redact_mark`, `keyed_hash_key_len` and `keyed_hash_tag_len`.
+  **Check:**
+  - `zig build test-log` runs `log` twice: in the graph with `crypto`, and in a second graph that
+    `build.zig` makes without it. 51 tests pass in the first, and 44 in the second.
+    - `src/log/mask.zig` holds two tests that need no `crypto`. `.redact` writes the mark for each
+      kind of value and for null, and a name matches byte for byte.
+    - `src/log/mask_crypto_test.zig` holds six tests, which only the graph with `crypto` compiles.
+      Each token equals the first 16 bytes of `std.crypto`'s HMAC-SHA-256, for each kind of value.
+    - Only the graph with `crypto` compiles the fuzz test too. The graph without it lost that one
+      test, which writes the same bytes of a record in both graphs.
+    - A string, an error name, a tag and a `Hex` longer than `value_len_max` hash their bytes up
+      to the cut.
+    - RFC 4231 §4.6 gives the vector of the cut, `a3b6167473100ee06e0c796c2955552b`. The test pads
+      its key of 20 bytes with zeros to 32 bytes, which RFC 2104 §2 does to each short key.
+    - With a key, no value writes `null`. With no key, a `.keyed_hash` field writes the mark, for
+      each value and for null.
+    - A hash state that chapulin refuses makes `hmac` fail, and the field writes the mark.
+    - A logger masks `email` and `phone` with `.keyed_hash`, and `card` with `.redact`. The fields
+      of each call and of `init_with` get their masks.
+    - `src/log/record.zig` adds a record whose `email` and `card` write the mark, and whose
+      `e_mail` goes out raw.
+  - The fuzz property draws two more fields: `redacted`, under `.redact`, and `hashed`, under
+    `.keyed_hash`. Each pair reads back as the mark, or as the oracle's token of the bytes up to
+    the cut.
+  - `tools/fuzz.sh 200K` over `log`: 200,186 runs, and no failure.
+    - The first pass failed before its first run. `test-log` held the fuzz test in both graphs,
+      and Zig's fuzzer locks a corpus by the name of its test. So the second binary found the lock
+      taken.
+    - A skip under `builtin.fuzz` failed the same way. `zig build --fuzz` lists the fuzz tests from
+      a build without `-ffuzz`, where `builtin.fuzz` is false.
+  - `zig build log-refusals-check`: each of 18 fixtures fails to compile with the whole text of its
+    refusal. Four are new: `mask_outside_grammar.zig`, `mask_reserved_name.zig`, `mask_twice.zig`
+    and `keyed_hash_without_crypto.zig`. The host's graph of the check has no `crypto`.
+    - `keyed_hash_without_crypto.zig` writes no masked field. So only the check of `Logger` can
+      refuse it, and not the code that writes a mask.
+    - The control now masks a field named `card`.
+  - The graph lint reads the edges from `log` to `stdx_options` and to `crypto`. Its test of the
+    sample graph now counts 64 edges.
+  - Mutations, 32, each `CAUGHT`:
+    - Five run against `log-refusals-check`: each of the four checks of `Config.masks`, and a
+      `Logger` that checks no mask.
+    - 27 run against `zig build test-log`. They break the match of a name, the key that a logger
+      keeps, each text of a mask, and the order of no key and no value.
+    - Others break a failed HMAC, the length and the bytes of a token, and the bytes and the key
+      that the hash reads. The rest break the bytes and the cut of each kind of value, and the
+      masks of a call and of `init_with`.
+    - The first run reported three that did not compile, each with an unused parameter. Each now
+      uses its parameter, and keeps its fault.
+  - Not yet: a capture of a `.redact` field with a ring, which step 48 checks.
+  - `zig build test` passed on macOS arm64, with Zig 0.16.0.
 
 - **Step 46: a level change at run time, and a record with no level (decision 93).** `LevelCell`
   holds a `Level` as an atomic value, on a cache line of its own, in storage that the program

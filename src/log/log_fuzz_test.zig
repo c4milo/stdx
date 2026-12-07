@@ -2,12 +2,19 @@
 //! independent reader of logfmt_parser_test.zig (invariant 22). The record holds one line feed, its
 //! last byte. Each value reads back as its bytes, or, when it was cut, as its first bytes and the
 //! cut mark (decision 91, **Values from the network**). Each byte outside a UTF-8 character reads
-//! back as U+FFFD (decision 94).
+//! back as U+FFFD (decision 94). A redacted field reads back as the mark, and a hashed one as the
+//! token of `std.crypto`'s HMAC-SHA-256 (decision 92).
+//!
+//! log.zig compiles this file only in a build with `crypto`. `test-log` builds `log` twice, and
+//! Zig's fuzzer locks a corpus by the name of its test, so `--fuzz` cannot run the test twice.
 
 const std = @import("std");
 const testing = std.testing;
 const fuzz_input = @import("fuzz_input");
 const constants = @import("constants.zig");
+const logfmt = @import("logfmt.zig");
+const mask = @import("mask.zig");
+const crypto = @import("crypto");
 const Logger = @import("logger.zig").Logger;
 const Hex = @import("value.zig").Hex;
 const parser = @import("logfmt_parser_test.zig");
@@ -31,9 +38,26 @@ const decimal_base = 10;
 const replacement = "\u{fffd}";
 
 /// The pairs of each record of the property, in order.
-const pair_names = [_][]const u8{ "time", "level", "caller", "prefix", "msg", "context", "string", "hex", "number", "optional" };
+const pair_names = [_][]const u8{ "time", "level", "caller", "prefix", "msg", "context", "string", "hex", "number", "optional", "redacted", "hashed" };
 
-const Fuzzed = Logger(.{ .level = .debug });
+const Fuzzed = Logger(.{ .level = .debug, .masks = &.{
+    .{ .name = "redacted", .mask = .redact },
+    .{ .name = "hashed", .mask = .keyed_hash },
+} });
+
+/// Each byte of the property's key.
+const key_byte = 0x5a;
+const fuzz_key: [constants.keyed_hash_key_len]u8 = @splat(key_byte);
+
+/// A fixed source for the context, which writes zeros. HMAC draws nothing from it.
+fn zeros(_: *anyopaque, bytes: []u8) void {
+    @memset(bytes, 0);
+}
+
+/// The key of the field `hashed`, and the hash of a context over no CPU feature.
+fn fuzz_keyed_hash(state: *u8) mask.KeyedHash {
+    return .{ .key = fuzz_key, .hash = crypto.init(.{}, .{ .ptr = state, .fillFn = zeros }).hash };
+}
 
 test "fuzz a record of any bytes against the independent reader" {
     try testing.fuzz({}, fuzz_one, .{ .corpus = &.{
@@ -79,8 +103,9 @@ fn fuzz_one(_: void, smith: *testing.Smith) anyerror!void {
 }
 
 fn reads_back(string: [:0]const u8, prefix: []const u8, value_len_max: u32, number: i64, milliseconds: i64) !void {
+    var state: u8 = 0;
     var root: Fuzzed = undefined;
-    root.init(&.{ .prefix = prefix, .value_len_max = value_len_max });
+    root.init(&.{ .prefix = prefix, .value_len_max = value_len_max, .keyed_hash = fuzz_keyed_hash(&state) });
     var child: Fuzzed = undefined;
     try child.init_with(&root, .{ .context = string });
     var output: [constants.record_len_max]u8 = undefined;
@@ -92,6 +117,8 @@ fn reads_back(string: [:0]const u8, prefix: []const u8, value_len_max: u32, numb
         .hex = Hex{ .bytes = string },
         .number = number,
         .optional = optional,
+        .redacted = string,
+        .hashed = string,
     });
     try testing.expectEqual(1, std.mem.count(u8, record, "\n"));
     var parsed: parser.Parsed = .{};
@@ -107,6 +134,8 @@ fn reads_back(string: [:0]const u8, prefix: []const u8, value_len_max: u32, numb
     try expect_cut(string, value_len_max, value_of(pairs, "string").?);
     try expect_hex(string, value_len_max, value_of(pairs, "hex").?);
     try testing.expectEqual(number, try std.fmt.parseInt(i64, value_of(pairs, "number").?, decimal_base));
+    try testing.expectEqualStrings(constants.redact_mark, value_of(pairs, "redacted").?);
+    try expect_hashed(string, value_len_max, value_of(pairs, "hashed").?);
     if (optional == null) return testing.expectEqual(null, value_of(pairs, "optional"));
     try expect_cut(string, value_len_max, value_of(pairs, "optional").?);
 }
@@ -189,6 +218,16 @@ fn expect_cut(bytes: []const u8, value_len_max: u32, read: []const u8) !void {
         return;
     }
     return error.TestValueNotACut;
+}
+
+/// Checks that `read` is the token of `std.crypto`'s HMAC-SHA-256 of `bytes` up to their cut.
+/// `expect_cut` holds the cut of the same bytes to the reader.
+fn expect_hashed(bytes: []const u8, value_len_max: u32, read: []const u8) !void {
+    const Oracle = std.crypto.auth.hmac.sha2.HmacSha256;
+    var tag: [Oracle.mac_length]u8 = undefined;
+    Oracle.create(&tag, bytes[0..logfmt.cut_len(bytes, value_len_max)], &fuzz_key);
+    const token = std.fmt.bytesToHex(tag[0..constants.keyed_hash_tag_len].*, .lower);
+    try testing.expectEqualStrings(&token, read);
 }
 
 /// Checks that `read` is the hex of the bytes of `bytes` whose digits fit `value_len_max`, then

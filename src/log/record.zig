@@ -8,6 +8,7 @@ const codec = @import("codec");
 const json = @import("json");
 const constants = @import("constants.zig");
 const logfmt = @import("logfmt.zig");
+const mask = @import("mask.zig");
 const time = @import("time.zig");
 const value = @import("value.zig");
 
@@ -49,14 +50,18 @@ pub const Head = struct {
     /// The fields of `init_with`, encoded once (claim L2).
     context: []const u8,
     value_len_max: u32,
+    /// The key of each `.keyed_hash` field (decision 92).
+    keyed_hash: *const mask.OptionalKeyedHash,
 };
 
 /// Writes one record, or returns `error.NoSpaceLeft`. Its own pairs come in the order of
 /// `value.reserved_names`, and an empty message writes no `msg` (decision 94). The record holds
-/// one line feed, its last byte (decision 91, **Values from the network**).
+/// one line feed, its last byte (decision 91, **Values from the network**). Each field that
+/// `masks` names writes its mask's text (decision 92).
 pub fn write(
     writer: *codec.Writer,
     comptime level: Level,
+    comptime masks: []const mask.FieldMask,
     head: *const Head,
     stamp: *const Stamp,
     comptime message: []const u8,
@@ -77,17 +82,29 @@ pub fn write(
     }
     if (message.len > 0) try writer.write_all(comptime " msg=" ++ logfmt.message_text(message));
     try writer.write_all(head.context);
-    try write_fields(writer, fields, head.value_len_max);
+    try write_fields(writer, masks, head.keyed_hash, fields, head.value_len_max);
     try writer.write_octet('\n');
 }
 
-/// Writes each field of `fields` as a pair, a space before it.
-pub fn write_fields(writer: *codec.Writer, fields: anytype, value_len_max: u32) error{NoSpaceLeft}!void {
+/// Writes each field of `fields` as a pair, a space before it. A field that `masks` names writes
+/// its mask's text in place of its value.
+pub fn write_fields(
+    writer: *codec.Writer,
+    comptime masks: []const mask.FieldMask,
+    keyed_hash: *const mask.OptionalKeyedHash,
+    fields: anytype,
+    value_len_max: u32,
+) error{NoSpaceLeft}!void {
     const Fields = @TypeOf(fields);
     comptime value.check_fields(Fields);
     inline for (@typeInfo(Fields).@"struct".fields) |field| {
         try writer.write_all(" " ++ field.name ++ "=");
-        try value.write_logfmt(writer, @field(fields, field.name), value_len_max);
+        const field_value = @field(fields, field.name);
+        if (comptime mask.of(masks, field.name)) |field_mask| {
+            try mask.write(writer, field_mask, keyed_hash, field_value, value_len_max);
+        } else {
+            try value.write_logfmt(writer, field_value, value_len_max);
+        }
     }
 }
 
@@ -131,11 +148,11 @@ const test_buffer_len = 256;
 fn expect_record(expected: []const u8, comptime level: Level, head: *const Head, stamp: *const Stamp, comptime message: []const u8, fields: anytype) !void {
     var buffer: [test_buffer_len]u8 = undefined;
     var writer: codec.Writer = .init(&buffer);
-    try write(&writer, level, head, stamp, message, fields);
+    try write(&writer, level, &.{}, head, stamp, message, fields);
     try testing.expectEqualStrings(expected, writer.written());
 }
 
-const empty_head: Head = .{ .prefix = "", .context = "", .value_len_max = constants.value_len_max_default };
+const empty_head: Head = .{ .prefix = "", .context = "", .value_len_max = constants.value_len_max_default, .keyed_hash = &mask.no_keyed_hash };
 
 test "a record writes its own pairs, then the context, then the fields" {
     try expect_record("level=info msg=served\n", .info, &empty_head, &.{}, "served", .{});
@@ -144,7 +161,7 @@ test "a record writes its own pairs, then the context, then the fields" {
     try expect_record(
         "time=2026-12-06T17:04:05.123Z level=error prefix=\"a b\" msg=\"no route\" worker=3 status=404\n",
         .err,
-        &.{ .prefix = "a b", .context = " worker=3", .value_len_max = 64 },
+        &.{ .prefix = "a b", .context = " worker=3", .value_len_max = 64, .keyed_hash = &mask.no_keyed_hash },
         &.{ .time = .{ .unix_milliseconds = 1_796_576_645_123 } },
         "no route",
         .{ .status = 404 },
@@ -156,11 +173,28 @@ fn location(file: [:0]const u8, line: u32) std.builtin.SourceLocation {
 }
 
 test "the caller goes out as one value, before the prefix" {
-    const head: Head = .{ .prefix = "api", .context = "", .value_len_max = 64 };
+    const head: Head = .{ .prefix = "api", .context = "", .value_len_max = 64, .keyed_hash = &mask.no_keyed_hash };
     try expect_record("level=debug caller=a/b.zig:7 prefix=api msg=x\n", .debug, &head, &.{ .caller = location("a/b.zig", 7) }, "x", .{});
     try expect_record("level=warn caller=\"a b.zig:12\" msg=x\n", .warn, &empty_head, &.{ .caller = location("a b.zig", 12) }, "x", .{});
     try expect_record("level=info caller=null:1\n", .info, &empty_head, &.{ .caller = location("null", 1) }, "", .{});
     try expect_record("level=info caller=:3\n", .info, &empty_head, &.{ .caller = location("", 3) }, "", .{});
+}
+
+test "a masked field writes its mask's text in its place, and the others go out raw" {
+    const masks = [_]mask.FieldMask{ .{ .name = "email", .mask = .redact }, .{ .name = "card", .mask = .redact } };
+    var buffer: [test_buffer_len]u8 = undefined;
+    var writer: codec.Writer = .init(&buffer);
+    const absent: ?[]const u8 = null;
+    try write(&writer, .info, &masks, &empty_head, &.{}, "signed up", .{
+        .email = "alice@example.com",
+        .e_mail = "bob@example.com",
+        .card = absent,
+        .plan = "pro",
+    });
+    try testing.expectEqualStrings(
+        "level=info msg=\"signed up\" email=[redacted] e_mail=bob@example.com card=[redacted] plan=pro\n",
+        writer.written(),
+    );
 }
 
 test "the caller keeps the last directory and the file" {
@@ -183,11 +217,11 @@ test "the level's text and its filter" {
 
 test "a record with no room fails at each length, and writes nothing past the buffer" {
     const expected = "level=info prefix=api msg=served path=\"/a b\"\n";
-    const head: Head = .{ .prefix = "api", .context = "", .value_len_max = 64 };
+    const head: Head = .{ .prefix = "api", .context = "", .value_len_max = 64, .keyed_hash = &mask.no_keyed_hash };
     for (0..expected.len) |len| {
         var buffer: [expected.len + 1]u8 = @splat('#');
         var writer: codec.Writer = .init(buffer[0..len]);
-        try testing.expectError(error.NoSpaceLeft, write(&writer, .info, &head, &.{}, "served", .{ .path = "/a b" }));
+        try testing.expectError(error.NoSpaceLeft, write(&writer, .info, &.{}, &head, &.{}, "served", .{ .path = "/a b" }));
         try testing.expectEqual('#', buffer[len]);
     }
 }

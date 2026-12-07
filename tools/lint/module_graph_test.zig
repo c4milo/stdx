@@ -65,14 +65,16 @@ const passing_build: [:0]const u8 =
     \\    regex.addImport("unicode", unicode);
     \\    regex.addImport("platform", platform);
     \\    regex.addImport("fuzz_input", fuzz_input);
+    \\    const crypto = library(b, "crypto", target, optimize);
+    \\    crypto.addImport("chapulin", chapulin);
+    \\    crypto.addImport("platform", platform);
     \\    const log = library(b, "log", target, optimize);
     \\    log.addImport("codec", codec);
     \\    log.addImport("json", json);
     \\    log.addImport("utf8", utf8);
     \\    log.addImport("fuzz_input", fuzz_input);
-    \\    const crypto = library(b, "crypto", target, optimize);
-    \\    crypto.addImport("chapulin", chapulin);
-    \\    crypto.addImport("platform", platform);
+    \\    log.addImport("stdx_options", stdx_options);
+    \\    log.addImport("crypto", crypto);
     \\    const stdx = library(b, "stdx", target, optimize);
     \\    stdx.addImport("codec", codec);
     \\    stdx.addImport("hash", hash);
@@ -260,7 +262,7 @@ test "module-graph reads the created modules and the edges of every receiver" {
     var tree = try Ast.parse(arena, passing_build, .zig);
     const calls = try module_graph.collect_calls(arena, &tree);
     try testing.expectEqual(17, calls.modules.len);
-    try testing.expectEqual(62, calls.edges.len);
+    try testing.expectEqual(64, calls.edges.len);
     try testing.expectEqualStrings("codec", calls.edges[0].module);
     try testing.expectEqualStrings("platform", calls.edges[0].name);
     try testing.expectEqual(5, calls.edges[0].line);
@@ -322,6 +324,8 @@ test "the expected graph is design §3's table" {
         .{ "log", "codec" },
         .{ "log", "json" },
         .{ "log", "utf8" },
+        .{ "log", "stdx_options" },
+        .{ "log", "crypto" },
         .{ "stdx", "codec" },
         .{ "stdx", "hash" },
         .{ "stdx", "deflate" },

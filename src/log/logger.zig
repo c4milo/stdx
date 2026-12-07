@@ -8,6 +8,7 @@ const builtin = @import("builtin");
 const codec = @import("codec");
 const constants = @import("constants.zig");
 const logfmt = @import("logfmt.zig");
+const mask = @import("mask.zig");
 const record = @import("record.zig");
 const value = @import("value.zig");
 
@@ -26,6 +27,9 @@ pub const Config = struct {
     /// The least severe level that the binary keeps. A call below it compiles to nothing. The
     /// default is that of `std.log`: `debug` in a Debug build, and `info` in the others.
     level: Level = if (builtin.mode == .Debug) .debug else .info,
+    /// The fields that hold personal data, each with its mask. Each record of the logger writes
+    /// the mask's text in place of the value of each field of that name (decision 92).
+    masks: []const mask.FieldMask = &.{},
 };
 
 /// What `init` copies into a logger. Each field has a default.
@@ -39,12 +43,20 @@ pub const Options = struct {
     /// The bytes of a string value that a record keeps. A longer value is cut, and ends with
     /// `constants.cut_mark` (decision 91, **Values from the network**).
     value_len_max: u32 = constants.value_len_max_default,
+    /// The key of each `.keyed_hash` field, and the `hash` value of the program's `stdx.crypto`
+    /// context. With none, such a field writes the mark of `.redact`. A build without `crypto`
+    /// holds nothing here (decision 92, **The key**).
+    keyed_hash: mask.OptionalKeyedHash = mask.no_keyed_hash,
 };
 
-/// A logger whose format and least severe level `config` fixes.
+/// A logger whose format, least severe level and masks `config` fixes.
 pub fn Logger(comptime config: Config) type {
+    comptime mask.check(config.masks);
     return struct {
         const Self = @This();
+
+        /// Whether the logger keeps a key: a logger with no `.keyed_hash` mask keeps none.
+        const needs_key = mask.needs_key(config.masks);
 
         level: Level,
         value_len_max: u32,
@@ -53,6 +65,8 @@ pub fn Logger(comptime config: Config) type {
         prefix: [constants.prefix_len_max]u8,
         /// The fields of `init_with`, encoded once as pairs, each with a space before it (claim L2).
         context: [constants.context_len_max]u8,
+        /// The copy of `Options.keyed_hash`, which each copy of the logger holds (decision 92).
+        keyed_hash: if (needs_key) mask.OptionalKeyedHash else void,
 
         /// Copies `options` into the logger, which keeps no pointer to them.
         pub fn init(self: *Self, options: *const Options) void {
@@ -64,17 +78,19 @@ pub fn Logger(comptime config: Config) type {
             self.prefix_len = @intCast(options.prefix.len);
             self.context_len = 0;
             @memcpy(self.prefix[0..options.prefix.len], options.prefix);
+            if (needs_key) self.keyed_hash = options.keyed_hash;
         }
 
         /// Copies `parent` into `child`, then encodes `fields` once at the end of the child's
-        /// context. It fails with `error.NoSpaceLeft` when the fields do not fit in
-        /// `context_len_max` bytes, and the child is then a copy of the parent.
+        /// context, each masked field as its mask's text. It fails with `error.NoSpaceLeft` when
+        /// the fields do not fit in `context_len_max` bytes, and the child is then a copy of the
+        /// parent.
         pub fn init_with(child: *Self, parent: *const Self, fields: anytype) error{NoSpaceLeft}!void {
             assert(child != parent);
             assert(parent.context_len <= constants.context_len_max);
             child.* = parent.*;
             var writer: codec.Writer = .init(child.context[child.context_len..]);
-            try record.write_fields(&writer, fields, child.value_len_max);
+            try record.write_fields(&writer, config.masks, child.key(), fields, child.value_len_max);
             child.context_len += @intCast(writer.written().len);
             assert(child.context_len <= constants.context_len_max);
         }
@@ -100,11 +116,17 @@ pub fn Logger(comptime config: Config) type {
                 .prefix = self.prefix[0..self.prefix_len],
                 .context = self.context[0..self.context_len],
                 .value_len_max = self.value_len_max,
+                .keyed_hash = self.key(),
             };
-            try record.write(&writer, level, &head, stamp, message, fields);
+            try record.write(&writer, level, config.masks, &head, stamp, message, fields);
             const written = writer.written();
             assert(written[written.len - 1] == '\n');
             return written;
+        }
+
+        /// The key of each `.keyed_hash` field, or none for a logger that keeps no key.
+        fn key(self: *const Self) *const mask.OptionalKeyedHash {
+            return if (needs_key) &self.keyed_hash else &mask.no_keyed_hash;
         }
     };
 }

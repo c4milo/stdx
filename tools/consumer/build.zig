@@ -13,15 +13,6 @@ pub fn build(b: *std.Build) void {
     exe.root_module.addImport("stdx", stdx.module("stdx"));
     b.installArtifact(exe);
 
-    // `stdx.log`'s examples (src/log/README.md): tests in stdx's tree, which this project builds
-    // over the module `stdx`, as it builds its own program (decision 88 as amended).
-    const log_examples = b.addTest(.{
-        .name = "log-examples",
-        .root_module = b.createModule(.{ .root_source_file = stdx.path("src/log/examples/server.zig"), .target = target }),
-    });
-    log_examples.root_module.addImport("stdx", stdx.module("stdx"));
-    b.installArtifact(log_examples);
-
     // `stdx.crypto` (src/crypto/README.md): a program of its own, so the README's lines above stay
     // the ones a program with no cryptography writes, and fetch no chapulin.
     const crypto_exe = b.addExecutable(.{
@@ -31,6 +22,16 @@ pub fn build(b: *std.Build) void {
     const stdx_crypto = b.dependency("stdx", .{ .target = target, .release = true, .crypto = true });
     crypto_exe.root_module.addImport("stdx", stdx_crypto.module("stdx"));
     b.installArtifact(crypto_exe);
+
+    // `stdx.log`'s examples (src/log/README.md): tests in stdx's tree, which this project builds
+    // over the module `stdx`, as it builds its own programs (decision 88 as amended). Its keyed
+    // hash needs `stdx.crypto` (decision 92).
+    const log_examples = b.addTest(.{
+        .name = "log-examples",
+        .root_module = b.createModule(.{ .root_source_file = stdx_crypto.path("src/log/examples/server.zig"), .target = target }),
+    });
+    log_examples.root_module.addImport("stdx", stdx_crypto.module("stdx"));
+    b.installArtifact(log_examples);
 
     // The first program over the stdx of `.crypto = true`: it names no `stdx.crypto`, but it links
     // chapulin's objects, and with them their hook, `ch_assert_fail`.

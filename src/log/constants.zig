@@ -20,6 +20,18 @@ pub const cut_mark = "...";
 /// The least `Options.value_len_max`: a cut keeps one byte or more of a value.
 pub const value_len_min = 1;
 
+/// The mark that `.redact` writes in place of a value. `.keyed_hash` writes it too, with no key or
+/// when HMAC fails (decision 92, **The masks**).
+pub const redact_mark = "[redacted]";
+
+/// The bytes of the key of `.keyed_hash`: SHA-256's output, the least length that RFC 2104 §3
+/// recommends (decision 92, **The key**).
+pub const keyed_hash_key_len = 32;
+
+/// The bytes of HMAC-SHA-256's tag that a token keeps: half the hash's output, which RFC 2104 §5
+/// allows. The token writes them as twice as many hex digits (decision 92, **The masks**).
+pub const keyed_hash_tag_len = 16;
+
 /// The hex digits of one byte, in a `Hex` value and in each byte of a `\u` escape.
 pub const hex_digits_per_byte = 2;
 
@@ -114,4 +126,7 @@ comptime {
     std.debug.assert(time_text_len == "0000-01-01T00:00:00.000Z".len);
     std.debug.assert(value_len_max_default <= record_len_max);
     std.debug.assert(cut_mark.len < value_len_max_default);
+    // RFC 2104 §5: a tag of at least half the hash's output, and of at least 80 bits.
+    std.debug.assert(keyed_hash_tag_len * 2 == keyed_hash_key_len);
+    std.debug.assert(keyed_hash_tag_len * 8 >= 80);
 }

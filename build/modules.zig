@@ -70,7 +70,8 @@ pub const Modules = struct {
     /// Regular expressions that match in linear time, RFC 9485's grammar and RE2's additions
     /// (decision 86).
     regex: *std.Build.Module,
-    /// The records of a structured log, in logfmt (decision 91).
+    /// The records of a structured log, in logfmt (decision 91), with `crypto`'s HMAC for its
+    /// keyed hash in a build that has it (decision 92).
     log: *std.Build.Module,
     /// chapulin's cryptography, through its Zig module (decision 87): null unless the build passed
     /// `.crypto = true`.
@@ -177,6 +178,9 @@ pub fn add(b: *std.Build, settings: Settings) Modules {
     regex.addImport("fuzz_input", fuzz_input);
     variants.add_levels(b, regex, "regex", settings.target, settings.optimize, &variants.regex_levels);
 
+    // chapulin's cryptography (decision 87). `log` and `stdx` import it, and no codec reaches it.
+    const crypto: ?*std.Build.Module = if (settings.chapulin) |chapulin| crypto_module(b, settings, chapulin, platform) else null;
+
     const log = library(b, "log", "log", settings);
     // The checked writer each record goes through (decision 11).
     log.addImport("codec", codec);
@@ -185,17 +189,21 @@ pub fn add(b: *std.Build, settings: Settings) Modules {
     // The length of each character of a value, which decides its escapes (decision 91).
     log.addImport("utf8", utf8);
     log.addImport("fuzz_input", fuzz_input);
-
-    // chapulin's cryptography (decision 87). No other module imports it, and no codec reaches it.
-    const crypto: ?*std.Build.Module = if (settings.chapulin) |chapulin| crypto_module(b, settings, chapulin, platform) else null;
+    // Whether the build has `crypto`, which `log` and the root `stdx` read. One module for both: two
+    // modules of the same bytes would be one file in two modules, which Zig refuses.
+    const stdx_options = b.addOptions();
+    stdx_options.addOption(bool, "crypto", crypto != null);
+    const stdx_options_module = stdx_options.createModule();
+    // Whether `.keyed_hash` has its HMAC, or is a compile error that names the option (decision 92).
+    log.addImport("stdx_options", stdx_options_module);
+    // `hash.hmac` alone, for `.keyed_hash`, in a build that has `crypto` (decision 92).
+    if (crypto) |module| log.addImport("crypto", module);
 
     // The root a program imports, which names each module under its category (decision 6 as
     // amended). No codec imports it.
     const stdx = library(b, "stdx", "", settings);
-    const stdx_options = b.addOptions();
-    stdx_options.addOption(bool, "crypto", crypto != null);
     // Whether the root names `crypto`, or a compile error that names the option.
-    stdx.addImport("stdx_options", stdx_options.createModule());
+    stdx.addImport("stdx_options", stdx_options_module);
     if (crypto) |module| stdx.addImport("crypto", module);
     stdx.addImport("codec", codec);
     stdx.addImport("hash", hash);

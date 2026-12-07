@@ -12,9 +12,8 @@ time=2026-12-06T17:04:05.123Z level=info prefix=api msg=served worker=3 status=2
   nothing, as a `std.log` call below `std.options.log_level` does.
 - **No value can forge a record.** A value from the network cannot add a line to the log, and
   cannot send a control sequence to a terminal.
-- **Charm's bytes.** Each record holds the bytes that
-  [Charm's `log`](https://github.com/charmbracelet/log) v2.0.1 writes for the same call, but where a
-  rule of stdx differs ([decision 94](../../docs/decisions.md)).
+- **Masks for personal data.** A field that `Config.masks` names goes out as `[redacted]`, or as a
+  keyed hash that links records but hides the value.
 
 Each example on this page is an excerpt of [`examples/server.zig`](examples/server.zig). Its tests
 require each record that this page shows, and `zig build readme-check` runs them.
@@ -210,30 +209,72 @@ level=info prefix=api msg="user agent" agent="x\nlevel=error msg=forged \u001b[2
 A reader turns each escape back into its character. So a record keeps each value but the bytes
 that a cut takes away, and each byte outside a character reads back as U+FFFD.
 
-## Charm's log
+## Masks for personal data
 
-A Go program, [`tools/charm/`](../../tools/charm/main.go), recorded the records of Charm's `log`
-v2.0.1 into [`testdata/`](testdata/). The tests of `log` hold each record of stdx to those bytes.
-Where the bytes differ, a rule of stdx decides, and a test holds both forms:
+A record keeps each byte of a value. So a field with an email address, a name or a card number
+puts that data in each copy of the log. `Config.masks` names such fields, each with a mask. Each
+record of the logger then writes the mask's text in place of the value:
 
-- The time stays RFC 3339 in UTC, where Charm writes `2006/01/02 15:04:05`.
-- A C1 control character goes out as an escape, where Charm writes it raw.
-- A value longer than `Options.value_len_max` bytes is cut, where Charm writes it whole.
+```zig
+/// The logger of payments: each record hashes the field `email` and redacts the field `card`.
+const PaymentLogger = stdx.log.Logger(.{ .level = .info, .masks = &.{
+    .{ .name = "email", .mask = .keyed_hash },
+    .{ .name = "card", .mask = .redact },
+} });
+```
 
-Charm takes some calls that stdx refuses when it compiles: a float, a message with a line feed, a
-field name outside the grammar, and a field with no value. A test lists each such call with its
-reason.
+- `.redact` writes `[redacted]`, for each value and for no value.
+- `.keyed_hash` writes a token: the first 16 bytes of HMAC-SHA-256 of the value under your key, as
+  32 hex digits. One key and one value give one token in each record, process and host. So a
+  reader can follow one user across records, and never sees the value. Without the key, a reader
+  cannot test a guess.
+
+`.keyed_hash` needs `stdx.crypto`: pass `.crypto = true` to the dependency, and make the context
+as [the README of `stdx.crypto`](../crypto/README.md) shows. Then give the logger your key and the
+`hash` value of the context:
+
+```zig
+fn init_payments(logger: *PaymentLogger, crypto: *const stdx.crypto.Context, key: *const [stdx.log.constants.keyed_hash_key_len]u8) void {
+    logger.init(&.{ .keyed_hash = .{ .key = key.*, .hash = crypto.hash } });
+}
+```
+
+```zig
+const record = try payments.format(.info, &room, &.{}, "paid", .{
+    .email = "alice@example.com",
+    .card = "4111 1111 1111 1111",
+    .cents = 1250,
+});
+```
+
+With a key of 32 bytes of 7, the record is this line:
+
+```text
+level=info msg=paid email=09870f7a555563284d0f3306c0cb1294 card=[redacted] cents=1250
+```
+
+- A name matches byte for byte. A field named `e_mail` is not `email`, and goes out raw.
+- The masks apply to the fields of each call and to the fields of `init_with`.
+- The hash reads the bytes that the record writes before its escapes: the bytes of a string up to
+  its cut, the bytes of a `Hex`, the digits of a number, or the name of a tag or an error. A field
+  with no value writes `null`.
+- With no key, or when HMAC fails, a `.keyed_hash` field writes `[redacted]`. So a fault never
+  sends a raw value.
+- You own the key, and you keep it apart from your logs. A new key gives new tokens, so records
+  under two keys do not link.
+- No mask applies to the message or to the prefix. The message is comptime, and the prefix comes
+  from your options.
+- These are compile errors: a masked name outside the grammar, a name that the record writes
+  itself, a name twice, and `.keyed_hash` in a build without `crypto`.
 
 ## What comes next
 
 Later steps of design §8 add these parts:
 
-- Step 45: the masks of a field that holds personal data
-  ([decision 92](../../docs/decisions.md)).
 - Step 46: a level change at run time through a `LevelCell`, and a record with no level
   ([decision 93](../../docs/decisions.md)).
-- Step 47: JSON, JSON text sequences (RFC 7464), and the text layout of Charm's `log`, with its
-  colors and a time layout. This page then shows animated pictures of text records.
+- Step 47: JSON, JSON text sequences (RFC 7464), and a text layout for people, with colors and a
+  time layout. This page then shows animated pictures of text records.
 - Step 48: a ring. A call copies the values of its record into the ring, and `drain` formats the
   records later, off the hot path.
 - Step 49: the adapter to `std.log`.
@@ -248,3 +289,5 @@ Each limit is a constant of `stdx.log.constants`.
 | `context_len_max` | 512 | The fields of `init_with`, encoded |
 | `record_len_max` | 4,096 | The largest `Options.value_len_max` |
 | `value_len_max_default` | 1,024 | The default of `Options.value_len_max` |
+| `keyed_hash_key_len` | 32 | The key of `.keyed_hash` |
+| `keyed_hash_tag_len` | 16 | The bytes of HMAC-SHA-256's tag that a token keeps |

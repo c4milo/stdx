@@ -8,7 +8,7 @@ holds a JSON encoder and decoder (RFC 8259, RFC 7464), under the same rules (dec
 `platform`, which a program calls once when it starts to learn what its CPU offers (decision 40). It
 holds RFC 4648's base 64 too, in its own module (decision 68), and `regex`, regular expressions
 matched in time linear in the text (decision 86). `log` writes the records of a structured log in
-logfmt, and no value changes the shape of its record (decision 91). `json` and `regex` read RFC 3629's UTF-8 through
+logfmt, and no value changes the shape of its record (decision 91). Its masks write a mark or a keyed hash in place of a field that holds personal data (decision 92). `json` and `regex` read RFC 3629's UTF-8 through
 one module, `utf8`, and `unicode` holds Unicode 17.0.0's general categories, scripts and case
 folding, with `utf8` as `unicode.utf8` (decision 86 as amended). `stdx.crypto` is chapulin's
 cryptography, which stdx writes none of: a dependent that passes `.crypto = true` gets chapulin's
@@ -295,7 +295,11 @@ Change this section when a step adds or renames a command.
   `graph-check`, `platform-check`, `hook-check`, `readme-check`, `brotli-tables-check`,
   `brotli-table-budget-check`, `unicode-tables-check` and `log-refusals-check`.
   `zig build test-<module>` runs one module's tests with nothing else in the graph, which is what
-  a mutation is measured against. `zig build test-self-hosted` builds every module's tests with
+  a mutation is measured against. `test-log` runs `log`'s tests twice: in a graph with `crypto`,
+  and in one without it, as a dependent without `.crypto = true` builds it (decision 92). Only
+  the graph with `crypto` compiles the fuzz test: Zig's fuzzer locks a corpus by the name of its
+  test, so `--fuzz` fails when two binaries of one step hold the same fuzz test.
+  `zig build test-self-hosted` builds every module's tests with
   Zig's own x86-64 backend, a caller's Debug default on x86-64 Linux, and runs them there; any
   other host only compiles them. `zig build test-avx512` builds every module's tests with LLVM in
   Debug for an x86-64 CPU with AVX-512, and runs none: LLVM's Debug build there cannot pass a
@@ -355,9 +359,11 @@ Change this section when a step adds or renames a command.
   `deflate` must not reach has a fixture in `tools/fixtures/`, and the check fails when one is
   missing.
 - Log refusals: `zig build log-refusals-check` compiles each fixture of `tools/fixtures/log/`, which
-  passes `log` a field name, a field value or a message that decision 91 or 94 refuses. Each compile must
-  fail with the whole text of its refusal, which `build/log_refusals.zig` names. The control,
-  `allowed.zig`, passes a field of each type that the decision allows, and must compile.
+  passes `log` a field name, a field value, a message or a mask that decision 91, 92 or 94 refuses.
+  Each compile must fail with the whole text of its refusal, which `build/log_refusals.zig` names.
+  The fixtures compile against a graph with no `crypto`, so `.keyed_hash` is a refusal there. The
+  control, `allowed.zig`, passes a field of each type that the decisions allow, and a `.redact`
+  mask, and must compile.
 - Charm's bytes: `go run . ../../src/log/testdata` in `tools/charm/` writes the recordings that
   `log`'s tests compare with (decision 94). It needs go and the modules that its `go.sum` names.
   No check runs it, and a change to the program changes the recordings it writes.

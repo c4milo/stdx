@@ -8,6 +8,7 @@ const testing = std.testing;
 const codec = @import("codec");
 const constants = @import("constants.zig");
 const Logger = @import("logger.zig").Logger;
+const mask = @import("mask.zig");
 const record = @import("record.zig");
 const testdata = @import("testdata_test.zig");
 
@@ -213,7 +214,7 @@ test "each recorded value is Charm's bytes in logfmt, or a kept difference" {
         const charm = try testdata.unquote(row_columns[testdata.logfmt_column], &charm_buffer);
         var output: [constants.record_len_max]u8 = undefined;
         var writer: codec.Writer = .init(&output);
-        try record.write_fields(&writer, .{ .s = value }, constants.value_len_max_default);
+        try record.write_fields(&writer, &.{}, &mask.no_keyed_hash, .{ .s = value }, constants.value_len_max_default);
         try writer.write_octet('\n');
         // `write_fields` puts a space before each pair, and Charm's record holds the pair alone.
         const ours = writer.written()[1..];

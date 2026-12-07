@@ -109,7 +109,10 @@ pub fn build(b: *std.Build) void {
         }),
     }));
 
-    const unit_test_modules = [_]struct { name: []const u8, module: *std.Build.Module }{
+    // `log` again in a graph with no `crypto`, as a dependent without `.crypto = true` builds it
+    // (decision 92). Its other modules compile only as that test needs them.
+    const bare_graph = modules.add(b, .{ .target = target, .optimize = optimize, .visibility = .private });
+    const unit_test_modules = [_]UnitTests{
         .{ .name = "codec", .module = graph.codec },
         .{ .name = "hash", .module = graph.hash },
         .{ .name = "deflate", .module = graph.deflate },
@@ -122,14 +125,14 @@ pub fn build(b: *std.Build) void {
         .{ .name = "platform", .module = graph.platform },
         .{ .name = "fuzz_input", .module = graph.fuzz_input },
         .{ .name = "regex", .module = graph.regex },
-        .{ .name = "log", .module = graph.log },
+        .{ .name = "log", .module = graph.log, .without_crypto = bare_graph.log },
         .{ .name = "utf8", .module = graph.utf8 },
         .{ .name = "unicode", .module = graph.unicode },
         .{ .name = "stdx", .module = graph.stdx },
     };
-    for (unit_test_modules) |entry| add_unit_tests(b, install_step, test_step, entry.name, entry.module);
+    for (unit_test_modules) |entry| add_unit_tests(b, install_step, test_step, entry);
     // chapulin's module, which stdx's own build always asks for (decision 87).
-    if (graph.crypto) |module| add_unit_tests(b, install_step, test_step, "crypto", module);
+    if (graph.crypto) |module| add_unit_tests(b, install_step, test_step, .{ .name = "crypto", .module = module });
 
     // The tools verify the tree, so they run on the host in Debug: a tool never ships.
     const tool_test_step = add_narrow_test_step(b, "tools");
@@ -201,16 +204,33 @@ pub fn build(b: *std.Build) void {
 /// `zig build test-<name>`: the tests of one module, or of the tools, with nothing else in the
 /// graph. `zig build test` is the check that must pass; these steps are the inner loop of a
 /// mutation, which is run against the narrowest target that can catch it.
+/// A module's unit tests, and the same module in a graph with no `crypto` where that differs.
+const UnitTests = struct {
+    name: []const u8,
+    module: *std.Build.Module,
+    without_crypto: ?*std.Build.Module = null,
+};
+
 /// A module's unit tests, in `zig build test` and in `zig build test-<name>` alone.
-fn add_unit_tests(b: *std.Build, install_step: *std.Build.Step, test_step: *std.Build.Step, name: []const u8, module: *std.Build.Module) void {
+fn add_unit_tests(b: *std.Build, install_step: *std.Build.Step, test_step: *std.Build.Step, entry: UnitTests) void {
+    const narrow_step = add_narrow_test_step(b, entry.name);
+    const run = add_unit_test_run(b, install_step, entry.name, entry.module);
+    test_step.dependOn(run);
+    narrow_step.dependOn(run);
+    const module = entry.without_crypto orelse return;
+    const bare_run = add_unit_test_run(b, install_step, b.fmt("{s}_without_crypto", .{entry.name}), module);
+    test_step.dependOn(bare_run);
+    narrow_step.dependOn(bare_run);
+}
+
+/// Builds the tests of `module` and returns the step that runs them.
+fn add_unit_test_run(b: *std.Build, install_step: *std.Build.Step, name: []const u8, module: *std.Build.Module) *std.Build.Step {
     // LLVM compiles the tests, as it compiles every release build: its assembler takes the fast
     // paths' assembly (decision 23), and Zig's own x86-64 backend, the Debug default there, takes
     // none, which would leave that assembly untested.
     const unit_tests = b.addTest(.{ .name = name, .root_module = module, .use_llvm = true });
     install_step.dependOn(&unit_tests.step);
-    const run = &b.addRunArtifact(unit_tests).step;
-    test_step.dependOn(run);
-    add_narrow_test_step(b, name).dependOn(run);
+    return &b.addRunArtifact(unit_tests).step;
 }
 
 fn add_narrow_test_step(b: *std.Build, name: []const u8) *std.Build.Step {

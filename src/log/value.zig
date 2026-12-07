@@ -124,6 +124,40 @@ pub fn write_logfmt(writer: *codec.Writer, value: anytype, value_len_max: u32) e
     }
 }
 
+/// The bytes of `value` that a record writes before its escapes, which `.keyed_hash` hashes, or
+/// null for no value (decision 92, **The masks**). A string, a name and a `Hex` keep the bytes up
+/// to their cut, without the cut mark. `digits` holds the text of a number.
+pub fn plain_bytes(digits: *json.number_text.Buffer, value: anytype, value_len_max: u32) ?[]const u8 {
+    assert(value_len_max >= constants.value_len_min);
+    const T = @TypeOf(value);
+    return switch (comptime kind_of(T)) {
+        .boolean => if (value) "true" else "false",
+        .unsigned => json.number_text.unsigned(digits, value),
+        .signed => json.number_text.signed(digits, value),
+        .comptime_integer => comptime comptime_integer_text(value),
+        .decimal => json.number_text.decimal(digits, value),
+        .enumeration => enumeration_text(digits, value, value_len_max),
+        .error_name => cut(@errorName(value), value_len_max),
+        .string => cut(value, value_len_max),
+        .hex => value.bytes[0..@min(value.bytes.len, value_len_max / constants.hex_digits_per_byte)],
+        .optional => if (value) |inner| plain_bytes(digits, inner, value_len_max) else null,
+        .null_value => null,
+    };
+}
+
+/// The bytes of `bytes` that a value keeps, without the cut mark.
+fn cut(bytes: []const u8, value_len_max: u32) []const u8 {
+    return bytes[0..logfmt.cut_len(bytes, value_len_max)];
+}
+
+/// The name of `value`'s tag up to its cut, or the digits of a tag with no name.
+fn enumeration_text(digits: *json.number_text.Buffer, value: anytype, value_len_max: u32) []const u8 {
+    const name = std.enums.tagName(@TypeOf(value), value) orelse {
+        return plain_bytes(digits, @intFromEnum(value), value_len_max).?;
+    };
+    return cut(name, value_len_max);
+}
+
 /// The digits of a comptime integer, which fits 64 bits as each integer of decision 91 does. The
 /// `json` module writes them, as it writes the digits of each integer from run time.
 fn comptime_integer_text(comptime value: comptime_int) []const u8 {

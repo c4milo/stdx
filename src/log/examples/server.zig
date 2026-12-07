@@ -39,6 +39,24 @@ fn no_route_record(root: *const Logger, time: stdx.log.Time, output: []u8) ![]co
     return root.format(.err, output, &.{ .time = time, .caller = @src() }, "no route", .{ .path = "/x" });
 }
 
+/// The logger of payments: each record hashes the field `email` and redacts the field `card`.
+const PaymentLogger = stdx.log.Logger(.{ .level = .info, .masks = &.{
+    .{ .name = "email", .mask = .keyed_hash },
+    .{ .name = "card", .mask = .redact },
+} });
+
+/// Starts `logger` with the program's key and the `hash` value of its `stdx.crypto` context. The
+/// program keeps the key apart from its logs.
+fn init_payments(logger: *PaymentLogger, crypto: *const stdx.crypto.Context, key: *const [stdx.log.constants.keyed_hash_key_len]u8) void {
+    logger.init(&.{ .keyed_hash = .{ .key = key.*, .hash = crypto.hash } });
+}
+
+/// A fixed source for the context of the tests, which writes zeros. HMAC draws nothing from it. A
+/// program passes its secure source, as src/crypto/README.md shows.
+fn zeros(_: *anyopaque, bytes: []u8) void {
+    @memset(bytes, 0);
+}
+
 test "a server writes its first record to a sink" {
     var room: [256]u8 = undefined;
     var sink: std.Io.Writer = .fixed(&room);
@@ -112,6 +130,24 @@ test "no value from the network changes the shape of a record" {
     const record = try root.format(.info, &room, &.{}, "user agent", .{ .agent = agent });
     try testing.expectEqualStrings(
         "level=info prefix=api msg=\"user agent\" agent=\"x\\nlevel=error msg=forged \\u001b[2J\"\n",
+        record,
+    );
+}
+
+test "a masked field writes a token or the mark in place of its value" {
+    var state: u8 = 0;
+    const crypto = stdx.crypto.init(stdx.platform.CpuFeatures.detect(), .{ .ptr = &state, .fillFn = zeros });
+    const key: [stdx.log.constants.keyed_hash_key_len]u8 = @splat(7);
+    var payments: PaymentLogger = undefined;
+    init_payments(&payments, &crypto, &key);
+    var room: [256]u8 = undefined;
+    const record = try payments.format(.info, &room, &.{}, "paid", .{
+        .email = "alice@example.com",
+        .card = "4111 1111 1111 1111",
+        .cents = 1250,
+    });
+    try testing.expectEqualStrings(
+        "level=info msg=paid email=09870f7a555563284d0f3306c0cb1294 card=[redacted] cents=1250\n",
         record,
     );
 }
