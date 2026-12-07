@@ -19,7 +19,8 @@ summary row, so a loss changes the title. A checksum's bar is the path the repor
 the CPU runs. A row marked † repeats a file the branch predictor learns (decision 45).
 
 A benchmark whose libraries differ by orders of magnitude, regex, is drawn by charts_wide.py,
-which states its own rules.
+which states its own rules. The chart of `log` gives the ns of one record by way, and
+charts_log.py draws it by its own rules.
 
 An encoder's panel is its speed-size frontier: one point for each library at each level, its
 speed over the files, total octets over total time, in multiples of one baseline's middle level in
@@ -557,6 +558,9 @@ def before_data(present, previous, learned):
 def draw(benchmark, paths, previous=None, previous_tag=None, tag=None):
     """The chart of `benchmark` from the reports at `paths`, of the release `tag`. `previous`
     lists the previous release's reports of the same chart, which `previous_tag` names."""
+    if benchmark == "log":
+        import charts_log
+        return charts_log.draw(sys.modules[__name__], benchmark, paths, previous, previous_tag, tag)
     if benchmark not in SPECS:
         import charts_wide
         return charts_wide.draw(sys.modules[__name__], benchmark, paths, previous, previous_tag, tag)

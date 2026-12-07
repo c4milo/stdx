@@ -10,7 +10,8 @@ connect-zig compares its charts:
   below, and where the change passes the noise of both: the spread of each row's cells or jobs,
   combined.
 - Two runs on different CPU models do not compare. A chart whose CPU model differs from the
-  previous release's marks nothing, and says so.
+  previous release's marks nothing, and says so. A chart whose baseline is part of Zig, as the log
+  chart's `std.fmt` is, compares two runs of one Zig version alone, by the same rule.
 - A faster row's label ends with ▲ and the change, a slower row's with ▼, and a dashed line marks
   the row's value at the previous release. A change of MULTIPLE times or more, either way, is a
   multiple, as ▲27,000×, and a smaller one a percentage, as ▲20%.
@@ -22,9 +23,9 @@ import math
 # The least change of a row, as a share of its value at the previous release, that a chart marks.
 # The regex chart calls a difference under 5% too small to matter, and every chart takes its rule.
 THRESHOLD = 0.05
-# How a chart compares with the previous release: the two drew one CPU model, they drew two, or
-# the previous release left no report of the chart.
-COMPARED, OTHER_MODEL, NO_REPORTS = "compared", "other model", "no reports"
+# How a chart compares with the previous release: the two drew one CPU model, they drew two, the
+# previous release left no report of the chart, or its reports name another Zig version.
+COMPARED, OTHER_MODEL, NO_REPORTS, OTHER_ZIG = "compared", "other model", "no reports", "other zig"
 # The least factor, faster or slower, that a change states as a multiple and not as a percentage.
 # A search that reads only a text's end can run thousands of times as fast as one that reads all of
 # it, and 2,638,874% says that worse than 26,390×.
@@ -94,6 +95,8 @@ def note(previous_tag, comparison):
         return f"{previous_tag} ran this chart on another CPU model, so it marks no change since {previous_tag}."
     if comparison == NO_REPORTS:
         return f"{previous_tag} left no reports of this chart, so it marks no change since {previous_tag}."
+    if comparison == OTHER_ZIG:
+        return f"{previous_tag} ran this chart with another Zig version, so it marks no change since {previous_tag}."
     return None
 
 

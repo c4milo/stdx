@@ -60,6 +60,7 @@ run_check "fuzz verdict" bash tools/fuzz_check.sh
 # these check the tools that draw them and the pages on main that show them.
 run_check "chart pages" python3 -I tools/chart_docs.py --check
 run_check "charts tests" python3 -I tools/charts_wide_test.py
+run_check "log chart tests" python3 -I tools/charts_log_test.py
 run_check "chart pages tests" python3 -I tools/chart_docs_test.py
 run_check "chart change tests" python3 -I tools/chart_change_test.py
 run_check "bench release tests" python3 -I tools/bench_release_test.py

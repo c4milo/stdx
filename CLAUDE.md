@@ -577,10 +577,11 @@ Change this section when a step adds or renames a command.
   and when a person names a tag in its `release` input, the `bench` workflow runs every job that
   `bench/charts.txt` names: each benchmark on both runners, regex 18 times
   (`tools/bench_release.py`). `tools/charts_release.py` then draws each chart with
-  `tools/charts.py` and `tools/charts_wide.py`, compares it with the previous release's archive of
-  reports, which `tools/charts_release.sh previous` takes from that release, and marks each row 5%
-  or more faster or slower where both ran on one CPU model (`tools/chart_change.py`), as
-  connect-zig does. `tools/charts_release.sh publish` attaches the charts, a page of verdicts and
+  `tools/charts.py`, `tools/charts_wide.py` and `tools/charts_log.py`, compares it with the
+  previous release's archive of reports, which `tools/charts_release.sh previous` takes from that
+  release, and marks each row 5% or more faster or slower where both ran on one CPU model
+  (`tools/chart_change.py`), as connect-zig does. The log chart compares two releases with one Zig
+  version too. `tools/charts_release.sh publish` attaches the charts, a page of verdicts and
   the reports to the release, writes them to the branch `charts`, and adds the counts to the
   release's notes. The release opens with the notes of `docs/releases/<tag>.md`. With `release`,
   the `reports` input names an earlier run for that tag: no job measures, and `charts` draws that

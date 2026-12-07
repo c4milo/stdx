@@ -14311,8 +14311,12 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
       a time.
     - L5, the capture in place of `format`: one record alone takes 17.1 ns to capture and 105.0 ns
       to format on `ubuntu-26.04`, and 18.2 ns and 84.0 ns on `ubuntu-26.04-arm`. With the write
-      that a direct logger needs, `format and write` takes 552.7 ns and 226.1 ns. The count of
-      part 3 agrees: `capture-8` takes 180 instructions, and `format-8` 2,009.
+      that a direct logger needs, `format and write` takes 552.7 ns and 226.1 ns.
+    - The count of part 3 agrees with these times only less the floor of `level off` (part 12).
+      The record alone has four fields: `capture-4` takes 141 instructions and `format-4` 1,530,
+      10.9 times as many. Less the floor, `format` takes 13.7 times the capture on `ubuntu-26.04`
+      and 10.5 times on `ubuntu-26.04-arm`. As first written, this entry said that the count
+      agreed with the times as measured, 6.1 and 4.6 times.
     - In decision 91's loop, the noise of a pass is larger than the cost of a capture. The spread
       of the pass with no call is 0.2% to 4.0%, and 0.7% of a pass of 950 µs is 100 ns a body.
       So the loop shows the cost of `format and write` and of `std.log`, and the table of one
@@ -14419,6 +14423,58 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
       mutation passed: the way writes no batch. The program stopped with `BatchUnwritten`, after
       312,326,440 bytes formatted and none written. Before the check, a way that never wrote
       passed each check, since no check reads /dev/null.
+
+  - **Part 12: the log chart (decision 91 as amended on 2026-12-07, twice).** `tools/charts_log.py`
+    draws what one record costs the thread that logs it, from the table `One record alone, ns`.
+    `bench/charts.txt` draws it on each release, on each runner, and `docs/benchmarks.md` and
+    `src/log/README.md` show it.
+    - The first chart drew bars on a logarithmic axis. The owner asked for a review of it by a
+      performance engineer and a data scientist. The owner then ruled the four rules below.
+    - A dot gives each way's ns on a logarithmic axis. The capture's dot is in stdx's color, and
+      each other dot is gray.
+    - A dashed line marks `level off`, a call that writes nothing. Each way's multiple of the
+      capture is net of that floor. With one job, the whisker is the cell's spread.
+    - A change since the previous release is a ratio inside one job: the capture or `format` over
+      `std.fmt`. The chart compares two releases with one CPU model and one Zig version.
+      `chart_change.py` names the second case `OTHER_ZIG`.
+    - The chart draws each way that each report holds, and needs the capture, `level off` and
+      `std.fmt`. So a report from before part 11 draws five ways.
+    - The ruling names a panel for each architecture. The chart of each runner is that panel,
+      since the release draws each chart once for each runner.
+    - `bench/results/2026-12-07-log-<arch>.md` holds the reports of part 8 (run 47881892911).
+      `tools/charts_release_test.py` takes them as the log's jobs of a release.
+
+    The review found four faults that the rulings fix. It also found the limits below. The chart's
+    foot names the drops and `std.log`'s shorter line, and this entry names each limit:
+    - The table of one record alone is the capture's best case. Each run starts the ring again
+      after 64 records, so the capture writes the same 16 KiB at most, in L1. No drain thread
+      reads those lines from another core.
+    - The drain thread still formats and writes each capture. The chart gives the cost to the
+      thread that logs, not the cost to the process.
+    - `std.log`'s default `logFn` writes stderr through a buffer of 64 bytes, so a longer line
+      takes more than one `write`. The line of one record alone takes 63 or 64 bytes. The
+      trace's line takes 71 bytes, and in run 47895800199's burst `std.log` took 1,512 ns a record
+      on `ubuntu-26.04`.
+    - `std.fmt` computes the date with `std.time.epoch.calculateYearDay`, which loops once for
+      each year since 1970. So its time holds that loop, 56 years for this record.
+    - `format and write` less `format` gives the cost of a `write` to /dev/null: 447.7 ns on
+      `ubuntu-26.04` and 142.1 ns on `ubuntu-26.04-arm` on Neoverse-V3 (run 47881892911). The two
+      runners' multiples for the ways that write differ mostly by that cost.
+
+    **Check:**
+    - `python3 tools/charts_log_test.py` passed: 10 tests. `charts_release_test.py`,
+      `chart_change_test.py`, `chart_docs_test.py`, `bench_release_test.py` and
+      `python3 tools/chart_docs.py --check` passed.
+    - `python3 tools/charts.py log` drew the chart from each report of runs 47881892911 and
+      47895800199, and Chrome showed each SVG as the rules say.
+    - Mutations, 11, each `CAUGHT` by `charts_log_test.py`, after a run with no mutation passed.
+      Each mutated file compiled first:
+      - the capture's dot in gray, a multiple with the floor in it, a change of the ns alone, a
+        mark on each way, a change of the ratio and not of its inverse;
+      - two Zig versions compared, the jobs' mean in place of their median, no line at the floor,
+        the first tick past the lowest value;
+      - `charts.py` sends the log to `charts_wide.py`, and a capture no costlier than the floor
+        draws.
 
 - **Step 49: the adapter to `std.log` (decision 91).** `log.std_log_fn(sink, adapter)` returns
   a function with the signature of `std.options.logFn`. The scope goes out as the field `scope`.

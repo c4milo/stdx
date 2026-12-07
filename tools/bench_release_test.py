@@ -44,7 +44,7 @@ def test_committed_manifest():
     # Every chart of the committed manifest names a benchmark the workflow knows, and each runner
     # runs every benchmark.
     charts = bench_release.manifest()
-    known = {"deflate", "zstd", "brotli", "json", "checksum", "base64", "regex"}
+    known = {"deflate", "zstd", "brotli", "json", "checksum", "base64", "regex", "log"}
     assert {benchmark for _, _, benchmark, _ in charts} == known
     jobs = bench_release.release_jobs(charts)
     for runner in bench_release.RUNNERS.values():

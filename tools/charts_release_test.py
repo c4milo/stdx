@@ -32,6 +32,7 @@ def jobs():
     for arch in RUNNERS:
         for benchmark in CODECS:
             yield benchmark, arch, 1, f"2026-11-20-{benchmark}-{arch}.md"
+        yield "log", arch, 1, f"2026-12-07-log-{arch}.md"
         for job, ordinal in enumerate(ORDINALS, 1):
             yield "regex", arch, job, f"2026-11-24-regex-places-{ordinal}{arch}.md"
 
@@ -46,12 +47,20 @@ def kept(folder):
     """The previous release's archive of reports, extracted: the same committed reports."""
     os.makedirs(os.path.join(folder, "reports"))
     for benchmark, arch, job, report in jobs():
-        shutil.copy(os.path.join(RESULTS, report), os.path.join(folder, "reports", f"{benchmark}-{arch}-{job}.md"))
+        copy(report, os.path.join(folder, "reports", f"{benchmark}-{arch}-{job}.md"))
+
+
+def copy(report, path):
+    """Copies a committed report. A report from before decision 85's amendment of 2026-12-04 names
+    no version, and each test draws its chart as the release v0.4.0. So the copy of a newer report
+    leaves out the row of its version."""
+    lines = open(os.path.join(RESULTS, report), encoding="utf-8").read().split("\n")
+    open(path, "w", encoding="utf-8").write("\n".join(line for line in lines if not line.startswith("| Version |")))
 
 
 def add(folder, name, report):
     os.makedirs(os.path.join(folder, name))
-    shutil.copy(os.path.join(RESULTS, report), os.path.join(folder, name, "bench-report.md"))
+    copy(report, os.path.join(folder, name, "bench-report.md"))
 
 
 def scale(path, section, row, column, factor):
@@ -143,19 +152,31 @@ def slower_then(reports):
     scale_level(deflate, "Encoding speed, gzip", "6", "stdx, MB/s", 1 / 1.3)
     for job in range(1, len(ORDINALS) + 1):
         scale(os.path.join(reports, f"regex-aarch64-{job}.md"), "Search in 1 MiB, MB/s", "literal: a word", "stdx", 1 / 1.25)
+    # format took twice its share of std.fmt's time, and std.log, which the chart does not mark, more.
+    log = os.path.join(reports, "log-aarch64-1.md")
+    scale(log, "One record alone, ns", "format", "ns a record", 2)
+    scale(log, "One record alone, ns", "std.log", "ns a record", 2)
+
+
+def notes_of(out):
+    return open(os.path.join(out, "notes.md")).read()
 
 
 def test_release():
     with tempfile.TemporaryDirectory() as folder:
         out = release(folder, slower_then)
         svgs = sorted(name for name in os.listdir(out) if name.endswith(".svg"))
-        assert len(svgs) == 20 and "regex-rebar-others-x86_64.svg" in svgs, svgs
+        assert len(svgs) == 22 and "regex-rebar-others-x86_64.svg" in svgs and "log-x86_64.svg" in svgs, svgs
         # The utf8 chart draws the json job's section of the UTF-8 check, which the json chart leaves out.
         utf8 = open(os.path.join(out, "utf8-aarch64.svg")).read()
         assert "UTF-8 validation, in multiples of simdutf's speed" in utf8, utf8
         assert "ahead on 1, level on 2, behind on 15 of 18 files" in utf8, "stdx's bar over simdutf's"
         assert "simdutf" not in open(os.path.join(out, "json-aarch64.svg")).read()
-        assert len(os.listdir(os.path.join(out, "reports"))) == 48
+        assert len(os.listdir(os.path.join(out, "reports"))) == 50
+        log = open(os.path.join(out, "log-aarch64.svg")).read()
+        assert 'format <tspan class="better">▲2.0×</tspan>' in log and "std.log <tspan" not in log, "the log chart marks format alone"
+        assert "| log-aarch64 | One record alone, ns a record: a dot further left is better | format | ▲ 2.0× faster |" in notes_of(out)
+        assert "| What one record of stdx's log costs the thread that logs it, on Neoverse-V3 | 1 | 0 | 2 |" in notes_of(out)
         chart = open(os.path.join(out, "deflate-aarch64.svg")).read()
         marks = chart.split("</style>")[1]
         assert marks.count('class="better"') == 2 and marks.count('class="worse"') == 1, "two ▲ and one ▼"
@@ -317,7 +338,7 @@ def test_base_reports():
         page = open(os.path.join(folder, "out", "benchmarks.md")).read()
         assert "which the same jobs measured first." in page, page
         # The archive of the release holds its own reports, and no base report.
-        assert len(os.listdir(os.path.join(folder, "out", "reports"))) == 48
+        assert len(os.listdir(os.path.join(folder, "out", "reports"))) == 50
 
 
 def test_base_reports_refused():
@@ -371,7 +392,7 @@ def test_no_reports():
         out = os.path.join(folder, "out")
         charts_release.main([os.path.join(folder, "in"), out, "v0.4.0", "v0.3.0", os.path.join(folder, "absent")])
         assert "left no reports of this chart" in open(os.path.join(out, "deflate-aarch64.svg")).read()
-        # One line in the notes and on the page, and no table and no list of the 18 charts.
+        # One line in the notes and on the page, and no table and no list of the 22 charts.
         notes = open(os.path.join(out, "notes.md")).read()
         assert "v0.3.0 left no reports of its benchmarks, so no chart marks a change." in notes, notes
         assert "| Chart |" not in notes and "mark nothing" not in notes, notes

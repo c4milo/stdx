@@ -371,6 +371,15 @@ time=2026-12-06T17:04:05.123Z level=info prefix=api msg=served worker=3 status=2
 
 A record that is longer than the empty buffer of a drain drops too, and the next count holds it.
 
+The chart gives what one record costs the thread that logs it, at the latest release: a capture,
+`format`, `format` with a `write`, `std.fmt.bufPrint` and `std.log`. A capture leaves the work of
+`format` and of the `write` to the thread that drains. A dot further left is better.
+
+![What one record of stdx's log costs the thread that logs it, against its baselines, at the latest release, on GitHub's Arm Neoverse N2 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/log-aarch64.svg)
+
+
+![What one record of stdx's log costs the thread that logs it, against its baselines, at the latest release, on GitHub's x86-64 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/log-x86_64.svg)
+
 ## Time and caller
 
 `log` reads no clock. Read the time in your program, and give it to the call in a `Stamp`, as the

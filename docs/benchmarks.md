@@ -6,8 +6,8 @@ row runs in the same job, and a result is stdx's speed over another library's sp
 ([decision 20](decisions.md)).
 
 Each release runs every benchmark again ([decision 85](decisions.md)). On each release tag the
-`bench` workflow runs each benchmark on both runners, once for each codec and 18 times for the
-regular expressions. It keeps each job's report with the release. The workflow then draws each
+`bench` workflow runs each benchmark on both runners, once for each codec and for `log`, and 18
+times for the regular expressions. It keeps each job's report with the release. The workflow then draws each
 chart, compares it with the previous release's reports, attaches it to the release, and writes it
 to the branch
 [`charts`](https://github.com/c4milo/stdx/tree/charts). Each chart on this page and in each
@@ -19,13 +19,19 @@ verdicts of each panel, and each release's notes list the rows that changed.
 
 ## How to read a chart
 
-The charts are of two kinds ([decision 85](decisions.md)).
+The charts are of three kinds ([decision 85](decisions.md)).
 
 - The compression, JSON, UTF-8, checksum and base 64 charts each draw one job.
   - A bar is stdx's speed in multiples of the baseline that the panel's title names.
   - A blue bar is ahead, a gray bar is level, and an orange bar is behind. A row is level when
     its ratio is inside the noise: the spread of the two cells, combined.
   - An encoder's panel plots each library's speed against its compression ratio.
+- The log chart draws one job ([decision 91](decisions.md)).
+  - A dot is the ns of one record of a way, on a logarithmic axis. A dot further left is better.
+  - The capture's dot is blue. A gray dot is a way that formats each record on the thread that
+    logs it.
+  - A dashed line marks `level off`, a call that writes nothing. Each multiple of the capture is
+    net of it.
 - The regular expression charts draw the median of the jobs on the CPU model that most jobs drew.
   - A bar is the median job, and its whisker is a 95% interval of that median.
   - A row is ahead or behind when its interval is above or below 1. It is level when the
@@ -34,7 +40,9 @@ The charts are of two kinds ([decision 85](decisions.md)).
   - A row ahead or behind inside 5% is lighter, and a shaded band marks 5% of 1.
 - Each chart marks the rows that changed since the previous release.
   - A row's change is its ratio at the release over its ratio at the previous release. With 18
-    jobs, each ratio is the median of the jobs.
+    jobs, each ratio is the median of the jobs. The log chart marks the capture and `format`
+    alone, each as its ratio to `std.fmt` in its job, and compares two releases with one Zig
+    version.
   - A green ▲ after a row's name marks a row 5% or more faster, and a red ▼ one 5% or more
     slower. The change must also pass the noise of both releases: the spread of a row's cells,
     or the half width of its interval.
@@ -121,6 +129,19 @@ crate, Go's encoding/base64 and Zig's std.base64, from 60 octets to 1 MiB.
 
 
 ![stdx's base64 against its baselines, at the latest release, on GitHub's x86-64 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/base64-x86_64.svg)
+
+
+## Log
+
+`zig build bench-log -Doracles` times what one record of `log` costs the thread that logs it. The
+chart gives the ns of one record alone for each way: a capture into a ring, `format`, `format` with
+a `write` of each 4 KiB, `format` with a `write` of each record, `std.fmt.bufPrint` and
+`std.log`'s default `logFn`. The drain thread still formats and writes each capture.
+
+![What one record of stdx's log costs the thread that logs it, against its baselines, at the latest release, on GitHub's Arm Neoverse N2 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/log-aarch64.svg)
+
+
+![What one record of stdx's log costs the thread that logs it, against its baselines, at the latest release, on GitHub's x86-64 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/log-x86_64.svg)
 
 
 ## Regular expressions

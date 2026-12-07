@@ -198,8 +198,8 @@ def notes(drawn, tag, previous_tag, same_jobs=False):
         faster, slower, judged = chart_change.counts(chart.changes)
         lines.append(f"| {chart.title} | {faster} | {slower} | {judged} |")
     if others:
-        lines += ["", f"These charts mark nothing, since {previous_tag} ran them on another CPU model or left no "
-                  "report of them: " + "; ".join(others) + "."]
+        lines += ["", f"These charts mark nothing, since {previous_tag} ran them on another CPU model or with "
+                  "another Zig version, or left no report of them: " + "; ".join(others) + "."]
     moved = [row for name, chart in drawn for row in moved_rows(chart, name)]
     if moved:
         lines += ["", "<details>", "<summary>Rows that changed</summary>", "",
