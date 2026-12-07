@@ -7,7 +7,9 @@ time=2026-12-06T17:04:05.123Z level=info prefix=api msg=served worker=3 status=2
 ```
 
 A logger can also write each record as one JSON object, as one text of a JSON text sequence, or as
-a line of text for people.
+a line of text for people, in the colors of a terminal:
+
+![A terminal in which a server writes five text records of log, in the styles of .ansi256](https://raw.githubusercontent.com/c4milo/stdx/charts/media/log.gif)
 
 - **No heap, no I/O, no clock.** `log` writes each record into storage that you own, and you give
   it the time. You then write the record to your own sink: a file, a socket or a pipe.
@@ -19,7 +21,8 @@ a line of text for people.
   keyed hash that links records but hides the value.
 
 Each example on this page is an excerpt of [`examples/server.zig`](examples/server.zig). Its tests
-require each record that this page shows, and `zig build readme-check` runs them.
+require each record that this page shows, and `zig build readme-check` runs them. The tests of
+[`examples/demo.zig`](examples/demo.zig) require the bytes of each record that a picture shows.
 
 ## Quick start
 
@@ -77,6 +80,8 @@ fn log_started(sink: *std.Io.Writer, port: u16) !void {
 | `.warn` | `warn` |
 | `.info` | `info` |
 | `.debug` | `debug` |
+
+![Text records of log at each level, and one at always](https://raw.githubusercontent.com/c4milo/stdx/charts/media/log-levels.gif)
 
 Two filters decide which records a logger writes:
 
@@ -174,6 +179,10 @@ const record = try logger.format(.warn, &room, &.{}, "slow request", .{
 level=warn msg="slow request" method=get path="/a b" status=504 retried=true user=null err=Timeout trace=0af3 seconds=2.050 note=
 ```
 
+In text, the same fields go out in three records:
+
+![Text records of log with a field of each kind of value](https://raw.githubusercontent.com/c4milo/stdx/charts/media/log-fields.gif)
+
 | A value of this type | goes out as |
 |---|---|
 | A bool | `true` or `false` |
@@ -221,6 +230,10 @@ this line:
 time=2026-12-06T17:04:05.123Z level=info prefix=api msg=served worker=3 status=200 path="/a b"
 ```
 
+A child of a child repeats the fields of both, as `request=7` after `worker=1`:
+
+![Text records of a logger and of its children, each child with its own fields](https://raw.githubusercontent.com/c4milo/stdx/charts/media/log-children.gif)
+
 `init_with` encodes the fields once, and each record of the child copies their bytes. So a call
 pays for its own fields alone. A logger keeps no pointer to its parent or to its options.
 
@@ -263,6 +276,10 @@ const record = try root.format(.info, &room, &.{}, "user agent", .{ .agent = age
 level=info prefix=api msg="user agent" agent="x\nlevel=error msg=forged \u001b[2J"
 ```
 
+In text, each control character goes out as an escape too, and no value starts a style:
+
+![Text records of log whose values hold a line feed, a control sequence and a byte outside UTF-8](https://raw.githubusercontent.com/c4milo/stdx/charts/media/log-network.gif)
+
 - Each record holds one line feed, its last byte.
 - No C0 or C1 control character and no DEL goes out raw. Each goes out as an escape.
 - Each byte outside a UTF-8 character goes out as `\ufffd`, the escape of U+FFFD, and does not
@@ -277,7 +294,9 @@ that a cut takes away, and each byte outside a character reads back as U+FFFD.
 
 `Config.format` picks the format of each record. `.json` writes one JSON object (RFC 8259), then a
 line feed. `.json_sequence` writes the same object after a record separator, 0x1E, as one text of
-a JSON text sequence (RFC 7464).
+a JSON text sequence (RFC 7464). One record in each format:
+
+![One record of log in logfmt, in JSON, in a JSON text sequence and in text](https://raw.githubusercontent.com/c4milo/stdx/charts/media/log-formats.gif)
 
 ```zig
 /// The logger of a collector that reads JSON: each record is one JSON object and a line feed.
@@ -380,17 +399,14 @@ of the byte 0x1B:
 17:04:05 ESC[1;38;5;86mINFOESC[m  ESC[1;2mapi:ESC[m served ESC[1;38;5;192mstatusESC[mESC[2m=ESC[m200
 ```
 
-A terminal shows the records of a server in `.ansi256` as this picture does. A test of
-[`examples/server.zig`](examples/server.zig) requires the bytes of each of its lines.
-
-![A terminal in which a server writes five text records of log, in the styles of .ansi256](https://raw.githubusercontent.com/c4milo/stdx/charts/media/log.gif)
-
 The profiles:
 
 - `.none`: no style.
 - `.ascii`: bold and faint, with no color.
 - `.ansi`: bold, faint and the 16 colors.
 - `.ansi256` and `.true_color`: bold, faint and the 256 colors. Both write the same bytes.
+
+![Two text records of log in each color profile](https://raw.githubusercontent.com/c4milo/stdx/charts/media/log-profiles.gif)
 
 The style of each part:
 
@@ -461,6 +477,10 @@ With a key of 32 bytes of 7, the record is this line:
 ```text
 level=info msg=paid email=09870f7a555563284d0f3306c0cb1294 card=[redacted] cents=1250
 ```
+
+One email gives the same token in each record, so a reader can link the records:
+
+![Text records of log with a redacted card, and an email as the same keyed hash in two records](https://raw.githubusercontent.com/c4milo/stdx/charts/media/log-masks.gif)
 
 - A name matches byte for byte. A field named `e_mail` is not `email`, and goes out raw.
 - The masks apply to the fields of each call and to the fields of `init_with`.

@@ -1,8 +1,8 @@
 //! The examples of `src/log/README.md`: the records of a small server. Each `test` gives an example
 //! its input and requires the record that the README shows. `zig build readme-check` builds this
-//! file over the module `stdx`, as a dependent's program builds, and runs its tests. No module
-//! imports it. Each Zig block of the README is an excerpt of this file (`tools/readme_examples.zig`,
-//! decision 88 as amended).
+//! file over the module `stdx`, as a dependent's program builds, and runs its tests and those of
+//! demo.zig, the records of the README's pictures. No module imports it. Each Zig block of the
+//! README is an excerpt of this file (`tools/readme_examples.zig`, decision 88 as amended).
 const std = @import("std");
 const stdx = @import("stdx");
 const testing = std.testing;
@@ -243,36 +243,7 @@ test "a text logger writes its styles in the color profile of the terminal" {
     try testing.expectEqualStrings("17:04:05 INFO  api: served status=200\n", try color_served_record(.none, now, 200, &room));
 }
 
-/// The lines of the README's animated picture, which `tools/log_picture.py` draws: a server
-/// starts, takes a request, serves it, finds one slow and finds no route, in the 256 colors.
-const picture_lines = [_][]const u8{
-    "17:04:05 \x1b[1;38;5;86mINFO\x1b[m  \x1b[1;2mapi:\x1b[m server started \x1b[2mport\x1b[m\x1b[2m=\x1b[m8080",
-    "17:04:06 \x1b[1;38;5;63mDEBUG\x1b[m \x1b[1;2mapi:\x1b[m request \x1b[2mworker\x1b[m\x1b[2m=\x1b[m3 \x1b[2mmethod\x1b[m\x1b[2m=\x1b[mget \x1b[2mpath\x1b[m\x1b[2m=\x1b[m\"/a b\"",
-    "17:04:06 \x1b[1;38;5;86mINFO\x1b[m  \x1b[1;2mapi:\x1b[m served \x1b[2mworker\x1b[m\x1b[2m=\x1b[m3 \x1b[1;38;5;192mstatus\x1b[m\x1b[2m=\x1b[m200 \x1b[2mms\x1b[m\x1b[2m=\x1b[m6",
-    "17:04:08 \x1b[1;38;5;192mWARN\x1b[m  \x1b[1;2mapi:\x1b[m slow request \x1b[2mworker\x1b[m\x1b[2m=\x1b[m3 \x1b[1;38;5;192mstatus\x1b[m\x1b[2m=\x1b[m200 \x1b[2mms\x1b[m\x1b[2m=\x1b[m1204",
-    "17:04:08 \x1b[1;38;5;204mERROR\x1b[m \x1b[2m<server.zig:271>\x1b[m \x1b[1;2mapi:\x1b[m no route \x1b[1;38;5;192mstatus\x1b[m\x1b[2m=\x1b[m404 \x1b[2mpath\x1b[m\x1b[2m=\x1b[m/x",
-};
-
-test "the records of the README's animated picture" {
-    const Terminal = stdx.log.Logger(.{ .format = .text, .level = .debug, .time_layout = .clock, .styles = .{
-        .names = &.{.{ .name = "status", .style = .{ .bold = true, .color = stdx.log.warn_color } }},
-    } });
-    const start: i64 = 1_796_576_645_123;
-    var root: Terminal = undefined;
-    root.init(&.{ .prefix = "api", .color_profile = .ansi256 });
-    var worker: Terminal = undefined;
-    try worker.init_with(&root, .{ .worker = @as(u32, 3) });
-    var room: [1024]u8 = undefined;
-    var sink: std.Io.Writer = .fixed(&room);
-    try root.print(.info, &sink, &.{ .time = .{ .unix_milliseconds = start } }, "server started", .{ .port = 8080 });
-    try worker.print(.debug, &sink, &.{ .time = .{ .unix_milliseconds = start + 1_412 } }, "request", .{ .method = Method.get, .path = "/a b" });
-    try worker.print(.info, &sink, &.{ .time = .{ .unix_milliseconds = start + 1_418 } }, "served", .{ .status = 200, .ms = 6 });
-    try worker.print(.warn, &sink, &.{ .time = .{ .unix_milliseconds = start + 2_970 } }, "slow request", .{ .status = 200, .ms = 1_204 });
-    try root.print(.err, &sink, &.{ .time = .{ .unix_milliseconds = start + 3_500 }, .caller = @src() }, "no route", .{ .status = 404, .path = "/x" });
-    const picture = comptime joined: {
-        var all: []const u8 = "";
-        for (picture_lines) |line| all = all ++ line ++ "\n";
-        break :joined all;
-    };
-    try testing.expectEqualStrings(picture, sink.buffered());
+test {
+    // The records of the README's animated pictures.
+    _ = @import("demo.zig");
 }

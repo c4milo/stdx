@@ -1,56 +1,91 @@
-"""Writes the HyperFrames project of the animated picture of src/log/README.md (decision 88 as
+"""Writes the HyperFrames projects of the animated pictures of src/log/README.md (decision 88 as
 amended on 2026-12-07).
 
-    python3 tools/log_picture.py           writes the project in tools/log_picture/
-    python3 tools/log_picture.py --check   fails where a file of the project differs
+    python3 tools/log_picture.py           writes a project for each picture in tools/log_picture/
+    python3 tools/log_picture.py --check   fails where a file of a project differs
 
-A test of src/log/examples/server.zig requires the bytes of each line of `picture_lines`. This
-tool reads those lines and writes each one as HTML, so the picture shows the bytes that the test
-requires:
+The tests of src/log/examples/demo.zig require the bytes of each record of each picture. This
+tool reads the lines of each picture there and writes them as HTML, so a picture shows the bytes
+that a test requires:
 
-- Each SGR sequence of ECMA-48 becomes the style of a span. The tool knows the sequences that
-  `.ansi256` writes (decision 94): bold, faint, a color of the 256, and the end of a style.
-  Another sequence or another control byte stops the tool.
+- A line is a caption, which the picture shows as a comment, or the bytes of a record.
+- Each SGR sequence of ECMA-48 becomes the style of a span. The tool knows the sequences that the
+  profiles write (decision 94): bold, faint, a color of the 16 or of the 256, and the end of a
+  style. The byte RS, 0x1E, of `.json_sequence` shows as a box. Another sequence or another
+  control byte stops the tool.
 - A terminal prints each line in turn, and the picture loops.
-- The README shows the picture from the folder `media/` of the branch `charts`. HyperFrames
-  renders it, and `tools/charts_release.sh media` adds it there. main holds no picture.
+- The README shows each picture in the section that the picture shows, from the folder `media/`
+  of the branch `charts`. HyperFrames renders each picture, and `tools/charts_release.sh media`
+  adds it there. main holds no picture.
 
-Render the picture with these commands:
+Render each picture with these commands, for each name of `PICTURES`:
 
-    npx hyperframes check tools/log_picture --json
-    npx hyperframes render tools/log_picture --format gif --fps 15 --gif-loop 0 --output log.gif
+    npx hyperframes check tools/log_picture/<name> --json
+    npx hyperframes render tools/log_picture/<name> --format gif --fps 15 --gif-loop 0 --output <name>.gif
 """
+import collections
 import html
 import os
 import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SOURCE = os.path.join("src", "log", "examples", "server.zig")
+SOURCE = os.path.join("src", "log", "examples", "demo.zig")
 PROJECT = os.path.join(ROOT, "tools", "log_picture")
 README = os.path.join("src", "log", "README.md")
-# The image that the README shows, from the branch `charts`.
-IMAGE = ("![A terminal in which a server writes five text records of log, in the styles of .ansi256]"
-         "(https://raw.githubusercontent.com/c4milo/stdx/charts/media/log.gif)")
+# Where the README reads each picture: the folder `media/` of the branch `charts`.
+MEDIA = "https://raw.githubusercontent.com/c4milo/stdx/charts/media/"
 
-# The canvas, in pixels, and the length of the loop, in seconds.
+# A picture: the name of its file and of its project, the constant of demo.zig that holds its
+# lines, the heading of the README's section that shows it, and its alt text. The first picture
+# goes before the first section.
+Picture = collections.namedtuple("Picture", "name lines section alt")
+PICTURES = (
+    Picture("log", "picture_server", None,
+            "A terminal in which a server writes five text records of log, in the styles of .ansi256"),
+    Picture("log-levels", "picture_levels", "## Levels", "Text records of log at each level, and one at always"),
+    Picture("log-fields", "picture_fields", "## Fields", "Text records of log with a field of each kind of value"),
+    Picture("log-children", "picture_children", "## Loggers that add fields",
+            "Text records of a logger and of its children, each child with its own fields"),
+    Picture("log-formats", "picture_formats", "## JSON",
+            "One record of log in logfmt, in JSON, in a JSON text sequence and in text"),
+    Picture("log-profiles", "picture_profiles", "## Colors", "Two text records of log in each color profile"),
+    Picture("log-network", "picture_network", "## Values from the network",
+            "Text records of log whose values hold a line feed, a control sequence and a byte outside UTF-8"),
+    Picture("log-masks", "picture_masks", "## Masks for personal data",
+            "Text records of log with a redacted card, and an email as the same keyed hash in two records"),
+)
+
+# The canvas is this wide, in pixels, and a line holds at most this many columns.
 WIDTH = 800
-HEIGHT = 250
-DURATION = 9.0
-# When the first line comes, the time between two lines, and when the screen starts to go dark.
+COLUMNS = 69
+# The heights of the title bar, of the space above the first line and below the cursor's line,
+# and of a line of text, in pixels.
+BAR_HEIGHT = 34
+PAD_TOP = 18
+PAD_BOTTOM = 30
+LINE_HEIGHT = 28
+# When the first line comes and the time between two lines, in seconds. The screen starts to go
+# dark `HOLD` after the last line, for `FADE_LENGTH`, and the loop ends `TAIL` after that start.
 FIRST = 0.5
 STEP = 0.8
-FADE = 8.3
+HOLD = 4.6
 FADE_LENGTH = 0.5
+TAIL = 0.7
 # The cursor shows and hides each half second.
 BLINK = 0.5
-# The height of a line of text, in pixels.
-LINE_HEIGHT = 28
 # The screen is black: on it, the color 63 of `DEBUG` has a contrast of 4.57 to 1, over the 4.5 of
 # WCAG 2.2 AA. A faint text shows at an opacity of 0.6, which gives 5.24 to 1.
 
 # The escapes of a Zig string literal that the tool decodes, but `\x` and `\u{...}`.
 ESCAPES = {"n": b"\n", "r": b"\r", "t": b"\t", "\\": b"\\", "'": b"'", '"': b'"'}
+# The first 16 colors differ from terminal to terminal. The tool shows them in the Tango palette
+# of GNOME Terminal: the 8 colors of SGR 30 to 37, then the 8 bright colors of SGR 90 to 97.
+TANGO = ("#2e3436", "#cc0000", "#4e9a06", "#c4a000", "#3465a4", "#75507b", "#06989a", "#d3d7cf",
+         "#555753", "#ef2929", "#8ae234", "#fce94f", "#729fcf", "#ad7fa8", "#34e2e2", "#eeeeec")
+FOREGROUND_FIRST = 30
+BRIGHT_FIRST = 90
+BASE_COUNT = 8
 # The 6 levels of each primary in the cube of the 256 colors, and the first color of the grays.
 CUBE_LEVELS = (0, 95, 135, 175, 215, 255)
 CUBE_FIRST = 16
@@ -58,8 +93,10 @@ GRAY_FIRST = 232
 GRAY_STEP = 10
 GRAY_BASE = 8
 COLOR_COUNT = 256
-ESC = 0x1B
 DEL = 0x7F
+RS = 0x1E
+# The columns of the box that shows RS.
+RS_COLUMNS = 2
 
 
 class Refused(Exception):
@@ -91,27 +128,31 @@ def zig_string(literal):
     return bytes(out)
 
 
-def picture_lines(source):
-    """The bytes of each line of `picture_lines` in the text of server.zig."""
-    found = re.search(r"^const picture_lines = \[_\]\[\]const u8\{\n(.*?)^\};\n", source, re.S | re.M)
+def picture_lines(source, name):
+    """The lines of the constant `name` in the text of demo.zig: a kind, `caption` or `record`,
+    and bytes each."""
+    found = re.search(rf"^const {name} = \[_\]Line\{{\n(.*?)^\}};\n", source, re.S | re.M)
     if not found:
-        raise Refused(f"{SOURCE} holds no `const picture_lines`")
-    if "for (picture_lines)" not in source[found.end():]:
-        raise Refused(f"no test of {SOURCE} requires the bytes of `picture_lines`")
+        raise Refused(f"{SOURCE} holds no `const {name}`")
+    if not re.search(rf"records\(&{name}\)", source[found.end():]):
+        raise Refused(f"no test of {SOURCE} requires the records of `{name}`")
     lines = []
     for row in found.group(1).splitlines():
-        literal = re.fullmatch(r'\s*"((?:[^"\\]|\\.)*)",', row)
-        if not literal:
-            raise Refused(f"a row of `picture_lines` that is not one string literal: {row!r}")
-        lines.append(zig_string(literal.group(1)))
+        line = re.fullmatch(r'\s*\.\{ \.(caption|record) = "((?:[^"\\]|\\.)*)" \},', row)
+        if not line:
+            raise Refused(f"a row of `{name}` that is not one caption or one record: {row!r}")
+        lines.append((line.group(1), zig_string(line.group(2))))
+    if not any(kind == "record" for kind, _ in lines):
+        raise Refused(f"`{name}` holds no record")
     return lines
 
 
 def color(number):
-    """The color of a number of the 256, as xterm defines it. The first 16 differ from terminal to
-    terminal, so the tool refuses them."""
-    if not CUBE_FIRST <= number < COLOR_COUNT:
-        raise Refused(f"a color outside the cube and the grays of the 256: {number}")
+    """The color of a number of the 256, as xterm defines it, with the first 16 of `TANGO`."""
+    if not 0 <= number < COLOR_COUNT:
+        raise Refused(f"a color outside the 256: {number}")
+    if number < CUBE_FIRST:
+        return TANGO[number]
     if number >= GRAY_FIRST:
         level = GRAY_BASE + GRAY_STEP * (number - GRAY_FIRST)
         return f"#{level:02x}{level:02x}{level:02x}"
@@ -128,15 +169,20 @@ def apply(state, parameters):
     codes = parameters.split(";")
     while codes:
         code = codes.pop(0)
+        number = int(code) if re.fullmatch(r"[0-9]{1,3}", code) else -1
         if code == "1":
             state["bold"] = True
         elif code == "2":
             state["faint"] = True
+        elif FOREGROUND_FIRST <= number < FOREGROUND_FIRST + BASE_COUNT:
+            state["color"] = color(number - FOREGROUND_FIRST)
+        elif BRIGHT_FIRST <= number < BRIGHT_FIRST + BASE_COUNT:
+            state["color"] = color(number - BRIGHT_FIRST + BASE_COUNT)
         elif code == "38" and len(codes) >= 2 and codes[0] == "5" and re.fullmatch(r"[0-9]{1,3}", codes[1]):
             state["color"] = color(int(codes[1]))
             del codes[:2]
         else:
-            raise Refused(f"an SGR parameter that `.ansi256` does not write: {parameters!r}")
+            raise Refused(f"an SGR parameter that no profile writes: {parameters!r}")
     return state
 
 
@@ -153,10 +199,15 @@ def span(state, text):
 
 
 def line_html(line):
-    """The HTML of the bytes of one line."""
+    """The HTML of the bytes of one record, and its columns."""
     out = []
+    columns = 0
     state = {}
-    for part in re.split(rb"(\x1b(?:\[[0-9;]*m)?)", line):
+    for part in re.split(rb"(\x1b(?:\[[0-9;]*m)?|\x1e)", line):
+        if part == bytes([RS]):
+            out.append('<span class="rs"><span>RS</span></span>')
+            columns += RS_COLUMNS
+            continue
         if part.startswith(b"\x1b"):
             if len(part) == 1:
                 raise Refused(f"an ESC byte that starts no SGR sequence: {line!r}")
@@ -165,10 +216,20 @@ def line_html(line):
         if any(byte < 0x20 or byte == DEL for byte in part):
             raise Refused(f"a control byte in the text of a line: {line!r}")
         if part:
-            out.append(span(state, part.decode("utf-8")))
+            text = part.decode("utf-8")
+            out.append(span(state, text))
+            columns += len(text)
     if state:
         raise Refused(f"a style that no sequence ends: {line!r}")
-    return "".join(out)
+    return "".join(out), columns
+
+
+def caption_html(caption):
+    """The HTML of the bytes of a caption, and its columns."""
+    text = caption.decode("utf-8")
+    if any(ord(char) < 0x20 or ord(char) == DEL for char in text):
+        raise Refused(f"a control byte in a caption: {caption!r}")
+    return html.escape(text, quote=False), len(text)
 
 
 def starts(count):
@@ -176,12 +237,23 @@ def starts(count):
     return [round(FIRST + STEP * index, 2) for index in range(count)]
 
 
-INDEX = f"""<!doctype html>
-<!-- Written by tools/log_picture.py: the canvas of the picture of src/log/README.md. -->
+def timing(count):
+    """When the screen starts to go dark, and the length of the loop, for `count` lines."""
+    fade = round(starts(count)[-1] + HOLD, 2)
+    return fade, round(fade + TAIL, 2)
+
+
+def height(count):
+    """The height of the canvas for `count` lines and the line of the cursor."""
+    return BAR_HEIGHT + PAD_TOP + (count + 1) * LINE_HEIGHT + PAD_BOTTOM
+
+
+INDEX = """<!doctype html>
+<!-- Written by tools/log_picture.py: the canvas of a picture of src/log/README.md. -->
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width={WIDTH}, height={HEIGHT}" />
+    <meta name="viewport" content="width={width}, height={height}" />
     <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
     <style>
       * {{
@@ -191,8 +263,8 @@ INDEX = f"""<!doctype html>
       }}
       html,
       body {{
-        width: {WIDTH}px;
-        height: {HEIGHT}px;
+        width: {width}px;
+        height: {height}px;
         overflow: hidden;
         background: #000000;
       }}
@@ -203,20 +275,20 @@ INDEX = f"""<!doctype html>
       id="root"
       data-composition-id="main"
       data-start="0"
-      data-duration="{DURATION:g}"
-      data-width="{WIDTH}"
-      data-height="{HEIGHT}"
+      data-duration="{duration}"
+      data-width="{width}"
+      data-height="{height}"
     >
       <div
         id="terminal"
         data-composition-id="terminal"
         data-composition-src="compositions/terminal.html"
         data-start="0"
-        data-duration="{DURATION:g}"
+        data-duration="{duration}"
         data-track-index="1"
         data-track-kind="graphics"
-        data-width="{WIDTH}"
-        data-height="{HEIGHT}"
+        data-width="{width}"
+        data-height="{height}"
       ></div>
     </div>
     <script>
@@ -226,7 +298,7 @@ INDEX = f"""<!doctype html>
 </html>
 """
 
-SCENE = """<!-- Written by tools/log_picture.py from `picture_lines` of {source}: a terminal prints
+SCENE = """<!-- Written by tools/log_picture.py from `{lines_name}` of {source}: a terminal prints
      each line in turn. Change the lines there, and run the tool again. -->
 <template>
   <style>
@@ -241,7 +313,7 @@ SCENE = """<!-- Written by tools/log_picture.py from `picture_lines` of {source}
       left: 0;
       top: 0;
       right: 0;
-      height: 34px;
+      height: {bar_height}px;
       background: #1b1d22;
     }}
     .terminal-dot {{
@@ -256,7 +328,7 @@ SCENE = """<!-- Written by tools/log_picture.py from `picture_lines` of {source}
       left: 0;
       right: 0;
       top: 0;
-      line-height: 34px;
+      line-height: {bar_height}px;
       text-align: center;
       font-size: 13px;
       color: #8b919c;
@@ -264,7 +336,7 @@ SCENE = """<!-- Written by tools/log_picture.py from `picture_lines` of {source}
     #terminal-screen {{
       position: absolute;
       left: 24px;
-      top: 52px;
+      top: {screen_top}px;
       right: 24px;
       bottom: 18px;
       font-size: 18px;
@@ -276,11 +348,29 @@ SCENE = """<!-- Written by tools/log_picture.py from `picture_lines` of {source}
       left: 0;
       white-space: pre;
     }}
+    .terminal-caption {{
+      color: #8b919c;
+      font-style: italic;
+    }}
     .b {{
       font-weight: 700;
     }}
     .f {{
       opacity: 0.6;
+    }}
+    .rs {{
+      display: inline-block;
+      width: 1.2em;
+      text-align: center;
+      opacity: 0.6;
+    }}
+    .rs span {{
+      font-size: 10px;
+      line-height: 14px;
+      padding: 0 2px;
+      border: 1px solid currentColor;
+      border-radius: 3px;
+      vertical-align: 2px;
     }}
     #terminal-cursor {{
       position: absolute;
@@ -317,31 +407,72 @@ SCENE = """<!-- Written by tools/log_picture.py from `picture_lines` of {source}
 """
 
 
-def scene(lines):
-    """The text of compositions/terminal.html for the bytes of `lines`."""
+def scene(lines_name, lines):
+    """The text of compositions/terminal.html for the lines of the constant `lines_name`."""
     rows = []
     moves = []
-    for index, (line, start) in enumerate(zip(lines, starts(len(lines)))):
-        rows.append(f'      <div id="terminal-line-{index + 1}" class="clip terminal-line" style="top: {index * LINE_HEIGHT}px"'
-                    f' data-start="{start:g}" data-duration="{round(DURATION - start, 2):g}">{line_html(line)}</div>')
+    fade, duration = timing(len(lines))
+    for index, ((kind, text), start) in enumerate(zip(lines, starts(len(lines)))):
+        content, columns = line_html(text) if kind == "record" else caption_html(text)
+        if columns > COLUMNS:
+            raise Refused(f"a line of `{lines_name}` of {columns} columns, over the {COLUMNS} of the canvas")
+        classes = "clip terminal-line" + (" terminal-caption" if kind == "caption" else "")
+        rows.append(f'      <div id="terminal-line-{index + 1}" class="{classes}" style="top: {index * LINE_HEIGHT}px"'
+                    f' data-start="{start:g}" data-duration="{round(duration - start, 2):g}">{content}</div>')
         moves.append(f'    tl.set("#terminal-cursor", {{ y: {(index + 1) * LINE_HEIGHT} }}, {start:g});')
-    return SCENE.format(source=SOURCE, line_height=LINE_HEIGHT, width=WIDTH, height=HEIGHT, lines="\n".join(rows),
-                        duration=f"{DURATION:g}", blink=f"{BLINK:g}", moves="\n".join(moves),
-                        fade_length=f"{FADE_LENGTH:g}", fade=f"{FADE:g}")
+    return SCENE.format(lines_name=lines_name, source=SOURCE, bar_height=BAR_HEIGHT, screen_top=BAR_HEIGHT + PAD_TOP,
+                        line_height=LINE_HEIGHT, width=WIDTH, height=height(len(lines)), lines="\n".join(rows),
+                        duration=f"{duration:g}", blink=f"{BLINK:g}", moves="\n".join(moves),
+                        fade_length=f"{FADE_LENGTH:g}", fade=f"{fade:g}")
 
 
 def project(source):
-    """Each file of the project, as a path in it and a text, for the text of server.zig."""
-    return {"index.html": INDEX, os.path.join("compositions", "terminal.html"): scene(picture_lines(source))}
+    """Each file of the projects, as a path under tools/log_picture/ and a text, for the text of
+    demo.zig."""
+    files = {}
+    for picture in PICTURES:
+        lines = picture_lines(source, picture.lines)
+        _, duration = timing(len(lines))
+        files[os.path.join(picture.name, "index.html")] = INDEX.format(width=WIDTH, height=height(len(lines)),
+                                                                       duration=f"{duration:g}")
+        files[os.path.join(picture.name, "compositions", "terminal.html")] = scene(picture.lines, lines)
+    return files
+
+
+def image(picture):
+    """The image of `picture` that the README shows."""
+    return f"![{picture.alt}]({MEDIA}{picture.name}.gif)"
+
+
+def readme_problems(text):
+    """Where the README does not show each picture in its section, or shows another picture."""
+    sections = re.split(r"^(?=## )", text, flags=re.M)
+    out = []
+    for picture in PICTURES:
+        if picture.section is None:
+            places = sections[:1]
+        else:
+            places = [section for section in sections if section.startswith(picture.section + "\n")]
+        if not any(image(picture) in place for place in places):
+            out.append(f"{README}: shows no {image(picture)} in {picture.section or 'its first lines'}")
+    names = {picture.name for picture in PICTURES}
+    for name in re.findall(re.escape(MEDIA) + r"([^)]+)\.gif", text):
+        if name not in names:
+            out.append(f"{README}: shows {name}.gif, which no picture of log_picture.py draws")
+    return out
 
 
 def differs(folder, files):
-    """The files of `files` that the folder lacks or holds with another text."""
+    """The files of `files` that the folder lacks or holds with another text, and the entries of
+    the folder that hold no picture."""
     out = []
     for name, text in files.items():
         path = os.path.join(folder, name)
         if not os.path.exists(path) or open(path, encoding="utf-8").read() != text:
             out.append(name)
+    names = {picture.name for picture in PICTURES}
+    if os.path.isdir(folder):
+        out += sorted(entry for entry in os.listdir(folder) if not entry.startswith(".") and entry not in names)
     return out
 
 
@@ -352,7 +483,7 @@ def write(folder, files):
 
 
 def main(arguments, folder=PROJECT):
-    """Writes the project in `folder`, or with `--check` fails where a file there differs."""
+    """Writes the projects in `folder`, or with `--check` fails where a file there differs."""
     check = arguments == ["--check"]
     if arguments not in ([], ["--check"]):
         sys.exit("usage: python3 tools/log_picture.py [--check]")
@@ -366,8 +497,7 @@ def main(arguments, folder=PROJECT):
         found += [f"tools/log_picture/{name}: differs from what log_picture.py writes" for name in differs(folder, files)]
     else:
         write(folder, files)
-    if IMAGE not in open(os.path.join(ROOT, README), encoding="utf-8").read():
-        found.append(f"{README}: shows no {IMAGE}")
+    found += readme_problems(open(os.path.join(ROOT, README), encoding="utf-8").read())
     if found:
         sys.exit("log_picture.py:\n  " + "\n  ".join(found))
 

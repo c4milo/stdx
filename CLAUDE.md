@@ -563,14 +563,15 @@ Change this section when a step adds or renames a command.
   from each report's row `Version`, which `bench/version.sh` writes, or else from the release
   drawn; a chart with no version exits (decision 85 as amended on 2026-12-04). `tools/ci.sh` runs
   `--check` and the tests of each of these tools.
-- Animated pictures: the README of `log` shows a GIF from the folder `media/` of the branch
-  `charts`, and main holds no GIF (decision 88 as amended on 2026-12-07). A test of
-  `src/log/examples/server.zig` requires the bytes of each line of `picture_lines`.
-  `python3 tools/log_picture.py` writes the HyperFrames project `tools/log_picture/` from those
-  bytes, and `--check` fails where a file of it differs, or where the README shows no picture.
-  HyperFrames renders the GIF, and `tools/charts_release.sh media <file>` adds it to `media/`
-  with a push that is no force push. `publish` keeps `media/` of the branch's last commit.
-  `tools/ci.sh` runs `--check` and the tests of the tool.
+- Animated pictures: the README of `log` shows eight GIFs from the folder `media/` of the branch
+  `charts`, each in the section that it shows, and main holds no GIF (decision 88 as amended on
+  2026-12-07). The tests of `src/log/examples/demo.zig` require the bytes of each record of each
+  picture. `python3 tools/log_picture.py` writes a HyperFrames project for each picture in
+  `tools/log_picture/<name>/` from those bytes. `--check` fails where a file of a project
+  differs, or where the README does not show a picture in its section. HyperFrames renders each
+  GIF, and `tools/charts_release.sh media <file>...` adds the GIFs to `media/` with a push that is
+  no force push. `publish` keeps `media/` of the branch's last commit. `tools/ci.sh` runs
+  `--check` and the tests of the tool.
 - README examples: `zig build readme-check` builds `tools/consumer/`, a project of its own that
   depends on this tree the way the README says, with a nested `zig build`, and runs its programs.
   One of them is the tests of `src/log/examples/server.zig`, which the project builds from this

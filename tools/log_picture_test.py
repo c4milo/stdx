@@ -18,6 +18,10 @@ def refuses(function, *arguments):
     return False
 
 
+def demo():
+    return open(os.path.join(log_picture.ROOT, log_picture.SOURCE), encoding="utf-8").read()
+
+
 def test_zig_string():
     assert log_picture.zig_string(r"a\x1b[1mb\x1b[m") == b"a\x1b[1mb\x1b[m"
     assert log_picture.zig_string(r'\"/a b\" \\ \n\t\r\'') == b'"/a b" \\ \n\t\r\''
@@ -27,10 +31,11 @@ def test_zig_string():
 
 
 def test_color():
-    # The four colors of decision 94, and the ends of the cube and of the grays.
-    got = [log_picture.color(number) for number in (63, 86, 192, 204, 16, 231, 232, 255)]
-    assert got == ["#5f5fff", "#5fffd7", "#d7ff87", "#ff5f87", "#000000", "#ffffff", "#080808", "#eeeeee"], got
-    for number in (0, 15, 256):
+    # The four colors of decision 94, the ends of the 16, of the cube and of the grays.
+    got = [log_picture.color(number) for number in (63, 86, 192, 204, 0, 9, 15, 16, 231, 232, 255)]
+    assert got == ["#5f5fff", "#5fffd7", "#d7ff87", "#ff5f87", "#2e3436", "#ef2929", "#eeeeec", "#000000",
+                   "#ffffff", "#080808", "#eeeeee"], got
+    for number in (-1, 256):
         assert refuses(log_picture.color, number), number
 
 
@@ -38,71 +43,122 @@ def test_line_html():
     line = b'1 \x1b[1;38;5;86mINFO\x1b[m \x1b[1;2mapi:\x1b[m \x1b[2m<a.zig:3>\x1b[m "x"'
     got = log_picture.line_html(line)
     assert got == ('1 <span class="b" style="color: #5fffd7">INFO</span> <span class="b f">api:</span> '
-                   '<span class="f">&lt;a.zig:3&gt;</span> "x"'), got
+                   '<span class="f">&lt;a.zig:3&gt;</span> "x"', 25), got
     # A style lasts until its end, and a sequence adds to the style before it.
     got = log_picture.line_html(b"\x1b[2ma\x1b[38;5;63mb\x1b[mc")
-    assert got == '<span class="f">a</span><span class="f" style="color: #5f5fff">b</span>c', got
-    assert log_picture.line_html(b"\x1b[38;5;204mx\x1b[m") == '<span style="color: #ff5f87">x</span>'
+    assert got == ('<span class="f">a</span><span class="f" style="color: #5f5fff">b</span>c', 3), got
+    # The colors of `.ansi`, and the 8 of SGR 30 to 37.
+    got = log_picture.line_html(b"\x1b[1;94mD\x1b[m\x1b[92mI\x1b[m\x1b[91mE\x1b[m\x1b[30mK\x1b[m\x1b[37mW\x1b[m")
+    assert got == ('<span class="b" style="color: #729fcf">D</span><span style="color: #8ae234">I</span>'
+                   '<span style="color: #ef2929">E</span><span style="color: #2e3436">K</span>'
+                   '<span style="color: #d3d7cf">W</span>', 5), got
+    # RS shows as a box of two columns.
+    assert log_picture.line_html(b"\x1e{}") == ('<span class="rs"><span>RS</span></span>{}', 4)
     refused = (
-        b"\x1b[91mx\x1b[m",  # a color of `.ansi`
-        b"\x1b[38;2;1;2;3mx\x1b[m",  # a color of `.true_color`
-        b"\x1b[0mx",  # an end that `.ansi256` does not write
+        b"\x1b[38;2;1;2;3mx\x1b[m",  # a color of 24 bits
+        b"\x1b[0mx",  # an end that no profile writes
+        b"\x1b[39mx\x1b[m",  # the default color, which no profile writes
+        b"\x1b[29mx\x1b[m",
+        b"\x1b[98mx\x1b[m",
         b"\x1b[38;5mx\x1b[m",  # a color with no number
         b"\x1b[1mx",  # a style that no sequence ends
         b"\x1bx",  # an ESC byte that starts no sequence
         b"a\tb",  # a control byte
         b"a\x7fb",
+        b"a\x1fb",
     )
     for line in refused:
         assert refuses(log_picture.line_html, line), line
 
 
-SOURCE = '''const picture_lines = [_][]const u8{
-    "a \\x1b[1mb\\x1b[m",
-    "c",
+def test_caption_html():
+    assert log_picture.caption_html(b"# .a <b>") == ("# .a &lt;b&gt;", 8)
+    assert refuses(log_picture.caption_html, b"# a\x1b[1m")
+
+
+SOURCE = '''const picture_a = [_]Line{
+    .{ .caption = "# x" },
+    .{ .record = "a \\x1b[1mb\\x1b[m" },
+    .{ .record = "c" },
 };
 
-test "picture" {
-    for (picture_lines) |line| _ = line;
+test "a" {
+    try testing.expectEqualStrings(comptime records(&picture_a), sink.buffered());
 }
 '''
 
 
 def test_picture_lines():
-    assert log_picture.picture_lines(SOURCE) == [b"a \x1b[1mb\x1b[m", b"c"]
-    # No list, a row that holds more than one string literal, and no test of the lines.
-    assert refuses(log_picture.picture_lines, SOURCE.replace("picture_lines =", "other ="))
-    assert refuses(log_picture.picture_lines, SOURCE.replace('"c",', '"c", "d",'))
-    assert refuses(log_picture.picture_lines, SOURCE.replace("for (picture_lines)", "for (other)"))
-    # The lines of server.zig.
-    source = open(os.path.join(log_picture.ROOT, log_picture.SOURCE), encoding="utf-8").read()
-    lines = log_picture.picture_lines(source)
-    assert len(lines) == 5 and lines[0].startswith(b"17:04:05 \x1b[1;38;5;86mINFO\x1b[m"), lines
+    assert log_picture.picture_lines(SOURCE, "picture_a") == [("caption", b"# x"), ("record", b"a \x1b[1mb\x1b[m"),
+                                                              ("record", b"c")]
+    # No list, a row that holds two lines or a bare literal, no test of the lines, and no record.
+    assert refuses(log_picture.picture_lines, SOURCE, "picture_b")
+    assert refuses(log_picture.picture_lines, SOURCE.replace('.{ .record = "c" },', '.{ .record = "c" }, .{ .record = "d" },'), "picture_a")
+    assert refuses(log_picture.picture_lines, SOURCE.replace('.{ .record = "c" },', '"c",'), "picture_a")
+    assert refuses(log_picture.picture_lines, SOURCE.replace("records(&picture_a)", "records(&other)"), "picture_a")
+    no_record = SOURCE.replace('    .{ .record = "a \\x1b[1mb\\x1b[m" },\n    .{ .record = "c" },\n', "")
+    assert no_record.startswith('const picture_a = [_]Line{\n    .{ .caption = "# x" },\n};\n'), no_record
+    assert refuses(log_picture.picture_lines, no_record, "picture_a")
+    # The lines of each picture of demo.zig.
+    for picture in log_picture.PICTURES:
+        lines = log_picture.picture_lines(demo(), picture.lines)
+        assert any(kind == "record" for kind, _ in lines), picture
+    first = log_picture.picture_lines(demo(), "picture_server")
+    assert len(first) == 5 and first[0][1].startswith(b"17:04:05 \x1b[1;38;5;86mINFO\x1b[m"), first
 
 
 def test_scene():
-    scene = log_picture.scene([b"a", b"\x1b[2mb\x1b[m"])
-    assert '<div id="terminal-line-1" class="clip terminal-line" style="top: 0px" data-start="0.5" data-duration="8.5">a</div>' in scene
-    assert ('<div id="terminal-line-2" class="clip terminal-line" style="top: 28px" data-start="1.3" data-duration="7.7">'
-            '<span class="f">b</span></div>') in scene
+    scene = log_picture.scene("picture_a", [("caption", b"# x"), ("record", b"\x1b[2mb\x1b[m")])
+    assert ('<div id="terminal-line-1" class="clip terminal-line terminal-caption" style="top: 0px" data-start="0.5"'
+            ' data-duration="6.1"># x</div>') in scene, scene
+    assert ('<div id="terminal-line-2" class="clip terminal-line" style="top: 28px" data-start="1.3"'
+            ' data-duration="5.3"><span class="f">b</span></div>') in scene, scene
     assert 'tl.set("#terminal-cursor", { y: 56 }, 1.3);' in scene
+    assert "{ opacity: 0, duration: 0.5, ease: \"power1.in\" }, 5.9);" in scene
+    assert 'data-height="166"' in scene
     assert log_picture.starts(5) == [0.5, 1.3, 2.1, 2.9, 3.7]
-    # The last line comes, and the screen goes dark, inside the loop.
-    assert log_picture.starts(5)[-1] < log_picture.FADE < log_picture.FADE + log_picture.FADE_LENGTH < log_picture.DURATION
+    # The picture of a server keeps the canvas and the loop that it had alone.
+    assert log_picture.timing(5) == (8.3, 9.0) and log_picture.height(5) == 250
+    # A line over the columns of the canvas does not fit.
+    assert refuses(log_picture.scene, "picture_a", [("record", b"x" * (log_picture.COLUMNS + 1))])
+    assert refuses(log_picture.scene, "picture_a", [("caption", b"x" * (log_picture.COLUMNS + 1))])
+    log_picture.scene("picture_a", [("record", b"\x1b[1mx\x1b[m" * log_picture.COLUMNS)])
 
 
 def test_project():
-    source = open(os.path.join(log_picture.ROOT, log_picture.SOURCE), encoding="utf-8").read()
-    files = log_picture.project(source)
-    assert sorted(files) == ["compositions/terminal.html", "index.html"], sorted(files)
+    files = log_picture.project(demo())
+    names = [picture.name for picture in log_picture.PICTURES]
+    assert sorted(files) == sorted(f"{name}/{file}" for name in names for file in ("index.html", "compositions/terminal.html"))
     with tempfile.TemporaryDirectory() as folder:
         assert sorted(log_picture.differs(folder, files)) == sorted(files)
         log_picture.write(folder, files)
         assert log_picture.differs(folder, files) == []
-        open(os.path.join(folder, "index.html"), "a").write(" ")
-        assert log_picture.differs(folder, files) == ["index.html"]
-    # The committed project is the one that the tool writes.
+        open(os.path.join(folder, "log", "index.html"), "a").write(" ")
+        assert log_picture.differs(folder, files) == ["log/index.html"]
+        # A folder or a file that holds no picture, but the folders of HyperFrames.
+        os.makedirs(os.path.join(folder, "old"))
+        os.makedirs(os.path.join(folder, ".hyperframes"))
+        open(os.path.join(folder, "index.html"), "w").write("")
+        assert log_picture.differs(folder, files) == ["log/index.html", "index.html", "old"]
+    # The committed projects are those that the tool writes.
     assert log_picture.differs(log_picture.PROJECT, files) == []
+
+
+def test_readme_problems():
+    first, levels = log_picture.PICTURES[:2]
+    others = "".join(f"{picture.section}\n\n{log_picture.image(picture)}\n" for picture in log_picture.PICTURES[2:])
+    page = f"# log\n\n{log_picture.image(first)}\n\n## Levels\n\n{log_picture.image(levels)}\n\n{others}"
+    assert log_picture.readme_problems(page) == []
+    # A picture in another section, or in no section, and a picture that no entry draws.
+    moved = page.replace(f"{log_picture.image(first)}\n", "").replace("## Levels\n", f"## Levels\n{log_picture.image(first)}\n")
+    assert log_picture.readme_problems(moved) == [f"{log_picture.README}: shows no {log_picture.image(first)} in its first lines"]
+    swapped = page.replace("## Levels\n", "## Levels!\n")
+    assert log_picture.readme_problems(swapped) == [f"{log_picture.README}: shows no {log_picture.image(levels)} in ## Levels"]
+    extra = page + f"![x]({log_picture.MEDIA}log-old.gif)\n"
+    assert log_picture.readme_problems(extra) == [f"{log_picture.README}: shows log-old.gif, which no picture of log_picture.py draws"]
+    # The README shows each picture in its section.
+    readme = open(os.path.join(log_picture.ROOT, log_picture.README), encoding="utf-8").read()
+    assert log_picture.readme_problems(readme) == []
 
 
 def test_main():
@@ -113,12 +169,12 @@ def test_main():
             exited = ""
         except SystemExit as exit:
             exited = str(exit)
-        assert "tools/log_picture/index.html: differs" in exited, exited
-        assert "tools/log_picture/compositions/terminal.html: differs" in exited, exited
+        assert "tools/log_picture/log/index.html: differs" in exited, exited
+        assert "tools/log_picture/log-masks/compositions/terminal.html: differs" in exited, exited
         assert os.listdir(folder) == []
         log_picture.main([], folder)
         log_picture.main(["--check"], folder)
-        assert sorted(os.listdir(folder)) == ["compositions", "index.html"]
+        assert sorted(os.listdir(folder)) == sorted(picture.name for picture in log_picture.PICTURES)
 
 
 if __name__ == "__main__":

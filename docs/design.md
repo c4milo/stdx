@@ -13467,8 +13467,8 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
   that decision 94 as amended gives for each. `print` writes a record into
   the free buffer of a `*std.Io.Writer`, whole or not at all. `Options.features` and the import of
   `platform` arrive here, for the encoder. The styles cite ECMA-48, 5th edition, by its URL and its
-  section (decision 91 as amended). The README of `log` shows an animated picture of text records
-  in a terminal (decision 88 as amended on 2026-12-07).
+  section (decision 91 as amended). The README of `log` shows animated pictures of records in a
+  terminal (decision 88 as amended twice on 2026-12-07).
   **Check:** each format has its own vectors, and each difference from Charm that decision 94 keeps
   has a vector (decision 94 as amended on 2026-12-07). Each `.json` record decodes through the
   `json` decoder to the same members. Each `.text` record with no profile equals what an oracle of
@@ -13762,6 +13762,46 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     - Mutations, 31, each `CAUGHT`: 22 of `log_picture.py` against its tests and `--check`, and
       nine of `charts_release.sh` against its test. At first, `--check` that writes the project
       was `MISSED`. `main` then took the folder, and a test requires that `--check` writes nothing.
+    - `zig build test` passed on macOS arm64, with Zig 0.16.0.
+  - **Part 8: a picture in each section (decision 88 as amended again on 2026-12-07).** The README
+    of `log` shows eight GIFs, each in the section that it shows. The picture of the server moves
+    to the top of the page.
+    - `src/log/examples/demo.zig` holds the lines of each picture, and the tests of server.zig
+      import it. A line is a caption or the bytes of a record. A test writes the records of each
+      picture, and requires their bytes. server.zig is near the 500 lines of the lint, so the
+      lines of the server's picture move to demo.zig too. Its caller is now `<demo.zig:82>`.
+    - The pictures:
+      - the server;
+      - each level, and a record at `always`;
+      - the fields of the README's record, in three records;
+      - a root, two workers, and a request of the first worker;
+      - one record in each format;
+      - two records in each profile;
+      - a line feed, a control sequence and a byte outside UTF-8, each in a value;
+      - a redacted card, and an email as one keyed hash in two records.
+    - `tools/log_picture.py` holds a table of the pictures, and writes a project for each in
+      `tools/log_picture/<name>/`. A caption shows in italics. The byte RS of `.json_sequence`
+      shows as a box of two columns.
+    - The first 16 colors differ from terminal to terminal. The tool shows them in the Tango
+      palette of GNOME Terminal, so that the colors of `.ansi` pass the contrast check.
+    - A line over 69 columns stops the tool. The height of a canvas follows its count of lines.
+      The screen goes dark 4.6 s after the last line. The picture of the server keeps its canvas
+      and its loop.
+    - `--check` fails where the README does not show a picture in its section, or shows a GIF that
+      no picture draws. It fails where `tools/log_picture/` holds a folder of no picture.
+    - The GIFs are 800 pixels wide, from 84 KB to 222 KB, about 1 MB in all.
+
+    **Check:**
+    - `zig build readme-check` passes with 21 tests, eight of them of the pictures.
+    - `log_picture_test.py` has 9 tests. They give the 16 colors, the colors of `.ansi`, the box
+      of RS, a caption, the columns of a line, and the timing and height of a canvas. They place
+      each picture in its section, and refuse a picture in another section or a GIF of no
+      picture.
+    - `hyperframes check` passes for each project, with no error and no warning. A snapshot of
+      each picture just before its screen goes dark shows each line, in decision 94's styles.
+    - Mutations, 39, each `CAUGHT` against the tool's tests and `--check`. At first, a picture
+      with no record was `MISSED`: the case of the test had lost its form, and the tool refused
+      it as a list it did not find. The case now keeps its form.
     - `zig build test` passed on macOS arm64, with Zig 0.16.0.
 
 - **Step 48: the ring, the capture and the drain, and their proof (decision 91).** `Ring` is a queue

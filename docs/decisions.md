@@ -7794,6 +7794,21 @@ last part lists what still waits on a ruling.
     - `log` has one picture: a terminal that shows a server's text records in `.ansi256`. The
       owner answered "One terminal GIF". The alternative refused: a picture for each profile.
 
+    **Amended again by the owner on 2026-12-07: more pictures for `log`.** The owner said that
+    the README of Charm's logger has more demos of how to structure logs. The owner then ruled
+    through the question prompt. These rulings replace the last item above.
+    - `log` has a picture for each of these groups. The owner chose each of the four that the
+      prompt offered:
+      - "Levels and fields": each level, the fields of a record, and a child logger's fields.
+      - "The four formats": one record in logfmt, JSON, a JSON text sequence and text.
+      - "Each color profile": the same records in each profile. This reverses the refusal above.
+      - "Masks and network values": a mask's text and a keyed hash, and a value from the network.
+    - Each picture is an animated GIF, which HyperFrames draws. The owner answered "Animated GIF".
+      The alternative refused: a still image.
+    - Each picture sits in the section of the README that it shows, and the picture of the server
+      moves to the top of the page. The owner answered "Each in its section". The alternatives
+      refused: a gallery at the top, and the picture of the server kept in its section on colors.
+
 89. **No bit-parallel tier for `regex`: the slow rows it could serve need something else.** Ruled
     by the owner on 2026-11-25, after the measurement of design §8 part 22q. The owner asked for
     the tier, and to stop after its measurement where few slow rows qualified.
