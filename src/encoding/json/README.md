@@ -55,6 +55,10 @@ that `zig build test` builds against this tree and runs.
 - `Encoder` and `Decoder`: the streaming calls that the two helpers are built on, for a text that
   arrives or leaves in pieces.
 - `Framing`: one text (`.text`), or a text of a sequence (`.sequence`).
+- `Escapes`: the characters of a string that the `Encoder` escapes. `.required` escapes what RFC
+  8259 §7 requires. `.controls_and_separators` also escapes DEL, the C1 controls, U+2028 and
+  U+2029, so a terminal that shows the text gets no control character from it
+  ([decision 94](../../../docs/decisions.md)). `TextWriter` and `encode_value` use `.required`.
 - `encode_value` and `decode_value`: a text from a Zig value, and a Zig value from a text
   ([decision 61](../../../docs/decisions.md)).
 

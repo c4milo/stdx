@@ -43,7 +43,7 @@ pub fn take(encoder: *Encoder, comptime claims: Claims, items: []const Item, out
     // The loop's steps are inline, and each kind of item that takes octets instantiates the scans'
     // and the copies' generic helpers again.
     @setEvalBranchQuota(constants.token_loop_branch_quota);
-    assert(encoder.part == .between_tokens and encoder.pending_len == 0);
+    assert(encoder.part == .between_tokens and encoder.pending_len == 0 and encoder.escapes == .required);
     assert(written.* <= output.len);
     var loop: Loop = .{ .encoder = encoder, .output = output, .rest = output[written.*..], .position = encoder.position, .depth = encoder.depth, .sequence = encoder.framing == .sequence };
     // The digits of a number the loop formats. Declared in `item`, its fill of undefined octets in
@@ -69,7 +69,7 @@ pub fn take(encoder: *Encoder, comptime claims: Claims, items: []const Item, out
 pub inline fn take_one(encoder: *Encoder, comptime claims: Claims, comptime kind: Kind, entry: *const Item, output: []u8, written: *usize) bool {
     @setRuntimeSafety(claims.encoder_token_loop_runtime_safety or runtime_safety_kept);
     @setEvalBranchQuota(constants.token_loop_branch_quota);
-    assert(encoder.part == .between_tokens and encoder.pending_len == 0);
+    assert(encoder.part == .between_tokens and encoder.pending_len == 0 and encoder.escapes == .required);
     assert(written.* <= output.len and std.meta.activeTag(entry.token) == kind);
     var loop: Loop = .{ .encoder = encoder, .output = output, .rest = output[written.*..], .position = encoder.position, .depth = encoder.depth, .sequence = encoder.framing == .sequence };
     var buffer: format.Buffer = undefined;

@@ -33,6 +33,7 @@ const wide = @import("wide.zig");
 const encoder = @import("encoder/encoder.zig");
 pub const Encoder = encoder.Encoder;
 pub const Token = encoder.Token;
+pub const Escapes = encoder.Escapes;
 pub const Piece = encoder.Piece;
 pub const EncodeError = encoder.Error;
 pub const TextWriter = @import("encoder/text_writer.zig").TextWriter;

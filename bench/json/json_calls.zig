@@ -214,7 +214,7 @@ inline fn encode_calls(comptime claims: json.Claims, comptime batches: bool, wor
     // One encoder for every text, as `decode` keeps one decoder.
     var encoder: json.Encoder = undefined;
     for (workload.items) |items| {
-        encoder.init(workload.framing, features);
+        encoder.init(workload.framing, .required, features);
         if (batches) {
             const batch = @call(.always_inline, json.Encoder.encode_batch_with, .{ &encoder, claims, items, output[written..] }) catch unreachable;
             std.debug.assert(batch.status == .done and batch.items == items.len);

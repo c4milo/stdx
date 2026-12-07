@@ -61,19 +61,20 @@ const bad_number = [_]Item{ .{ .token = .begin_array }, with(.number, "1"), with
 const lone_number = [_]Item{with(.number, "-0.5")};
 
 /// Requires two encoders to agree in every field a later call reads. The octets of `pending`
-/// past `pending_len` are never read. Between tokens and at the text's end, no call reads `kind`,
-/// `ends_text` or `number`: `Encoder.open` sets them at a token's start, and `TextWriter`'s methods
-/// leave them as they were (decision 77).
+/// past `pending_len`, and of `character` past `character_len`, are never read. Between tokens
+/// and at the text's end, no call reads `kind`, `ends_text` or `number`: `Encoder.open` sets them
+/// at a token's start, and `TextWriter`'s methods leave them as they were (decision 77).
 pub fn expect_same_state(fast: *const Encoder, checked: *const Encoder) !void {
     try testing.expect(fast.containers.eql(&checked.containers));
     try testing.expectEqual(checked.part, fast.part);
     const between = checked.part == .between_tokens or checked.part == .done;
     inline for (@typeInfo(Encoder).@"struct".fields) |field| {
-        const skipped = comptime std.mem.eql(u8, field.name, "containers") or std.mem.eql(u8, field.name, "pending");
+        const skipped = comptime std.mem.eql(u8, field.name, "containers") or std.mem.eql(u8, field.name, "pending") or std.mem.eql(u8, field.name, "character");
         const token_state = comptime std.mem.eql(u8, field.name, "kind") or std.mem.eql(u8, field.name, "ends_text") or std.mem.eql(u8, field.name, "number");
         if (!skipped and !(token_state and between)) try testing.expectEqual(@field(checked, field.name), @field(fast, field.name));
     }
     try testing.expectEqualSlices(u8, checked.pending[0..checked.pending_len], fast.pending[0..fast.pending_len]);
+    try testing.expectEqualSlices(u8, checked.character[0..checked.character_len], fast.character[0..fast.character_len]);
 }
 
 /// Where a lockstep encode stands.
@@ -134,8 +135,8 @@ const Lockstep = struct {
 /// Encodes `items` in lockstep, whole when `seed` is null and else under its split.
 fn expect_lockstep(comptime pair: Pair, framing: Framing, items: []const Item, seed: ?u64) !void {
     var lockstep: Lockstep = .{ .fast = undefined, .checked = undefined };
-    lockstep.fast.init(framing, platform.CpuFeatures.detect());
-    lockstep.checked.init(framing, platform.CpuFeatures.detect());
+    lockstep.fast.init(framing, .required, platform.CpuFeatures.detect());
+    lockstep.checked.init(framing, .required, platform.CpuFeatures.detect());
     var schedule = codec.testing.split.Schedule.init(seed orelse 0);
     for (items) |item| {
         if (!try lockstep.item_call(pair, &schedule, seed != null, item)) return;
@@ -196,7 +197,7 @@ test "the fast path leaves escapes, non-ASCII octets and refusals to the checked
 /// wrote: before each call, a copy of the encoder tries it.
 fn tokens_written_fast(framing: Framing, items: []const Item) !usize {
     var encoder: Encoder = undefined;
-    encoder.init(framing, platform.CpuFeatures.detect());
+    encoder.init(framing, .required, platform.CpuFeatures.detect());
     var output: [text_len_max]u8 = undefined;
     var written: usize = 0;
     var taken: usize = 0;
@@ -226,7 +227,7 @@ test "a token that fills the output exactly is written, and one octet more is no
     };
     for (cases) |case| {
         var encoder: Encoder = undefined;
-        encoder.init(.text, platform.CpuFeatures.detect());
+        encoder.init(.text, .required, platform.CpuFeatures.detect());
         const before = encoder;
         var output: [text_len_max]u8 = undefined;
         var reader = codec.Reader.init(case.item.octets);

@@ -13476,6 +13476,40 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
   of step 43 checks `.date_clock`. A record with the profile `.none` holds no ESC byte, and one with
   another profile holds only the styles' sequences. The fuzz property covers each format. `print`
   into a writer with too little room writes nothing. Mutations for each check.
+  - **Part 1: the escapes of decision 94 in the `json` module's `Encoder`.** `Encoder.init` takes
+    `Escapes`: `.required`, or `.controls_and_separators`. The second also writes DEL, each C1
+    control, U+2028 and U+2029 as `\u` and four lowercase digits.
+    - Claims J9, J11 and J15 write none of these escapes. Each entry point tests the option once
+      a call, and with the option each token takes the checked path. The token loop asserts
+      `.required`, so no item pays a test.
+    - The checked path holds the bytes of a character in `Encoder.character` until the character
+      is whole. Then it writes the character's escape, or the character. A run of claim J1 ends at
+      a DEL.
+    - `TextWriter` and `encode_value` keep `.required`, so their output does not change.
+    - New public names: `json.Escapes`, and the parameter `escapes` of `Encoder.init`. A MINOR
+      change before 1.0 (decision 65).
+
+    **Check:**
+    - `zig build test-json` passes. `encoder_escapes_test.zig` encodes each code point to U+00A0,
+      U+2028, U+2029 and their neighbours, a DEL at each place in a run, and each kind of token.
+      It encodes each under six sets of claims, 300 splits and one batch. Six inputs that are not
+      UTF-8 are refused. With `.required`, DEL, C1, U+2028 and U+2029 go out raw.
+    - The round-trip property encodes each list with the option too. It requires one text under
+      each split, no raw DEL, C1, U+2028 or U+2029, and the same tokens decoded back. Its draw adds
+      these characters.
+    - Mutations, 29, each `CAUGHT` against `zig build test-json`:
+      - Five let a fast path take a token with the option: J15, J9 and the batch's loop, and J15
+        and the batch's loop with no assertion in the loop.
+      - Three start the wrong escapes: `init` keeps `.required`, and `TextWriter` or
+        `ValueEncoder` starts with the option.
+      - Eight break the checked path. A run of J1 passes a DEL, finds none, or stops one byte
+        early. `string_octet` skips `held_octet`. `held_octet` checks no UTF-8, writes each byte
+        alone, keeps the bytes of a whole character, or writes a character twice.
+      - Nine break an escape: DEL, U+009F, U+2028 or U+2029 goes out raw, U+00A0 escapes, a C1
+        control starts past 0xC2, the high or the low byte is wrong, or the prefix is `\u00`.
+      - Four change a constant: DEL, the first byte of C1, U+2028 or U+2029.
+    - `tools/fuzz.sh 200K` over `json`: 3,460,244 runs, and no failure.
+    - `zig build test` and `zig build -Doracles` passed on macOS arm64, with Zig 0.16.0.
 
 - **Step 48: the ring, the capture and the drain, and their proof (decision 91).** `Ring` is a queue
   of one producer and one consumer, in storage that the caller gives it. `init` takes the ring.

@@ -79,7 +79,7 @@ fn expect_empty(framing: Framing, items: []const Item, room_len: usize) !?usize 
     var reference_output: [text_len_max]u8 = undefined;
     var text = TextWriter.init(output[0..room_len], framing, platform.CpuFeatures.detect());
     var reference: Encoder = undefined;
-    reference.init(framing, platform.CpuFeatures.detect());
+    reference.init(framing, .required, platform.CpuFeatures.detect());
     var written: usize = 0;
     var index: usize = 0;
     for (0..items.len) |_| {

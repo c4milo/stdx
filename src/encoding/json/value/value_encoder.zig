@@ -37,7 +37,7 @@ pub fn ValueEncoder(comptime T: type) type {
         root: ?*const T,
 
         pub fn init(self: *Self, framing: Framing, features: platform.CpuFeatures) void {
-            self.encoder.init(framing, features);
+            self.encoder.init(framing, .required, features);
             self.positions = @splat(0);
             self.taken = 0;
             self.root = null;

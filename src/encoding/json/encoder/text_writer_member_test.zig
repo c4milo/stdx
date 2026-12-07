@@ -126,7 +126,7 @@ const Lockstep = struct {
 fn expect_members(framing: Framing, values: []const Value, room_len: usize) !?usize {
     var lockstep: Lockstep = .{ .text = undefined, .reference = undefined, .room_len = room_len };
     lockstep.text = TextWriter.init(lockstep.output[0..room_len], framing, platform.CpuFeatures.detect());
-    lockstep.reference.init(framing, platform.CpuFeatures.detect());
+    lockstep.reference.init(framing, .required, platform.CpuFeatures.detect());
     var index: usize = 0;
     for (0..values.len) |_| {
         if (index >= values.len) break;
@@ -242,7 +242,7 @@ fn take(encoder: *const Encoder, name: Item, value: Item, room: []u8, end: *usiz
 /// with one octet less. Returns the members.
 fn expect_steps_taken(values: []const Value) !usize {
     var encoder: Encoder = undefined;
-    encoder.init(.text, platform.CpuFeatures.detect());
+    encoder.init(.text, .required, platform.CpuFeatures.detect());
     var output: [text_len_max]u8 = undefined;
     var room: [text_len_max]u8 = undefined;
     var written: usize = 0;

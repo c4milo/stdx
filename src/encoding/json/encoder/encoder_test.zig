@@ -13,14 +13,15 @@ const encoder_file = @import("encoder.zig");
 const Encoder = encoder_file.Encoder;
 const Token = encoder_file.Token;
 const Piece = encoder_file.Piece;
+const Escapes = encoder_file.Escapes;
 const TextWriter = @import("text_writer.zig").TextWriter;
 const Framing = @import("../framing.zig").Framing;
 
 /// The most octets a test's text takes.
-const text_len_max = 4096;
+pub const text_len_max = 4096;
 
 /// The seeds each list of tokens is encoded under.
-const split_seeds = 300;
+pub const split_seeds = 300;
 
 /// One token and all of its octets.
 pub const Item = struct {
@@ -41,8 +42,13 @@ pub fn encode_whole(comptime claims_used: claims.Claims, framing: Framing, items
 
 /// `encode_whole` under `features`.
 pub fn encode_whole_with(comptime claims_used: claims.Claims, features: platform.CpuFeatures, framing: Framing, items: []const Item, output: []u8) !usize {
+    return encode_whole_escaped(claims_used, features, framing, .required, items, output);
+}
+
+/// `encode_whole_with`, with `escapes`.
+pub fn encode_whole_escaped(comptime claims_used: claims.Claims, features: platform.CpuFeatures, framing: Framing, escapes: Escapes, items: []const Item, output: []u8) !usize {
     var encoder: Encoder = undefined;
-    encoder.init(framing, features);
+    encoder.init(framing, escapes, features);
     var written: usize = 0;
     for (items, 0..) |item, index| {
         const progress = try encoder.encode_with(claims_used, item.token, item.octets, output[written..]);
@@ -58,8 +64,13 @@ pub fn encode_whole_with(comptime claims_used: claims.Claims, features: platform
 /// the state moved to the other slot before the second call and at drawn calls after it, and
 /// returns the octets written or the first error.
 pub fn encode_split(framing: Framing, items: []const Item, output: []u8, seed: u64) !usize {
+    return encode_split_escaped(framing, .required, items, output, seed);
+}
+
+/// `encode_split`, with `escapes`.
+pub fn encode_split_escaped(framing: Framing, escapes: Escapes, items: []const Item, output: []u8, seed: u64) !usize {
     var drive: EncodeDrive = .{ .schedule = codec.testing.split.Schedule.init(seed), .output = output };
-    drive.states[0].init(framing, platform.CpuFeatures.detect());
+    drive.states[0].init(framing, escapes, platform.CpuFeatures.detect());
     for (items) |item| {
         if (try drive.token(item)) return drive.written;
     }
@@ -271,10 +282,10 @@ test "a number's text that is not one number is refused (RFC 8259 §6)" {
 test "an object or an array past depth_max is refused, and depth_max is written (RFC 8259 §9)" {
     var output: [text_len_max]u8 = undefined;
     var encoder: Encoder = undefined;
-    encoder.init(.text, platform.CpuFeatures.detect());
+    encoder.init(.text, .required, platform.CpuFeatures.detect());
     for (0..constants.depth_max) |_| _ = try encoder.encode(.begin_array, "", &output);
     try testing.expectError(error.DepthTooLarge, encoder.encode(.begin_array, "", &output));
-    encoder.init(.text, platform.CpuFeatures.detect());
+    encoder.init(.text, .required, platform.CpuFeatures.detect());
     for (0..constants.depth_max - 1) |_| _ = try encoder.encode(.begin_array, "", &output);
     _ = try encoder.encode(.begin_object, "", &output);
     _ = try encoder.encode(.{ .name = .last }, "n", &output);

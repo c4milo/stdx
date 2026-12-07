@@ -26,7 +26,7 @@ pub inline fn take_member(encoder: *Encoder, comptime claims: Claims, comptime k
     @setEvalBranchQuota(constants.token_loop_branch_quota);
     // A member's value is a value (RFC 8259 §4): no name, and no container's end.
     comptime assert(kind != .name and kind != .end_object and kind != .end_array);
-    assert(encoder.part == .between_tokens and encoder.pending_len == 0);
+    assert(encoder.part == .between_tokens and encoder.pending_len == 0 and encoder.escapes == .required);
     assert(written.* <= output.len and std.meta.activeTag(value.token) == kind);
     var loop: Loop = .{ .encoder = encoder, .output = output, .rest = output[written.*..], .position = encoder.position, .depth = encoder.depth, .sequence = encoder.framing == .sequence };
     var buffer: format.Buffer = undefined;

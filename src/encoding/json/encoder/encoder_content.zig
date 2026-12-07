@@ -16,6 +16,7 @@ const encoder_file = @import("encoder.zig");
 const Encoder = encoder_file.Encoder;
 const Error = encoder_file.Error;
 const Piece = encoder_file.Piece;
+const Escapes = encoder_file.Escapes;
 
 /// Writes the content of the token in progress from `reader` into `writer`. Returns the call's
 /// status when the content goes on in a later call, and null when it is whole.
@@ -33,7 +34,7 @@ fn string(comptime claims: Claims, encoder: *Encoder, piece: Piece, reader: *cod
         if (!encoder_file.write_pending(encoder, writer)) return .needs_room;
         if (reader.remaining_len() == 0) return end_of_string(encoder, piece);
         if (claims.encoder_string_vectors and encoder.utf8.between_characters()) {
-            copy_run(encoder.level.with(claims), reader, writer);
+            copy_run(encoder.level.with(claims), encoder.escapes, reader, writer);
             if (reader.remaining_len() == 0) continue;
         }
         if (!try string_octet(claims, encoder, reader, writer)) return .needs_room;
@@ -43,12 +44,25 @@ fn string(comptime claims: Claims, encoder: *Encoder, piece: Piece, reader: *cod
 }
 
 /// Copies the run of plain ASCII octets, as far as the output has room (claim J1), `level`'s vector
-/// at a time (claim J7).
-fn copy_run(level: wide.Level, reader: *codec.Reader, writer: *codec.Writer) void {
+/// at a time (claim J7). With `controls_and_separators`, a DEL ends the run: `held_octet` takes it.
+fn copy_run(level: wide.Level, escapes: Escapes, reader: *codec.Reader, writer: *codec.Writer) void {
     const window = reader.take_partial(writer.room_len());
     reader.unread(window.len);
-    const run = reader.take(wide.plain_len(level, window)) catch unreachable;
+    const plain_len = wide.plain_len(level, window);
+    const run_len = switch (escapes) {
+        .required => plain_len,
+        .controls_and_separators => before_delete_len(reader, plain_len),
+    };
+    const run = reader.take(run_len) catch unreachable;
     writer.write_all_short(run) catch unreachable;
+}
+
+/// The octets of the reader's next `plain_len` that come before the first DEL, which it leaves
+/// unread.
+fn before_delete_len(reader: *codec.Reader, plain_len: usize) usize {
+    const plain = reader.take(plain_len) catch unreachable;
+    reader.unread(plain.len);
+    return std.mem.indexOfScalar(u8, plain, constants.delete) orelse plain.len;
 }
 
 /// Takes the next octet of a string: escapes it, or checks it as UTF-8 and copies it. Returns false
@@ -60,6 +74,7 @@ fn string_octet(comptime claims: Claims, encoder: *Encoder, reader: *codec.Reade
         hold_escape(encoder, octet);
         return true;
     }
+    if (encoder.escapes == .controls_and_separators) return held_octet(encoder, octet);
     if (writer.room_len() == 0) {
         reader.unread(1);
         return false;
@@ -100,6 +115,45 @@ fn hold_escape(encoder: *Encoder, octet: u8) void {
     encoder_file.hold(encoder, &hex_pair(octet));
 }
 
+/// Takes an octet of a string with `Escapes.controls_and_separators` (decision 94), and holds what
+/// it writes. The octets of a character collect in `encoder.character` until it is whole. Then a
+/// DEL, a C1 control, U+2028 or U+2029 goes out as its escape, and any other character as it is.
+fn held_octet(encoder: *Encoder, octet: u8) Error!bool {
+    assert(encoder.escapes == .controls_and_separators);
+    assert(encoder.character_len < constants.utf8_len_max);
+    // RFC 8259 §8.1 and RFC 3629 §4: a string's octets are UTF-8.
+    if (!encoder.utf8.accept(octet)) return error.InvalidUtf8;
+    encoder.character[encoder.character_len] = octet;
+    encoder.character_len += 1;
+    if (!encoder.utf8.between_characters()) return true;
+    const character = encoder.character[0..encoder.character_len];
+    encoder.character_len = 0;
+    if (escaped_code_point(character)) |code_point| {
+        hold_unicode_escape(encoder, code_point);
+    } else {
+        encoder_file.hold(encoder, character);
+    }
+    return true;
+}
+
+/// The code point of `character` when `controls_and_separators` escapes it, and null when not.
+fn escaped_code_point(character: []const u8) ?u16 {
+    if (character.len == 1 and character[0] == constants.delete) return constants.delete;
+    // U+0080 to U+009F are C2 80 to C2 9F in UTF-8 (RFC 3629 §3): the second octet is the code
+    // point.
+    if (character.len == constants.c1_len and character[0] == constants.c1_lead and character[1] <= constants.c1_second_max) return character[1];
+    if (std.mem.eql(u8, character, constants.line_separator)) return constants.line_separator_code_point;
+    if (std.mem.eql(u8, character, constants.paragraph_separator)) return constants.paragraph_separator_code_point;
+    return null;
+}
+
+/// Holds `\u` and the four lowercase digits of `code_point` (RFC 8259 §7).
+fn hold_unicode_escape(encoder: *Encoder, code_point: u16) void {
+    encoder_file.hold(encoder, constants.unicode_escape_prefix);
+    encoder_file.hold(encoder, &hex_pair(@intCast(code_point >> @bitSizeOf(u8))));
+    encoder_file.hold(encoder, &hex_pair(@truncate(code_point)));
+}
+
 fn hex_pair(octet: u8) [constants.hex_digits_per_octet]u8 {
     return .{ constants.hex_digits_lower[octet >> constants.nibble_bits], constants.hex_digits_lower[octet & constants.nibble_mask] };
 }
@@ -108,6 +162,7 @@ fn end_of_string(encoder: *Encoder, piece: Piece) Error!?codec.Status {
     if (piece == .more) return .needs_input;
     // RFC 3629 §4: a string's octets end with a whole character.
     if (!encoder.utf8.between_characters()) return error.InvalidUtf8;
+    assert(encoder.character_len == 0);
     return null;
 }
 
@@ -160,4 +215,27 @@ fn end_of_number(encoder: *Encoder, piece: Piece) Error!?codec.Status {
     // RFC 8259 §6: a number's text is a whole number.
     if (!encoder.number.whole()) return error.InvalidNumber;
     return null;
+}
+
+// Tests.
+
+const testing = std.testing;
+const platform = @import("platform");
+
+test "copy_run copies a run up to its first DEL with controls_and_separators, and past it without" {
+    const input = "abcdefghijklmnopqrstuvwxyz0123456789\x7fabc";
+    const level: wide.Level = .of(platform.CpuFeatures.detect());
+    var output: [input.len]u8 = undefined;
+    const cases = .{ .{ Escapes.required, input.len }, .{ Escapes.controls_and_separators, input.len - 4 } };
+    inline for (cases) |case| {
+        var reader = codec.Reader.init(input);
+        var writer = codec.Writer.init(&output);
+        copy_run(level, case[0], &reader, &writer);
+        try testing.expectEqual(case[1], reader.consumed());
+        try testing.expectEqualStrings(input[0..case[1]], writer.written());
+    }
+    var reader = codec.Reader.init("\x7fabc");
+    var writer = codec.Writer.init(&output);
+    copy_run(level, .controls_and_separators, &reader, &writer);
+    try testing.expectEqual(0, reader.consumed());
 }

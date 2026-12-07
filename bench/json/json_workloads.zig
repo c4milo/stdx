@@ -380,7 +380,7 @@ pub fn encoded_len_max(items: []const Item) usize {
 
 fn encode_scalar(framing: json.Framing, items: []const Item, output: []u8) !usize {
     var encoder: json.Encoder = undefined;
-    encoder.init(framing, platform.CpuFeatures.detect());
+    encoder.init(framing, .required, platform.CpuFeatures.detect());
     var written: usize = 0;
     for (items) |item| {
         const progress = try encoder.encode_with(setup_claims, item.token, item.octets, output[written..]);

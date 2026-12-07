@@ -89,7 +89,7 @@ comptime {
 test "take_letters writes a whole value where the room holds it, and nothing where it does not" {
     const testing = std.testing;
     var encoder: Encoder = undefined;
-    encoder.init(.text, platform.CpuFeatures.detect());
+    encoder.init(.text, .required, platform.CpuFeatures.detect());
     var output: [constants.base64_piece_letters]u8 = @splat(0);
     var written: usize = 0;
     // "foo" is `"Zm9v"`, six octets: five leave it, and its state and the output as they were.

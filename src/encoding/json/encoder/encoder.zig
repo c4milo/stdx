@@ -56,6 +56,17 @@ pub const Token = union(enum) {
 /// The kind of a token, with no value.
 pub const Kind = std.meta.Tag(Token);
 
+/// The characters of a name or a string that the encoder writes as escapes.
+pub const Escapes = enum(u8) {
+    /// The quotation mark, the reverse solidus and the controls U+0000 to U+001F, which RFC 8259
+    /// §7 requires.
+    required,
+    /// Also DEL, the C1 controls U+0080 to U+009F, U+2028 and U+2029, as `\u` and four lowercase
+    /// digits (decision 94). A terminal that shows the text then gets no control character from
+    /// a string. Each token then takes the checked path, which writes these escapes alone.
+    controls_and_separators,
+};
+
 /// Every way a caller's input breaks RFC 8259, and the one limit the encoder sets.
 pub const Error = error{
     /// A name or a string holds octets that are not UTF-8 (RFC 8259 §8.1, RFC 3629 §4).
@@ -93,6 +104,7 @@ pub const Encoder = struct {
     depth: u16,
     position: Position,
     framing: Framing,
+    escapes: Escapes,
     part: Part,
     /// The token in progress, while `part` is `opening`, `content` or `closing`.
     kind: Kind,
@@ -104,19 +116,25 @@ pub const Encoder = struct {
     pending_written: u8,
     /// Where the validation of a name's or a string's octets stands (RFC 3629 §4).
     utf8: Validator,
+    /// The octets of the character in progress, `character[0..character_len]`, which
+    /// `Escapes.controls_and_separators` holds until the character is whole.
+    character: [constants.utf8_len_max]u8,
+    character_len: u8,
     /// Where a number's text stands in RFC 8259 §6's grammar.
     number: Number,
     /// The widest vector the caller's CPU features allow the vector paths (claim J7).
     level: wide.Level,
 
-    /// Starts a text, with the CPU features the caller detected once or took from the build
-    /// target (`platform.CpuFeatures`). `init` again after `done` or after an error.
-    pub fn init(self: *Encoder, framing: Framing, features: platform.CpuFeatures) void {
+    /// Starts a text, with the escapes it writes and the CPU features the caller detected once or
+    /// took from the build target (`platform.CpuFeatures`). `init` again after `done` or after an
+    /// error.
+    pub fn init(self: *Encoder, framing: Framing, escapes: Escapes, features: platform.CpuFeatures) void {
         self.* = .{
             .containers = .empty,
             .depth = 0,
             .position = .text_start,
             .framing = framing,
+            .escapes = escapes,
             .part = .between_tokens,
             .kind = .null,
             .ends_text = false,
@@ -124,6 +142,8 @@ pub const Encoder = struct {
             .pending_len = 0,
             .pending_written = 0,
             .utf8 = .{},
+            .character = undefined,
+            .character_len = 0,
             .number = .{},
             .level = .of(features),
         };
@@ -149,7 +169,8 @@ pub const Encoder = struct {
         // A call after `done` or after an error, without `init`, is a programmer error.
         assert(self.part != .done and self.part != .refused);
         assert(input.len == 0 or takes_input(token));
-        if (claims.encoder_token_entry and self.part == .between_tokens) {
+        // The token loop writes none of the escapes that `controls_and_separators` adds.
+        if (claims.encoder_token_entry and self.part == .between_tokens and self.escapes == .required) {
             if (whole(self, claims, token, input, output)) |progress| return progress;
         }
         var reader = codec.Reader.init(input);
@@ -183,7 +204,8 @@ pub const Encoder = struct {
             assert(self.kind == std.meta.activeTag(token));
             return null;
         }
-        if (claims.encoder_fast_path) {
+        // Claim J9 writes none of the escapes that `controls_and_separators` adds.
+        if (claims.encoder_fast_path and self.escapes == .required) {
             if (fast.token(self, claims, token, reader, writer)) |status| return status;
         }
         try self.open(token);
@@ -194,6 +216,8 @@ pub const Encoder = struct {
     fn open(self: *Encoder, token: Token) Error!void {
         const kind = std.meta.activeTag(token);
         assert(allowed(self.position, kind));
+        // A string ends between characters, so no character stays held past it.
+        assert(self.character_len == 0);
         const opening_depth = self.depth;
         if (kind == .begin_object or kind == .begin_array) {
             // RFC 8259 §9: an implementation may limit the depth of nesting.
@@ -415,6 +439,7 @@ test {
     _ = fast;
     _ = batch;
     _ = @import("encoder_test.zig");
+    _ = @import("encoder_escapes_test.zig");
     _ = @import("encoder_batch_test.zig");
     _ = @import("encoder_loop/encoder_loop.zig");
     _ = @import("encoder_loop/encoder_loop_test.zig");

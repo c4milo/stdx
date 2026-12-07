@@ -2,7 +2,9 @@
 //! grammar-valid at every depth, with strings of every escape and of characters of one to four
 //! octets, hex strings, number texts, integers, decimals and literal names. It must encode to the
 //! same octets under every split (invariant 5), be a text the reference parser accepts, and decode
-//! to the same tokens, whole and under every split (decision 15).
+//! to the same tokens, whole and under every split (decision 15). With the escapes of decision 94,
+//! it must encode to one text under every split, with no DEL, C1 control, U+2028 or U+2029 in it,
+//! and decode to the same tokens.
 
 const std = @import("std");
 const testing = std.testing;
@@ -102,6 +104,35 @@ fn check(framing: Framing, program: *const Program, seed: u64) !void {
     try testing.expectEqualStrings(program.expected.slice(), transcript.slice());
     try testing.expectEqual(decoder_test.Verdict.done, try decoder_test.expect_consistent(framing, text[0..text_len], case_seeds));
     for (feature_sets) |features_of| try expect_alike_under(features_of(), framing, program, text[0..text_len]);
+    try expect_escaped_round_trip(framing, program, seed);
+}
+
+/// Requires `program` to encode with `controls_and_separators` to one text under every split, with
+/// none of the characters it escapes raw, and that text to decode to the program's tokens.
+fn expect_escaped_round_trip(framing: Framing, program: *const Program, seed: u64) !void {
+    const items = program.items[0..program.count];
+    var text: [text_len_max]u8 = undefined;
+    const text_len = try encoder_test.encode_whole_escaped(.{}, platform.CpuFeatures.detect(), framing, .controls_and_separators, items, &text);
+    for (0..case_seeds) |index| {
+        var split_text: [text_len_max]u8 = undefined;
+        const split_len = try encoder_test.encode_split_escaped(framing, .controls_and_separators, items, split_text[0..text_len], seed +% index);
+        try testing.expectEqualStrings(text[0..text_len], split_text[0..split_len]);
+    }
+    try expect_no_raw_controls(text[0..text_len]);
+    var transcript: decoder_test.Transcript = .{};
+    try testing.expectEqual(decoder_test.Verdict.done, decoder_test.decode_whole(.{}, framing, text[0..text_len], &transcript));
+    try testing.expectEqualStrings(program.expected.slice(), transcript.slice());
+}
+
+/// Requires `text` to hold no DEL, no C1 control, and no U+2028 or U+2029, in UTF-8 (RFC 3629 §3).
+fn expect_no_raw_controls(text: []const u8) !void {
+    try testing.expect(std.mem.indexOfScalar(u8, text, '\x7f') == null);
+    try testing.expect(std.mem.indexOf(u8, text, "\u{2028}") == null);
+    try testing.expect(std.mem.indexOf(u8, text, "\u{2029}") == null);
+    for (0..text.len -| 1) |index| {
+        const c1 = text[index] == '\xc2' and text[index + 1] >= '\x80' and text[index + 1] <= '\x9f';
+        try testing.expect(!c1);
+    }
 }
 
 /// Requires `program` to encode to `text` under `features`, and `text` to decode to its tokens.
@@ -129,7 +160,9 @@ pub const Draw = struct {
     const scalar_room = string_len_max * (constants.utf8_len_max + constants.hex_digits_per_octet) + constants.number_text_len_max;
 
     const Value = enum { object, array, string, hex, number_text, unsigned, signed, decimal, true, false, null };
-    const Character = enum { control, escaped, ascii, two_octets, three_octets, four_octets };
+    const Character = enum { control, escaped, ascii, two_octets, three_octets, four_octets, escaped_by_option };
+    /// The characters that `controls_and_separators` escapes past RFC 8259 §7's (decision 94).
+    const EscapedByOption = enum { delete, c1, line_separator, paragraph_separator };
     const escaped = "\"\\/";
     const exponent_marks = "eE";
     const signs = "+-";
@@ -215,8 +248,8 @@ pub const Draw = struct {
         }
     }
 
-    /// Characters of every kind: ASCII with the octets RFC 8259 §7 escapes weighted up, and
-    /// characters of two, three and four octets, never a surrogate.
+    /// Characters of every kind: ASCII with the octets RFC 8259 §7 escapes weighted up, characters
+    /// of two, three and four octets, never a surrogate, and the characters of decision 94.
     fn string(source: anytype, program: *Program) []const u8 {
         const start = program.storage_len;
         for (0..source.below(string_len_max)) |_| {
@@ -235,6 +268,12 @@ pub const Draw = struct {
             .two_octets => @intCast(constants.non_ascii_min + source.below(constants.two_octets_max + 1 - constants.non_ascii_min)),
             .three_octets => @intCast(constants.surrogate_max + 1 + source.below(constants.three_octets_max - constants.surrogate_max)),
             .four_octets => @intCast(constants.supplementary_min + source.below(constants.code_point_max + 1 - constants.supplementary_min)),
+            .escaped_by_option => switch (pick(EscapedByOption, source)) {
+                .delete => constants.delete,
+                .c1 => @intCast(constants.non_ascii_min + source.below(constants.c1_second_max + 1 - constants.non_ascii_min)),
+                .line_separator => constants.line_separator_code_point,
+                .paragraph_separator => constants.paragraph_separator_code_point,
+            },
         };
     }
 

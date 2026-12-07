@@ -1,5 +1,5 @@
 //! The tests of the value encoder: the text of each shape, the same text under any split of the
-//! output, and the refusal of a string that is not UTF-8.
+//! output, the escapes of a string, and the refusal of a string that is not UTF-8.
 
 const std = @import("std");
 const testing = std.testing;
@@ -85,4 +85,12 @@ test "a sequence's text has its record separator and line feed" {
     const Point = struct { x: i32, y: i32 };
     const point: Point = .{ .x = 1, .y = 2 };
     try testing.expectEqualStrings("\x1e{\"x\":1,\"y\":2}\n", try value_encoder.encode_value(Point, &point, &output, .sequence, platform.CpuFeatures.none()));
+}
+
+test "a string takes the escapes RFC 8259 §7 requires alone" {
+    var output: [64]u8 = undefined;
+    const Named = struct { name: []const u8 };
+    const name = "\x1f\x7f\u{85}\u{2028}";
+    const expected = "{\"name\":\"\\u001f\x7f\u{85}\u{2028}\"}";
+    try testing.expectEqualStrings(expected, try value_encoder.encode_value(Named, &.{ .name = name }, &output, .text, platform.CpuFeatures.none()));
 }

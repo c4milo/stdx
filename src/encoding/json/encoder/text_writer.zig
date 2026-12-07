@@ -36,10 +36,11 @@ pub const TextWriter = struct {
     /// The octets of `output` written so far, from its start.
     len: usize,
 
-    /// Starts a text in `output`, with the caller's CPU features (`Encoder.init`).
+    /// Starts a text in `output`, with the escapes RFC 8259 §7 requires and the caller's CPU
+    /// features (`Encoder.init`).
     pub fn init(output: []u8, framing: Framing, features: platform.CpuFeatures) TextWriter {
         var text: TextWriter = .{ .encoder = undefined, .output = output, .len = 0 };
-        text.encoder.init(framing, features);
+        text.encoder.init(framing, .required, features);
         return text;
     }
 
