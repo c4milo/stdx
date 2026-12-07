@@ -48,6 +48,10 @@ CLAUDE.md's Performance section states the rules; decisions 10, 14, 16, 17, 20, 
   on a busy runner and on a quiet one, so it holds each push where a time cannot. The aarch64
   runner holds each case to `bench/instructions.zon` within 2%, up or down. After a change that
   moves a case on purpose, `zig build instructions-rewrite` writes the file anew.
+- `bench-log` times what a record costs the thread that logs it, in decision 91's loop and alone,
+  and each claim of decision 91 off against all on. A drain thread empties the ring on a core of
+  its own. A capture in the loop costs more when the drain wakes more often, so each column of a
+  capture names the drain's pause.
 
 ## The baselines
 
@@ -196,6 +200,7 @@ dickens-1m for a command loop, the 1 KiB bodies for the header, the largest wind
 zig build bench-<codec> -Doracles
 zig build bench-profile -Doracles
 zig build instructions
+zig build bench-log -Doracles
 gh workflow run bench.yml --ref <branch> -f benchmark=<codec> -f base=<main tip>
 /usr/bin/time -l ./harness <stream> <len> <repetitions>
 zig build test-<module>

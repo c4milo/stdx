@@ -25,6 +25,14 @@ readonly report="$1"
 readonly step="$2"
 shift 2
 
+# bench-log runs a drain thread beside the thread it measures, and pins the drain thread to the
+# second core of its mask (bench/log/log_ways.zig).
+cores="$core"
+if [[ "$step" == bench-log ]]; then
+  cores="$core,$((core + 1))"
+fi
+readonly cores
+
 cd "$(git rev-parse --show-toplevel)"
 # shellcheck source=bench/version.sh
 source bench/version.sh
@@ -130,6 +138,6 @@ baselines() {
   echo "| Date | $(date -u +%Y-%m-%d) |"
   baselines "$step"
   echo
-  taskset -c "$core" zig build "$step" "$@"
+  taskset -c "$cores" zig build "$step" "$@"
 } > "$report"
 cat "$report"

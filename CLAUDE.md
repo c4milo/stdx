@@ -198,7 +198,8 @@ body or in the step's entry in design §8. A `NOT CAUGHT` means a test is missin
   SHA-256 sums and license.
 - `bench/` holds the benchmarks, their scripts and their committed results. The baselines are
   compiled here and in `tools/`, and nowhere else. `bench/costs/` measures docs/costs.md.
-  `bench/log/log_count.zig` is the program that `zig build instructions` counts.
+  `bench/log/log_count.zig` is the program that `zig build instructions` counts, and
+  `bench/log/log.zig` is `bench-log`.
 - `.github/workflows/` runs `tools/ci.sh` on each push (decision 19), the costs on request
   (decision 20), and every benchmark on each release tag (decision 85). A new check joins
   `tools/ci.sh`, never a workflow file.
@@ -555,6 +556,14 @@ Change this section when a step adds or renames a command.
   Zig's std.base64, from 60 bytes to 1 MiB, every candidate interleaved in one run. It needs
   cargo and go on the path: a host without both builds every other program, and this step fails
   and says so. The `bench` workflow offers it.
+- Log benchmark: `zig build bench-log -Doracles` times what a record of `log` costs the thread
+  that logs it (`bench/log/log.zig`, decision 91). Decision 91's loop decodes the 16 KiB HTTP
+  bodies with gzip and logs a record after each body. The ways are no call, the level off, a
+  capture with a drain thread that pauses 1 ms or 100 µs, `format`, `format` with a `write` to
+  /dev/null, `std.fmt.bufPrint` and `std.log`'s default `logFn`. It then times one record of each
+  way alone, and claims L1 to L4 each off against all on, in logfmt and JSON. Claim L4 also runs
+  with the corpus's text files as values. `bench/run.sh` pins it to two cores, and on Linux the
+  drain thread takes the second. The `bench` workflow offers it.
 - CI: `tools/ci.sh [report.md]` runs every check above that needs no fixed machine, builds every
   program with `zig build -Doracles`, and writes the report; `.github/workflows/main.yml` runs it
   on each push to main, on Linux on x86-64 and aarch64 and on macOS on arm64 (decisions 19 and

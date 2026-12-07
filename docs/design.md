@@ -14187,6 +14187,44 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
       - `write_quoted_with` writes each run from the start of the value, or writes the unit after
         a run with no escape.
     - `zig build test` passed on macOS arm64, with Zig 0.16.0.
+  - **Part 6: `bench-log`.** `zig build bench-log -Doracles` runs `bench/log/log.zig` over the
+    corpus, with its pieces `log_ways.zig` and `log_claims.zig` (`build/oracle_log.zig`).
+    - **Decision 91's loop.** The program decodes each 16 KiB HTTP body with gzip, then logs one
+      record. stdx encodes each slice at level 6, and its decoder must decode each one back before
+      the timing. A table gives each way as a ratio of the pass with no call. A second table gives
+      the cost of one record: the time of the way less that of no call, over the bodies.
+    - **The ways.** No call, the level off, a capture, `format`, `format and write`, `std.fmt` and
+      `std.log` (decision 91 as amended on 2026-12-07).
+      - `format and write` writes each record to /dev/null in one `write`, as a program on the
+        direct path must. The capture leaves this write to the drain: claim L5 names it as a cost
+        that the capture removes.
+      - `std.fmt` must print the line that `format` writes, or the program stops.
+      - `std.log` writes its own line, with no time, to /dev/null.
+    - **The drain.** A thread empties the ring, writes the records to /dev/null, and pauses when
+      the ring is empty. The loop times a capture with a pause of 1 ms, and with one of 100 µs. On
+      the Mac, the short pause made a capture of the loop cost several times more. The hosted
+      runners show whether a drain on a core of its own does the same.
+    - **One record alone.** Each way but no call writes 64 records a run, with nothing between
+      them. The captures go into a ring that each run starts anew, so no drain runs.
+    - **The claims.** `format` writes a record of 8 fields under a context of 3, in logfmt and
+      JSON, with each claim off against all on. L2 off passes the context's fields in each call.
+      Each set of claims must write the bytes of all on, or the program stops. Claim L4 also runs
+      alone, with each corpus text file cut into values of 1,024 bytes.
+    - `bench/run.sh` pins `bench-log` to cores 1 and 2. On Linux, the program pins the thread that
+      logs to the first core of its mask, and the drain thread to the second.
+    - The `bench` workflow offers `log`. The chart, and the run on each release tag, come with the
+      demo.
+
+    **Check:**
+    - `zig build bench-log -Doracles` ran on macOS arm64, and each of its checks passed. The Mac
+      publishes no number (decision 10).
+    - `zig build lint` passed, and `zig build test` passed on macOS arm64, with Zig 0.16.0.
+    - Mutations, 5, each `CAUGHT` against `zig build bench-log -Doracles`, after a run with no
+      mutation passed. Each run stopped with the error of its check:
+      - `std.fmt` prints the month from 0, or prints no prefix: `BaselineDisagrees`.
+      - L2 off passes the context after the call's fields, or L4 off writes each value but its
+        first byte: `ClaimsDisagree`.
+      - The decoder gives a byte short: `CandidatesDisagree`.
 
 - **Step 49: the adapter to `std.log` (decision 91).** `log.std_log_fn(sink, adapter)` returns
   a function with the signature of `std.options.logFn`. The scope goes out as the field `scope`.
