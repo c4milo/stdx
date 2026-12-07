@@ -8137,7 +8137,7 @@ last part lists what still waits on a ruling.
 
     **What else changes.**
     - Design §3 adds `log` and its imports, and `stdx` names it. `tools/lint/module_graph.zig`
-      adds the same row, and `graph-check` adds a fixture that shows `json` cannot import `log`.
+      adds the same row, and `graph-check` adds a fixture that shows `deflate` cannot import `log`.
     - `src/log/README.md` holds the module's details, and `README.md` gives it a line, as entry 88
       asks.
     - `docs/specs/` adds ECMA-48, 5th edition, June 1991, unmodified and with its SHA-256, as entry

@@ -70,6 +70,8 @@ pub const Modules = struct {
     /// Regular expressions that match in linear time, RFC 9485's grammar and RE2's additions
     /// (decision 86).
     regex: *std.Build.Module,
+    /// The records of a structured log, in logfmt (decision 91).
+    log: *std.Build.Module,
     /// chapulin's cryptography, through its Zig module (decision 87): null unless the build passed
     /// `.crypto = true`.
     crypto: ?*std.Build.Module,
@@ -175,6 +177,15 @@ pub fn add(b: *std.Build, settings: Settings) Modules {
     regex.addImport("fuzz_input", fuzz_input);
     variants.add_levels(b, regex, "regex", settings.target, settings.optimize, &variants.regex_levels);
 
+    const log = library(b, "log", "log", settings);
+    // The checked writer each record goes through (decision 11).
+    log.addImport("codec", codec);
+    // The text of each number, which `json` writes too, and `json.Decimal` (decision 91).
+    log.addImport("json", json);
+    // The length of each character of a value, which decides its escapes (decision 91).
+    log.addImport("utf8", utf8);
+    log.addImport("fuzz_input", fuzz_input);
+
     // chapulin's cryptography (decision 87). No other module imports it, and no codec reaches it.
     const crypto: ?*std.Build.Module = if (settings.chapulin) |chapulin| crypto_module(b, settings, chapulin, platform) else null;
 
@@ -199,6 +210,7 @@ pub fn add(b: *std.Build, settings: Settings) Modules {
     stdx.addImport("base64", base64);
     stdx.addImport("platform", platform);
     stdx.addImport("regex", regex);
+    stdx.addImport("log", log);
     // The seeds' writer, for the tests of a dependent (decision 90 as amended on 2026-12-04).
     stdx.addImport("fuzz_input", fuzz_input);
 
@@ -217,6 +229,7 @@ pub fn add(b: *std.Build, settings: Settings) Modules {
         .platform = platform,
         .fuzz_input = fuzz_input,
         .regex = regex,
+        .log = log,
         .crypto = crypto,
         .stdx = stdx,
     };

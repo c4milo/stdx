@@ -31,6 +31,7 @@ const module_readmes = [_]Document{
     embedded("src/platform/README.md"),
     embedded("src/crypto/README.md"),
     embedded("src/regex/README.md"),
+    embedded("src/log/README.md"),
     embedded("src/unicode/README.md"),
     embedded("src/unicode/utf8/README.md"),
     embedded("src/compress/zlib/README.md"),

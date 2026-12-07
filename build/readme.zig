@@ -26,6 +26,7 @@ const excerpted_files = [_][]const u8{
     "src/platform/README.md",
     "src/crypto/README.md",
     "src/regex/README.md",
+    "src/log/README.md",
     "src/unicode/README.md",
     "src/unicode/utf8/README.md",
     "src/compress/zlib/README.md",

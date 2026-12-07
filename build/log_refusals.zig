@@ -1,0 +1,64 @@
+//! `zig build log-refusals-check`: decision 91's refusals at compile time. Each fixture in
+//! `tools/fixtures/log/` passes the `log` module a field name, a field value or a message that the
+//! decision refuses. Its compile must fail with the error that names the refusal. A compile that
+//! succeeds, or that fails with another error, fails the check.
+//!
+//! The control, `allowed.zig`, passes a field of each type that the decision allows, and must
+//! compile. Without it, a fixture that failed for another cause, such as a wrong import, could
+//! read as a refusal: the expected text keeps that from a refusal, and the control keeps it from
+//! the fixtures' shape.
+const std = @import("std");
+
+/// A fixture, and the text that its compile error must hold.
+const Refusal = struct {
+    fixture: []const u8,
+    message: []const u8,
+};
+
+/// Each refusal of decision 91, **Field values** and **The formats**. Zig matches the end of an
+/// error's line, so each message is the whole text after the error's location.
+pub const refusals = [_]Refusal{
+    .{ .fixture = "float.zig", .message = "error: decision 91: a float, which needs an algorithm no RFC gives: f64" },
+    .{ .fixture = "float_level_off.zig", .message = "error: decision 91: a float, which needs an algorithm no RFC gives: f64" },
+    .{ .fixture = "pointer.zig", .message = "error: decision 91: a pointer, whose value would reach the record: *const u32" },
+    .{ .fixture = "struct_value.zig", .message = "error: decision 91: a field value of this type: struct_value.Point" },
+    .{ .fixture = "union_value.zig", .message = "error: decision 91: a field value of this type: union_value.Either" },
+    .{ .fixture = "wide_integer.zig", .message = "error: decision 91: an integer of more than 64 bits: u65" },
+    .{ .fixture = "wide_comptime_integer.zig", .message = "error: decision 91: an integer of more than 64 bits: 18446744073709551616" },
+    .{ .fixture = "name_outside_grammar.zig", .message = "error: decision 91: a field name outside the grammar: \"a b\"" },
+    .{ .fixture = "reserved_name.zig", .message = "error: decision 91: a field name that a record writes itself: msg" },
+    .{ .fixture = "tuple.zig", .message = "error: decision 91: a field needs a name, which a tuple does not give" },
+    .{ .fixture = "fields_not_struct.zig", .message = "error: decision 91: fields are a struct, not a u8" },
+    .{ .fixture = "message_control.zig", .message = "error: decision 91: a message holds a control character" },
+    .{ .fixture = "message_not_utf8.zig", .message = "error: decision 91: a message must be UTF-8" },
+};
+
+const fixtures_directory = "tools/fixtures/log/";
+
+/// Adds the step, and returns it. `log` and `json` are the modules of the host's graph.
+pub fn add(b: *std.Build, log: *std.Build.Module, json: *std.Build.Module) *std.Build.Step {
+    const step = b.step("log-refusals-check", "Require each field and message that decision 91 refuses to fail to compile");
+    const control = fixture_object(b, "allowed.zig", log, json);
+    step.dependOn(&control.step);
+    for (refusals) |refusal| {
+        const object = fixture_object(b, refusal.fixture, log, json);
+        object.expect_errors = .{ .contains = refusal.message };
+        step.dependOn(&object.step);
+    }
+    return step;
+}
+
+fn fixture_object(b: *std.Build, fixture: []const u8, log: *std.Build.Module, json: *std.Build.Module) *std.Build.Step.Compile {
+    return b.addObject(.{
+        .name = std.fs.path.stem(fixture),
+        .root_module = b.createModule(.{
+            .root_source_file = b.path(b.fmt("{s}{s}", .{ fixtures_directory, fixture })),
+            .target = b.graph.host,
+            .optimize = .Debug,
+            .imports = &.{
+                .{ .name = "log", .module = log },
+                .{ .name = "json", .module = json },
+            },
+        }),
+    });
+}

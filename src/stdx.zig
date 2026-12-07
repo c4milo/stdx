@@ -44,6 +44,10 @@ pub const encoding = struct {
 /// (decision 86).
 pub const regex = @import("regex");
 
+/// The records of a structured log: a level, a comptime message and fields, written in logfmt,
+/// as `std` names `std.log` (decision 91).
+pub const log = @import("log");
+
 /// What the CPU a program runs on offers, read once when the program starts: `CpuFeatures`, which
 /// a program passes to each codec's `init` and to `crypto.init`, and the read and the set of a
 /// thread's data-independent timing. It also holds the `memset` a program exports (decisions 21,
@@ -89,6 +93,7 @@ test "each category names its modules" {
     try std.testing.expect(@hasDecl(unicode.utf8, "Validator"));
     try std.testing.expect(@hasDecl(unicode, "property"));
     try std.testing.expect(@hasDecl(regex, "Searcher"));
+    try std.testing.expect(@hasDecl(log, "Logger"));
     try std.testing.expect(@hasDecl(platform, "CpuFeatures"));
     try std.testing.expect(@hasDecl(testing.fuzz_input, "slices"));
     try std.testing.expect(!@hasDecl(codec, "Features"));

@@ -13,7 +13,19 @@ pub const constants = @import("constants.zig");
 pub const claims = @import("claims.zig");
 pub const Claims = claims.Claims;
 pub const Framing = @import("framing.zig").Framing;
-pub const Decimal = @import("format.zig").Decimal;
+const format = @import("format.zig");
+pub const Decimal = format.Decimal;
+
+/// The text of a number from a value, as the encoder writes it (RFC 8259 §6), for a module that
+/// writes the same numbers in another format, as `log` does (decision 91). One copy of the digits
+/// serves both.
+pub const number_text = struct {
+    /// The room of one number's text.
+    pub const Buffer = format.Buffer;
+    pub const unsigned = format.unsigned;
+    pub const signed = format.signed;
+    pub const decimal = format.decimal;
+};
 
 const codec = @import("codec");
 const wide = @import("wide.zig");

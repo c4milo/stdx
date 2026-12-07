@@ -82,8 +82,9 @@ threads, and formats that are not the four HTTP codings, but for JSON (decision 
 | `platform` | What the CPU a program runs on offers, read once when the program starts: `probe`'s answers, the one call that may make a syscall (decision 40), and `CpuFeatures`, the CPU features each codec's `init` takes (decision 21 as amended); the vector `memset` a program exports on Linux under Zig 0.16 (decision 41 as amended) | nothing | none |
 | `fuzz_input` | The entries of a fuzz property's corpus, in the form `std.testing.Smith` reads; only tests call it, and its folder is `src/testing/fuzz_input/` (decision 90 as amended) | nothing | none |
 | `regex` | Regular expressions matched in time linear in the text: a compiler, a matcher for a text in pieces and a searcher for a text in one slice (decision 86) | `codec`, `utf8`, `unicode`, `platform`, `fuzz_input` | 9485 |
+| `log` | The records of a structured log: a logger with a prefix and fields that each record repeats, and records in logfmt, whose values cannot change a record's shape (decision 91) | `codec`, `json`, `utf8`, `fuzz_input` | 3339 §5.6, 3629 |
 | `crypto` | chapulin's Zig module under stdx's names: TLS 1.3 over TCP and QUIC, JSON Web Signatures, DNSSEC, SCRAM's calls, and the hashes, HMAC and HKDF of chapulin's key schedule, and `init`, the value of the CPU and the random source each call takes, for a dependent that passes `.crypto = true` (decision 87) | the package chapulin, `platform` | none |
-| `stdx` | The root a program imports: every module above under its category, `compress`, `hash`, `unicode`, `json`, `base64`, `regex`, `platform`, `codec`, `testing` and `crypto`, as `std` groups its own (decision 6 as amended) | every module above, and the build's options | none |
+| `stdx` | The root a program imports: every module above under its category, `compress`, `hash`, `unicode`, `json`, `base64`, `regex`, `log`, `platform`, `codec`, `testing` and `crypto`, as `std` groups its own (decision 6 as amended) | every module above, and the build's options | none |
 
 The wrappers build on `deflate`, and `deflate` never reaches them. No codec reaches another codec,
 and none reaches `json`. `json` reaches `base64` for the letters of `TextWriter.base64` (decision
@@ -98,7 +99,9 @@ reaches nothing, for its tests' seeds alone (decision 90). `stdx` names it as
 `stdx.testing.fuzz_input`, so the tests of a dependent write their seeds with the same code
 (decision 90 as amended on 2026-12-04). The graph cannot keep its `probe` and `CpuFeatures.detect` out of a codec's reach, so the
 lint rule `cpu-probe` does: outside `platform`, only a test under `src/` calls either (invariant
-14). No module reaches `regex`, `crypto` or `stdx`. One library module receives a package:
+14). `log` reaches `json` for the text of each number and for `json.Decimal`, so one copy of the
+digits serves both, and `utf8` for the length of each character of a value (decision 91). No
+codec reaches `log`. No module reaches `regex`, `log`, `crypto` or `stdx`. One library module receives a package:
 `crypto` receives chapulin's module, and only when a build passes `.crypto = true` (decision 87).
 pepegrillo, the oracles and the corpora are requested by `build.zig` for `tools/` and `bench/`
 only, after the point a dependent's build stops.
@@ -13236,6 +13239,84 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
   - Mutations, 4, each `CAUGHT` against `zig build test-platform`: the V3 removed from the list;
     the V3's part off by one, up and down; and the V3 listed under another maker.
   - `zig build test` passed on macOS arm64, with Zig 0.16.0.
+
+- **Step 43: `log` and its logfmt records, by the direct path (decision 91).** The module
+  `log` sits at `src/log/`, and `stdx` names it `stdx.log`. It imports `codec`, `json`, `utf8`
+  and `fuzz_input`. `json` gives it the text of each number through `json.number_text`, so one
+  copy of the digits serves both modules. The module reads UTF-8 through `utf8`, and takes its hex
+  digits from the table of `json.constants`. It holds no second copy of either.
+  - `Logger(config)` holds a prefix, a level and the fields of `init_with`. `init(options)` copies
+    an `Options`, and `init_with(parent, fields)` encodes the fields once into the context.
+  - `format(level, output, stamp, message, fields)` writes one record of `.logfmt`, the format of
+    this step, into the caller's slice. A level that is off gives an empty slice.
+  - The time goes out as a `date-time` of RFC 3339 §5.6, and a stamp may hold a source location.
+  - `Options.level` defaults to `debug`, so by default `Config.level` alone decides, as
+    `std.log`'s level does.
+  - A refused name, value type or message is a compile error that names decision 91. A call at a
+    level that the build removes still checks them.
+
+  Two parts of decision 91's API wait for their steps. `init` takes no ring until step 45 adds
+  the ring. `Options.features` and the import of `platform` come with step 44, whose JSON
+  encoder takes the features. New public names: `stdx.log` and the names of its root, and
+  `json.number_text`. New invariant: INV-22.
+  **Check:**
+  - `zig build test-log`: 29 tests pass. They hold the values, the escapes, the cut and the record
+    of decision 91's example. One test walks each day from 0000-01-01 to 9999-12-31 against a
+    calendar of RFC 3339 Appendix C.
+  - `src/log/logfmt_parser_test.zig` is a reader of the grammar, written from its ABNF and not
+    from the writer. It reads back each record of the fuzz property, from a string, a prefix, a
+    limit, an integer and a time that the fuzzer draws. Each record holds one line feed, its
+    last byte, and each value reads back as its bytes, or as its first bytes and the cut mark.
+  - `tools/fuzz.sh 200K` over `log`: 200,130 runs, and no failure.
+  - `zig build log-refusals-check`: each of 13 fixtures fails to compile with the whole text of
+    its refusal, and the control, with a field of each allowed type, compiles.
+  - `zig build graph-check` shows that `deflate` cannot import `log`.
+  - Mutations, 56, each `CAUGHT`:
+    - 41 against `zig build test-log`. They break the grammar's `bare-char`, each escape, the C1
+      bounds, the cut and the hex digits. Others break the message's text and its check of UTF-8
+      and control characters, the calendar, the clock and each kind of value. The rest break the
+      record's own pairs, both filters and the context.
+    - 11 against `zig build log-refusals-check`: each refusal turned off, and the checks of a
+      call moved after the level's filter.
+    - 4 against the reader, which must refuse what the grammar refuses. The first run found its
+      refusal of U+009F raw `NOT CAUGHT`. A test now gives it U+0080 and U+009F raw.
+  - `zig build lint` passed on macOS arm64, with Zig 0.16.0.
+
+- **Step 44: `.json`, `.json_sequence` and `.text`, and `print` (decision 91).** The `json`
+  module's `Encoder` writes each `.json` record, and `.json_sequence` frames it as RFC 7464 §2.2
+  asks. `.text` writes the time, the level, the prefix and the message, then the fields as
+  `.logfmt` does. `Config.styles` holds ECMA-48's SGR sequences, which go out only with
+  `Options.colors` on. `print` writes a record into the free buffer of a `*std.Io.Writer`, whole
+  or not at all. `Options.features` and the import of `platform` arrive here, for the encoder.
+  `docs/specs/` adds ECMA-48, 5th edition, with its SHA-256.
+  **Check:** each `.json` record decodes through the `json` decoder to the same members, and a
+  byte outside a character reads back as U+FFFD. The reader of step 43 reads each `.text` record
+  with colors off. A record with colors off holds no ESC byte, and one with colors on holds only
+  the styles' sequences. The fuzz property covers each format. `print` into a writer with too
+  little room writes nothing. Mutations for each check.
+
+- **Step 45: the ring, the capture and the drain, and their proof (decision 91).** `Ring` is a
+  queue of one producer and one consumer, in storage that the caller gives it. `init` takes the
+  ring. `err`, `warn`, `info` and `debug` copy a record's raw values into the ring, and drop the
+  record and count it when the ring has no room. `drain` formats the records into the caller's
+  buffer, after a record of the count of dropped records. stdx adopts pepegrillo's
+  `instructions` tool, and `bench/log/` holds `bench-log`.
+  **Check:** a tool in `tools/` runs a producer thread and a drain thread over seeded records and
+  seeded sizes of the ring. The drain gives each record that did not drop, in order, and the
+  exact count of the records that dropped. The `instructions` cases pin one capture with 0, 4
+  and 8 fields, and a call whose level is off at run time. A case off at compile time counts the
+  instructions of the loop with no call. `bench-log` gives each of its four ways as a ratio of
+  the loop with no call. Each of claims L1 to L5 stays only where it beats the noise. Mutations
+  for each check.
+
+- **Step 46: the adapter to `std.log` (decision 91).** `log.std_log_fn(sink, adapter)` returns
+  a function with the signature of `std.options.logFn`. The scope goes out as the field `scope`.
+  Without a ring, a record that does not fit `record_len_max` bytes goes out cut, with `...` at
+  its end. `tools/lint/io.zig` allows the chain `std.log.Level`, and invariant 2 changes with it.
+  **Check:** a test program sets the adapter in its `std_options`. The messages of `std.log`
+  reach its sink as records that the reader of step 43 reads, with and without a ring. A message
+  longer than the record ends with the cut mark. The io rule's tests allow `std.log.Level` and
+  refuse each other name of `std.log`. Mutations for each check.
 
 ## 9. Performance
 

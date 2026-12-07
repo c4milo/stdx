@@ -2,12 +2,13 @@
 
 stdx extends Zig's standard library, written from the RFCs, and groups its modules as `std` groups
 its own (decision 6 as amended): `stdx.compress`, `stdx.hash`, `stdx.unicode`, `stdx.encoding`,
-`stdx.regex`, `stdx.platform` and `stdx.crypto`. `stdx.encoding` holds `json` and `base64`. It began as compression codecs: DEFLATE with its
+`stdx.regex`, `stdx.log`, `stdx.platform` and `stdx.crypto`. `stdx.encoding` holds `json` and `base64`. It began as compression codecs: DEFLATE with its
 zlib and gzip containers, Zstandard and brotli, each with an encoder and a decoder. Beside them it
 holds a JSON encoder and decoder (RFC 8259, RFC 7464), under the same rules (decision 27), and
 `platform`, which a program calls once when it starts to learn what its CPU offers (decision 40). It
 holds RFC 4648's base 64 too, in its own module (decision 68), and `regex`, regular expressions
-matched in time linear in the text (decision 86). `json` and `regex` read RFC 3629's UTF-8 through
+matched in time linear in the text (decision 86). `log` writes the records of a structured log in
+logfmt, and no value changes the shape of its record (decision 91). `json` and `regex` read RFC 3629's UTF-8 through
 one module, `utf8`, and `unicode` holds Unicode 17.0.0's general categories, scripts and case
 folding, with `utf8` as `unicode.utf8` (decision 86 as amended). `stdx.crypto` is chapulin's
 cryptography, which stdx writes none of: a dependent that passes `.crypto = true` gets chapulin's
@@ -82,8 +83,8 @@ The architecture depends on every rule in this section.
    production, about two per function, covering positive and negative space, for programmer error
    only (decision 17); the one loop that runs without them is decision 16's ruled exception.
    Hostile input returns an error value and fails closed; no input reaches an assertion.
-8. **One module per codec, plus the checksums, JSON, `platform`, `regex`, `unicode`, `utf8` and
-   `crypto`.** The package exports one module, `stdx`, with `b.addModule`. It names each module under
+8. **One module per codec, plus the checksums, JSON, `platform`, `regex`, `unicode`, `utf8`, `log`
+   and `crypto`.** The package exports one module, `stdx`, with `b.addModule`. It names each module under
    its category, as `stdx.compress.gzip`, and no other module imports it. One more module,
    `fuzz_input`, writes the seeds of the fuzz properties. Only tests call it, and `stdx` names it
    as `stdx.testing.fuzz_input` for the tests of a dependent (decision 90 as amended). A dependent imports `dependency.module("stdx")` alone, and the build
@@ -151,7 +152,7 @@ body or in the step's entry in design §8. A `NOT CAUGHT` means a test is missin
   `!` optional. The type is one of `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `build`,
   `ci`, `chore`. A scope holds lowercase letters and hyphens. Scopes track the module graph:
   `codec`, `checksum`, `deflate`, `zlib`, `gzip`, `zstd`, `brotli`, `json`, `platform`, `regex`,
-  `unicode`, `crypto`, and `bench` and `oracle` for the benchmarks and the differential checks. A scope
+  `unicode`, `log`, `crypto`, and `bench` and `oracle` for the benchmarks and the differential checks. A scope
   outside that set is a warning.
 - The description is imperative, starts with a lowercase letter, and ends without a period. The
   subject line stays at or under 72 columns.
@@ -288,7 +289,7 @@ Change this section when a step adds or renames a command.
   registers runs, and a canary tree in `build/lint.zig` proves it.
 - Test: `zig build test`: the lint, then every module's unit tests, the tools' own tests,
   `graph-check`, `platform-check`, `hook-check`, `readme-check`, `brotli-tables-check`,
-  `brotli-table-budget-check` and `unicode-tables-check`.
+  `brotli-table-budget-check`, `unicode-tables-check` and `log-refusals-check`.
   `zig build test-<module>` runs one module's tests with nothing else in the graph, which is what
   a mutation is measured against. `zig build test-self-hosted` builds every module's tests with
   Zig's own x86-64 backend, a caller's Debug default on x86-64 Linux, and runs them there; any
@@ -344,11 +345,15 @@ Change this section when a step adds or renames a command.
   reaches to equal the counts `tools/checkfree_sites.zig` pins (decision 51); `-- --record` prints
   the table the build gives.
 - Module graph: `zig build graph-check` compiles fixtures that import a wrapper, another codec,
-  `json`, `base64`, `regex`, `utf8`, `crypto`, chapulin, a package or the oracle bindings from inside `src/compress/deflate/`,
+  `json`, `base64`, `regex`, `utf8`, `log`, `crypto`, chapulin, a package or the oracle bindings from inside `src/compress/deflate/`,
   and requires each compile to fail. It first compiles the controls, which import `codec`,
   `platform` and `fuzz_input`, the three modules `deflate` has, and requires each to compile. A module that
   `deflate` must not reach has a fixture in `tools/fixtures/`, and the check fails when one is
   missing.
+- Log refusals: `zig build log-refusals-check` compiles each fixture of `tools/fixtures/log/`, which
+  passes `log` a field name, a field value or a message that decision 91 refuses. Each compile must
+  fail with the whole text of its refusal, which `build/log_refusals.zig` names. The control,
+  `allowed.zig`, passes a field of each type that the decision allows, and must compile.
 - Platform: `zig build platform-check` requires `platform.CpuFeatures.detect()` to give the
   features the host reports: /proc/cpuinfo on Linux and `sysctl` on macOS. It builds `platform`
   for the generic CPU of the host's architecture, and on Linux runs without libc and with it

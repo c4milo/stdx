@@ -31,6 +31,7 @@ const matcher_replay = @import("build/matcher_replay.zig");
 const checkfree = @import("build/checkfree.zig");
 const coverage = @import("build/coverage.zig");
 const readme = @import("build/readme.zig");
+const log_refusals = @import("build/log_refusals.zig");
 const crypto = @import("build/crypto.zig");
 
 /// Every directory `zig build lint` scores and `zig build fmt` checks, beside build.zig itself.
@@ -121,6 +122,7 @@ pub fn build(b: *std.Build) void {
         .{ .name = "platform", .module = graph.platform },
         .{ .name = "fuzz_input", .module = graph.fuzz_input },
         .{ .name = "regex", .module = graph.regex },
+        .{ .name = "log", .module = graph.log },
         .{ .name = "utf8", .module = graph.utf8 },
         .{ .name = "unicode", .module = graph.unicode },
         .{ .name = "stdx", .module = graph.stdx },
@@ -181,6 +183,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(unicode_tables.add(b, host_module(b, "tools/unicode/unicode_tables.zig")));
     const host_graph = modules.add(b, .{ .target = b.graph.host, .optimize = .ReleaseFast, .visibility = .private });
     test_step.dependOn(brotli_tables.add_budget_check(b, host_graph.brotli));
+    test_step.dependOn(log_refusals.add(b, host_graph.log, host_graph.json));
     test_step.dependOn(add_hook_check_step(b, pepegrillo_dependency));
     _ = checkfree.add(b, tool_module(b, pepegrillo, "tools/checkfree.zig"));
     add_commit_lint_step(b, pepegrillo, install_step);

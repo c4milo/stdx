@@ -65,6 +65,11 @@ const passing_build: [:0]const u8 =
     \\    regex.addImport("unicode", unicode);
     \\    regex.addImport("platform", platform);
     \\    regex.addImport("fuzz_input", fuzz_input);
+    \\    const log = library(b, "log", target, optimize);
+    \\    log.addImport("codec", codec);
+    \\    log.addImport("json", json);
+    \\    log.addImport("utf8", utf8);
+    \\    log.addImport("fuzz_input", fuzz_input);
     \\    const crypto = library(b, "crypto", target, optimize);
     \\    crypto.addImport("chapulin", chapulin);
     \\    crypto.addImport("platform", platform);
@@ -82,6 +87,7 @@ const passing_build: [:0]const u8 =
     \\    stdx.addImport("base64", base64);
     \\    stdx.addImport("platform", platform);
     \\    stdx.addImport("regex", regex);
+    \\    stdx.addImport("log", log);
     \\    stdx.addImport("fuzz_input", fuzz_input);
     \\    stdx.addImport("stdx_options", stdx_options);
     \\    stdx.addImport("crypto", crypto);
@@ -253,8 +259,8 @@ test "module-graph reads the created modules and the edges of every receiver" {
     const arena = arena_state.allocator();
     var tree = try Ast.parse(arena, passing_build, .zig);
     const calls = try module_graph.collect_calls(arena, &tree);
-    try testing.expectEqual(16, calls.modules.len);
-    try testing.expectEqual(57, calls.edges.len);
+    try testing.expectEqual(17, calls.modules.len);
+    try testing.expectEqual(62, calls.edges.len);
     try testing.expectEqualStrings("codec", calls.edges[0].module);
     try testing.expectEqualStrings("platform", calls.edges[0].name);
     try testing.expectEqual(5, calls.edges[0].line);
@@ -313,6 +319,9 @@ test "the expected graph is design §3's table" {
         .{ "regex", "platform" },
         .{ "unicode", "utf8" },
         .{ "utf8", "platform" },
+        .{ "log", "codec" },
+        .{ "log", "json" },
+        .{ "log", "utf8" },
         .{ "stdx", "codec" },
         .{ "stdx", "hash" },
         .{ "stdx", "deflate" },
@@ -326,6 +335,7 @@ test "the expected graph is design §3's table" {
         .{ "stdx", "base64" },
         .{ "stdx", "platform" },
         .{ "stdx", "regex" },
+        .{ "stdx", "log" },
         .{ "stdx", "fuzz_input" },
         .{ "stdx", "stdx_options" },
         .{ "stdx", "crypto" },
@@ -342,11 +352,12 @@ test "the expected graph is design §3's table" {
         .{ "json", "fuzz_input" },
         .{ "base64", "fuzz_input" },
         .{ "regex", "fuzz_input" },
+        .{ "log", "fuzz_input" },
     };
     var edge_count: usize = 0;
     for (module_graph.expected_graph) |module| edge_count += module.imports.len;
     try testing.expectEqual(table.len, edge_count);
-    try testing.expectEqual(16, module_graph.expected_graph.len);
+    try testing.expectEqual(17, module_graph.expected_graph.len);
     for (table) |edge| try testing.expect(expected_edge(edge[0], edge[1]));
 }
 

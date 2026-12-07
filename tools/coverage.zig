@@ -25,6 +25,7 @@ const directories = [_][]const u8{
     "src/encoding/base64",
     "src/platform",
     "src/regex",
+    "src/log",
     "src/unicode",
 };
 

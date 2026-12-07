@@ -1,0 +1,214 @@
+//! A field: its name, and its value of one of the types that decision 91 allows. The names and the
+//! types are comptime-known, so a refused name or type is a compile error that names decision 91.
+//! This file writes each value as logfmt writes it.
+
+const std = @import("std");
+const assert = std.debug.assert;
+const codec = @import("codec");
+const json = @import("json");
+const constants = @import("constants.zig");
+const logfmt = @import("logfmt.zig");
+
+/// Bytes that a field writes as hex digits, two lowercase digits a byte (decision 91).
+pub const Hex = struct {
+    bytes: []const u8,
+};
+
+/// What a value's type is to a format. Each kind but `optional` and `null_value` writes one value.
+pub const Kind = enum {
+    boolean,
+    unsigned,
+    signed,
+    comptime_integer,
+    decimal,
+    enumeration,
+    error_name,
+    string,
+    hex,
+    /// An optional of one of the other kinds: null when it holds no value.
+    optional,
+    /// The type of the literal `null`.
+    null_value,
+};
+
+/// The kind of `T`, or a compile error that names decision 91 and the type it refuses.
+pub fn kind_of(comptime T: type) Kind {
+    if (T == Hex) return .hex;
+    if (T == json.Decimal) return .decimal;
+    return switch (@typeInfo(T)) {
+        .bool => .boolean,
+        .int => |int| if (int.bits > constants.integer_bits_max)
+            @compileError("decision 91: an integer of more than 64 bits: " ++ @typeName(T))
+        else if (int.signedness == .unsigned) .unsigned else .signed,
+        .comptime_int => .comptime_integer,
+        .@"enum" => .enumeration,
+        .error_set => .error_name,
+        .optional => |optional| optional: {
+            _ = kind_of(optional.child);
+            break :optional .optional;
+        },
+        .null => .null_value,
+        .pointer => if (comptime is_string(T)) .string else @compileError("decision 91: a pointer, whose value would reach the record: " ++ @typeName(T)),
+        .float, .comptime_float => @compileError("decision 91: a float, which needs an algorithm no RFC gives: " ++ @typeName(T)),
+        else => @compileError("decision 91: a field value of this type: " ++ @typeName(T)),
+    };
+}
+
+/// Whether `T` is a slice of bytes, or a pointer to an array of bytes as a string literal is.
+fn is_string(comptime T: type) bool {
+    const pointer = @typeInfo(T).pointer;
+    return switch (pointer.size) {
+        .slice => pointer.child == u8,
+        .one => switch (@typeInfo(pointer.child)) {
+            .array => |array| array.child == u8,
+            else => false,
+        },
+        else => false,
+    };
+}
+
+/// The names that a record writes itself, which no field may take (decision 91).
+pub const reserved_names = [_][]const u8{ "time", "level", "prefix", "msg", "source" };
+
+/// Checks the type of a struct of fields, and the name and the type of each field. A refused one
+/// is a compile error that names decision 91.
+pub fn check_fields(comptime Fields: type) void {
+    const info = switch (@typeInfo(Fields)) {
+        .@"struct" => |info| info,
+        else => @compileError("decision 91: fields are a struct, not a " ++ @typeName(Fields)),
+    };
+    if (info.is_tuple and info.fields.len > 0) @compileError("decision 91: a field needs a name, which a tuple does not give");
+    for (info.fields) |field| {
+        check_name(field.name);
+        _ = kind_of(field.type);
+    }
+}
+
+/// Checks that `name` is a `name` of decision 91's grammar, and none of `reserved_names`.
+pub fn check_name(comptime name: []const u8) void {
+    if (comptime !logfmt.is_name(name)) @compileError("decision 91: a field name outside the grammar: \"" ++ name ++ "\"");
+    if (comptime is_reserved(name)) @compileError("decision 91: a field name that a record writes itself: " ++ name);
+}
+
+/// Whether `name` is one of `reserved_names`.
+pub fn is_reserved(name: []const u8) bool {
+    for (reserved_names) |reserved| {
+        if (std.mem.eql(u8, name, reserved)) return true;
+    }
+    return false;
+}
+
+/// Writes `value` as a logfmt value: bare, quoted, or nothing for null (decision 91). A string or
+/// a name keeps at most `value_len_max` of its bytes.
+pub fn write_logfmt(writer: *codec.Writer, value: anytype, value_len_max: u32) error{NoSpaceLeft}!void {
+    assert(value_len_max >= constants.value_len_min);
+    const T = @TypeOf(value);
+    var digits: json.number_text.Buffer = undefined;
+    switch (comptime kind_of(T)) {
+        .boolean => try writer.write_all(if (value) "true" else "false"),
+        .unsigned => try writer.write_all(json.number_text.unsigned(&digits, value)),
+        .signed => try writer.write_all(json.number_text.signed(&digits, value)),
+        .comptime_integer => try writer.write_all(comptime comptime_integer_text(value)),
+        .decimal => try writer.write_all(json.number_text.decimal(&digits, value)),
+        .enumeration => try write_enumeration(writer, value, value_len_max),
+        .error_name => try logfmt.write_string(writer, @errorName(value), value_len_max),
+        .string => try logfmt.write_string(writer, value, value_len_max),
+        .hex => try logfmt.write_hex(writer, value.bytes, value_len_max),
+        .optional => if (value) |inner| try write_logfmt(writer, inner, value_len_max),
+        .null_value => {},
+    }
+}
+
+/// The digits of a comptime integer, which fits 64 bits as each integer of decision 91 does. The
+/// `json` module writes them, as it writes the digits of each integer from run time.
+fn comptime_integer_text(comptime value: comptime_int) []const u8 {
+    if (value > std.math.maxInt(u64) or value < std.math.minInt(i64)) {
+        @compileError(std.fmt.comptimePrint("decision 91: an integer of more than 64 bits: {d}", .{value}));
+    }
+    comptime {
+        var digits: json.number_text.Buffer = undefined;
+        const text = if (value < 0) json.number_text.signed(&digits, value) else json.number_text.unsigned(&digits, value);
+        const kept = text[0..text.len].*;
+        return &kept;
+    }
+}
+
+/// Writes the name of `value`'s tag, or its integer when a non-exhaustive enum's value has no name.
+fn write_enumeration(writer: *codec.Writer, value: anytype, value_len_max: u32) error{NoSpaceLeft}!void {
+    const name = std.enums.tagName(@TypeOf(value), value) orelse {
+        return write_logfmt(writer, @intFromEnum(value), value_len_max);
+    };
+    try logfmt.write_string(writer, name, value_len_max);
+}
+
+// Tests.
+
+const testing = std.testing;
+
+/// The room of each value that a test writes, and the bytes of a string that it keeps.
+const test_buffer_len = 128;
+const test_value_len_max = 64;
+
+fn expect_logfmt(expected: []const u8, value: anytype) !void {
+    var buffer: [test_buffer_len]u8 = undefined;
+    var writer: codec.Writer = .init(&buffer);
+    try write_logfmt(&writer, value, test_value_len_max);
+    try testing.expectEqualStrings(expected, writer.written());
+}
+
+test "each kind of value writes as logfmt" {
+    try expect_logfmt("true", true);
+    try expect_logfmt("false", false);
+    try expect_logfmt("0", @as(u0, 0));
+    try expect_logfmt("18446744073709551615", @as(u64, std.math.maxInt(u64)));
+    try expect_logfmt("-9223372036854775808", @as(i64, std.math.minInt(i64)));
+    try expect_logfmt("-7", @as(i8, -7));
+    try expect_logfmt("200", 200);
+    try expect_logfmt("-5", -5);
+    try expect_logfmt("18446744073709551615", 18446744073709551615);
+    try expect_logfmt("-9223372036854775808", -9223372036854775808);
+    try expect_logfmt("-12.050", json.Decimal{ .negative = true, .integer = 12, .fraction = 50, .fraction_digits = 3 });
+    try expect_logfmt("served", "served");
+    try expect_logfmt("\"a b\"", @as([]const u8, "a b"));
+    try expect_logfmt("00ff", Hex{ .bytes = "\x00\xff" });
+    try expect_logfmt("OutOfMemory", error.OutOfMemory);
+    try expect_logfmt("", null);
+    try expect_logfmt("", @as(?u8, null));
+    try expect_logfmt("9", @as(?u8, 9));
+}
+
+const Method = enum { get, @"not bare" };
+const Port = enum(u16) { http = 80, _ };
+
+test "an enum writes its tag's name, or its integer when the tag has no name" {
+    try expect_logfmt("get", Method.get);
+    try expect_logfmt("\"not bare\"", Method.@"not bare");
+    try expect_logfmt("http", Port.http);
+    try expect_logfmt("8080", @as(Port, @enumFromInt(8080)));
+}
+
+test "a string and an error name keep at most value_len_max bytes" {
+    var buffer: [64]u8 = undefined;
+    var writer: codec.Writer = .init(&buffer);
+    try write_logfmt(&writer, error.OutOfMemory, 3);
+    try testing.expectEqualStrings("Out...", writer.written());
+}
+
+test "kind_of names the kind of each allowed type" {
+    try testing.expectEqual(Kind.string, kind_of([]u8));
+    try testing.expectEqual(Kind.string, kind_of([:0]const u8));
+    try testing.expectEqual(Kind.string, kind_of(*const [3:0]u8));
+    try testing.expectEqual(Kind.optional, kind_of(?[]const u8));
+    try testing.expectEqual(Kind.optional, kind_of(??u8));
+    try testing.expectEqual(Kind.signed, kind_of(i64));
+    try testing.expectEqual(Kind.unsigned, kind_of(u1));
+    try testing.expect(!is_string(*const u8));
+    try testing.expect(!is_string([*]const u8));
+    try testing.expect(!is_string(*const [2]u16));
+    try testing.expect(!is_string([]const u16));
+}
+
+test "each name that a record writes itself is reserved, and no other" {
+    inline for (.{ "time", "level", "prefix", "msg", "source" }) |name| try testing.expect(is_reserved(name));
+    inline for (.{ "times", "lev", "message", "scope", "src" }) |name| try testing.expect(!is_reserved(name));
+}

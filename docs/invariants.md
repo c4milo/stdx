@@ -326,3 +326,22 @@ check lands with its step.
   `tools/oracle/verdicts_regex.zig`, and each log's count of equal answers is pinned. Step 22.
 - **Violation.** A matcher that keeps a thread after the match of a thread it prefers, so `a|ab`
   gives `ab`.
+
+### INV-22: no value changes the shape of its log record
+
+- **Claim.** A record that `log` writes holds one line feed, its last byte, whatever bytes its
+  values hold. No C0 or C1 control character and no DEL goes out raw. A reader of decision 91's
+  grammar reads each value back as its bytes, or, for a cut value, as its first bytes and the
+  cut mark.
+- **Mechanism.** Each name is comptime, and a name outside the grammar does not compile. Each
+  string goes out bare when each of its bytes is a `bare-char`, and quoted otherwise. Inside the
+  quotes, each control byte, each byte of a C1 control character and each byte outside a UTF-8
+  character goes out as an escape (decision 91). A message that holds a control character does
+  not compile.
+- **Check.** Seeded check: an independent reader of the grammar, written from its ABNF and not
+  from the writer, reads back the records that the tests and the fuzzer write from values of any
+  bytes (`src/log/logfmt_parser_test.zig`, `src/log/log_fuzz_test.zig`). Type system: the
+  fixtures of `zig build log-refusals-check` hold a refused name and a refused message to a
+  compile error. Step 43.
+- **Violation.** A writer that lets a line feed or ESC through inside the quotes, so a peer's
+  value starts a record of its own or sends a terminal a control sequence.
