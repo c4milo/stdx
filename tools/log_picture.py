@@ -13,7 +13,8 @@ that a test requires:
   profiles write (decision 94): bold, faint, a color of the 16 or of the 256, and the end of a
   style. The byte RS, 0x1E, of `.json_sequence` shows as a box. Another sequence or another
   control byte stops the tool.
-- A terminal prints each line in turn, and the picture loops.
+- A terminal prints each line in turn, and the picture loops. A record of `.text` that holds a
+  line feed takes a line of the screen for each of its lines, and these lines come together.
 - The README shows each picture in the section that the picture shows, from the folder `media/`
   of the branch `charts`. HyperFrames renders each picture, and `tools/charts_release.sh media`
   adds it there. main holds no picture.
@@ -45,6 +46,8 @@ PICTURES = (
             "A terminal in which a server writes five text records of log, in the styles of .ansi256"),
     Picture("log-levels", "picture_levels", "## Levels", "Text records of log at each level, and one at always"),
     Picture("log-fields", "picture_fields", "## Fields", "Text records of log with a field of each kind of value"),
+    Picture("log-lists", "picture_lists", "## Lists and blocks",
+            "Text records of log with a list of hosts, a body of two lines and a list of methods, each a block"),
     Picture("log-children", "picture_children", "## Loggers that add fields",
             "Text records of a logger and of its children, each child with its own fields"),
     Picture("log-formats", "picture_formats", "## JSON",
@@ -232,6 +235,22 @@ def caption_html(caption):
     return html.escape(text, quote=False), len(text)
 
 
+def screen_lines(kind, text):
+    """The lines of the screen that a line of a picture takes: a line for each line of a record,
+    and one line for a caption."""
+    if kind == "caption":
+        return [text]
+    lines = text.split(b"\n")
+    if b"" in lines:
+        raise Refused(f"a record with an empty line: {text!r}")
+    return lines
+
+
+def screen_count(lines):
+    """The lines of the screen that the lines of a picture take."""
+    return sum(len(screen_lines(kind, text)) for kind, text in lines)
+
+
 def starts(count):
     """The time at which each of `count` lines comes."""
     return [round(FIRST + STEP * index, 2) for index in range(count)]
@@ -244,7 +263,7 @@ def timing(count):
 
 
 def height(count):
-    """The height of the canvas for `count` lines and the line of the cursor."""
+    """The height of the canvas for `count` lines of the screen and the line of the cursor."""
     return BAR_HEIGHT + PAD_TOP + (count + 1) * LINE_HEIGHT + PAD_BOTTOM
 
 
@@ -412,16 +431,19 @@ def scene(lines_name, lines):
     rows = []
     moves = []
     fade, duration = timing(len(lines))
-    for index, ((kind, text), start) in enumerate(zip(lines, starts(len(lines)))):
-        content, columns = line_html(text) if kind == "record" else caption_html(text)
-        if columns > COLUMNS:
-            raise Refused(f"a line of `{lines_name}` of {columns} columns, over the {COLUMNS} of the canvas")
-        classes = "clip terminal-line" + (" terminal-caption" if kind == "caption" else "")
-        rows.append(f'      <div id="terminal-line-{index + 1}" class="{classes}" style="top: {index * LINE_HEIGHT}px"'
-                    f' data-start="{start:g}" data-duration="{round(duration - start, 2):g}">{content}</div>')
-        moves.append(f'    tl.set("#terminal-cursor", {{ y: {(index + 1) * LINE_HEIGHT} }}, {start:g});')
+    for (kind, text), start in zip(lines, starts(len(lines))):
+        # Each line of a record comes at the start of the record.
+        for screen_line in screen_lines(kind, text):
+            content, columns = line_html(screen_line) if kind == "record" else caption_html(screen_line)
+            if columns > COLUMNS:
+                raise Refused(f"a line of `{lines_name}` of {columns} columns, over the {COLUMNS} of the canvas")
+            classes = "clip terminal-line" + (" terminal-caption" if kind == "caption" else "")
+            rows.append(f'      <div id="terminal-line-{len(rows) + 1}" class="{classes}"'
+                        f' style="top: {len(rows) * LINE_HEIGHT}px" data-start="{start:g}"'
+                        f' data-duration="{round(duration - start, 2):g}">{content}</div>')
+        moves.append(f'    tl.set("#terminal-cursor", {{ y: {len(rows) * LINE_HEIGHT} }}, {start:g});')
     return SCENE.format(lines_name=lines_name, source=SOURCE, bar_height=BAR_HEIGHT, screen_top=BAR_HEIGHT + PAD_TOP,
-                        line_height=LINE_HEIGHT, width=WIDTH, height=height(len(lines)), lines="\n".join(rows),
+                        line_height=LINE_HEIGHT, width=WIDTH, height=height(len(rows)), lines="\n".join(rows),
                         duration=f"{duration:g}", blink=f"{BLINK:g}", moves="\n".join(moves),
                         fade_length=f"{FADE_LENGTH:g}", fade=f"{fade:g}")
 
@@ -433,7 +455,7 @@ def project(source):
     for picture in PICTURES:
         lines = picture_lines(source, picture.lines)
         _, duration = timing(len(lines))
-        files[os.path.join(picture.name, "index.html")] = INDEX.format(width=WIDTH, height=height(len(lines)),
+        files[os.path.join(picture.name, "index.html")] = INDEX.format(width=WIDTH, height=height(screen_count(lines)),
                                                                        duration=f"{duration:g}")
         files[os.path.join(picture.name, "compositions", "terminal.html")] = scene(picture.lines, lines)
     return files

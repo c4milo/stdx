@@ -13808,6 +13808,92 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
       with no record was `MISSED`: the case of the test had lost its form, and the tool refused
       it as a list it did not find. The case now keeps its form.
     - `zig build test` passed on macOS arm64, with Zig 0.16.0.
+  - **Part 9: lists of strings, and blocks of lines in `.text` (decision 94 as amended on
+    2026-12-07).** A field's value can be a list of strings. logfmt writes a list as one value in
+    brackets, and JSON as an array of strings. `.text` writes a list of one item or more as a
+    block of lines under the first line of its record. A string whose kept bytes hold a line feed
+    goes out as a block too.
+    - A list is an array of strings, a slice of strings, or a pointer to an array of strings
+      (`value.zig`). An array whose items are not strings names decision 91 in a compile error.
+      Each other pointer stays refused.
+    - logfmt writes `[`, the items one `,` apart, then `]`. A reader reads the value as it reads
+      each value, then reads the list from the bytes:
+
+      ```abnf
+      list       = "[" [list-item *("," list-item)] "]"
+      list-item  = quoted / bare-item
+      bare-item  = 1*item-char               ; not the item "null"
+      item-char  = %x21 / %x23-2B / %x2D-3C / %x3E-5A / %x5C / %x5E-7E / text-2 / UTF8-3 / UTF8-4
+                   ; bare-char but ",", "[" and "]"
+      ```
+
+    - An item goes out bare when each of its characters is an `item-char`, and when the item
+      with its cut mark is not empty and not `null`. So a cut item that keeps no byte goes out
+      bare, as `...`.
+    - The list goes out bare when each item goes out bare. Else the whole value goes out quoted.
+      Each quoted item then takes logfmt's escapes twice: `"/a b"` goes out as `\"/a b\"`, and a
+      backslash in an item as four. `logfmt.write_quoted_twice` writes each unit into a buffer of
+      six bytes, then doubles each `"` and `\`.
+    - The cut: the first item counts its bytes, and each other item its bytes and one for its
+      comma. The list keeps each item that fits in `Options.value_len_max`. The next item keeps
+      the bytes that fit after its comma, cut at the start of a character, then `...`, and the
+      list ends. The brackets, the quotes and the escapes do not count, as for a string.
+    - JSON writes an array of strings, each cut as logfmt cuts it.
+    - `.text` writes each block after the fields of the first line (`record_text_block.zig`):
+      - `\n  name=`, then a line `\n  │ ` and the bytes for each item or each line of the string;
+      - the mark is U+2502, in faint, as the names are;
+      - a line takes the escapes of a value in quotes, but DQUOTE goes out raw;
+      - the item that the cut keeps in part, or the last line of a cut string, ends with `...`;
+      - an empty list goes out as `[]` on the first line, as `text.empty_list_text`;
+      - a masked field writes its mask's text on the first line, and is never a block.
+    - A child logger keeps the text of its context in two parts: the fields of the first line,
+      then the blocks. `init_with` writes the parent's two parts, then the new fields of the first
+      line at the end, and rotates them before the parent's blocks with `std.mem.rotate`. It then
+      writes the new blocks. `Logger.context_line_len` marks the end of the first part. So the
+      blocks of each context come first, in the order of the contexts, then the call's blocks.
+    - `.keyed_hash` on a list names decision 92 in a compile error: chapulin's HMAC takes one
+      slice in one call. A token for each item, or one token over a canonical form of the list,
+      wait for the owner. The fixture `keyed_hash_list.zig` compiles against the graph with
+      `crypto`, so `build/log_refusals.zig` adds `crypto_refusals`.
+    - Invariant 22 changes for `.text`: each line after the first starts with two spaces and no
+      third.
+    - The picture `log-lists` shows a list of hosts, a body of two lines, and a list of methods
+      with an empty list. The picture of values from the network now shows the line feed of a
+      path as a block. `tools/log_picture.py` draws a record of several lines as a line of the
+      screen for each, which come together.
+    - New files: `list.zig`, `record_text_block.zig`, and `log_fuzz_json_test.zig`, which takes
+      the JSON checks of `log_fuzz_test.zig`. `logger_level_test.zig` takes the five tests of the
+      levels from `logger.zig`, which would pass 500 lines.
+
+    **Check:**
+    - `zig build test-log` passes: 110 tests in the graph with `crypto`, and 100 without it. The
+      tests of `list.zig` and `record_text_block.zig` give each cut, each escape and each form of
+      a list. A test of the logger gives the blocks of two contexts in order. It also requires a
+      child that stays a copy of its parent when a block does not fit.
+    - The independent reader of decision 94's grammar reads a list back (`parse_list`). It refuses
+      a bare item `null`, and a bare item that holds `[` or `]`. The oracle of `.text` writes a
+      line of a block.
+    - The fuzz test draws a list, and strings with line feeds. logfmt reads back, and the JSON
+      array equals the list that logfmt gives. The text record equals the oracle's, and each of
+      its lines after the first starts with two spaces and no third.
+    - `zig build log-refusals-check` passes. `list_items.zig` names decision 91, and
+      `keyed_hash_list.zig` names decision 92 in the graph with `crypto`. The control passes a
+      list in each form.
+    - `zig build readme-check` passes with 24 tests, nine of them of the pictures.
+    - `log_picture_test.py` has 10 tests. A record of two lines takes two lines of the screen, at
+      one start. The tool refuses an empty line, and a style that a line feed cuts.
+    - `hyperframes check` passes for `log-lists` and `log-network`, with no error and no warning.
+      A frame of each shows each line in decision 94's styles. `log-lists` is 800 by 446 pixels,
+      with a loop of 7.4 s, and 147 KB. `log-network` is 800 by 278 pixels, and 88 KB.
+    - Mutations, 46, each `CAUGHT` against `zig build test-log`, `log-refusals-check`, or the
+      tool's tests and `--check`. At first, two were `NOT CAUGHT`:
+      - an item that holds `]` alone, which went out bare;
+      - a child that `init_with` did not restore after a block that did not fit.
+
+      A test now holds each. Five did not compile at first, as each left a name unused. Two did not
+      apply, as their text occurs twice. Each then ran in a new form.
+    - `tools/fuzz.sh 200K` over `log`: 201,845 runs, and no failure.
+    - `zig build test` passed on macOS arm64, with Zig 0.16.0.
 
 - **Step 48: the ring, the capture and the drain, and their proof (decision 91).** `Ring` is a queue
   of one producer and one consumer, in storage that the caller gives it. `init` takes the ring.

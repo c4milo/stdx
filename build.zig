@@ -186,7 +186,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(unicode_tables.add(b, host_module(b, "tools/unicode/unicode_tables.zig")));
     const host_graph = modules.add(b, .{ .target = b.graph.host, .optimize = .ReleaseFast, .visibility = .private });
     test_step.dependOn(brotli_tables.add_budget_check(b, host_graph.brotli));
-    test_step.dependOn(log_refusals.add(b, host_graph.log, host_graph.json));
+    test_step.dependOn(log_refusals.add(b, host_graph.log, host_graph.json, if (graph.crypto != null) graph.log else null));
     test_step.dependOn(add_hook_check_step(b, pepegrillo_dependency));
     _ = checkfree.add(b, tool_module(b, pepegrillo, "tools/checkfree.zig"));
     add_commit_lint_step(b, pepegrillo, install_step);

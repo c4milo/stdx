@@ -329,19 +329,27 @@ check lands with its step.
 
 ### INV-22: no value changes the shape of its log record
 
-- **Claim.** A record that `log` writes holds one line feed, its last byte, whatever bytes its
-  values hold. No C0 or C1 control character and no DEL goes out raw. A reader of decision 94's
-  grammar reads each value back as its bytes, or, for a cut value, as its first bytes and the
-  cut mark. Each byte outside a UTF-8 character reads back as U+FFFD.
+- **Claim.** A record of logfmt or JSON that `log` writes holds one line feed, its last byte,
+  whatever bytes its values hold. A record of `.text` ends with a line feed, and each of its lines
+  after the first starts with two spaces and no third (decision 94 as amended on 2026-12-07). So
+  no value starts a line that reads as a record. No C0 or C1 control character and no DEL goes out
+  raw, but the line feeds of `.text`'s lines. A reader of decision 94's grammar reads each value
+  back as its bytes, or, for a cut value, as its first bytes and the cut mark. Each byte outside a
+  UTF-8 character reads back as U+FFFD.
 - **Mechanism.** Each name is comptime, and a name outside the grammar does not compile. Each
   string goes out bare when each of its characters is a `bare-char`, and quoted otherwise. A
   `bare-char` is no control character and no U+FFFD. Inside the quotes, each control character
   goes out as an escape, and each byte outside a UTF-8 character as the escape of U+FFFD
-  (decision 94). A message that holds a control character does not compile.
+  (decision 94). A message that holds a control character does not compile. In `.text`, a list
+  and a string with a line feed go out as a block after the first line. Each line of a block
+  starts with a line feed and two spaces, then a name or the mark, and a value's line feed ends a
+  line of its block.
 - **Check.** Seeded check: an independent reader of the grammar, written from its ABNF and not
   from the writer, reads back the records that the tests and the fuzzer write from values of any
-  bytes (`src/log/logfmt_parser_test.zig`, `src/log/log_fuzz_test.zig`). Type system: the
-  fixtures of `zig build log-refusals-check` hold a refused name and a refused message to a
-  compile error. Steps 43 and 44.
+  bytes (`src/log/logfmt_parser_test.zig`, `src/log/log_fuzz_test.zig`). The fuzzer's text
+  records equal those of an oracle written from decision 94's rules, and each of their lines
+  after the first starts with two spaces and no third (`src/log/log_fuzz_text_test.zig`). Type
+  system: the fixtures of `zig build log-refusals-check` hold a refused name and a refused message
+  to a compile error. Steps 43, 44 and 47.
 - **Violation.** A writer that lets a line feed or ESC through inside the quotes, so a peer's
   value starts a record of its own or sends a terminal a control sequence.

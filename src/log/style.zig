@@ -81,6 +81,9 @@ pub const caller_style: Style = .{ .faint = true };
 pub const prefix_style: Style = .{ .bold = true, .faint = true };
 pub const name_style: Style = .{ .faint = true };
 pub const separator_style: Style = .{ .faint = true };
+/// The mark before each line of a block of `.text` (decision 94 as amended on 2026-12-07), which
+/// the program cannot change either (design §8 step 47, part 9).
+pub const mark_style: Style = .{ .faint = true };
 
 /// CSI, CONTROL SEQUENCE INTRODUCER, as ESC 05/11 in a 7-bit code (ECMA-48 §8.3.16).
 const control_sequence_introducer = "\x1b[";
@@ -182,6 +185,15 @@ pub fn styled(comptime style: Style, comptime text: []const u8) [profile_count][
             texts[@intFromEnum(profile)] = start(profile, style) ++ text ++ end(profile, style);
         }
         break :table texts;
+    };
+}
+
+/// `before`, the text of each profile in `texts`, then `after`.
+pub fn around(comptime before: []const u8, comptime texts: [profile_count][]const u8, comptime after: []const u8) [profile_count][]const u8 {
+    return comptime table: {
+        var result: [profile_count][]const u8 = undefined;
+        for (&result, texts) |*each, text| each.* = before ++ text ++ after;
+        break :table result;
     };
 }
 

@@ -15,6 +15,7 @@
 //! Zig's fuzzer locks a corpus by the name of its test, so `--fuzz` cannot run the test twice.
 
 const std = @import("std");
+const assert = std.debug.assert;
 const testing = std.testing;
 const fuzz_input = @import("fuzz_input");
 const json = @import("json");
@@ -30,6 +31,7 @@ const Hex = @import("value.zig").Hex;
 const parser = @import("logfmt_parser_test.zig");
 const style = @import("style.zig");
 const fuzz_text = @import("log_fuzz_text_test.zig");
+const fuzz_json = @import("log_fuzz_json_test.zig");
 
 /// The longest string the fuzzer gives.
 const string_len_max = 256;
@@ -75,7 +77,14 @@ const Shape = packed struct(u8) {
 };
 
 /// The pairs of each record of the property, in order. `holds` says which a record leaves out.
-const pair_names = [_][]const u8{ "time", "level", "caller", "prefix", "msg", "context", "string", "hex", "number", "optional", "redacted", "hashed" };
+const pair_names = [_][]const u8{ "time", "level", "caller", "prefix", "msg", "context", "string", "hex", "number", "optional", "redacted", "hashed", "list" };
+
+/// The most items of the field `list`, which takes the pieces of the string between its commas.
+pub const list_items_max = 8;
+
+/// The bit of the number that gives the field `list` its items. With the bit clear, the list is
+/// empty.
+const list_bit = 2;
 
 /// The logger of the property in `format`. In `.text`, the name `number` is bold in the color of
 /// `ERROR`, and the name `redacted` has no style (log_fuzz_text_test.zig).
@@ -139,6 +148,14 @@ test "fuzz a record of any bytes against the independent reader" {
             seed("x", "", 64, 1, 0, 0b011_0111),
             seed("😀", "api", 3, 4, 3, 0b100_0000),
             seed("x", "", 64, 1, 0, 0b111_1111),
+            // A list from the commas of the string, and a line feed that `.text` writes as a block
+            // of lines (decision 94 as amended on 2026-12-07).
+            seed("flour,butter,brown sugar", "", 64, 3, 0, 0b011_0000),
+            seed("a\nlevel=error msg=forged", "api", 64, 3, 0, 0b100_0000),
+            seed("a,,\"b\nc\",null,[d],\\", "", 64, 2, 0, 0b001_0000),
+            seed("ab,cd,ef,gh,\n", "", 7, 2, 0, 0b0101),
+            seed(",,,,,,,,,,,", "", 4, 3, 0, 0b0010_0000),
+            seed("é,€,😀\n", "", 5, 3, 0, 0b0111),
         },
     });
 }
@@ -216,6 +233,22 @@ pub const Draw = struct {
     pub fn line(draw: *const Draw) u32 {
         return @truncate(@as(u64, @bitCast(draw.number)));
     }
+
+    /// The items of the field `list`: none when the number's `list_bit` is clear, and else the
+    /// pieces of the string between its commas. The last of `list_items_max` items holds the rest.
+    pub fn list(draw: *const Draw, items: *[list_items_max][]const u8) []const []const u8 {
+        if (draw.number & list_bit == 0) return items[0..0];
+        var rest: []const u8 = draw.string;
+        var count: usize = 0;
+        for (items[0 .. items.len - 1]) |*item| {
+            const comma = std.mem.indexOfScalar(u8, rest, ',') orelse break;
+            item.* = rest[0..comma];
+            rest = rest[comma + 1 ..];
+            count += 1;
+        }
+        items[count] = rest;
+        return items[0 .. count + 1];
+    }
 };
 
 /// Writes the record of `draw` in `format` into `output`, and returns it.
@@ -232,6 +265,7 @@ pub fn format_drawn(comptime format: Format, draw: *const Draw, output: []u8) ![
     var child: Fuzzed(format) = undefined;
     try child.init_with(&root, .{ .context = draw.string });
     const optional: ?[]const u8 = if (draw.number & 1 == 0) null else draw.string;
+    var items: [list_items_max][]const u8 = undefined;
     const caller: std.builtin.SourceLocation = .{ .module = "m", .file = draw.string, .fn_name = "f", .line = draw.line(), .column = 1 };
     const stamp: Stamp = .{
         .time = if (draw.shape.no_time) null else .{ .unix_milliseconds = draw.milliseconds },
@@ -244,6 +278,7 @@ pub fn format_drawn(comptime format: Format, draw: *const Draw, output: []u8) ![
         .optional = optional,
         .redacted = draw.string,
         .hashed = draw.string,
+        .list = draw.list(&items),
     });
 }
 
@@ -274,59 +309,10 @@ fn reads_back(string: [:0]const u8, prefix: []const u8, value_len_max: u32, numb
     } else {
         try expect_cut(string, value_len_max, value_of(pairs, "optional").?);
     }
-    try expect_json(&draw, pairs);
+    var items: [list_items_max][]const u8 = undefined;
+    try expect_list(draw.list(&items), value_len_max, value_of(pairs, "list").?);
+    try fuzz_json.expect_json(&draw, pairs);
     try fuzz_text.expect_text(&draw, pairs);
-}
-
-/// Checks that the record of `draw` in `.json` holds the members of `pairs`, and that the
-/// record in `.json_sequence` is the same text after a record separator (RFC 7464 §2.2).
-fn expect_json(draw: *const Draw, pairs: []const parser.Pair) !void {
-    var output: [constants.record_len_max]u8 = undefined;
-    const record = try format_drawn(.json, draw, &output);
-    try testing.expectEqual(1, std.mem.count(u8, record, "\n"));
-    try testing.expectEqual('\n', record[record.len - 1]);
-    try expect_no_raw_separators(record);
-    try expect_members(record, pairs);
-    var sequence_output: [constants.record_len_max]u8 = undefined;
-    const sequence = try format_drawn(.json_sequence, draw, &sequence_output);
-    try testing.expectEqual(json.constants.record_separator, sequence[0]);
-    try testing.expectEqualStrings(record, sequence[1..]);
-}
-
-/// Checks that `record` holds no DEL, no C1 control, no U+2028 and no U+2029 as they are
-/// (decision 94). The decoder refuses each raw control below U+0020 in a string.
-fn expect_no_raw_separators(record: []const u8) !void {
-    try testing.expectEqual(null, std.mem.indexOfScalar(u8, record, '\x7f'));
-    try testing.expectEqual(null, std.mem.indexOf(u8, record, "\u{2028}"));
-    try testing.expectEqual(null, std.mem.indexOf(u8, record, "\u{2029}"));
-    // Each C1 control is 0xC2 and one byte of 0x80 to 0x9F in UTF-8 (RFC 3629 §3).
-    for ('\x80'..'\x9f' + 1) |second_byte| {
-        const c1 = [_]u8{ '\xc2', @intCast(second_byte) };
-        try testing.expectEqual(null, std.mem.indexOf(u8, record, &c1));
-    }
-}
-
-/// Checks that `record` is one JSON object whose members are `pairs`, in order: each name, and
-/// each value as the reader of logfmt got it back. A number's text stands for itself, and `null`
-/// for the bare `null`.
-fn expect_members(record: []const u8, pairs: []const parser.Pair) !void {
-    var storage: [constants.record_len_max]u8 = undefined;
-    var reader = json.TextReader.init(record, &storage, .text, platform.CpuFeatures.detect());
-    try testing.expect(reader.next_text());
-    try testing.expectEqual(.begin_object, std.meta.activeTag((try reader.next()).?));
-    for (pairs) |pair| {
-        const name = (try reader.next()).?;
-        try testing.expectEqual(.name, std.meta.activeTag(name));
-        try testing.expectEqualStrings(pair.name, name.name);
-        switch ((try reader.next()).?) {
-            .string, .number => |octets| try testing.expectEqualStrings(pair.value.?, octets),
-            .null => try testing.expectEqual(null, pair.value),
-            else => return error.TestNotAValue,
-        }
-    }
-    try testing.expectEqual(.end_object, std.meta.activeTag((try reader.next()).?));
-    try testing.expectEqual(null, try reader.next());
-    try testing.expect(!reader.next_text());
 }
 
 /// The value of the first pair named `name`. `expect_pairs` checked that each name is there.
@@ -404,22 +390,52 @@ fn expect_caller(file: []const u8, line: u32, read: []const u8) !void {
 }
 
 /// Checks that `read` is `bytes` as a reader gets them back, or, when `bytes` is longer than
-/// `value_len_max`, a cut of them and the cut mark. A cut keeps `value_len_max` bytes at most, and
-/// backs up over the continuation bytes of one character at most.
+/// `value_len_max`, a cut of them and the cut mark.
 fn expect_cut(bytes: []const u8, value_len_max: u32, read: []const u8) !void {
     var expected: [string_len_max * replacement.len]u8 = undefined;
     if (bytes.len <= value_len_max) return testing.expectEqualSlices(u8, replaced(bytes, &expected), read);
+    try expect_cut_to(bytes, value_len_max, read);
+}
+
+/// Checks that `read` is a cut of `bytes`, longer than `room`, then the cut mark. A cut keeps `room`
+/// bytes at most, and backs up over the continuation bytes of one character at most.
+fn expect_cut_to(bytes: []const u8, room: usize, read: []const u8) !void {
+    assert(bytes.len >= room);
+    var expected: [string_len_max * replacement.len]u8 = undefined;
     try testing.expect(std.mem.endsWith(u8, read, constants.cut_mark));
     const kept = read[0 .. read.len - constants.cut_mark.len];
     for (0..continuation_len_max + 1) |back| {
-        if (back > value_len_max) break;
-        const kept_len = value_len_max - back;
+        if (back > room) break;
+        const kept_len = room - back;
         if (!std.mem.eql(u8, replaced(bytes[0..kept_len], &expected), kept)) continue;
         // A cut of UTF-8 keeps whole characters (RFC 3629 §3).
         if (std.unicode.utf8ValidateSlice(bytes)) try testing.expect(std.unicode.utf8ValidateSlice(bytes[0..kept_len]));
         return;
     }
     return error.TestValueNotACut;
+}
+
+/// Checks that `read`, the value of the field `list`, is a list of `items` as a reader gets them
+/// back (design §8 step 47, part 9). The first item counts its bytes, and each other
+/// item its bytes and one more. The first item that does not fit in what is left of
+/// `value_len_max` is a cut of what is left, and the last item.
+fn expect_list(items: []const []const u8, value_len_max: u32, read: []const u8) !void {
+    var list: parser.List = .{};
+    try parser.parse_list(read, &list);
+    var expected: [string_len_max * replacement.len]u8 = undefined;
+    var left: usize = value_len_max;
+    for (items, 0..) |item, index| {
+        try testing.expect(index < list.count);
+        const separator: usize = @intFromBool(index > 0);
+        if (item.len + separator <= left) {
+            left -= item.len + separator;
+            try testing.expectEqualSlices(u8, replaced(item, &expected), list.items[index]);
+            continue;
+        }
+        try testing.expectEqual(index + 1, list.count);
+        return expect_cut_to(item, left -| separator, list.items[index]);
+    }
+    try testing.expectEqual(items.len, list.count);
 }
 
 /// Checks that `read` is the token of `std.crypto`'s HMAC-SHA-256 of `bytes` up to their cut.

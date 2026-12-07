@@ -53,8 +53,11 @@ pub const Stamp = struct {
 pub const Head = struct {
     /// The logger's prefix, or the empty string for none.
     prefix: []const u8,
-    /// The fields of `init_with`, encoded once (claim L2).
+    /// The fields of `init_with`, encoded once (claim L2): in `.text`, those of the first line.
     context: []const u8,
+    /// The blocks of the fields of `init_with`, which `.text` writes after the first line of each
+    /// record (decision 94 as amended on 2026-12-07). The other formats write no block.
+    context_blocks: []const u8 = "",
     value_len_max: u32,
     /// The key of each `.keyed_hash` field (decision 92).
     keyed_hash: *const mask.OptionalKeyedHash,
@@ -95,6 +98,7 @@ pub fn write(
 ) error{NoSpaceLeft}!void {
     assert(head.prefix.len <= constants.prefix_len_max);
     assert(head.context.len <= constants.context_len_max);
+    assert(head.context_blocks.len == 0);
     var place: Place = .first;
     if (stamp.time) |stamp_time| {
         try writer.write_all("time=");

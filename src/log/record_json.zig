@@ -16,6 +16,7 @@ const json = @import("json");
 const platform = @import("platform");
 const utf8 = @import("utf8");
 const constants = @import("constants.zig");
+const list = @import("list.zig");
 const logfmt = @import("logfmt.zig");
 const mask = @import("mask.zig");
 const record = @import("record.zig");
@@ -45,6 +46,7 @@ pub fn write(
 ) error{NoSpaceLeft}!void {
     assert(head.prefix.len <= constants.prefix_len_max);
     assert(head.context.len <= constants.context_len_max);
+    assert(head.context_blocks.len == 0);
     // RFC 7464 §2.2: each text of a sequence starts with a record separator.
     if (framing == .sequence) try writer.write_octet(json.constants.record_separator);
     try writer.write_octet('{');
@@ -133,6 +135,7 @@ pub fn write_value(writer: *codec.Writer, features: *const platform.CpuFeatures,
             try logfmt.write_hex(writer, field_value.bytes, value_len_max);
             try writer.write_octet('"');
         },
+        .list => try write_list(writer, features, &field_value, value_len_max),
         .optional => if (field_value) |inner| {
             try write_value(writer, features, inner, value_len_max);
         } else {
@@ -140,6 +143,20 @@ pub fn write_value(writer: *codec.Writer, features: *const platform.CpuFeatures,
         },
         .null_value => try writer.write_all(logfmt.null_text),
     }
+}
+
+/// Writes the list that `list_value` points at as an array of strings (RFC 8259 §5). The array
+/// holds the items that `list.kept_items` keeps, each as `write_string` writes a string, and the
+/// cut item ends with the cut mark.
+fn write_list(writer: *codec.Writer, features: *const platform.CpuFeatures, list_value: anytype, value_len_max: u32) error{NoSpaceLeft}!void {
+    var items = list.kept_items(list_value, value_len_max);
+    try writer.write_octet('[');
+    for (0..items.items.len) |index| {
+        const kept = items.next() orelse break;
+        if (index > 0) try writer.write_octet(',');
+        try write_text(writer, features, kept.bytes, list.mark(kept));
+    }
+    try writer.write_octet(']');
 }
 
 /// Writes the `caller` member: the last directory and the file of the call, a colon and the line,
@@ -333,6 +350,16 @@ test "a string, a name and a Hex keep at most value_len_max bytes, cut before a 
     try expect_value("\"a\u{fffd}\u{fffd}b\"", @as([]const u8, "a\xe2\x82b"), test_value_len_max);
     try expect_value("\"\u{fffd}\"", @as([]const u8, "\xc3"), test_value_len_max);
     try expect_value("\"\\u0085\\u2029\\u007f\\u0000\"", @as([]const u8, "\u{85}\u{2029}\x7f\x00"), test_value_len_max);
+}
+
+test "a list goes out as an array of strings, cut as logfmt cuts it" {
+    const ingredients = [_][]const u8{ "flour", "brown sugar", "a\"b\x1b\xff" };
+    try expect_value("[\"flour\",\"brown sugar\",\"a\\\"b\\u001b\u{fffd}\"]", ingredients, test_value_len_max);
+    try expect_value("[\"flour\",\"brown...\"]", ingredients, 11);
+    try expect_value("[\"flour\",\"...\"]", ingredients, 5);
+    try expect_value("[]", @as([]const []const u8, &.{}), test_value_len_max);
+    try expect_value("[\"\"]", [_][]const u8{""}, test_value_len_max);
+    try expect_value("null", @as(?[]const []const u8, null), test_value_len_max);
 }
 
 test "a masked field writes its mask's text as a JSON string, and the others go out raw" {

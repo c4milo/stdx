@@ -186,6 +186,65 @@ fn keep(parsed: *Parsed, bytes: []const u8) Error!void {
     parsed.values_len += bytes.len;
 }
 
+/// The most items of a list that these tests read.
+pub const items_max = 32;
+
+/// A list, read back from a value. Each item's bytes sit in `values`.
+pub const List = struct {
+    items: [items_max][]const u8 = undefined,
+    count: usize = 0,
+    values: [values_len_max]u8 = undefined,
+    values_len: usize = 0,
+
+    pub fn slice(self: *const List) []const []const u8 {
+        return self.items[0..self.count];
+    }
+};
+
+/// A list, read from the bytes of a value: `"[" [item *("," item)] "]"`, where an item is `quoted`
+/// or a `bare` with no ",", "[" or "]" (design §8 step 47, part 9). A bare item `null`
+/// would read as null, which no item is, so the reader refuses it.
+pub fn parse_list(text: []const u8, list: *List) Error!void {
+    list.* = .{};
+    if (text.len < "[]".len or text[0] != '[' or text[text.len - 1] != ']') return error.TestNotARecord;
+    const inside = text[1 .. text.len - 1];
+    if (inside.len == 0) return;
+    // An item reads into a `Parsed`, whose values the escapes of a pair fill.
+    var parsed: Parsed = .{};
+    var at: usize = 0;
+    // Each item takes one byte or more, and each "," one more.
+    for (0..inside.len) |_| {
+        if (list.count == items_max) return error.TestNotARecord;
+        const start = parsed.values_len;
+        at = try parse_item(inside, at, &parsed);
+        const item = parsed.values[start..parsed.values_len];
+        @memcpy(list.values[list.values_len..][0..item.len], item);
+        list.items[list.count] = list.values[list.values_len..][0..item.len];
+        list.values_len += item.len;
+        list.count += 1;
+        if (at == inside.len) return;
+        if (inside[at] != ',') return error.TestNotARecord;
+        at += 1;
+    }
+    return error.TestNotARecord;
+}
+
+/// One item of a list, from `start`: `quoted`, or a bare item up to the next ",".
+fn parse_item(inside: []const u8, start: usize, parsed: *Parsed) Error!usize {
+    if (start == inside.len) return error.TestNotARecord;
+    if (inside[start] == '"') return parse_quoted(inside, start + 1, parsed);
+    var at = start;
+    for (0..inside.len) |_| {
+        if (at == inside.len or inside[at] == ',') break;
+        switch (inside[at]) {
+            '"', '=', '[', ']', ' ' => return error.TestNotARecord,
+            else => at = try parse_character(inside, at, parsed),
+        }
+    }
+    if (at == start or std.mem.eql(u8, inside[start..at], "null")) return error.TestNotARecord;
+    return at;
+}
+
 // The reader's own tests.
 
 fn expect_refused(record: []const u8) !void {
@@ -239,6 +298,24 @@ test "the reader reads each pair, and turns each escape back into its character"
     try testing.expectEqual(null, pairs[4].value);
     try testing.expectEqualStrings("null", pairs[5].value.?);
     try testing.expectEqualStrings("a\\b\xc2\xa0", pairs[6].value.?);
+}
+
+fn expect_list(expected: []const []const u8, text: []const u8) !void {
+    var list: List = .{};
+    try parse_list(text, &list);
+    try testing.expectEqual(expected.len, list.count);
+    for (expected, list.slice()) |want, item| try testing.expectEqualStrings(want, item);
+}
+
+test "the reader reads a list back to its items, and refuses each text outside the list's rule" {
+    try expect_list(&.{ "flour", "brown sugar", "a,b", "", "null", "a\\b" }, "[flour,\"brown sugar\",\"a,b\",\"\",\"null\",a\\b]");
+    try expect_list(&.{}, "[]");
+    try expect_list(&.{"\n\x00\u{fffd}"}, "[\"\\n\\u0000\\ufffd\"]");
+    try expect_list(&.{"..."}, "[...]");
+    inline for (.{ "", "[", "]", "flour", "[a,]", "[,a]", "[a,,b]", "[a b]", "[[a]]", "[a]b]", "[null]", "[\"a\"b]", "[a=b]", "[\"a]" }) |text| {
+        var list: List = .{};
+        try testing.expectError(error.TestNotARecord, parse_list(text, &list));
+    }
 }
 
 test "the reader reads an empty record" {

@@ -11,6 +11,7 @@ const json = @import("json");
 const constants = @import("constants.zig");
 const mask = @import("mask.zig");
 const record = @import("record.zig");
+const record_text_block = @import("record_text_block.zig");
 const style = @import("style.zig");
 const text = @import("text.zig");
 const time = @import("time.zig");
@@ -19,6 +20,7 @@ const value = @import("value.zig");
 const Level = record.Level;
 const Place = record.Place;
 const profile_count = style.profile_count;
+const around = style.around;
 
 /// The word of `level`, in capitals, or null for `always`, which writes none (decision 94,
 /// **Text**).
@@ -43,15 +45,6 @@ comptime {
     assert(longest == level_columns);
 }
 
-/// `before`, the text of each profile in `texts`, then `after`.
-fn around(comptime before: []const u8, comptime texts: [profile_count][]const u8, comptime after: []const u8) [profile_count][]const u8 {
-    return comptime table: {
-        var result: [profile_count][]const u8 = undefined;
-        for (&result, texts) |*each, styled| each.* = before ++ styled ++ after;
-        break :table result;
-    };
-}
-
 /// The word of `level` in each profile, a space before it, and spaces after its style to
 /// `level_columns` (decision 94, **Colors**). Null for `always`.
 fn level_texts(comptime styles: style.Styles, comptime level: Level) ?[profile_count][]const u8 {
@@ -66,6 +59,16 @@ const caller_openings = around(" ", style.starts(style.caller_style), "<");
 const caller_closings = around(">", style.ends(style.caller_style), "");
 const prefix_openings = around(" ", style.starts(style.prefix_style), "");
 const prefix_closings = around(":", style.ends(style.prefix_style), "");
+
+/// The part of a record that `write_fields` writes: the fields of its first line, or its blocks.
+pub const Part = enum { first_line, blocks };
+
+/// The first line of the block of the field `name` in each profile: `record_text_block.indent`,
+/// then the name and "=" in their styles.
+fn block_name_texts(comptime styles: style.Styles, comptime name: []const u8) [profile_count][]const u8 {
+    // Each text of `pair_texts` starts with a space, the last of the indent.
+    return around(record_text_block.indent[0 .. record_text_block.indent.len - 1], pair_texts(styles, name), "");
+}
 
 /// The field `name` before its value in each profile: a space, the name in its style, then "=" in
 /// `style.separator_style`.
@@ -82,7 +85,8 @@ fn pair_texts(comptime styles: style.Styles, comptime name: []const u8) [profile
 /// Writes one record, or returns `error.NoSpaceLeft`. The time goes out in `layout`, as the local
 /// time of `head.utc_offset_minutes`. The parts of decision 94's table go out in `styles`, in the
 /// texts of `head.color_profile`. Each field that `masks` names writes its mask's text, as in
-/// `.logfmt` (decision 92). The record holds one line feed, its last byte (decision 91).
+/// `.logfmt` (decision 92). The blocks of the context, then those of the call, follow the first
+/// line, and a line feed ends the record (decision 94 as amended on 2026-12-07).
 pub fn write(
     writer: *codec.Writer,
     comptime level: Level,
@@ -95,7 +99,8 @@ pub fn write(
     fields: anytype,
 ) error{NoSpaceLeft}!void {
     assert(head.prefix.len <= constants.prefix_len_max);
-    assert(head.context.len <= constants.context_len_max);
+    assert(head.context.len + head.context_blocks.len <= constants.context_len_max);
+    assert(head.context_blocks.len == 0 or std.mem.startsWith(u8, head.context_blocks, record_text_block.indent));
     const profile = @intFromEnum(head.color_profile);
     var place: Place = .first;
     if (stamp.time) |stamp_time| {
@@ -126,14 +131,17 @@ pub fn write(
         try writer.write_all(record.opening(head.context, place));
         place = .after;
     }
-    try write_fields(writer, masks, styles, head.color_profile, head.keyed_hash, fields, head.value_len_max, place);
+    try write_fields(writer, masks, styles, head.color_profile, head.keyed_hash, fields, head.value_len_max, place, .first_line);
+    try writer.write_all(head.context_blocks);
+    try write_fields(writer, masks, styles, head.color_profile, head.keyed_hash, fields, head.value_len_max, .after, .blocks);
     try writer.write_octet('\n');
 }
 
-/// Writes each field of `fields` as `name=value`, a space before it, but before the first field
-/// when `place` is `.first`. The name and "=" go out in their styles of `profile`, and the value
-/// in none. A field that `masks` names writes its mask's text in place of its value, in the form
-/// of `.logfmt`, which needs no quotes in `.text`.
+/// Writes the fields of `fields` that `part` holds. For `.first_line`, each field that is no block
+/// goes out as `name=value`, a space before it, but before the first when `place` is `.first`. For
+/// `.blocks`, each field that `record_text_block.is_block` takes goes out as a block. The name and
+/// "=" go out in their styles of `profile`, and the value in none. A field that `masks` names
+/// writes its mask's text in place of its value, in the form of `.logfmt`, on the first line.
 pub fn write_fields(
     writer: *codec.Writer,
     comptime masks: []const mask.FieldMask,
@@ -143,17 +151,28 @@ pub fn write_fields(
     fields: anytype,
     value_len_max: u32,
     place: Place,
+    comptime part: Part,
 ) error{NoSpaceLeft}!void {
     const Fields = @TypeOf(fields);
     comptime value.check_fields(Fields);
-    inline for (@typeInfo(Fields).@"struct".fields, 0..) |field, index| {
-        const pair = (comptime pair_texts(styles, field.name))[@intFromEnum(profile)];
-        try writer.write_all(if (index == 0) record.opening(pair, place) else pair);
+    var at = place;
+    inline for (@typeInfo(Fields).@"struct".fields) |field| {
         const field_value = @field(fields, field.name);
-        if (comptime mask.of(masks, field.name)) |field_mask| {
-            try mask.write(writer, field_mask, .logfmt, keyed_hash, field_value, value_len_max);
-        } else {
-            try text.write_value(writer, field_value, value_len_max);
+        const field_mask = comptime mask.of(masks, field.name);
+        const is_block = field_mask == null and record_text_block.is_block(field_value, value_len_max);
+        if (part == .blocks and is_block) {
+            const name_text = (comptime block_name_texts(styles, field.name))[@intFromEnum(profile)];
+            try record_text_block.write(writer, name_text, profile, field_value, value_len_max);
+        }
+        if (part == .first_line and !is_block) {
+            const pair = (comptime pair_texts(styles, field.name))[@intFromEnum(profile)];
+            try writer.write_all(record.opening(pair, at));
+            at = .after;
+            if (field_mask) |each_mask| {
+                try mask.write(writer, each_mask, .logfmt, keyed_hash, field_value, value_len_max);
+            } else {
+                try text.write_value(writer, field_value, value_len_max);
+            }
         }
     }
 }

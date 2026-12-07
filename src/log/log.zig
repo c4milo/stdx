@@ -15,12 +15,15 @@
 //!   a record at `always` passes each level and holds no level pair (decision 93).
 //! - `Stamp` holds what a call adds: a `Time` from the caller's clock and the call's location.
 //! - A field's value is a bool, an integer of at most 64 bits, a `json.Decimal`, an enum, an
-//!   error, a string, a `Hex`, or an optional of one of these. Another type is a compile error.
+//!   error, a string, a `Hex`, a list of strings, or an optional of one of these. Another type is
+//!   a compile error. logfmt writes a list as one value in brackets, and JSON as an array. Text
+//!   writes a list, and a string with a line feed, as a block of lines under the first line.
 //! - `Config.masks` names the fields that hold personal data. Each record writes a mask's text in
 //!   place of their values: `[redacted]`, or a keyed hash in a build with `crypto` (decision 92).
 //!
-//! No value changes the shape of its record: each record holds one line feed, its last byte, and
-//! no control character goes out raw (invariant 22).
+//! No value changes the shape of its record: a record of logfmt or JSON holds one line feed, its
+//! last byte, each line of a text record after the first starts with two spaces, and no control
+//! character goes out raw (invariant 22).
 
 pub const constants = @import("constants.zig");
 
@@ -63,6 +66,7 @@ pub const KeyedHash = mask.KeyedHash;
 test {
     _ = constants;
     _ = @import("logfmt.zig");
+    _ = @import("list.zig");
     _ = @import("text.zig");
     _ = time;
     _ = style;
@@ -76,8 +80,10 @@ test {
     _ = @import("record.zig");
     _ = @import("record_json.zig");
     _ = @import("record_text.zig");
+    _ = @import("record_text_block.zig");
     _ = logger;
     _ = @import("logger_print_test.zig");
+    _ = @import("logger_level_test.zig");
     _ = @import("logfmt_parser_test.zig");
     _ = @import("text_oracle_test.zig");
 }

@@ -1,0 +1,119 @@
+<!-- Written by tools/log_picture.py from `picture_lists` of src/log/examples/demo.zig: a terminal prints
+     each line in turn. Change the lines there, and run the tool again. -->
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #000000;
+      font-family: "JetBrains Mono", monospace;
+    }
+    #terminal-bar {
+      position: absolute;
+      left: 0;
+      top: 0;
+      right: 0;
+      height: 34px;
+      background: #1b1d22;
+    }
+    .terminal-dot {
+      position: absolute;
+      top: 11px;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+    }
+    #terminal-title {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      line-height: 34px;
+      text-align: center;
+      font-size: 13px;
+      color: #8b919c;
+    }
+    #terminal-screen {
+      position: absolute;
+      left: 24px;
+      top: 52px;
+      right: 24px;
+      bottom: 18px;
+      font-size: 18px;
+      line-height: 28px;
+      color: #d0d4dc;
+    }
+    .terminal-line {
+      position: absolute;
+      left: 0;
+      white-space: pre;
+    }
+    .terminal-caption {
+      color: #8b919c;
+      font-style: italic;
+    }
+    .b {
+      font-weight: 700;
+    }
+    .f {
+      opacity: 0.6;
+    }
+    .rs {
+      display: inline-block;
+      width: 1.2em;
+      text-align: center;
+      opacity: 0.6;
+    }
+    .rs span {
+      font-size: 10px;
+      line-height: 14px;
+      padding: 0 2px;
+      border: 1px solid currentColor;
+      border-radius: 3px;
+      vertical-align: 2px;
+    }
+    #terminal-cursor {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 0.6em;
+      height: 28px;
+      background: #d0d4dc;
+    }
+  </style>
+  <div id="root" data-composition-id="terminal" data-width="800" data-height="446">
+    <div id="terminal-bar">
+      <div class="terminal-dot" style="left: 14px; background: #ff5f56"></div>
+      <div class="terminal-dot" style="left: 34px; background: #ffbd2e"></div>
+      <div class="terminal-dot" style="left: 54px; background: #27c93f"></div>
+      <div id="terminal-title">server</div>
+    </div>
+    <div id="terminal-screen">
+      <div id="terminal-line-1" class="clip terminal-line" style="top: 0px" data-start="0.5" data-duration="6.9">17:04:05 <span class="b" style="color: #5fffd7">INFO</span>  <span class="b f">api:</span> upstreams ready <span class="f">pool</span><span class="f">=</span>users</div>
+      <div id="terminal-line-2" class="clip terminal-line" style="top: 28px" data-start="0.5" data-duration="6.9">  <span class="f">hosts</span><span class="f">=</span></div>
+      <div id="terminal-line-3" class="clip terminal-line" style="top: 56px" data-start="0.5" data-duration="6.9">  <span class="f">│</span> 10.0.0.1:9000</div>
+      <div id="terminal-line-4" class="clip terminal-line" style="top: 84px" data-start="0.5" data-duration="6.9">  <span class="f">│</span> 10.0.0.2:9000</div>
+      <div id="terminal-line-5" class="clip terminal-line" style="top: 112px" data-start="1.3" data-duration="6.1">17:04:06 <span class="b" style="color: #d7ff87">WARN</span>  <span class="b f">api:</span> upstream failed <span class="f">host</span><span class="f">=</span>10.0.0.2:9000 <span class="b" style="color: #d7ff87">status</span><span class="f">=</span>502</div>
+      <div id="terminal-line-6" class="clip terminal-line" style="top: 140px" data-start="1.3" data-duration="6.1">  <span class="f">body</span><span class="f">=</span></div>
+      <div id="terminal-line-7" class="clip terminal-line" style="top: 168px" data-start="1.3" data-duration="6.1">  <span class="f">│</span> upstream timed out</div>
+      <div id="terminal-line-8" class="clip terminal-line" style="top: 196px" data-start="1.3" data-duration="6.1">  <span class="f">│</span> retry after 5 s</div>
+      <div id="terminal-line-9" class="clip terminal-line" style="top: 224px" data-start="2.1" data-duration="5.3">17:04:08 <span class="b" style="color: #5fffd7">INFO</span>  <span class="b f">api:</span> route added <span class="f">path</span><span class="f">=</span>/users <span class="f">aliases</span><span class="f">=</span>[]</div>
+      <div id="terminal-line-10" class="clip terminal-line" style="top: 252px" data-start="2.1" data-duration="5.3">  <span class="f">methods</span><span class="f">=</span></div>
+      <div id="terminal-line-11" class="clip terminal-line" style="top: 280px" data-start="2.1" data-duration="5.3">  <span class="f">│</span> GET</div>
+      <div id="terminal-line-12" class="clip terminal-line" style="top: 308px" data-start="2.1" data-duration="5.3">  <span class="f">│</span> POST</div>
+      <div id="terminal-cursor"></div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    // The cursor shows and hides each half second, and goes down a line with each line.
+    for (let time = 0; time < 7.4; time += 0.5) {
+      tl.set("#terminal-cursor", { opacity: Math.round(time / 0.5) % 2 === 0 ? 1 : 0 }, time);
+    }
+    tl.set("#terminal-cursor", { y: 112 }, 0.5);
+    tl.set("#terminal-cursor", { y: 224 }, 1.3);
+    tl.set("#terminal-cursor", { y: 336 }, 2.1);
+    tl.fromTo("#terminal-screen", { opacity: 1 }, { opacity: 0, duration: 0.5, ease: "power1.in" }, 6.7);
+    window.__timelines["terminal"] = tl;
+  </script>
+</template>

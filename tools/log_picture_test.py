@@ -105,6 +105,9 @@ def test_picture_lines():
         assert any(kind == "record" for kind, _ in lines), picture
     first = log_picture.picture_lines(demo(), "picture_server")
     assert len(first) == 5 and first[0][1].startswith(b"17:04:05 \x1b[1;38;5;86mINFO\x1b[m"), first
+    # Each record of the picture of lists holds a block.
+    lists = log_picture.picture_lines(demo(), "picture_lists")
+    assert len(lists) == 3 and all(b"\n  \x1b[2m\xe2\x94\x82\x1b[m " in text for _, text in lists), lists
 
 
 def test_scene():
@@ -123,6 +126,26 @@ def test_scene():
     assert refuses(log_picture.scene, "picture_a", [("record", b"x" * (log_picture.COLUMNS + 1))])
     assert refuses(log_picture.scene, "picture_a", [("caption", b"x" * (log_picture.COLUMNS + 1))])
     log_picture.scene("picture_a", [("record", b"\x1b[1mx\x1b[m" * log_picture.COLUMNS)])
+
+
+def test_scene_of_blocks():
+    # A record of two lines takes two lines of the screen, which come at the start of the record.
+    scene = log_picture.scene("picture_a", [("record", b"a\n  \x1b[2mb\x1b[m"), ("record", b"c")])
+    assert ('<div id="terminal-line-1" class="clip terminal-line" style="top: 0px" data-start="0.5"'
+            ' data-duration="6.1">a</div>') in scene, scene
+    assert ('<div id="terminal-line-2" class="clip terminal-line" style="top: 28px" data-start="0.5"'
+            ' data-duration="6.1">  <span class="f">b</span></div>') in scene, scene
+    assert ('<div id="terminal-line-3" class="clip terminal-line" style="top: 56px" data-start="1.3"'
+            ' data-duration="5.3">c</div>') in scene, scene
+    assert 'tl.set("#terminal-cursor", { y: 56 }, 0.5);' in scene
+    assert 'tl.set("#terminal-cursor", { y: 84 }, 1.3);' in scene
+    assert 'data-height="194"' in scene
+    assert log_picture.screen_count([("caption", b"# a\nb"), ("record", b"a\nb\nc")]) == 4
+    # An empty line, and a style that a line feed cuts.
+    for text in (b"a\n", b"a\n\nb", b"\na", b"\x1b[1ma\nb\x1b[m"):
+        assert refuses(log_picture.scene, "picture_a", [("record", text)]), text
+    # Each line of a record must fit the columns of the canvas.
+    assert refuses(log_picture.scene, "picture_a", [("record", b"a\n" + b"x" * (log_picture.COLUMNS + 1))])
 
 
 def test_project():

@@ -7,7 +7,7 @@ time=2026-12-06T17:04:05.123Z level=info prefix=api msg=served worker=3 status=2
 ```
 
 A logger can also write each record as one JSON object, as one text of a JSON text sequence, or as
-a line of text for people, in the colors of a terminal:
+text for people, in the colors of a terminal:
 
 ![A terminal in which a server writes five text records of log, in the styles of .ansi256](https://raw.githubusercontent.com/c4milo/stdx/charts/media/log.gif)
 
@@ -15,7 +15,7 @@ a line of text for people, in the colors of a terminal:
   it the time. You then write the record to your own sink: a file, a socket or a pipe.
 - **A level that the build turns off costs nothing.** A call below `Config.level` compiles to
   nothing, as a `std.log` call below `std.options.log_level` does.
-- **No value can forge a record.** A value from the network cannot add a line to the log, and
+- **No value can forge a record.** A value from the network cannot start a record of its own, and
   cannot send a control sequence to a terminal.
 - **Masks for personal data.** A field that `Config.masks` names goes out as `[redacted]`, or as a
   keyed hash that links records but hides the value.
@@ -192,17 +192,83 @@ In text, the same fields go out in three records:
 | An error | its name, as `Timeout` |
 | A string | its bytes: bare, or in quotation marks |
 | A `stdx.log.Hex` | two lowercase hex digits a byte |
+| A list of strings | its items in brackets, as `[GET,POST]` |
 | An optional | its value, or `null` |
 
 - A string goes out bare when it can, as `plain`. It goes out in quotation marks when it holds a
   space, `"`, `=`, a control character or U+FFFD.
 - The empty string goes out as `name=`. The string "null" goes out quoted, so that a reader can
   tell it from null.
-- A float, a pointer, a struct or a union is a compile error. So is a field name outside the
-  grammar of decision 94, or a name that the record writes itself: `time`, `level`, `caller`,
-  `prefix` and `msg`.
+- These are compile errors: a float, a struct, a union, an array or a slice whose items are not
+  strings, and each other pointer. So is a field name outside the grammar of decision 94, or a
+  name that the record writes itself: `time`, `level`, `caller`, `prefix` and `msg`.
 - The message is a comptime string. A message that holds a control character, or that is not
   UTF-8, is a compile error. An empty message writes no `msg`.
+
+## Lists and blocks
+
+A list of strings is the value of one field: an array, a slice, or a pointer to an array of
+strings. logfmt writes a list as one value, in brackets:
+
+```zig
+const paths = [_][]const u8{ "/a", "/a b" };
+const record = try logger.format(.info, &room, &.{}, "route added", .{
+    .methods = [_][]const u8{ "GET", "POST" },
+    .paths = &paths,
+    .aliases = [_][]const u8{},
+});
+```
+
+```text
+level=info prefix=api msg="route added" methods=[GET,POST] paths="[/a,\"/a b\"]" aliases=[]
+```
+
+A JSON logger writes each list as an array of strings:
+
+```text
+{"level":"info","prefix":"api","msg":"route added","methods":["GET","POST"],"paths":["/a","/a b"],"aliases":[]}
+```
+
+- Each item goes out in the syntax of a logfmt value, and a comma separates two items.
+- A list goes out bare when each of its items can. Else the whole list goes out in quotation
+  marks, and each item in quotes takes its escapes again: `"/a b"` goes out as `\"/a b\"`.
+- An empty list goes out as `[]`.
+- The items of a list and the commas between them hold `Options.value_len_max` bytes at most. A
+  longer list keeps each item that fits, then the start of the next item and `...`.
+
+In text, a list of one item or more goes out as a block of lines under the first line of its
+record. So does a string that holds a line feed:
+
+```zig
+const record = try logger.format(.warn, &room, &.{ .time = now }, "upstream failed", .{
+    .status = 502,
+    .hosts = [_][]const u8{ "10.0.0.1:9000", "10.0.0.2:9000" },
+    .body = "upstream timed out\nretry after 5 s",
+});
+```
+
+```text
+2026/12/06 17:04:05 WARN  api: upstream failed status=502
+  hosts=
+  │ 10.0.0.1:9000
+  │ 10.0.0.2:9000
+  body=
+  │ upstream timed out
+  │ retry after 5 s
+```
+
+![Text records of log with a list of hosts, a body of two lines and a list of methods, each a block](https://raw.githubusercontent.com/c4milo/stdx/charts/media/log-lists.gif)
+
+- The first line of a block holds the field's name and `=`. Then each item, or each line of the
+  string, goes out on a line of its own, after the mark `│`, U+2502.
+- Each line of a block starts with two spaces, then the name or the mark. So no value starts a
+  line that reads as a record.
+- A line of a block takes the escapes of a value in quotes, but `"` goes out as it is.
+- An empty list goes out as `[]` on the first line. A string with no line feed goes out on the
+  first line too.
+- The blocks of the fields of `init_with` come first, then the blocks of the call's fields. Each
+  group keeps the order of its fields.
+- A masked field writes its mask's text on the first line, and never a block.
 
 ## Loggers that add fields
 
@@ -276,12 +342,15 @@ const record = try root.format(.info, &room, &.{}, "user agent", .{ .agent = age
 level=info prefix=api msg="user agent" agent="x\nlevel=error msg=forged \u001b[2J"
 ```
 
-In text, each control character goes out as an escape too, and no value starts a style:
+In text, a value with a line feed goes out as a block, with each of its lines after the mark. Each
+other control character goes out as an escape, and no value starts a style:
 
 ![Text records of log whose values hold a line feed, a control sequence and a byte outside UTF-8](https://raw.githubusercontent.com/c4milo/stdx/charts/media/log-network.gif)
 
-- Each record holds one line feed, its last byte.
-- No C0 or C1 control character and no DEL goes out raw. Each goes out as an escape.
+- A record of logfmt or JSON holds one line feed, its last byte. In text, each line after the first
+  starts with two spaces, then a field's name or the mark.
+- No C0 or C1 control character and no DEL goes out raw, but a line feed that ends a line of a
+  text record. Each other goes out as an escape.
 - Each byte outside a UTF-8 character goes out as `\ufffd`, the escape of U+FFFD, and does not
   refuse the record.
 - A string longer than `Options.value_len_max` bytes is cut at the start of a character, and ends
@@ -322,7 +391,8 @@ With the status 200 and the path `/a b`, the record is this line:
 
 - The members come in the order of the pairs of logfmt, with the same names.
 - A number, a bool and null go out as JSON's own values. A string, the name of a tag or of an
-  error, and a `Hex` go out as strings. A masked field writes its mark or its token as a string.
+  error, and a `Hex` go out as strings. A list goes out as an array of strings. A masked field
+  writes its mark or its token as a string.
 - A string takes the escapes that RFC 8259 requires. DEL, the C1 controls, U+2028 and U+2029 go
   out as `\u` escapes too, so no value sends a control character to a terminal.
 - Each byte outside a UTF-8 character goes out as U+FFFD, and the cut of a long string is the
@@ -333,7 +403,8 @@ With the status 200 and the path `/a b`, the record is this line:
 
 `.text` writes each record as a line for people. The time comes first, then the level in capitals,
 the caller as `<file:line>`, the prefix and a colon, and the message. The fields follow, as
-`name=value`.
+`name=value`. A list, and a string with a line feed, go out under this line, as blocks (see
+[Lists and blocks](#lists-and-blocks)).
 
 ```zig
 /// The logger of a terminal: each record is a line for people, with the date and the clock.
@@ -420,6 +491,7 @@ The style of each part:
 | The prefix and its colon | bold and faint | |
 | A field's name | faint | |
 | The `=` after it | faint | |
+| The mark `│` of a block | faint | |
 
 - A style goes out as SGR of ECMA-48: `ESC [`, then 1 for bold, 2 for faint and the color,
   joined by `;`, then `m`. In `.ansi256` and `.true_color`, color N goes out as `38;5;N`. After
@@ -494,7 +566,7 @@ One email gives the same token in each record, so a reader can link the records:
 - No mask applies to the message or to the prefix. The message is comptime, and the prefix comes
   from your options.
 - These are compile errors: a masked name outside the grammar, a name that the record writes
-  itself, a name twice, and `.keyed_hash` in a build without `crypto`.
+  itself, a name twice, `.keyed_hash` in a build without `crypto`, and `.keyed_hash` on a list.
 
 ## What comes next
 

@@ -1,0 +1,211 @@
+//! The lists of `log`: a field whose value is a slice or an array of strings (decision 91 as
+//! amended on 2026-12-07). This file finds the items that a record keeps, and writes a list as one
+//! logfmt value. JSON writes a list as an array of strings, and `.text` as a block of lines under
+//! its record (record_text_block.zig).
+
+const std = @import("std");
+const assert = std.debug.assert;
+const codec = @import("codec");
+const constants = @import("constants.zig");
+const logfmt = @import("logfmt.zig");
+
+/// The type of each item of a list of type `List`: a slice, a pointer to an array, or an array.
+pub fn Item(comptime List: type) type {
+    return switch (@typeInfo(List)) {
+        .array => |array| array.child,
+        .pointer => |pointer| switch (pointer.size) {
+            .slice => pointer.child,
+            .one => @typeInfo(pointer.child).array.child,
+            else => @compileError("not a list: " ++ @typeName(List)),
+        },
+        else => @compileError("not a list: " ++ @typeName(List)),
+    };
+}
+
+/// The items of the list that `list` points at. A pointer to an array, an array and a slice each
+/// give a slice of their items.
+pub fn items_of(list: anytype) []const Item(@TypeOf(list.*)) {
+    return switch (@typeInfo(@TypeOf(list.*))) {
+        .array => list,
+        else => list.*,
+    };
+}
+
+/// An item as a record keeps it: its first bytes, and whether the cut mark follows them.
+pub const Kept = struct {
+    bytes: []const u8,
+    cut: bool,
+};
+
+/// The items of a list that a record keeps, in order (design §8 step 47, part 9). The
+/// first item counts its bytes, and each other item its bytes and one more. The item that does not
+/// fit in what `value_len_max` leaves keeps the bytes that fit, cut at the start of a character,
+/// then the cut mark. No item follows it.
+pub fn KeptItems(comptime ItemType: type) type {
+    return struct {
+        items: []const ItemType,
+        index: usize,
+        /// The count of `value_len_max` that the items before `index` left.
+        left: u32,
+
+        /// The next item that the record keeps, or null after the last.
+        pub fn next(kept: *@This()) ?Kept {
+            if (kept.index == kept.items.len) return null;
+            const bytes: []const u8 = kept.items[kept.index];
+            // The one more that each item but the first counts: the "," before it in logfmt.
+            const separator: u32 = @intFromBool(kept.index > 0);
+            kept.index += 1;
+            if (bytes.len + separator <= kept.left) {
+                kept.left -= @intCast(bytes.len + separator);
+                return .{ .bytes = bytes, .cut = false };
+            }
+            const room = kept.left -| separator;
+            kept.index = kept.items.len;
+            kept.left = 0;
+            return .{ .bytes = bytes[0..logfmt.cut_len(bytes, room)], .cut = true };
+        }
+    };
+}
+
+/// The items that a record keeps of the list that `list` points at.
+pub fn kept_items(list: anytype, value_len_max: u32) KeptItems(Item(@TypeOf(list.*))) {
+    assert(value_len_max >= constants.value_len_min);
+    return .{ .items = items_of(list), .index = 0, .left = value_len_max };
+}
+
+/// The text that the cut mark of `kept` adds after its bytes: the mark, or nothing.
+pub fn mark(kept: Kept) []const u8 {
+    return if (kept.cut) constants.cut_mark else "";
+}
+
+/// Whether `kept` goes out bare inside a list: a bare value of logfmt with no ",", "[" or "]", which
+/// would end the item. The empty item and the item `null` go out quoted, as a value does.
+pub fn is_bare_item(kept: Kept) bool {
+    if (kept.bytes.len == 0) return kept.cut;
+    if (!kept.cut and std.mem.eql(u8, kept.bytes, logfmt.null_text)) return false;
+    if (std.mem.indexOfAny(u8, kept.bytes, ",[]") != null) return false;
+    return logfmt.all_bare(kept.bytes);
+}
+
+/// Writes the list that `list` points at as one logfmt value: "[", the items one "," apart, then
+/// "]". An item goes out bare when `is_bare_item` holds, and quoted with logfmt's escapes
+/// otherwise. The whole value goes out bare when each item is bare. Otherwise it goes out quoted,
+/// and its quoted items take logfmt's escapes again (decision 94 as amended on 2026-12-07).
+pub fn write_logfmt(writer: *codec.Writer, list: anytype, value_len_max: u32) error{NoSpaceLeft}!void {
+    const all_bare = is_bare_list(list, value_len_max);
+    var items = kept_items(list, value_len_max);
+    if (!all_bare) try writer.write_octet('"');
+    try writer.write_octet('[');
+    for (0..items.items.len) |index| {
+        const kept = items.next() orelse break;
+        if (index > 0) try writer.write_octet(',');
+        try write_item(writer, kept, all_bare);
+    }
+    try writer.write_octet(']');
+    if (!all_bare) try writer.write_octet('"');
+}
+
+/// Whether each item that a record keeps of the list that `list` points at goes out bare.
+fn is_bare_list(list: anytype, value_len_max: u32) bool {
+    var items = kept_items(list, value_len_max);
+    // `next` gives each item once at most.
+    for (0..items.items.len) |_| {
+        const kept = items.next() orelse break;
+        if (!is_bare_item(kept)) return false;
+    }
+    return true;
+}
+
+/// Writes the item `kept` and its cut mark: as it is in a bare list, and in a quoted list bare or
+/// in escaped quotation marks.
+fn write_item(writer: *codec.Writer, kept: Kept, all_bare: bool) error{NoSpaceLeft}!void {
+    assert(!all_bare or is_bare_item(kept));
+    if (all_bare) {
+        try writer.write_all(kept.bytes);
+        try writer.write_all(mark(kept));
+    } else if (is_bare_item(kept)) {
+        try logfmt.write_quoted(writer, kept.bytes);
+        try writer.write_all(mark(kept));
+    } else {
+        // The item's own quotation marks, escaped once inside the quoted value.
+        try writer.write_all("\\\"");
+        try logfmt.write_quoted_twice(writer, kept.bytes);
+        try writer.write_all(mark(kept));
+        try writer.write_all("\\\"");
+    }
+}
+
+// Tests.
+
+const testing = std.testing;
+
+/// The room of each value that a test writes.
+const test_buffer_len = 256;
+
+fn expect_logfmt(expected: []const u8, list: anytype, value_len_max: u32) !void {
+    var buffer: [test_buffer_len]u8 = undefined;
+    var writer: codec.Writer = .init(&buffer);
+    try write_logfmt(&writer, list, value_len_max);
+    try testing.expectEqualStrings(expected, writer.written());
+}
+
+test "a list of bare items goes out bare, and a list with a quoted item goes out quoted" {
+    try expect_logfmt("[flour,butter]", &[_][]const u8{ "flour", "butter" }, 64);
+    try expect_logfmt("\"[flour,butter,\\\"brown sugar\\\"]\"", &[_][]const u8{ "flour", "butter", "brown sugar" }, 64);
+    try expect_logfmt("[]", &[_][]const u8{}, 64);
+    try expect_logfmt("\"[\\\"\\\"]\"", &[_][]const u8{""}, 64);
+    try expect_logfmt("\"[\\\"null\\\",nul]\"", &[_][]const u8{ "null", "nul" }, 64);
+    // An item that holds ",", "[" or "]" is quoted, which keeps the items apart.
+    try expect_logfmt("\"[\\\"a,b\\\",\\\"[c]\\\"]\"", &[_][]const u8{ "a,b", "[c]" }, 64);
+    try expect_logfmt("\"[\\\"d]\\\",\\\"[e\\\"]\"", &[_][]const u8{ "d]", "[e" }, 64);
+    // A reverse solidus is bare in an item, and the quoted value escapes it.
+    try expect_logfmt("[a\\b]", &[_][]const u8{"a\\b"}, 64);
+    try expect_logfmt("\"[a\\\\b,\\\" \\\"]\"", &[_][]const u8{ "a\\b", " " }, 64);
+}
+
+test "a quoted item takes logfmt's escapes twice inside the quoted value" {
+    // `a"b\` is `"a\"b\\"` as an item, and the value escapes each "\" and each DQUOTE of it again.
+    try expect_logfmt("\"[\\\"a\\\\\\\"b\\\\\\\\\\\"]\"", &[_][]const u8{"a\"b\\"}, 64);
+    try expect_logfmt("\"[\\\"\\\\n\\\\u001b\\\\u009b\\\\ufffd\\\\ufffd\\\"]\"", &[_][]const u8{"\n\x1b\u{9b}\u{fffd}\xff"}, 64);
+    try expect_logfmt("\"[\\\"é €\\\"]\"", &[_][]const u8{"é €"}, 64);
+}
+
+test "a list keeps the items that value_len_max holds, and cuts the first that it does not" {
+    const list = [_][]const u8{ "ab", "cd", "ef" };
+    try expect_logfmt("[ab,cd,ef]", &list, 8);
+    try expect_logfmt("[ab,cd,e...]", &list, 7);
+    try expect_logfmt("[ab,cd,...]", &list, 6);
+    try expect_logfmt("[ab,c...]", &list, 4);
+    try expect_logfmt("[ab,...]", &list, 3);
+    try expect_logfmt("[a...]", &list, 1);
+    // An empty item counts one byte after the first, so no list holds more than value_len_max items.
+    const empty = [_][]const u8{""} ** 5;
+    try expect_logfmt("\"[\\\"\\\",\\\"\\\",\\\"\\\",...]\"", &empty, 2);
+    // A cut keeps whole characters (RFC 3629 §3).
+    try expect_logfmt("[a,€...]", &[_][]const u8{ "a", "€€" }, 5);
+    try expect_logfmt("[a,...]", &[_][]const u8{ "a", "€€" }, 4);
+}
+
+test "a slice, an array and a pointer to an array are lists, of slices or of string literals" {
+    const array = [_][]const u8{ "a", "b" };
+    const slice: []const []const u8 = &array;
+    const literals = [_]*const [1:0]u8{ "c", "d" };
+    try expect_logfmt("[a,b]", &array, 64);
+    try expect_logfmt("[a,b]", &slice, 64);
+    const pointer: *const [2]*const [1:0]u8 = &literals;
+    try expect_logfmt("[c,d]", &literals, 64);
+    try expect_logfmt("[c,d]", &pointer, 64);
+    try testing.expectEqual(2, items_of(&pointer).len);
+}
+
+test "a list with no room fails at each length, and writes nothing past the buffer" {
+    const list = [_][]const u8{ "a b", "c" };
+    const expected = "\"[\\\"a b\\\",c]\"";
+    for (0..expected.len) |len| {
+        var buffer: [expected.len + 1]u8 = @splat('#');
+        var writer: codec.Writer = .init(buffer[0..len]);
+        try testing.expectError(error.NoSpaceLeft, write_logfmt(&writer, &list, 64));
+        try testing.expectEqual('#', buffer[len]);
+    }
+    try expect_logfmt(expected, &list, 64);
+}

@@ -1,5 +1,5 @@
 //! The control of `zig build log-refusals-check` (build/log_refusals.zig): a field of each type
-//! that decision 91 allows, `source`, which decision 94 frees, and a `.redact` mask of decision 92,
+//! that decision 91 allows, lists of strings too, `source`, which decision 94 frees, and a `.redact` mask of decision 92,
 //! which a build without `crypto` allows. It reads its level from a `LevelCell`, and writes a record
 //! at `always` (decision 93). A text logger writes in a color profile, with `Config.styles` of each
 //! color that decision 94 allows. The compile must succeed, or the refusals that fail prove nothing.
@@ -32,6 +32,11 @@ export fn fixture(bytes: [*]const u8, len: usize, number: i64) void {
         .none = null,
         .source = 1,
         .card = string,
+        .list = &[_][]const u8{ string, "literal" },
+        .array = [_][]const u8{string},
+        .slice = @as([]const []const u8, &.{string}),
+        .literals = [_]*const [1:0]u8{ "a", "b" },
+        .optional_list = @as(?[]const []const u8, null),
     }) catch {};
     cell.set(.err);
     _ = logger.format(.always, &output, &.{}, "", .{ .card = string }) catch {};
@@ -44,5 +49,5 @@ export fn fixture(bytes: [*]const u8, len: usize, number: i64) void {
         },
     } }) = undefined;
     text.init(&.{ .color_profile = .ansi256 });
-    _ = text.format(.info, &output, &.{}, "styled", .{ .status = 200, .path = string, .card = string }) catch {};
+    _ = text.format(.info, &output, &.{}, "styled", .{ .status = 200, .path = string, .card = string, .hosts = &[_][]const u8{string} }) catch {};
 }

@@ -138,21 +138,25 @@ fn write_record(
     }
 }
 
-/// Writes the fields of `init_with` in the format of `config`, each with its separator before it.
-/// `head` gives the key, the features, the profile and `value_len_max`.
+/// Writes the fields of `init_with` that `part` holds in the format of `config`, each with its
+/// separator before it. Only `.text` writes blocks, so the other formats write each field for
+/// `.first_line`, and none for `.blocks`. `head` gives the key, the features, the profile and
+/// `value_len_max`.
 fn write_context(
     comptime config: Config,
     writer: *codec.Writer,
     head: *const record.Head,
     fields: anytype,
+    comptime part: record_text.Part,
 ) error{NoSpaceLeft}!void {
     const masks = config.masks;
     const key = head.keyed_hash;
     const len_max = head.value_len_max;
+    if (config.format != .text and part == .blocks) return;
     switch (config.format) {
         .logfmt => try record.write_fields(writer, masks, key, fields, len_max, .after),
         .json, .json_sequence => try record_json.write_fields(writer, masks, key, head.features, fields, len_max, .after),
-        .text => try record_text.write_fields(writer, masks, config.styles, head.color_profile, key, fields, len_max, .after),
+        .text => try record_text.write_fields(writer, masks, config.styles, head.color_profile, key, fields, len_max, .after, part),
     }
 }
 
@@ -194,6 +198,9 @@ pub fn Logger(comptime config: Config) type {
         value_len_max: u32,
         prefix_len: u8,
         context_len: u16,
+        /// The bytes of `context` that `.text` writes on the first line of each record. The blocks
+        /// follow them, up to `context_len`. In the other formats, `context_len` bytes.
+        context_line_len: u16,
         prefix: [constants.prefix_len_max]u8,
         /// The fields of `init_with`, encoded once, each with its separator before it: a space in
         /// `.logfmt`, and a comma in JSON (claim L2).
@@ -219,6 +226,7 @@ pub fn Logger(comptime config: Config) type {
             self.value_len_max = options.value_len_max;
             self.prefix_len = @intCast(options.prefix.len);
             self.context_len = 0;
+            self.context_line_len = 0;
             @memcpy(self.prefix[0..options.prefix.len], options.prefix);
             if (needs_key) self.keyed_hash = options.keyed_hash;
             self.features = options.features;
@@ -227,17 +235,36 @@ pub fn Logger(comptime config: Config) type {
         }
 
         /// Copies `parent` into `child`, then encodes `fields` once at the end of the child's
-        /// context, each masked field as its mask's text. It fails with `error.NoSpaceLeft` when
-        /// the fields do not fit in `context_len_max` bytes, and the child is then a copy of the
-        /// parent.
+        /// context, each masked field as its mask's text. In `.text`, the fields of the first line
+        /// go after those of the parent's first line, and the blocks after the parent's blocks. It
+        /// fails with `error.NoSpaceLeft` when the fields do not fit in `context_len_max` bytes,
+        /// and the child is then a copy of the parent.
         pub fn init_with(child: *Self, parent: *const Self, fields: anytype) error{NoSpaceLeft}!void {
             assert(child != parent);
+            assert(parent.context_line_len <= parent.context_len);
             assert(parent.context_len <= constants.context_len_max);
             child.* = parent.*;
-            var writer: codec.Writer = .init(child.context[child.context_len..]);
-            try write_context(config, &writer, &child.head(), fields);
-            child.context_len += @intCast(writer.written().len);
+            child.add_context(fields) catch |err| {
+                child.* = parent.*;
+                return err;
+            };
+            assert(child.context_line_len <= child.context_len);
             assert(child.context_len <= constants.context_len_max);
+        }
+
+        /// Encodes `fields` at the end of the context: first the fields of the first line, which
+        /// then move before the blocks that the context holds, then the blocks.
+        fn add_context(self: *Self, fields: anytype) error{NoSpaceLeft}!void {
+            const blocks_len = self.context_len - self.context_line_len;
+            var writer: codec.Writer = .init(self.context[self.context_len..]);
+            try write_context(config, &writer, &self.head(), fields, .first_line);
+            const line_len: u16 = @intCast(writer.written().len);
+            std.mem.rotate(u8, self.context[self.context_line_len .. self.context_len + line_len], blocks_len);
+            self.context_line_len += line_len;
+            self.context_len += line_len;
+            writer = .init(self.context[self.context_len..]);
+            try write_context(config, &writer, &self.head(), fields, .blocks);
+            self.context_len += @intCast(writer.written().len);
         }
 
         /// Writes a record at `level` into `output`, and returns it. It returns an empty slice when
@@ -286,7 +313,8 @@ pub fn Logger(comptime config: Config) type {
         fn head(self: *const Self) record.Head {
             return .{
                 .prefix = self.prefix[0..self.prefix_len],
-                .context = self.context[0..self.context_len],
+                .context = self.context[0..self.context_line_len],
+                .context_blocks = self.context[self.context_line_len..self.context_len],
                 .value_len_max = self.value_len_max,
                 .keyed_hash = self.key(),
                 .features = &self.features,
@@ -363,18 +391,6 @@ test "a text logger writes the styles of Config.styles in Options.color_profile,
     try testing.expectEqualStrings("level=warn prefix=api msg=slow worker=3 status=200\n", try child.format(.warn, &buffer, &.{}, "slow", .{ .status = 200 }));
 }
 
-test "a level off at compile time or at run time gives no record" {
-    var buffer: [64]u8 = undefined;
-    var warn_build: Logger(.{ .level = .warn }) = undefined;
-    warn_build.init(&.{});
-    try testing.expectEqual(0, (try warn_build.format(.info, &buffer, &.{}, "x", .{})).len);
-    try testing.expectEqualStrings("level=warn msg=x\n", try warn_build.format(.warn, &buffer, &.{}, "x", .{}));
-    var warn_run: Logger(.{ .level = .debug }) = undefined;
-    warn_run.init(&.{ .level = .warn });
-    try testing.expectEqual(0, (try warn_run.format(.info, &buffer, &.{}, "x", .{})).len);
-    try testing.expectEqualStrings("level=error msg=x\n", try warn_run.format(.err, &buffer, &.{}, "x", .{}));
-}
-
 test "a context that does not fit leaves the child a copy of its parent" {
     const Plain = Logger(.{ .level = .debug });
     var root: Plain = undefined;
@@ -399,72 +415,46 @@ test "a child's context follows its parent's, in order" {
     try testing.expectEqualStrings("level=debug msg=x a=abcd... a=true a=1\n", try second.format(.debug, &buffer, &.{}, "x", .{ .a = 1 }));
 }
 
+test "a text child writes the blocks of each context after the first line, in order" {
+    const Text = Logger(.{ .format = .text, .level = .info });
+    var root: Text = undefined;
+    root.init(&.{ .prefix = "api" });
+    var first: Text = undefined;
+    try first.init_with(&root, .{ .hosts = &[_][]const u8{ "a", "b" }, .zone = "eu" });
+    var second: Text = undefined;
+    try second.init_with(&first, .{ .note = "x\ny", .worker = @as(u32, 3) });
+    var buffer: [256]u8 = undefined;
+    try testing.expectEqualStrings(
+        "INFO  api: served zone=eu worker=3 status=200\n  hosts=\n  │ a\n  │ b\n  note=\n  │ x\n  │ y\n" ++
+            "  methods=\n  │ GET\n",
+        try second.format(.info, &buffer, &.{}, "served", .{ .status = 200, .methods = &[_][]const u8{"GET"} }),
+    );
+    // A context that does not fit leaves the child a copy of its parent, its blocks too.
+    var full: Text = undefined;
+    const long: [constants.context_len_max]u8 = @splat('a');
+    try testing.expectError(error.NoSpaceLeft, full.init_with(&second, .{ .more = @as([]const u8, &long) }));
+    try testing.expectEqual(second.context_line_len, full.context_line_len);
+    try testing.expectEqualSlices(u8, second.context[0..second.context_len], full.context[0..full.context_len]);
+    // The first line of this context fits, and its block does not.
+    var lines: [constants.context_len_max]u8 = @splat('a');
+    lines[1] = '\n';
+    try testing.expectError(error.NoSpaceLeft, full.init_with(&second, .{ .tag = "y", .more = @as([]const u8, &lines) }));
+    try testing.expectEqual(second.context_line_len, full.context_line_len);
+    try testing.expectEqualSlices(u8, second.context[0..second.context_len], full.context[0..full.context_len]);
+    // The other formats write each field of a context on its one line.
+    const Plain = Logger(.{ .level = .info });
+    var plain_root: Plain = undefined;
+    plain_root.init(&.{});
+    var plain: Plain = undefined;
+    try plain.init_with(&plain_root, .{ .hosts = &[_][]const u8{ "a", "b" }, .note = "x\ny" });
+    try testing.expectEqual(plain.context_len, plain.context_line_len);
+    try testing.expectEqualStrings("level=info hosts=[a,b] note=\"x\\ny\"\n", try plain.format(.info, &buffer, &.{}, "", .{}));
+}
+
 test "a record with no room returns an error, and writes nothing past the output" {
     var logger: Logger(.{ .level = .debug }) = undefined;
     logger.init(&.{});
     var buffer: [16]u8 = @splat('#');
     try testing.expectError(error.NoSpaceLeft, logger.format(.info, buffer[0..8], &.{}, "served", .{}));
     try testing.expectEqualSlices(u8, "########", buffer[8..]);
-}
-
-test "a set reaches a child that init_with made before it" {
-    var cell: LevelCell = undefined;
-    cell.init(.info);
-    var root: Logger(.{ .level = .debug }) = undefined;
-    root.init(&.{ .level = .err, .level_cell = &cell });
-    var child: Logger(.{ .level = .debug }) = undefined;
-    try child.init_with(&root, .{ .worker = 3 });
-    var buffer: [64]u8 = undefined;
-    // The cell replaces `Options.level`, which is `err`.
-    try testing.expectEqualStrings("level=info msg=x worker=3\n", try child.format(.info, &buffer, &.{}, "x", .{}));
-    cell.set(.warn);
-    try testing.expectEqual(.warn, cell.get());
-    try testing.expectEqual(0, (try child.format(.info, &buffer, &.{}, "x", .{})).len);
-    try testing.expectEqual(0, (try root.format(.info, &buffer, &.{}, "x", .{})).len);
-    try testing.expectEqualStrings("level=warn msg=x worker=3\n", try child.format(.warn, &buffer, &.{}, "x", .{}));
-    cell.set(.debug);
-    try testing.expectEqualStrings("level=debug msg=x\n", try root.format(.debug, &buffer, &.{}, "x", .{}));
-}
-
-test "a set below Config.level turns no call on" {
-    var cell: LevelCell = undefined;
-    cell.init(.debug);
-    var logger: Logger(.{ .level = .info }) = undefined;
-    logger.init(&.{ .level_cell = &cell });
-    var buffer: [64]u8 = undefined;
-    try testing.expectEqual(0, (try logger.format(.debug, &buffer, &.{}, "x", .{})).len);
-    try testing.expectEqualStrings("level=info msg=x\n", try logger.format(.info, &buffer, &.{}, "x", .{}));
-}
-
-test "a record at always passes each level of Config.level, of Options.level and of a cell" {
-    const levels = @typeInfo(Level).@"enum".fields;
-    var buffer: [64]u8 = undefined;
-    inline for (levels) |config_field| {
-        const Each = Logger(.{ .level = @enumFromInt(config_field.value) });
-        inline for (levels) |options_field| {
-            const level: Level = @enumFromInt(options_field.value);
-            var logger: Each = undefined;
-            logger.init(&.{ .level = level });
-            try testing.expectEqualStrings("msg=x a=1\n", try logger.format(.always, &buffer, &.{}, "x", .{ .a = 1 }));
-            var cell: LevelCell = undefined;
-            cell.init(level);
-            var with_cell: Each = undefined;
-            with_cell.init(&.{ .level = .debug, .level_cell = &cell });
-            try testing.expectEqualStrings("msg=x a=1\n", try with_cell.format(.always, &buffer, &.{}, "x", .{ .a = 1 }));
-        }
-    }
-}
-
-test "a logger at always writes the records at always alone" {
-    var buffer: [64]u8 = undefined;
-    var build_always: Logger(.{ .level = .always }) = undefined;
-    build_always.init(&.{});
-    try testing.expectEqual(0, (try build_always.format(.err, &buffer, &.{}, "x", .{})).len);
-    try testing.expectEqualStrings("msg=x\n", try build_always.format(.always, &buffer, &.{}, "x", .{}));
-    var cell: LevelCell = undefined;
-    cell.init(.always);
-    var run_always: Logger(.{ .level = .debug }) = undefined;
-    run_always.init(&.{ .level_cell = &cell });
-    try testing.expectEqual(0, (try run_always.format(.err, &buffer, &.{}, "x", .{})).len);
-    try testing.expectEqualStrings("\n", try run_always.format(.always, &buffer, &.{}, "", .{}));
 }

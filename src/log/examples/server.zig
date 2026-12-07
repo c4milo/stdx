@@ -198,6 +198,51 @@ test "no value from the network changes the shape of a record" {
     );
 }
 
+test "a list of strings goes out as one value in logfmt, and as an array in JSON" {
+    var logger: Logger = undefined;
+    logger.init(&.{ .prefix = "api" });
+    var json_logger: JsonLogger = undefined;
+    json_logger.init(&.{ .prefix = "api", .features = stdx.platform.CpuFeatures.detect() });
+    var room: [256]u8 = undefined;
+    const paths = [_][]const u8{ "/a", "/a b" };
+    const record = try logger.format(.info, &room, &.{}, "route added", .{
+        .methods = [_][]const u8{ "GET", "POST" },
+        .paths = &paths,
+        .aliases = [_][]const u8{},
+    });
+    try testing.expectEqualStrings(
+        "level=info prefix=api msg=\"route added\" methods=[GET,POST] paths=\"[/a,\\\"/a b\\\"]\" aliases=[]\n",
+        record,
+    );
+    const json_record = try json_logger.format(.info, &room, &.{}, "route added", .{
+        .methods = [_][]const u8{ "GET", "POST" },
+        .paths = &paths,
+        .aliases = [_][]const u8{},
+    });
+    try testing.expectEqualStrings(
+        "{\"level\":\"info\",\"prefix\":\"api\",\"msg\":\"route added\",\"methods\":[\"GET\",\"POST\"],\"paths\":[\"/a\",\"/a b\"],\"aliases\":[]}\n",
+        json_record,
+    );
+}
+
+test "a text logger writes a list, and a string with a line feed, as blocks under the first line" {
+    const now: stdx.log.Time = .{ .unix_milliseconds = 1_796_576_645_123 };
+    var logger: TextLogger = undefined;
+    logger.init(&.{ .prefix = "api" });
+    var room: [256]u8 = undefined;
+    const record = try logger.format(.warn, &room, &.{ .time = now }, "upstream failed", .{
+        .status = 502,
+        .hosts = [_][]const u8{ "10.0.0.1:9000", "10.0.0.2:9000" },
+        .body = "upstream timed out\nretry after 5 s",
+    });
+    try testing.expectEqualStrings(
+        "2026/12/06 17:04:05 WARN  api: upstream failed status=502\n" ++
+            "  hosts=\n  \u{2502} 10.0.0.1:9000\n  \u{2502} 10.0.0.2:9000\n" ++
+            "  body=\n  \u{2502} upstream timed out\n  \u{2502} retry after 5 s\n",
+        record,
+    );
+}
+
 test "a masked field writes a token or the mark in place of its value" {
     var state: u8 = 0;
     const crypto = stdx.crypto.init(stdx.platform.CpuFeatures.detect(), .{ .ptr = &state, .fillFn = zeros });

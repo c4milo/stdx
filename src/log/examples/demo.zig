@@ -210,10 +210,38 @@ test "the records of the picture of the profiles" {
     try testing.expectEqualStrings(comptime records(&picture_profiles), sink.buffered());
 }
 
+/// The picture of the section on lists and blocks: a list of hosts, a body of two lines, and a
+/// route with a list of methods and an empty list.
+const picture_lists = [_]Line{
+    .{ .record = "17:04:05 \x1b[1;38;5;86mINFO\x1b[m  \x1b[1;2mapi:\x1b[m upstreams ready \x1b[2mpool\x1b[m\x1b[2m=\x1b[musers\n  \x1b[2mhosts\x1b[m\x1b[2m=\x1b[m\n  \x1b[2m\u{2502}\x1b[m 10.0.0.1:9000\n  \x1b[2m\u{2502}\x1b[m 10.0.0.2:9000" },
+    .{ .record = "17:04:06 \x1b[1;38;5;192mWARN\x1b[m  \x1b[1;2mapi:\x1b[m upstream failed \x1b[2mhost\x1b[m\x1b[2m=\x1b[m10.0.0.2:9000 \x1b[1;38;5;192mstatus\x1b[m\x1b[2m=\x1b[m502\n  \x1b[2mbody\x1b[m\x1b[2m=\x1b[m\n  \x1b[2m\u{2502}\x1b[m upstream timed out\n  \x1b[2m\u{2502}\x1b[m retry after 5 s" },
+    .{ .record = "17:04:08 \x1b[1;38;5;86mINFO\x1b[m  \x1b[1;2mapi:\x1b[m route added \x1b[2mpath\x1b[m\x1b[2m=\x1b[m/users \x1b[2maliases\x1b[m\x1b[2m=\x1b[m[]\n  \x1b[2mmethods\x1b[m\x1b[2m=\x1b[m\n  \x1b[2m\u{2502}\x1b[m GET\n  \x1b[2m\u{2502}\x1b[m POST" },
+};
+
+test "the records of the picture of lists and blocks" {
+    var root: Terminal = undefined;
+    root.init(&.{ .prefix = "api", .color_profile = .ansi256 });
+    var room: [1024]u8 = undefined;
+    var sink: std.Io.Writer = .fixed(&room);
+    const hosts = [_][]const u8{ "10.0.0.1:9000", "10.0.0.2:9000" };
+    try root.print(.info, &sink, &at(0), "upstreams ready", .{ .pool = "users", .hosts = &hosts });
+    try root.print(.warn, &sink, &at(1_310), "upstream failed", .{
+        .host = hosts[1],
+        .status = 502,
+        .body = "upstream timed out\nretry after 5 s",
+    });
+    try root.print(.info, &sink, &at(2_960), "route added", .{
+        .path = "/users",
+        .methods = [_][]const u8{ "GET", "POST" },
+        .aliases = [_][]const u8{},
+    });
+    try testing.expectEqualStrings(comptime records(&picture_lists), sink.buffered());
+}
+
 /// The picture of the section on values from the network: a line feed, a control sequence and a
 /// byte outside UTF-8, each in a value.
 const picture_network = [_]Line{
-    .{ .record = "17:04:05 \x1b[1;38;5;86mINFO\x1b[m  \x1b[1;2mapi:\x1b[m request \x1b[2mpath\x1b[m\x1b[2m=\x1b[m\"/a\\nlevel=error msg=forged\"" },
+    .{ .record = "17:04:05 \x1b[1;38;5;86mINFO\x1b[m  \x1b[1;2mapi:\x1b[m request\n  \x1b[2mpath\x1b[m\x1b[2m=\x1b[m\n  \x1b[2m\u{2502}\x1b[m /a\n  \x1b[2m\u{2502}\x1b[m level=error msg=forged" },
     .{ .record = "17:04:05 \x1b[1;38;5;86mINFO\x1b[m  \x1b[1;2mapi:\x1b[m request \x1b[2magent\x1b[m\x1b[2m=\x1b[m\"\\x1b[2J\\x1b[31mred\"" },
     .{ .record = "17:04:05 \x1b[1;38;5;86mINFO\x1b[m  \x1b[1;2mapi:\x1b[m login \x1b[2muser\x1b[m\x1b[2m=\x1b[m\"bob\\ufffd\"" },
 };

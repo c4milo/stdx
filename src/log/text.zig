@@ -9,6 +9,7 @@ const codec = @import("codec");
 const unicode = @import("unicode");
 const utf8 = @import("utf8");
 const constants = @import("constants.zig");
+const list = @import("list.zig");
 const logfmt = @import("logfmt.zig");
 const value = @import("value.zig");
 
@@ -98,24 +99,42 @@ pub fn write_string(writer: *codec.Writer, bytes: []const u8, value_len_max: u32
     try writer.write_octet('"');
 }
 
+/// What the escapes do with DQUOTE: a value in quotes, the prefix and the file of the caller
+/// escape it, and a line of a block keeps it, since no quotation mark ends the line.
+const Quote = enum { escaped, kept };
+
 /// Writes each unit of `bytes`: a printable character as it is, and an escape for each other unit
 /// (decision 94, **Text**). A backslash goes out as it is. A value in quotes, the prefix and the
 /// file of the caller take these escapes.
 pub fn write_escaped(writer: *codec.Writer, bytes: []const u8) error{NoSpaceLeft}!void {
+    try write_units(writer, bytes, .escaped);
+}
+
+/// Writes a line of a block: the escapes of `write_escaped`, but DQUOTE goes out as it is (design
+/// §8 step 47, part 9).
+pub fn write_line(writer: *codec.Writer, bytes: []const u8) error{NoSpaceLeft}!void {
+    try write_units(writer, bytes, .kept);
+}
+
+fn write_units(writer: *codec.Writer, bytes: []const u8, comptime quote: Quote) error{NoSpaceLeft}!void {
     var index: usize = 0;
     // Each pass takes one byte or more, so `bytes.len` passes take all of them.
     for (0..bytes.len) |_| {
         if (index == bytes.len) break;
-        index += try write_unit(writer, bytes[index..]);
+        index += try write_unit(writer, bytes[index..], quote);
     }
     assert(index == bytes.len);
 }
 
 /// Writes the first unit of `rest`, and returns its bytes.
-fn write_unit(writer: *codec.Writer, rest: []const u8) error{NoSpaceLeft}!usize {
+fn write_unit(writer: *codec.Writer, rest: []const u8, comptime quote: Quote) error{NoSpaceLeft}!usize {
     assert(rest.len > 0);
     if (rest[0] < utf8.constants.non_ascii_min) {
-        try write_ascii(writer, rest[0]);
+        if (quote == .kept and rest[0] == '"') {
+            try writer.write_octet('"');
+        } else {
+            try write_ascii(writer, rest[0]);
+        }
         return 1;
     }
     // Each byte outside a character goes out as one escape of U+FFFD (decision 94).
@@ -167,10 +186,14 @@ fn write_code_point_escape(writer: *codec.Writer, code_point: u21) error{NoSpace
     for (bytes) |byte| try writer.write_all(&logfmt.hex_pair(byte));
 }
 
+/// The text of an empty list, as logfmt writes it.
+pub const empty_list_text = "[]";
+
 /// Writes `field_value` as a value of `.text`, in a form for people (decision 94, **Text**). A
 /// string, the name of an error and the name of an enum's tag go out as `write_string` writes
 /// them, and a tag with no name as its integer. Null is `null`, a `Hex` is its digits, and a
-/// number or a bool goes out as logfmt writes it.
+/// number or a bool goes out as logfmt writes it. A list is empty: each other list goes out as a
+/// block.
 pub fn write_value(writer: *codec.Writer, field_value: anytype, value_len_max: u32) error{NoSpaceLeft}!void {
     assert(value_len_max >= constants.value_len_min);
     switch (comptime value.kind_of(@TypeOf(field_value))) {
@@ -179,6 +202,11 @@ pub fn write_value(writer: *codec.Writer, field_value: anytype, value_len_max: u
         .error_name => try write_string(writer, @errorName(field_value), value_len_max),
         .string => try write_string(writer, field_value, value_len_max),
         .hex => try write_hex(writer, field_value.bytes, value_len_max),
+        // A list of one item or more goes out as a block (record_text_block.zig).
+        .list => {
+            assert(list.items_of(&field_value).len == 0);
+            try writer.write_all(empty_list_text);
+        },
         .optional => if (field_value) |inner|
             try write_value(writer, inner, value_len_max)
         else
@@ -302,6 +330,14 @@ test "the name of an error and of a tag keep at most value_len_max bytes" {
     try write_value(&writer, Method.@"not bare", 3);
     try write_value(&writer, Method.@"not bare", 4);
     try testing.expectEqualStrings("OutO...not...\"not ...\"", writer.written());
+}
+
+test "a line of a block keeps DQUOTE, and takes each other escape of a value" {
+    var buffer: [test_buffer_len]u8 = undefined;
+    var writer: codec.Writer = .init(&buffer);
+    try write_line(&writer, "{\"a\": \"b c\"} \\ \t\x1b\u{85}\xff");
+    try testing.expectEqualStrings("{\"a\": \"b c\"} \\ \\t\\x1b\\u0085\\ufffd", writer.written());
+    try expect_value("[]", @as([]const []const u8, &.{}));
 }
 
 test "a value with no room fails at each length, and writes nothing past the buffer" {

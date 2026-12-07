@@ -121,6 +121,40 @@ pub fn write_quoted(writer: *codec.Writer, bytes: []const u8) error{NoSpaceLeft}
     assert(index == bytes.len);
 }
 
+/// The bytes of the longest text that `write_unit` writes for one unit: a `\u` escape.
+const unit_text_len_max = "\\u0000".len;
+
+comptime {
+    assert(unit_text_len_max >= utf8.constants.utf8_len_max);
+}
+
+/// Writes the inside of a quoted value whose text is itself a quoted value: the text that
+/// `write_quoted` gives for `bytes`, with each DQUOTE and each "\" of it escaped again. A quoted
+/// item of a list takes these escapes inside the list's quoted value.
+pub fn write_quoted_twice(writer: *codec.Writer, bytes: []const u8) error{NoSpaceLeft}!void {
+    var index: usize = 0;
+    // Each pass takes one byte or more, so `bytes.len` passes take all of them.
+    for (0..bytes.len) |_| {
+        if (index == bytes.len) break;
+        var unit_buffer: [unit_text_len_max]u8 = undefined;
+        var unit: codec.Writer = .init(&unit_buffer);
+        // A unit's text fits `unit_text_len_max` bytes, so the unit's writer has room.
+        index += write_unit(&unit, bytes[index..]) catch unreachable;
+        for (unit.written()) |byte| try write_escaped_again(writer, byte);
+    }
+    assert(index == bytes.len);
+}
+
+/// Writes one byte of an escape's text or of a character inside a quoted value: DQUOTE and "\" as
+/// their escapes, and each other byte as it is.
+fn write_escaped_again(writer: *codec.Writer, byte: u8) error{NoSpaceLeft}!void {
+    switch (byte) {
+        '"' => try writer.write_all("\\\""),
+        '\\' => try writer.write_all("\\\\"),
+        else => try writer.write_octet(byte),
+    }
+}
+
 /// Writes the first unit of `rest`, and returns its bytes.
 fn write_unit(writer: *codec.Writer, rest: []const u8) error{NoSpaceLeft}!usize {
     assert(rest.len > 0);
@@ -289,6 +323,13 @@ test "a C1 control, U+FFFD and a byte outside a character go out as escapes" {
     try expect_value("\"" ++ replacement_escape ++ replacement_escape ++ "\"", "\xff\xc3", 64);
     try expect_value("\"" ++ replacement_escape ++ replacement_escape ++ "\"", "\xe2\x82", 64);
     try expect_value("\"" ++ replacement_escape ** 3 ++ "\"", "\xed\xa0\x80", 64);
+}
+
+test "a quoted value's text escapes each DQUOTE and each reverse solidus again" {
+    var buffer: [64]u8 = undefined;
+    var writer: codec.Writer = .init(&buffer);
+    try write_quoted_twice(&writer, "a\"\\\n\x1b\u{9b}\xffé");
+    try testing.expectEqualStrings("a\\\\\\\"\\\\\\\\\\\\n\\\\u001b\\\\u009b\\\\ufffdé", writer.written());
 }
 
 test "the escape of U+FFFD is the one that its code point writes" {

@@ -7,6 +7,7 @@ const assert = std.debug.assert;
 const codec = @import("codec");
 const json = @import("json");
 const constants = @import("constants.zig");
+const list = @import("list.zig");
 const logfmt = @import("logfmt.zig");
 
 /// Bytes that a field writes as hex digits, two lowercase digits a byte (decision 91).
@@ -25,6 +26,9 @@ pub const Kind = enum {
     error_name,
     string,
     hex,
+    /// A slice, a pointer to an array, or an array of strings (decision 91 as amended on
+    /// 2026-12-07).
+    list,
     /// An optional of one of the other kinds: null when it holds no value.
     optional,
     /// The type of the literal `null`.
@@ -48,10 +52,30 @@ pub fn kind_of(comptime T: type) Kind {
             break :optional .optional;
         },
         .null => .null_value,
-        .pointer => if (comptime is_string(T)) .string else @compileError("decision 91: a pointer, whose value would reach the record: " ++ @typeName(T)),
+        .pointer => pointer_kind(T),
+        .array => |array| array_kind(T, array.child),
         .float, .comptime_float => @compileError("decision 91: a float, which needs an algorithm no RFC gives: " ++ @typeName(T)),
         else => @compileError("decision 91: a field value of this type: " ++ @typeName(T)),
     };
+}
+
+/// The kind of the pointer type `T`: a string, a list, or a compile error that names decision 91.
+fn pointer_kind(comptime T: type) Kind {
+    return if (comptime is_string(T))
+        .string
+    else if (comptime is_list(T))
+        .list
+    else
+        @compileError("decision 91: a pointer, whose value would reach the record: " ++ @typeName(T));
+}
+
+/// The kind of the array type `T`, whose items are of the type `Item`: a list when each item is a
+/// string, or a compile error that names decision 91.
+fn array_kind(comptime T: type, comptime Item: type) Kind {
+    return if (comptime is_string_type(Item))
+        .list
+    else
+        @compileError("decision 91: an array whose items are not strings: " ++ @typeName(T));
 }
 
 /// Whether `T` is a slice of bytes, or a pointer to an array of bytes as a string literal is.
@@ -61,6 +85,24 @@ fn is_string(comptime T: type) bool {
         .slice => pointer.child == u8,
         .one => switch (@typeInfo(pointer.child)) {
             .array => |array| array.child == u8,
+            else => false,
+        },
+        else => false,
+    };
+}
+
+/// Whether `T` is a pointer that `is_string` takes.
+fn is_string_type(comptime T: type) bool {
+    return @typeInfo(T) == .pointer and is_string(T);
+}
+
+/// Whether `T`, a pointer, is a slice of strings, or a pointer to an array of strings.
+fn is_list(comptime T: type) bool {
+    const pointer = @typeInfo(T).pointer;
+    return switch (pointer.size) {
+        .slice => is_string_type(pointer.child),
+        .one => switch (@typeInfo(pointer.child)) {
+            .array => |array| is_string_type(array.child),
             else => false,
         },
         else => false,
@@ -116,6 +158,7 @@ pub fn write_logfmt(writer: *codec.Writer, value: anytype, value_len_max: u32) e
         .error_name => try logfmt.write_string(writer, @errorName(value), value_len_max),
         .string => try logfmt.write_string(writer, value, value_len_max),
         .hex => try logfmt.write_hex(writer, value.bytes, value_len_max),
+        .list => try list.write_logfmt(writer, &value, value_len_max),
         .optional => if (value) |inner|
             try write_logfmt(writer, inner, value_len_max)
         else
@@ -140,6 +183,8 @@ pub fn plain_bytes(digits: *json.number_text.Buffer, value: anytype, value_len_m
         .error_name => cut(@errorName(value), value_len_max),
         .string => cut(value, value_len_max),
         .hex => value.bytes[0..@min(value.bytes.len, value_len_max / constants.hex_digits_per_byte)],
+        // HMAC takes one run of bytes, which a list does not hold.
+        .list => @compileError("decision 92: a .keyed_hash mask on a list: " ++ @typeName(T)),
         .optional => if (value) |inner| plain_bytes(digits, inner, value_len_max) else null,
         .null_value => null,
     };
@@ -218,6 +263,10 @@ test "each kind of value writes as logfmt" {
     try expect_logfmt("null", @as(??u8, @as(?u8, null)));
     try expect_logfmt("9", @as(?u8, 9));
     try expect_logfmt("", Hex{ .bytes = "" });
+    try expect_logfmt("[a,b]", @as([]const []const u8, &.{ "a", "b" }));
+    try expect_logfmt("\"[a,\\\"b c\\\"]\"", [_][]const u8{ "a", "b c" });
+    try expect_logfmt("[]", @as(?[]const []const u8, &.{}));
+    try expect_logfmt("null", @as(?[]const []const u8, null));
 }
 
 const Method = enum { get, @"not bare" };
@@ -249,6 +298,18 @@ test "kind_of names the kind of each allowed type" {
     try testing.expect(!is_string([*]const u8));
     try testing.expect(!is_string(*const [2]u16));
     try testing.expect(!is_string([]const u16));
+    try testing.expectEqual(Kind.list, kind_of([]const []const u8));
+    try testing.expectEqual(Kind.list, kind_of([][]u8));
+    try testing.expectEqual(Kind.list, kind_of(*const [2][]const u8));
+    try testing.expectEqual(Kind.list, kind_of([2]*const [1:0]u8));
+    try testing.expectEqual(Kind.list, kind_of([]const [:0]const u8));
+    try testing.expectEqual(Kind.optional, kind_of(?[]const []const u8));
+    try testing.expect(!is_list([]const u16));
+    try testing.expect(!is_list([]const []const u16));
+    try testing.expect(!is_list([]const *const u8));
+    try testing.expect(!is_list([*]const []const u8));
+    try testing.expect(!is_list(*const [2]u16));
+    try testing.expect(!is_list([]const ?[]const u8));
 }
 
 test "each name that a record writes itself is reserved, and no other" {

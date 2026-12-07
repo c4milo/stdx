@@ -25,6 +25,10 @@ const escape_len_max = 10;
 const u_escape_max = 0xffff;
 const replacement = 0xfffd;
 
+/// What the escapes of text do with DQUOTE: a value in quotes escapes it, and a line of a block
+/// keeps it.
+const Quote = enum { escaped, kept };
+
 /// A record that the oracle builds, one part at a time.
 pub const Record = struct {
     bytes: [constants.record_len_max]u8 = undefined,
@@ -47,6 +51,22 @@ pub const Record = struct {
     /// Appends each unit of `bytes`: a printable character as it is, a backslash as it is, and an
     /// escape for each other unit.
     pub fn escaped(record: *Record, bytes: []const u8) void {
+        record.units(bytes, .escaped);
+    }
+
+    /// Appends a line of a block: a line feed, two spaces, the mark U+2502 between `start` and
+    /// `end`, a space, then each unit of `bytes` as `escaped` appends it, but DQUOTE as it is
+    /// (design §8 step 47, part 9).
+    pub fn block_line(record: *Record, start: []const u8, end: []const u8, bytes: []const u8) void {
+        record.append("\n  ");
+        record.append(start);
+        record.append("\u{2502}");
+        record.append(end);
+        record.append(" ");
+        record.units(bytes, .kept);
+    }
+
+    fn units(record: *Record, bytes: []const u8, quote: Quote) void {
         var at: usize = 0;
         for (0..bytes.len) |_| {
             if (at == bytes.len) break;
@@ -57,22 +77,26 @@ pub const Record = struct {
                 at += 1;
                 continue;
             }
-            record.character(bytes[at..][0..len]);
+            record.character(bytes[at..][0..len], quote);
             at += len;
         }
     }
 
-    fn character(record: *Record, bytes: []const u8) void {
+    fn character(record: *Record, bytes: []const u8, quote: Quote) void {
         const code_point = std.unicode.utf8Decode(bytes) catch unreachable;
-        var escape: [escape_len_max]u8 = undefined;
-        for (letter_escapes) |each| {
-            if (code_point == each[0]) return record.append(&.{ '\\', each[1] });
-        }
-        if (code_point == '"') return record.append("\\\"");
-        if (code_point < ' ') return record.append(std.fmt.bufPrint(&escape, "\\x{x:0>2}", .{code_point}) catch unreachable);
+        if (letter_of(code_point)) |letter| return record.append(&.{ '\\', letter });
+        if (code_point == '"') return record.append(if (quote == .kept) "\"" else "\\\"");
         if (is_printable(code_point)) return record.append(bytes);
-        if (code_point <= u_escape_max) return record.append(std.fmt.bufPrint(&escape, "\\u{x:0>4}", .{code_point}) catch unreachable);
-        record.append(std.fmt.bufPrint(&escape, "\\U{x:0>8}", .{code_point}) catch unreachable);
+        record.escape(code_point);
+    }
+
+    /// Appends the escape of `code_point`, a character that is not printable and takes no letter's
+    /// escape: `\x` and two digits for a C0 control, else `\u` and four digits, or `\U` and eight.
+    fn escape(record: *Record, code_point: u21) void {
+        var text: [escape_len_max]u8 = undefined;
+        if (code_point < ' ') return record.append(std.fmt.bufPrint(&text, "\\x{x:0>2}", .{code_point}) catch unreachable);
+        if (code_point <= u_escape_max) return record.append(std.fmt.bufPrint(&text, "\\u{x:0>4}", .{code_point}) catch unreachable);
+        record.append(std.fmt.bufPrint(&text, "\\U{x:0>8}", .{code_point}) catch unreachable);
     }
 
     /// Appends the first `kept_len` bytes of `bytes` as a value, with the cut mark when it keeps
@@ -91,6 +115,14 @@ pub const Record = struct {
         record.append("\"");
     }
 };
+
+/// The letter of the escape of `code_point`, or null when it takes no letter's escape.
+fn letter_of(code_point: u21) ?u8 {
+    for (letter_escapes) |each| {
+        if (code_point == each[0]) return each[1];
+    }
+    return null;
+}
 
 /// Whether a value of `bytes` needs quotes: it holds a space, DQUOTE, "=", a character that is not
 /// printable, U+FFFD, or a byte outside a character.
@@ -159,6 +191,13 @@ test "the oracle writes each quote and each escape of decision 94's text" {
         record.value(vector[0], vector[0].len);
         try testing.expectEqualStrings(vector[1], record.written());
     }
+}
+
+test "the oracle writes a line of a block with the mark, and keeps DQUOTE" {
+    var record: Record = .{};
+    record.append("x");
+    record.block_line("<", ">", "say \"hi\"\t\\\n");
+    try testing.expectEqualStrings("x\n  <\u{2502}> say \"hi\"\\t\\\\n", record.written());
 }
 
 test "the oracle cuts a value and quotes it by the bytes it keeps" {

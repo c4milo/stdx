@@ -8239,6 +8239,10 @@ last part lists what still waits on a ruling.
       by its section.
     - The alternative refused: a copy in `docs/specs/` with its SHA-256, which this entry asked for.
 
+    **Amended by the owner on 2026-12-07: a list of strings.** A slice, a pointer to an array or
+    an array of strings is a value of **Field values**. Entry 94, as amended on 2026-12-07, gives
+    the ruling and the form of a list in each format.
+
 92. **Masks in `log` for a field that holds personal data: a fixed mark, or a keyed hash.** Ruled
     by the owner on 2026-12-06, who asked for a deterministic way to mask sensitive data, such as
     PII. The owner ruled each point under **What the owner ruled** that day, through the question
@@ -8631,3 +8635,33 @@ last part lists what still waits on a ruling.
       the table. A program cannot change them.
     - The alternatives refused: a style for each part of the table, and a style for each level
       alone.
+
+    **Amended by the owner on 2026-12-07: a list of strings, and a block of lines in `.text`.** The
+    owner said in a session: "Hmm, good but I have also seen Charm's logger printing multiple
+    strings, in the mixing ingredients example". The owner then ruled through the question prompt:
+    1. "A list, and a block in text". A slice or an array of strings is a value kind of entry 91.
+       - JSON writes a list as an array of strings.
+       - `.text` writes a list, or a string with line feeds, as lines under the record. Each line
+         has a mark, so that no line can look like a record.
+       - logfmt and JSON stay one line each. Invariant 22 changes for `.text` alone.
+    2. "Brackets in one value". logfmt writes a list as one pair, as
+       `ingredients=[flour,butter,"brown sugar"]`. Each item is in logfmt's value syntax, and the
+       whole value goes out quoted when an item holds a space.
+    3. "Now, as part 9 of step 47". Step 47 holds the formats and the text layout, so the list and
+       the block go there, with a new picture in the README. Step 48, the ring, waits.
+
+    This amendment changes these rules:
+    - Point 4 above refused a value over several lines. `.text` now writes one for a list and for
+      a string with a line feed. The other formats keep each record on one line.
+    - **What stays different from Charm** kept a slice refused. A list of strings is now a value,
+      and each other slice but a string stays refused, as a float and `Fatal` do.
+    - Entry 91's **Field values** adds the list to its kinds.
+
+    The alternatives refused:
+    - A list value on one line in each format, with no block and no change to invariant 22.
+    - A block in `.text` for a string with line feeds, and no list kind.
+    - In logfmt, one pair for each item, as `ingredients=flour ingredients=butter`. Many readers
+      keep the last pair of a name alone.
+    - In logfmt, an index in each name, as `ingredients.0=flour`. The name grammar must then allow
+      the dot and the index.
+    - The list and the block after step 49, as a step of their own.
