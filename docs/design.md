@@ -14004,6 +14004,52 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
       - The mutation of the ring that `init` takes gave a compile error first. A form that
         compiles is `CAUGHT`.
     - `zig build test` passed on macOS arm64, with Zig 0.16.0.
+  - **Part 2: the check across threads.** `tools/log_ring_check.zig` runs the ring on three
+    threads, and `zig build log-ring-check` runs it. `zig build test` runs it too, so each CI runner
+    runs it.
+    - Each round draws from its seed: the format, 1 to 1,024 records, the storage of the ring, the
+      drain's buffer, `value_len_max`, the level, and how often the drain yields its core.
+    - A small ring holds 4 KiB to 64 KiB, so records drop. In one round of four, the ring holds
+      each record of the round, and no record may drop.
+    - Each record has a sequence number, a text, a card that `.redact` masks, a list and a flag.
+      A text holds letters, any bytes or C0 controls. A long text of controls makes a record
+      longer than the drain's buffer, so the record drops in the drain.
+    - The producer notes for each call whether the ring took the record, dropped it, or found its
+      level off. In half of the rounds, a third thread changes the `LevelCell`. In the other half
+      the level stays, and a record is off when the level does not keep it, and only then. A
+      record at `always` is never off.
+    - After the threads end, the check reads the notes in order. It formats each record again,
+      through a logger with the same options and no `LevelCell`. The drain's output must hold
+      those bytes, each record of dropped records with its exact count, and nothing more.
+    - The count that no record carries yet must equal the sum of the ring's two `dropped` fields.
+    - Before each call, the producer reads the consumer's index. When the ring had 16 KiB free
+      then, the record must not drop. A drawn record's capture takes less than 8 KiB, and the
+      skip at the end of the storage takes less than the record.
+    - For a Linux target, the check and `log` build with ThreadSanitizer. Its runtime needs
+      libc++, which Zig 0.16.0 does not build on macOS, so there the check runs without it.
+    - The producer reads the consumer's index with `.monotonic` order, which orders nothing. So
+      the check adds no order that the ring must give itself, and ThreadSanitizer sees a missing
+      acquire or release.
+    - The check builds ReleaseSafe, for the build's target, as the unit tests do. On a Mac,
+      `-Dtarget=aarch64-linux-gnu` builds it with ThreadSanitizer, and a Linux container runs it.
+
+    **Check:**
+    - `zig build log-ring-check` passes on macOS arm64. One run printed: 64 rounds, 9,541 records
+      the ring took, 11,699 it dropped, 54 the drain dropped, 12,167 off, and 592 records of
+      dropped records.
+    - The same check under ThreadSanitizer passes in an OrbStack container of Ubuntu 26.04 on
+      aarch64, with no data race. One run printed: 64 rounds, 11,198 records the ring took, 9,914
+      it dropped, 60 the drain dropped, 12,295 off, and 767 records of dropped records. The
+      threads interleave in a new way on each run, so the counts change.
+    - Mutations, 13, each `CAUGHT` by the check.
+      - Nine change the logic of the ring and the logger, against the check on macOS: the count
+        that the header takes, its reset, the reload of the consumer's index, the header of the
+        skipped bytes, the clear of the header's count, the drain's count, the level check, the
+        read of the `LevelCell`, and the level of the record of dropped records.
+      - Four change a memory order to `.monotonic`, under ThreadSanitizer in the container: the
+        producer's store of its index, the drain's load of it, the consumer's store of its
+        index, and the producer's load of it. ThreadSanitizer reports a data race for each.
+    - `zig build test` passed on macOS arm64, with Zig 0.16.0.
 
 - **Step 49: the adapter to `std.log` (decision 91).** `log.std_log_fn(sink, adapter)` returns
   a function with the signature of `std.options.logFn`. The scope goes out as the field `scope`.

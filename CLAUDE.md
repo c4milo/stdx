@@ -292,7 +292,7 @@ Change this section when a step adds or renames a command.
   registers runs, and a canary tree in `build/lint.zig` proves it.
 - Test: `zig build test`: the lint, then every module's unit tests, the tools' own tests,
   `graph-check`, `platform-check`, `hook-check`, `readme-check`, `brotli-tables-check`,
-  `brotli-table-budget-check`, `unicode-tables-check` and `log-refusals-check`.
+  `brotli-table-budget-check`, `unicode-tables-check`, `log-refusals-check` and `log-ring-check`.
   `zig build test-<module>` runs one module's tests with nothing else in the graph, which is what
   a mutation is measured against. `test-log` runs `log`'s tests twice: in a graph with `crypto`,
   and in one without it, as a dependent without `.crypto = true` builds it (decision 92). Only
@@ -363,6 +363,12 @@ Change this section when a step adds or renames a command.
   `build/log_refusals.zig` names. The fixtures compile against a graph with no `crypto`, so
   `.keyed_hash` is a refusal there. The control, `allowed.zig`, passes a field of each type that
   the decisions allow, a `.redact` mask, and a style of each color, and must compile.
+- Log ring: `zig build log-ring-check` runs `tools/log_ring_check.zig` over 64 rounds, each drawn
+  from a seed: a producer thread captures records into a ring, a drain thread formats them, and
+  in some rounds a third thread sets the `LevelCell`. The drain must give each record that the
+  ring took, in order and with `format`'s bytes, and the exact count of the records that dropped.
+  A record that drops while the ring had room fails the check. For a Linux target, the check
+  builds with ThreadSanitizer. `-- <first seed> <rounds>` runs other rounds.
 - Platform: `zig build platform-check` requires `platform.CpuFeatures.detect()` to give the
   features the host reports: /proc/cpuinfo on Linux and `sysctl` on macOS. It builds `platform`
   for the generic CPU of the host's architecture, and on Linux runs without libc and with it
