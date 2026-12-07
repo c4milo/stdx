@@ -8311,6 +8311,30 @@ last part lists what still waits on a ruling.
       `tools/charts.py` draws it, and `bench/charts.txt` draws it on each release. The alternative
       refused: each way's speed as a multiple of that of `std.log`.
 
+    **Amended by the owner on 2026-12-07: the chart after a review.** The owner asked for a review
+    of the log chart by a performance engineer and a data scientist. The review found four faults.
+    The owner ruled on each through the question prompt, and chose the recommended answer:
+    - **Dots on a logarithmic axis, not bars.** A bar on a logarithmic axis starts at the edge of
+      the axis, not at 0. So on x86 the capture's bar looked 1/8 of the bar of `std.log`, but the
+      capture cost 1/44 of it. A dot with a whisker gives each way's ns at its true place. This
+      replaces the bars of the amendment above. The alternatives refused: bars from 0 on a linear
+      axis, and bars on a logarithmic axis with a note.
+    - **The floor of `level off`.** `level off` writes nothing, but takes about 10 ns: the loop,
+      the record and its stamp, which each way pays too. The chart draws a line at `level off`,
+      marked as a call that writes nothing. Each way's multiple of the capture is net of that
+      floor. The axis keeps the ns as measured. The alternatives refused: the line with the gross
+      multiples, and no line.
+    - **A way with a buffer.** `format and write` makes one `write` for each record, and on x86
+      that call is 81% of its time. A program that logs directly with a buffer makes one `write`
+      for many records. So `bench-log` adds a way that formats each record into a buffer of 4 KiB,
+      and writes when the buffer is full. The loop, the table of one record alone, the trace and
+      the chart each get the way. The alternative refused: the ways as they were, with a note.
+    - **A change since the previous release, as a ratio inside one job.** The chart's first rule
+      compared the ns of two jobs on two machines, against decision 20. Now the chart marks only
+      the capture and `format`, each as its ratio to `std.fmt` in the same job. It compares two
+      releases only where their reports name one Zig version, since `std.fmt` changes with Zig.
+      The alternatives refused: five jobs on each runner and the ns of each, and no mark.
+
 92. **Masks in `log` for a field that holds personal data: a fixed mark, or a keyed hash.** Ruled
     by the owner on 2026-12-06, who asked for a deterministic way to mask sensitive data, such as
     PII. The owner ruled each point under **What the owner ruled** that day, through the question
