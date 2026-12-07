@@ -13,6 +13,15 @@ pub fn build(b: *std.Build) void {
     exe.root_module.addImport("stdx", stdx.module("stdx"));
     b.installArtifact(exe);
 
+    // `stdx.log`'s examples (src/log/README.md): tests in stdx's tree, which this project builds
+    // over the module `stdx`, as it builds its own program (decision 88 as amended).
+    const log_examples = b.addTest(.{
+        .name = "log-examples",
+        .root_module = b.createModule(.{ .root_source_file = stdx.path("src/log/examples/server.zig"), .target = target }),
+    });
+    log_examples.root_module.addImport("stdx", stdx.module("stdx"));
+    b.installArtifact(log_examples);
+
     // `stdx.crypto` (src/crypto/README.md): a program of its own, so the README's lines above stay
     // the ones a program with no cryptography writes, and fetch no chapulin.
     const crypto_exe = b.addExecutable(.{

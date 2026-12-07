@@ -7757,6 +7757,18 @@ last part lists what still waits on a ruling.
     - Amended by the owner on 2026-11-26 (entry 85): the README keeps no result of a benchmark,
       and no module's README gives a count. Each module's README shows its chart from the branch
       `charts`, which each release draws again, and links the branch's page of verdicts.
+    - Amended by the owner on 2026-12-06: a module's examples can sit beside its README, in
+      `src/<module>/examples/`. The owner chose this for `log`, over a file in `tools/consumer/`.
+      - `src/log/examples/server.zig` holds the examples as functions and `test` blocks. Each test
+        requires the record that the README shows.
+      - `tools/consumer/build.zig` builds the tests from stdx's tree, over the module `stdx`, as
+        it builds its own program. `readme-check` runs them, and holds the README's blocks to the
+        file.
+      - No module imports the folder, and `build/modules.zig` names it in no module. The lint
+        holds it to the rules of `src/`.
+      - The examples of the other modules stay in `tools/consumer/`.
+
+      Cost: each dependent gets the examples, since the package's `.paths` names `src`.
 
     Cost: a package holds 13 READMEs, 33 KiB of text, since its `.paths` names `src`. A reader
     of the README follows a link to see a chart.

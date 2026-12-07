@@ -1,8 +1,9 @@
 //! The READMEs' examples, as a program that depends on stdx the way the README says: build.zig
 //! beside it holds the README's two lines. `zig build readme-check` builds it with a nested `zig
 //! build` and runs it, and requires every Zig block of the README and of each module's README to
-//! be an excerpt of this file or of build.zig (`tools/readme_examples.zig`). It exits 0 when each
-//! example gives its answer.
+//! be an excerpt of this file, of build.zig or of crypto.zig, or of a module's examples, as
+//! `src/log/examples/server.zig` (`tools/readme_examples.zig`). It exits 0 when each example gives
+//! its answer.
 const std = @import("std");
 const stdx = @import("stdx");
 
@@ -153,17 +154,6 @@ fn string_member(features: stdx.platform.CpuFeatures, json: []const u8, name: []
     return null;
 }
 
-/// The program's logger: records in logfmt, at `info` and the levels more severe.
-const Logger = stdx.log.Logger(.{ .format = .logfmt, .level = .info });
-
-/// Writes the record of a request that the worker `worker_index` served at `now` into `output`,
-/// and returns it. Each record of `worker` repeats the prefix of `root` and the field `worker`.
-fn served_record(root: *const Logger, worker_index: u32, now: stdx.log.Time, path: []const u8, output: []u8) ![]const u8 {
-    var worker: Logger = undefined;
-    try worker.init_with(root, .{ .worker = worker_index });
-    return worker.format(.info, output, &.{ .time = now }, "served", .{ .status = 200, .path = path });
-}
-
 /// True when `bytes` is UTF-8 whole, checked at the widest vector `features` allow.
 fn is_utf8(features: stdx.platform.CpuFeatures, bytes: []const u8) bool {
     return stdx.unicode.utf8.is_valid(bytes, features);
@@ -256,11 +246,6 @@ const piece_split = 7;
 /// The room each JSON and base 64 example writes into.
 const small_room_len = 128;
 
-/// The worker, the time and the record of the log example: 2026-12-06T17:04:05.123Z.
-const log_worker = 3;
-const log_now: stdx.log.Time = .{ .unix_milliseconds = 1_796_576_645_123 };
-const log_record = "time=2026-12-06T17:04:05.123Z level=info prefix=api msg=served worker=3 status=200 path=\"/a b\"\n";
-
 fn check_deflate(gpa: std.mem.Allocator, features: stdx.platform.CpuFeatures) !void {
     const Gzip = stdx.compress.gzip.Encoder(.{});
     const gzip = try gpa.create(Gzip);
@@ -326,16 +311,6 @@ fn check_text(gpa: std.mem.Allocator, features: stdx.platform.CpuFeatures) !void
     if (!std.mem.eql(u8, code, "1001")) return error.GroupDiffers;
 }
 
-fn check_log() !void {
-    var root: Logger = undefined;
-    root.init(&.{ .prefix = "api" });
-    var room: [small_room_len]u8 = undefined;
-    const record = try served_record(&root, log_worker, log_now, "/a b", &room);
-    if (!std.mem.eql(u8, record, log_record)) return error.LogRecordDiffers;
-    const debug_record = try root.format(.debug, &room, &.{}, "not kept", .{});
-    if (debug_record.len != 0) return error.LogKeptDebug;
-}
-
 fn check_fuzz_corpus() !void {
     const texts = [_][]const u8{ "Wikipedia", "Zg==" };
     var buffer: [small_room_len]u8 = undefined;
@@ -350,6 +325,5 @@ pub fn main(init: std.process.Init) !void {
     try check_zstd_and_brotli(init.gpa, features);
     try check_data(features);
     try check_text(init.gpa, features);
-    try check_log();
     try check_fuzz_corpus();
 }

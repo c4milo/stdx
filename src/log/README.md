@@ -1,73 +1,204 @@
 # stdx.log
 
-`stdx.log` writes the records of a structured log: a level, a message and fields, in logfmt
-([decision 91](../../docs/decisions.md)). It reads no clock, makes no syscall and allocates nothing.
-Each record is one line, which the caller gives to its own sink.
+`stdx.log` writes structured logs. Each record is one line of `name=value` pairs, in logfmt:
 
-## Use
+```text
+time=2026-12-06T17:04:05.123Z level=info prefix=api msg=served worker=3 status=200 path="/a b"
+```
+
+- **No heap, no I/O, no clock.** `log` writes each record into storage that you own, and you give
+  it the time. You then write the record to your own sink: a file, a socket or a pipe.
+- **A level that the build turns off costs nothing.** A call below `Config.level` compiles to
+  nothing, as a `std.log` call below `std.options.log_level` does.
+- **No value can forge a record.** A value from the network cannot add a line to the log, and
+  cannot send a control sequence to a terminal.
+- **Charm's bytes.** Each record holds the bytes that
+  [Charm's `log`](https://github.com/charmbracelet/log) v2.0.1 writes for the same call, but where a
+  rule of stdx differs ([decision 94](../../docs/decisions.md)).
+
+Each example on this page is an excerpt of [`examples/server.zig`](examples/server.zig). Its tests
+require each record that this page shows, and `zig build readme-check` runs them.
+
+## Quick start
+
+Add stdx to your `build.zig`, as [the README of stdx](../../README.md) shows. Then declare a logger
+type. Its `Config` is comptime: the format, and the least severe level that the binary keeps.
 
 ```zig
 /// The program's logger: records in logfmt, at `info` and the levels more severe.
 const Logger = stdx.log.Logger(.{ .format = .logfmt, .level = .info });
 ```
 
+Start a logger with `init`, and write a record with `format`. `format` writes into a slice that
+you own, and returns the record with its line feed:
+
 ```zig
-/// Writes the record of a request that the worker `worker_index` served at `now` into `output`,
-/// and returns it. Each record of `worker` repeats the prefix of `root` and the field `worker`.
-fn served_record(root: *const Logger, worker_index: u32, now: stdx.log.Time, path: []const u8, output: []u8) ![]const u8 {
-    var worker: Logger = undefined;
-    try worker.init_with(root, .{ .worker = worker_index });
-    return worker.format(.info, output, &.{ .time = now }, "served", .{ .status = 200, .path = path });
+fn started_record(port: u16, output: []u8) ![]const u8 {
+    var logger: Logger = undefined;
+    logger.init(&.{});
+    return logger.format(.info, output, &.{}, "server started", .{ .port = port });
 }
 ```
 
-With `root.init(&.{ .prefix = "api" })`, worker 3, the time 2026-12-06T17:04:05.123Z and the path
-"/a b", the record is this line and its line feed:
+With the port 8080, the record is this line:
+
+```text
+level=info msg="server started" port=8080
+```
+
+Then give the record to your sink. This example writes it to a `std.Io.Writer`, through room on the
+stack:
+
+```zig
+fn log_started(sink: *std.Io.Writer, port: u16) !void {
+    var room: [stdx.log.constants.record_len_max]u8 = undefined;
+    try sink.writeAll(try started_record(port, &room));
+}
+```
+
+When a record does not fit in its slice, `format` returns `error.NoSpaceLeft` and writes no record.
+
+## Levels
+
+| Level | The record's `level` |
+|---|---|
+| `.err` | `error` |
+| `.warn` | `warn` |
+| `.info` | `info` |
+| `.debug` | `debug` |
+
+Two filters decide which records a logger writes:
+
+- `Config.level`, at compile time. A call below it compiles to nothing. Its default is that of
+  `std.log`: `debug` in a Debug build, and `info` in the others.
+- `Options.level`, at run time. Its default, `debug`, keeps each level that `Config.level` keeps.
+
+A call at a level that is off returns an empty slice:
+
+```zig
+var quiet: Logger = undefined;
+quiet.init(&.{ .level = .warn });
+const kept = try quiet.format(.warn, &room, &.{}, "disk almost full", .{ .free_percent = 4 });
+const dropped = try quiet.format(.info, &room, &.{}, "cache warm", .{});
+```
+
+`kept` is the record below, and `dropped` is empty:
+
+```text
+level=warn msg="disk almost full" free_percent=4
+```
+
+## Fields
+
+The last argument of `format` is a struct literal. Each of its fields becomes a pair, in order:
+
+```zig
+const user: ?[]const u8 = null;
+const record = try logger.format(.warn, &room, &.{}, "slow request", .{
+    .method = Method.get,
+    .path = "/a b",
+    .status = @as(u16, 504),
+    .retried = true,
+    .user = user,
+    .err = error.Timeout,
+    .trace = stdx.log.Hex{ .bytes = "\x0a\xf3" },
+    .seconds = stdx.encoding.json.Decimal{ .integer = 2, .fraction = 50, .fraction_digits = 3 },
+    .note = "",
+});
+```
+
+```text
+level=warn msg="slow request" method=get path="/a b" status=504 retried=true user=null err=Timeout trace=0af3 seconds=2.050 note=
+```
+
+| A value of this type | goes out as |
+|---|---|
+| A bool | `true` or `false` |
+| An integer of 64 bits or fewer | its decimal digits |
+| A `json.Decimal` | its digits, with its point |
+| An enum | the name of its tag, or the integer of a tag with no name |
+| An error | its name, as `Timeout` |
+| A string | its bytes: bare, or in quotation marks |
+| A `stdx.log.Hex` | two lowercase hex digits a byte |
+| An optional | its value, or `null` |
+
+- A string goes out bare when it can, as `plain`. It goes out in quotation marks when it holds a
+  space, `"`, `=`, a control character or U+FFFD.
+- The empty string goes out as `name=`. The string "null" goes out quoted, so that a reader can
+  tell it from null.
+- A float, a pointer, a struct or a union is a compile error. So is a field name outside the
+  grammar of decision 94, or a name that the record writes itself: `time`, `level`, `caller`,
+  `prefix` and `msg`.
+- The message is a comptime string. A message that holds a control character, or that is not
+  UTF-8, is a compile error. An empty message writes no `msg`.
+
+## Loggers that add fields
+
+`init_with` makes a child logger. The child copies its parent: the prefix, the level and the
+fields of the parent's own `init_with`. It then adds its own fields, which each of its records
+repeats:
+
+```zig
+var root: Logger = undefined;
+root.init(&.{ .prefix = "api" });
+```
+
+```zig
+fn served_record(root: *const Logger, worker_index: u32, time: stdx.log.Time, status: u16, path: []const u8, output: []u8) ![]const u8 {
+    var worker: Logger = undefined;
+    try worker.init_with(root, .{ .worker = worker_index });
+    return worker.format(.info, output, &.{ .time = time }, "served", .{ .status = status, .path = path });
+}
+```
+
+With worker 3, the status 200, the path "/a b" and the time of the next section, the record is
+this line:
 
 ```text
 time=2026-12-06T17:04:05.123Z level=info prefix=api msg=served worker=3 status=200 path="/a b"
 ```
 
-Each example is an excerpt of [`tools/consumer/main.zig`](../../tools/consumer/main.zig), a program
-that `zig build test` builds against this tree and runs.
+`init_with` encodes the fields once, and each record of the child copies their bytes. So a call
+pays for its own fields alone. A logger keeps no pointer to its parent or to its options.
 
-## What it holds
+## Time and caller
 
-- `Logger(config)`: a type for each comptime `Config`. `Config.format` is the format of each
-  record, and `Config.level` is the least severe level that the binary keeps. A call below it
-  compiles to nothing, as a `std.log` call below `std.options.log_level` does.
-- `Logger.init` copies an `Options`: the level that the logger writes at run time, the prefix,
-  and `value_len_max`. The logger keeps no pointer to the options.
-- `Logger.init_with` copies a parent logger, and encodes its fields once. Each record of the child
-  copies their bytes.
-- `Logger.format` writes one record into a slice that the caller owns, and returns it. It returns
-  an empty slice for a level that is off, and `error.NoSpaceLeft` when the record does not fit.
-- `Stamp`: a `Time` from the caller's clock, and the location of the call from `@src()`. The
-  `caller` pair writes its last directory and its file, a colon and the line, as `sub/inner.zig:42`.
-  A stamp of `.{}` writes neither.
-- `Level`: `err`, `warn`, `info` and `debug`, as `std.log` has them.
-- `Hex`: bytes that a field writes as hex digits.
+`log` reads no clock. Read the time in your program, and give it to the call in a `Stamp`, as the
+milliseconds since 1970-01-01T00:00:00Z:
 
-A field's value is a bool, an integer of at most 64 bits, a `json.Decimal`, an enum, an error, a
-string, a `Hex`, or an optional of one of these. A float, a pointer, a struct or a union is a
-compile error, and so is a field name outside the grammar of decision 91. The message is comptime.
-A message that holds a control character, or that is not UTF-8, is a compile error too.
+```zig
+const now: stdx.log.Time = .{ .unix_milliseconds = 1_796_576_645_123 };
+```
 
-A record writes its own pairs in this order: `time`, `level`, `caller`, `prefix` and `msg`. The
-fields of `init_with`, then the fields of the call, follow. An empty message writes no `msg`. The
-empty string goes out as `name=`, null as the bare `null`, and the string "null" quoted. Each
-record holds the bytes of Charm's `log` v2.0.1 for the same call, but where a rule of stdx differs
-([decision 94](../../docs/decisions.md)).
+`@src()` gives the place of the call, which the `caller` pair writes:
 
-Later steps of design §8 add the masks of a field that holds personal data
-([decision 92](../../docs/decisions.md)), and the capture into a ring, which formats each record on
-another thread. They also add the JSON and text formats, the adapter to `std.log`, and four features
-of Charm's `log` ([decision 93](../../docs/decisions.md)): its text layout, a time layout, a level
-change at run time, and a record with no level.
+```zig
+fn no_route_record(root: *const Logger, time: stdx.log.Time, output: []u8) ![]const u8 {
+    return root.format(.err, output, &.{ .time = time, .caller = @src() }, "no route", .{ .path = "/x" });
+}
+```
+
+```text
+time=2026-12-06T17:04:05.123Z level=error caller=server.zig:39 prefix=api msg="no route" path=/x
+```
+
+- The time goes out as a `date-time` of RFC 3339 in UTC, to the millisecond.
+- The caller goes out as the last directory and the file of `@src().file`, a colon and the line.
+  `@src().file` is the path from the root of its module.
+- A stamp of `.{}` writes neither.
 
 ## Values from the network
 
 A value can come from a peer, so no value changes the shape of its record:
+
+```zig
+const agent = "x\nlevel=error msg=forged \x1b[2J";
+const record = try root.format(.info, &room, &.{}, "user agent", .{ .agent = agent });
+```
+
+```text
+level=info prefix=api msg="user agent" agent="x\nlevel=error msg=forged \u001b[2J"
+```
 
 - Each record holds one line feed, its last byte.
 - No C0 or C1 control character and no DEL goes out raw. Each goes out as an escape.
@@ -79,6 +210,34 @@ A value can come from a peer, so no value changes the shape of its record:
 A reader turns each escape back into its character. So a record keeps each value but the bytes
 that a cut takes away, and each byte outside a character reads back as U+FFFD.
 
+## Charm's log
+
+A Go program, [`tools/charm/`](../../tools/charm/main.go), recorded the records of Charm's `log`
+v2.0.1 into [`testdata/`](testdata/). The tests of `log` hold each record of stdx to those bytes.
+Where the bytes differ, a rule of stdx decides, and a test holds both forms:
+
+- The time stays RFC 3339 in UTC, where Charm writes `2006/01/02 15:04:05`.
+- A C1 control character goes out as an escape, where Charm writes it raw.
+- A value longer than `Options.value_len_max` bytes is cut, where Charm writes it whole.
+
+Charm takes some calls that stdx refuses when it compiles: a float, a message with a line feed, a
+field name outside the grammar, and a field with no value. A test lists each such call with its
+reason.
+
+## What comes next
+
+Later steps of design §8 add these parts:
+
+- Step 45: the masks of a field that holds personal data
+  ([decision 92](../../docs/decisions.md)).
+- Step 46: a level change at run time through a `LevelCell`, and a record with no level
+  ([decision 93](../../docs/decisions.md)).
+- Step 47: JSON, JSON text sequences (RFC 7464), and the text layout of Charm's `log`, with its
+  colors and a time layout. This page then shows animated pictures of text records.
+- Step 48: a ring. A call copies the values of its record into the ring, and `drain` formats the
+  records later, off the hot path.
+- Step 49: the adapter to `std.log`.
+
 ## Limits
 
 Each limit is a constant of `stdx.log.constants`.
@@ -87,5 +246,5 @@ Each limit is a constant of `stdx.log.constants`.
 |---|---|---|
 | `prefix_len_max` | 32 | A logger's prefix |
 | `context_len_max` | 512 | The fields of `init_with`, encoded |
-| `record_len_max` | 4,096 | The largest `value_len_max` |
+| `record_len_max` | 4,096 | The largest `Options.value_len_max` |
 | `value_len_max_default` | 1,024 | The default of `Options.value_len_max` |

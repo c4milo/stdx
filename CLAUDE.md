@@ -181,6 +181,9 @@ body or in the step's entry in design §8. A `NOT CAUGHT` means a test is missin
   amended). A module can only `@import` what the build gives it, so the dependency direction is enforced by
   the build and not by review. The graph is design §3; `tools/lint/module_graph.zig` pins it and
   `zig build graph-check` proves the compiler holds it.
+- A module's `examples/` folder, as `src/log/examples/`, holds the tests of its README's
+  examples. It is no part of the module: no module imports it, and `tools/consumer/build.zig`
+  builds it over the module `stdx` (decision 88 as amended).
 - Each module owns its `constants.zig`. A comptime assert stays with the constant it pins.
 - Tests belong in the file they test, or in `<file>_test.zig` beside it when the file would pass
   500 lines. Fixtures belong beside the module that reads them.
@@ -201,8 +204,8 @@ body or in the step's entry in design §8. A `NOT CAUGHT` means a test is missin
   `tools/ci.sh`, never a workflow file.
 - `README.md` is an index, and the `README.md` of each module's folder holds its details: its
   examples, its options, its limits and its chart (decision 88). A README shows only code that
-  is an excerpt of `tools/consumer/`, and a size that it states was measured. A new module brings
-  its README, and the README links it.
+  is an excerpt of `tools/consumer/` or of its module's `examples/`, and a size that it states was
+  measured. A new module brings its README, and the README links it.
 - `docs/` is the design set. `docs/rfcs/` holds the RFCs, and `docs/specs/` the other
   specifications stdx is written from, each a document a person reads.
 - `spec/lean/` holds the Lean proofs of decisions 28 and 86, a Lake package pepegrillo's `lean`
@@ -559,10 +562,12 @@ Change this section when a step adds or renames a command.
   drawn; a chart with no version exits (decision 85 as amended on 2026-12-04). `tools/ci.sh` runs
   `--check` and the tests of each of these tools.
 - README examples: `zig build readme-check` builds `tools/consumer/`, a project of its own that
-  depends on this tree the way the README says, with a nested `zig build`, and runs its program.
-  It then requires every Zig block of README.md, and of each module's README, to be an excerpt
-  of that project's `build.zig`, `main.zig` or `crypto.zig` (`tools/readme_examples.zig`). The
-  project's second program depends on stdx with `.crypto = true`, and the nested build reads this
+  depends on this tree the way the README says, with a nested `zig build`, and runs its programs.
+  One of them is the tests of `src/log/examples/server.zig`, which the project builds from this
+  tree. It then requires every Zig block of README.md, and of each module's README, to be an
+  excerpt of that project's `build.zig`, `main.zig` or `crypto.zig`, or of `server.zig`
+  (`tools/readme_examples.zig`). The project's program over `stdx.crypto` depends on stdx with
+  `.crypto = true`, and the nested build reads this
   tree's `zig-pkg` through `--system` for chapulin. It requires the
   README to link each module's README, and each module that the module `stdx` names to have one
   (decision 88). The nested build writes no `zig-pkg` into `tools/`.

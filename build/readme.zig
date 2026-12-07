@@ -1,8 +1,8 @@
 //! `zig build readme-check`: the READMEs' code, shown to work. It builds `tools/consumer/`, a
 //! project of its own that depends on this tree the way the README says, with a nested `zig build`,
-//! and runs the program it built, which exits 0 when each example gives its answer. Then it
+//! and runs the programs it built, which exit 0 when each example gives its answer. Then it
 //! requires every Zig block of the README, and of the README in each module's folder, to be an
-//! excerpt of that project's files. It requires the README to link each of those, and each
+//! excerpt of that project's files or of a module's examples. It requires the README to link each of those, and each
 //! module that the module `stdx` names to have one (`tools/readme_examples.zig`, decision 88).
 //! `zig build test` runs it.
 //!
@@ -36,6 +36,7 @@ const excerpted_files = [_][]const u8{
     "tools/consumer/build.zig",
     "tools/consumer/main.zig",
     "tools/consumer/crypto.zig",
+    "src/log/examples/server.zig",
 };
 
 pub fn add(b: *std.Build) *std.Build.Step {
@@ -63,7 +64,11 @@ fn add_consumer(b: *std.Build) *std.Build.Step {
     const run_crypto = std.Build.Step.Run.create(b, "run stdx.crypto's example");
     run_crypto.addFileArg(prefix.path(b, "bin/consumer-crypto"));
     run_crypto.has_side_effects = true;
-    run_crypto.step.dependOn(&run.step);
+    const run_log = std.Build.Step.Run.create(b, "run stdx.log's examples");
+    run_log.addFileArg(prefix.path(b, "bin/log-examples"));
+    run_log.has_side_effects = true;
+    run_log.step.dependOn(&run.step);
+    run_crypto.step.dependOn(&run_log.step);
     const run_unnamed = std.Build.Step.Run.create(b, "run the README's examples over stdx.crypto's build");
     run_unnamed.addFileArg(prefix.path(b, "bin/consumer-crypto-unnamed"));
     run_unnamed.has_side_effects = true;

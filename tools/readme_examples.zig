@@ -1,7 +1,8 @@
 //! readme_examples: holds the READMEs' Zig code to the program `zig build readme-check` builds and
 //! runs, `tools/consumer/`. Every ```zig block of README.md, and of the README in each module's
-//! folder, must be an excerpt of `tools/consumer/build.zig` or `tools/consumer/main.zig`: each of
-//! its lines, blank lines aside, is a line of that file, word for word and in the same order.
+//! folder, must be an excerpt of one file of `tools/consumer/` (`build.zig`, `main.zig` or
+//! `crypto.zig`), or of a module's examples, as `src/log/examples/server.zig`. Each of its lines,
+//! blank lines aside, is a line of that file, word for word and in the same order.
 //! Indentation is not compared, because a block can show two lines of a function without the
 //! function around them. A block may leave lines out, and it may not add one. So a README can
 //! shorten a program that works, and it cannot show code that no longer compiles or no longer does
@@ -51,6 +52,7 @@ const programs = [_]Document{
     .{ .name = "tools/consumer/build.zig", .text = @embedFile("tools/consumer/build.zig") },
     .{ .name = "tools/consumer/main.zig", .text = @embedFile("tools/consumer/main.zig") },
     .{ .name = "tools/consumer/crypto.zig", .text = @embedFile("tools/consumer/crypto.zig") },
+    .{ .name = "src/log/examples/server.zig", .text = @embedFile("src/log/examples/server.zig") },
 };
 
 /// The Zig blocks the README holds at least: the lines of `build.zig` and one example. A README
@@ -139,7 +141,7 @@ fn check_document(document: Document) error{UnclosedBlock}!Report {
 fn expect_excerpts(checked: Document, blocks_min: u32) !u32 {
     const report = try check_document(checked);
     if (report.foreign) |block| {
-        std.debug.print("{s}: this block is not an excerpt of tools/consumer/:\n{s}\n", .{ checked.name, block });
+        std.debug.print("{s}: this block is not an excerpt of tools/consumer/ or of a module's examples:\n{s}\n", .{ checked.name, block });
         return error.BlockMatchesNoProgram;
     }
     try std.testing.expect(report.checked >= blocks_min);
