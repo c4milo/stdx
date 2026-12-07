@@ -14410,8 +14410,22 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     - `zig build bench-log -Doracles` ran on macOS arm64 and passed. There `Cores` gives no CPU,
       and the scheduler places each thread, so the guard cannot stop the trace.
     - `zig build lint` and `zig fmt --check` passed.
-    - The guard's mutation did not run: it needs Linux with two CPUs, and no such host runs
-      `bench-log` before the next run of the `bench` workflow.
+    - The guard's mutations ran later that day, in containers of `ubuntu:26.04` under OrbStack
+      on macOS arm64. Each container ran the whole `bench-log` of 6b69fa5, built for
+      `aarch64-linux-musl`, on the CPUs that `--cpuset-cpus` gave it:
+
+      | Program | CPUs | Result |
+      |---|---:|---|
+      | as committed | 2 | the trace, exit 0 |
+      | as committed | 1 | `TraceNeedsTwoCores`, exit 1 |
+      | M1 | 2 | `TraceNeedsTwoCores`, exit 1: CAUGHT |
+      | M2 | 1 | the trace, exit 0: CAUGHT by the run on one CPU |
+
+      - M1 brings back the bug of this part: `main` gives the trace `Cores.of_process()` in place
+        of `cores`.
+      - M2 removes the guard from `trace_runs`.
+      - These runs give a verdict and no number: macOS publishes no number (decision 10).
+      - No check of `tools/ci.sh` runs `bench-log`, so only a run on Linux holds the guard.
     - Run 47901438481 ran `bench-log` at 1fa826e on `ubuntu-26.04` (AMD EPYC 9V45) and on
       `ubuntu-26.04-arm` (Neoverse-N2). After the burst, 64 bodies of the capture took as long as
       64 bodies before it:
