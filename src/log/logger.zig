@@ -202,7 +202,7 @@ fn log_call(logger: anytype, comptime level: Level, stamp: *const Stamp, comptim
     comptime value.check_fields(@TypeOf(fields));
     _ = comptime logfmt.message_text(message);
     if (comptime !config.level.keeps(level)) return;
-    if (!logger.level_now().keeps(level)) return;
+    if (!logger.enabled(level)) return;
     if (logger.ring) |ring| {
         const Captured = capture.Captured(@TypeOf(fields), config.masks);
         const writers = &Drained(L, level, message, Captured).writers;
@@ -283,11 +283,9 @@ pub fn encode_record(
     return logger.encode(level, output, stamp, message, fields);
 }
 
-/// Whether `logger`, a `*const Logger(config)`, writes a record at `level` now: its
-/// `Config.level` keeps the level, and so does its own level or that of its cell.
-pub fn keeps(logger: anytype, comptime level: Level) bool {
-    if (comptime !@TypeOf(logger.*).logger_config.level.keeps(level)) return false;
-    return logger.level_now().keeps(level);
+/// The level of `cell`, or `level` when there is no cell.
+fn level_now(level: Level, cell: ?*const LevelCell) Level {
+    return if (cell) |each| each.get() else level;
 }
 
 /// A logger whose format, least severe level and masks `config` fixes.
@@ -437,6 +435,14 @@ pub fn Logger(comptime config: Config) type {
             return written;
         }
 
+        /// Whether a call at `level` passes its level checks now: `Config.level` keeps `level`,
+        /// and so does the logger's level, or the level of its cell. Check it before you compute
+        /// a value that only the record reads. A call that passes can still drop its record.
+        pub fn enabled(self: *const Self, comptime level: Level) bool {
+            if (comptime !config.level.keeps(level)) return false;
+            return level_now(self.level, self.level_cell).keeps(level);
+        }
+
         /// Writes a record at `always` to the logger's destination (decision 91 as amended on
         /// 2026-12-08). A level that is off writes nothing. A record at `always` passes each
         /// level, and holds no level pair.
@@ -484,12 +490,6 @@ pub fn Logger(comptime config: Config) type {
                 .utc_offset_minutes = self.utc_offset_minutes,
                 .color_profile = self.color_profile,
             };
-        }
-
-        /// The level of the logger's cell, or its own level when it has no cell.
-        fn level_now(self: *const Self) Level {
-            const cell = self.level_cell orelse return self.level;
-            return cell.get();
         }
 
         /// The key of each `.keyed_hash` field, or none for a logger that keeps no key.

@@ -14995,6 +14995,50 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     - Not run: bench-log on the hosted runners. The README's table and the race GIF stay those of
       v0.7.0+8 and v0.6.1+44 until a new run.
 
+- **Step 55: a check of the level (decision 91 as amended on 2026-12-08).** `logger.enabled(level)`
+  returns whether a call at `level` passes its level checks now. A program checks it before it
+  computes a value that only the record reads.
+  - It checks `Config.level` at compile time, then the level of the logger's cell, or the
+    logger's own level when it has no cell. A call that passes can still drop its record.
+  - The method replaces the module-level `keeps`, which the adapter of `std.log` called.
+    `log_call` and the adapter now call `enabled`.
+  - `log_call` keeps its own check of `Config.level` before it calls `enabled`. So the build
+    removes a call below `Config.level`, whether LLVM inlines `enabled` or not.
+  - **My choices.**
+    - `enabled` computes the level first, then calls `keeps` once. With a call of `keeps` on each
+      branch of the cell, each case of `zig build instructions` took 3 more instructions.
+    - `level_now` moves out of `Logger` and takes the level and the cell. With its `if` inside
+      `enabled`, `Logger` scored 16 for cognitive complexity, over the limit of 15.
+    - The README's example sums the bytes of the headers of a request, a value that only the
+      record reads. It is `log_headers` in `src/log/examples/server.zig`, with its test.
+  - **Check.**
+    - `zig build instructions`, with cachegrind 3.26.0 on aarch64 Linux, in a container of Ubuntu
+      26.04 on the Mac. Each case with a level check counts one or two instructions fewer than at
+      step 54: `off-runtime` 16, a capture with 0, 4 and 8 fields 88, 140 and 179, `format-8`
+      2,130, `text-8` 2,924 and `json-8` 6,385. `no-call` and `off-comptime` still count 3.
+      `bench/instructions.zon` holds the new counts, and a second count gave each case again.
+    - Mutations, 5, each against `zig build test-log`, after a run with no mutation passed. `zig
+      ast-check` passed for each mutated file first. Each is `CAUGHT`, and a test that failed
+      follows it:
+      - `enabled` does not check `Config.level`: `enabled` checks `Config.level`, then the level
+        of the cell or of the logger. The test of the adapter of `std.log` failed too, since the
+        adapter has no check of `Config.level` of its own.
+      - `level_now` ignores the level of the cell: a set reaches a child that `init_with` made
+        before it.
+      - `level_now` ignores the level of a logger with no cell: a level off at compile time or at
+        run time gives no record. The first form of this mutation left the parameter `level`
+        unused, and `zig ast-check` refused it: a `COMPILE ERROR`, which counts for nothing. The
+        second form discards `level` with `_ = level;`.
+      - `log_call` does not call `enabled`: a level off at compile time or at run time gives no
+        record.
+      - The adapter of `std.log` does not call `enabled`: a level that the logger or the build
+        turns off writes no record.
+    - These passed on macOS arm64: `zig build lint`, `zig build -Doracles`, `zig build
+      readme-check`, `python3 tools/log_picture.py --check`, `python3 tools/log_race.py --check`
+      and `python3 tools/chart_docs.py --check`.
+    - `zig build test` on macOS arm64, with Zig 0.16.0: 166 steps pass, and 2,017 tests pass and 9
+      skip.
+
 ## 9. Performance
 
 Decision 10 fixes the method before the first measurement, so the numbers cannot be shaped

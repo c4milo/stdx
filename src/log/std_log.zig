@@ -144,7 +144,7 @@ pub fn Adapted(comptime adapter: Adapter) type {
         ) []const u8 {
             const record_level = comptime level_of(level);
             const static_logger = &Scoped(adapter, scope).static_logger;
-            if (!logger.keeps(static_logger, record_level)) return output[0..0];
+            if (!static_logger.enabled(record_level)) return output[0..0];
             const stamp: record.Stamp = .{ .time = if (adapter.clock) |clock| clock() else null };
             var message_buffer: [message_len_max]u8 = undefined;
             const message = format_message(&message_buffer, format, args);

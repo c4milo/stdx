@@ -1,7 +1,7 @@
 //! The tests of a logger (logger.zig): the record of decision 91's example, the context of
 //! `init_with`, a level off at compile time or at run time, a `LevelCell` that a logger and its
-//! children read, and the records at `always` (decision 93). ring_test.zig holds the tests of the
-//! capture, and logger_writer_test.zig those of the writer.
+//! children read, the records at `always` (decision 93), and `enabled`. ring_test.zig holds the
+//! tests of the capture, and logger_writer_test.zig those of the writer.
 
 const std = @import("std");
 const testing = std.testing;
@@ -55,6 +55,26 @@ test "a set below Config.level turns no call on" {
     logger.init(records.destination(), &.{ .level_cell = &cell });
     try testing.expectEqual(0, records.of(&logger, .debug, &.{}, "x", .{}).len);
     try testing.expectEqualStrings("level=info msg=x\n", records.of(&logger, .info, &.{}, "x", .{}));
+}
+
+test "enabled checks Config.level, then the level of the cell or of the logger" {
+    var records: RecordWriter = undefined;
+    records.init();
+    var cell: LevelCell = undefined;
+    cell.init(.warn);
+    var logger: Logger(.{ .level = .info }) = undefined;
+    logger.init(records.destination(), &.{ .level = .debug, .level_cell = &cell });
+    try testing.expect(logger.enabled(.err));
+    try testing.expect(!logger.enabled(.info));
+    cell.set(.debug);
+    try testing.expect(logger.enabled(.info));
+    // `Config.level` removes `debug`, whatever the level of the cell.
+    try testing.expect(!logger.enabled(.debug));
+    var no_cell: Logger(.{ .level = .debug }) = undefined;
+    no_cell.init(records.destination(), &.{ .level = .warn });
+    try testing.expect(no_cell.enabled(.always));
+    try testing.expect(no_cell.enabled(.warn));
+    try testing.expect(!no_cell.enabled(.info));
 }
 
 test "a record at always passes each level of Config.level, of Options.level and of a cell" {

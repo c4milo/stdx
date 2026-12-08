@@ -118,7 +118,8 @@ Two filters decide which records a logger writes:
 - `Options.level`, at run time. Its default, `debug`, keeps each level that `Config.level` keeps.
   A `LevelCell` can take its place, as the next section shows.
 
-A call at a level that is off writes nothing:
+`logger.enabled(level)` returns whether a call at `level` passes both filters now.
+[Hot paths](#hot-paths) shows when to call it. A call at a level that is off writes nothing:
 
 ```zig
 var quiet: Logger = undefined;
@@ -776,11 +777,11 @@ record has a time. The 8 fields are those of
 |---|---:|
 | No call: the loop alone | 3 |
 | A call below `Config.level` | 3 |
-| A call that a `LevelCell` turns off | 17 |
-| A capture into a ring, with 0, 4 and 8 fields | 89, 141 and 180 |
-| A record into a writer, in logfmt, with 0, 4 and 8 fields | 852, 1,589 and 2,131 |
-| A record into a writer, in text, with 8 fields | 2,926 |
-| A record into a writer, in JSON with the scalar paths, with 8 fields | 6,387 |
+| A call that a `LevelCell` turns off | 16 |
+| A capture into a ring, with 0, 4 and 8 fields | 88, 140 and 179 |
+| A record into a writer, in logfmt, with 0, 4 and 8 fields | 851, 1,588 and 2,130 |
+| A record into a writer, in text, with 8 fields | 2,924 |
+| A record into a writer, in JSON with the scalar paths, with 8 fields | 6,385 |
 
 [Run 47975857652](https://github.com/c4milo/stdx/actions/runs/47975857652) timed one record alone
 on GitHub's runners, at stdx v0.7.0+8. Each time holds the loop, the values of the record and its
@@ -802,12 +803,22 @@ instructions than `format` did.
   from each build except Debug.
 - **Give a field a value that the hot path computes anyway.** Zig evaluates each argument before
   the call, at each level. So a value that you compute for the record alone costs its time when
-  the level is off too.
+  the level is off too. Before you compute such a value, call `enabled`. It makes the level checks
+  of a call at that level, and nothing more:
+
+  ```zig
+  fn log_headers(logger: *Logger, headers: []const []const u8) void {
+      if (!logger.enabled(.info)) return;
+      var bytes: usize = 0;
+      for (headers) |header| bytes += header.len;
+      logger.info(&.{}, "headers", .{ .count = headers.len, .bytes = bytes });
+  }
+  ```
 - **A level that changes costs one load and one compare.** A call that a `LevelCell` turns off
-  takes 14 instructions more than no call.
+  takes 13 instructions more than no call.
 - **Capture on the hot path, and format on another thread.** A capture copies the values of its
   record into a ring, and the drain thread does the rest ([Capture and drain](#capture-and-drain)).
-  It takes 89 to 180 instructions, against 852 to 2,131 for the same record into a writer.
+  It takes 88 to 179 instructions, against 851 to 2,130 for the same record into a writer.
 - **Give each thread that logs its own logger.** A logger with a ring or a writer belongs to one
   thread, so a call takes no lock. `std.log`'s default `logFn` locks stderr for each message.
 - **Size the ring for your largest burst.** A capture never waits for room. When the ring is full,

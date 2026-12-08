@@ -37,6 +37,15 @@ fn log_no_route(root: *Logger, time: stdx.log.Time) void {
     root.err(&.{ .time = time, .caller = @src() }, "no route", .{ .path = "/x" });
 }
 
+/// Writes the record of the headers of a request at `info`. The sum of their bytes, which only
+/// the record reads, runs only when a call at `info` passes its level checks.
+fn log_headers(logger: *Logger, headers: []const []const u8) void {
+    if (!logger.enabled(.info)) return;
+    var bytes: usize = 0;
+    for (headers) |header| bytes += header.len;
+    logger.info(&.{}, "headers", .{ .count = headers.len, .bytes = bytes });
+}
+
 /// The bytes of a worker's ring: a power of two, and `record_len_max` or more.
 const ring_len = 65_536;
 
@@ -208,6 +217,24 @@ test "one set changes the level of a logger and of each of its children" {
     cell.set(.debug);
     worker.debug(&.{}, "not kept", .{});
     try testing.expectEqualStrings("level=info prefix=api msg=\"cache warm\" worker=3\n", out.buffered());
+}
+
+test "a call checks enabled before it computes a value that only the record reads" {
+    var buffer: Buffer = undefined;
+    var out: std.Io.Writer = .fixed(&buffer);
+    var cell: stdx.log.LevelCell = undefined;
+    cell.init(.warn);
+    var logger: Logger = undefined;
+    logger.init(.{ .writer = &out }, &.{ .level_cell = &cell });
+    const headers = [_][]const u8{ "host: a", "accept: */*" };
+    log_headers(&logger, &headers);
+    try testing.expectEqual(0, out.end);
+    cell.set(.info);
+    log_headers(&logger, &headers);
+    try testing.expectEqualStrings("level=info msg=headers count=2 bytes=18\n", out.buffered());
+    // `Config.level` is `info`, so no `set` turns `debug` on.
+    cell.set(.debug);
+    try testing.expect(!logger.enabled(.debug));
 }
 
 test "a record at always passes each level, and holds no level pair" {

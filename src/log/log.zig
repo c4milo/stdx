@@ -18,6 +18,8 @@
 //!   default, `.none`, writes no ESC byte (decision 94).
 //! - A `LevelCell` changes the level of a logger and of its children while the program runs, and
 //!   a record at `always` passes each level and holds no level pair (decision 93).
+//! - `enabled(level)` returns whether a call at `level` passes `Config.level`, then the level of
+//!   the logger or of its cell (decision 91 as amended on 2026-12-08).
 //! - `Stamp` holds what a call adds: a `Time` from the caller's clock and the call's location.
 //! - A field's value is a bool, an integer of at most 64 bits, a `json.Decimal`, an enum, an
 //!   error, a string, a `Hex`, a list of strings, or an optional of one of these. Another type is

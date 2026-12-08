@@ -8449,6 +8449,16 @@ last part lists what still waits on a ruling.
       alternatives refused: `Call`, as in `bench/json/json_calls.zig`; `Candidate`, the word of
       bench-json and bench-regex; and no change.
 
+    The owner then asked for a section on hot paths in the README of `log`, and ruled the same day
+    through the question prompt:
+    - **A check of the level.** `logger.enabled(level)` returns whether a call at `level` passes
+      `Config.level` at compile time, then the level of the logger or of its cell. A program calls
+      it before it computes a value that only the record reads. The owner asked why it takes no
+      scope. stdx keeps no table of levels by scope, and each logger holds its own level, so the
+      logger has the role of a scope. The alternatives refused: a table of levels by scope in
+      `Config` or `Options`, as `std.options.log_scope_levels`, with `enabled(level, scope)`; and
+      no new call, with the advice to give a field a value that the hot path computes anyway.
+
 92. **Masks in `log` for a field that holds personal data: a fixed mark, or a keyed hash.** Ruled
     by the owner on 2026-12-06, who asked for a deterministic way to mask sensitive data, such as
     PII. The owner ruled each point under **What the owner ruled** that day, through the question
