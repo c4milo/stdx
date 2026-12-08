@@ -8416,6 +8416,39 @@ last part lists what still waits on a ruling.
       its drain 201 to 339 ns. The table now gives `std.log`, and a bullet gives the order by the
       cost to the process. The alternatives refused: one sentence only, and no change.
 
+    **Amended by the owner on 2026-12-08: the logger holds its writer.** The owner asked whether
+    `logger.format` is idiomatic Zig. In Zig 0.16's std, a method `format` writes its own value to
+    a `*std.Io.Writer` for `{f}`, and `std.fmt.bufPrint` writes into a slice. `Config.format`
+    names the encoding too. In five Zig loggers and in `std.log`, the logger holds its
+    destination, and a call names the level, the message and the fields. The owner ruled through
+    the question prompt, and chose each recommended answer:
+    - **The destination.** `init` and `init_with` take a ring or a `*std.Io.Writer`. `always`,
+      `err`, `warn`, `info` and `debug` write to the one that the logger holds. `format` and
+      `print` leave the public API. The alternatives refused: `print` alone, with a fixed writer
+      for a slice; `print` and `buf_print`; and `format` as it is.
+    - **A record that the writer cannot take.** The call drops the record and counts it, as a
+      full ring does. The next record that goes out follows a `dropped` record with the count. So
+      the level calls take `*Self`. The alternatives refused: a call that returns the writer's
+      error; and a call that loses the record and counts nothing, as `std.log` does.
+    - **The flush.** `Options.flush` is `.when_full` by default: the logger flushes the writer
+      only to make room for a record, and the program flushes it at its end. `.each_record`
+      flushes after each record, as `std.log` does. The owner asked whether a flush after each
+      record costs time. It does: in run 47975857652, a `write` for each record took 362 to
+      486 ns a record, and a write for each 4 KiB 119 to 142 ns. The ring path does not change.
+      The alternatives refused: `.when_full` with no option; and `.each_record` by default.
+
+    The owner then asked why the logger has no single call for a record, and asked about the name
+    `log_ways`. The owner ruled the same day, through the question prompt:
+    - **The level calls.** Each of `always`, `err`, `warn`, `info` and `debug` is one line that
+      calls one function inside the module. `std.log` gives a call for each level, and so do
+      nexlog, both zlogs, logly and log.zig. The five calls stay. The alternatives refused: one
+      call `log(level, ...)` in their place; and `log(level, ...)` beside them.
+    - **bench-log's strategies.** Each value of the enum `Way` is a strategy to log one record:
+      no call, a level that is off, a capture, a logger with a writer, `std.fmt` and `std.log`.
+      `bench/log/log_ways.zig` becomes `log_strategies.zig`, and `Way` becomes `Strategy`. The
+      alternatives refused: `Call`, as in `bench/json/json_calls.zig`; `Candidate`, the word of
+      bench-json and bench-regex; and no change.
+
 92. **Masks in `log` for a field that holds personal data: a fixed mark, or a keyed hash.** Ruled
     by the owner on 2026-12-06, who asked for a deterministic way to mask sensitive data, such as
     PII. The owner ruled each point under **What the owner ruled** that day, through the question
