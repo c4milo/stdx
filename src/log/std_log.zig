@@ -97,7 +97,7 @@ fn Scoped(comptime adapter: Adapter, comptime scope: @EnumLiteral()) type {
             var options = adapter.options;
             options.prefix = prefix_of(adapter.options.prefix, scope);
             var built: ScopedLogger = undefined;
-            built.init(null, &options);
+            logger.init_with_no_destination(&built, &options);
             break :built built;
         };
     };

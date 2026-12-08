@@ -29,6 +29,7 @@ const Claims = @import("claims.zig").Claims;
 const Logger = @import("logger.zig").Logger;
 const Format = @import("logger.zig").Format;
 const Stamp = @import("logger.zig").Stamp;
+const Destination = @import("logger.zig").Destination;
 const Ring = @import("ring.zig").Ring;
 const Hex = @import("value.zig").Hex;
 const parser = @import("logfmt_parser_test.zig");
@@ -217,24 +218,14 @@ fn fuzz_one(_: void, smith: *testing.Smith) anyerror!void {
     try reads_back(string[0..string_len :0], prefix[0..prefix_len], value_len_max, number, milliseconds, shape);
 }
 
-/// Captures the record of `shape` into the logger's ring, as `format_shaped` writes it.
-fn capture_shaped(child: anytype, shape: Shape, stamp: *const Stamp, fields: anytype) void {
+/// Writes the record of `shape` at `info` or at `always`, with the message or with none.
+fn log_shaped(child: anytype, shape: Shape, stamp: *const Stamp, fields: anytype) void {
     if (shape.always) {
         if (shape.no_message) return child.always(stamp, "", fields);
         return child.always(stamp, message, fields);
     }
     if (shape.no_message) return child.info(stamp, "", fields);
     return child.info(stamp, message, fields);
-}
-
-/// Writes the record of `shape` at `info` or at `always`, with the message or with none.
-fn format_shaped(child: anytype, shape: Shape, output: []u8, stamp: *const Stamp, fields: anytype) ![]const u8 {
-    if (shape.always) {
-        if (shape.no_message) return child.format(.always, output, stamp, "", fields);
-        return child.format(.always, output, stamp, message, fields);
-    }
-    if (shape.no_message) return child.format(.info, output, stamp, "", fields);
-    return child.format(.info, output, stamp, message, fields);
 }
 
 /// The values that `fuzz_one` draws for one record.
@@ -268,12 +259,15 @@ pub const Draw = struct {
     }
 };
 
-/// Writes the record of `draw` in `format` into `output`, and returns it: by the direct path, or
-/// with a ring by a capture and a drain, which give the one record. `claims` picks the paths.
+/// Writes the record of `draw` in `format` into `output`, and returns it: through a writer over
+/// `output`, or with a ring by a capture and a drain, which give the one record. `claims` picks
+/// the paths. `output` holds `record_len_max` bytes or more.
 pub fn format_drawn(comptime format: Format, comptime claims: Claims, draw: *const Draw, ring: ?*Ring, output: []u8) ![]const u8 {
     var state: u8 = 0;
+    var writer: std.Io.Writer = .fixed(output);
+    const destination: Destination = if (ring) |target| .{ .ring = target } else .{ .writer = &writer };
     var root: Fuzzed(format, claims) = undefined;
-    root.init(ring, &.{
+    root.init(destination, &.{
         .prefix = draw.prefix,
         .value_len_max = draw.value_len_max,
         .keyed_hash = fuzz_keyed_hash(&state),
@@ -281,7 +275,7 @@ pub fn format_drawn(comptime format: Format, comptime claims: Claims, draw: *con
         .color_profile = draw.shape.profile(),
     });
     var child: Fuzzed(format, claims) = undefined;
-    try child.init_with(&root, ring, .{ .context = draw.string });
+    try child.init_with(&root, destination, .{ .context = draw.string });
     const optional: ?[]const u8 = if (draw.number & 1 == 0) null else draw.string;
     var items: [list_items_max][]const u8 = undefined;
     const caller: std.builtin.SourceLocation = .{ .module = "m", .file = draw.string, .fn_name = "f", .line = draw.line(), .column = 1 };
@@ -298,8 +292,11 @@ pub fn format_drawn(comptime format: Format, comptime claims: Claims, draw: *con
         .hashed = draw.string,
         .list = draw.list(&items),
     };
-    const target = ring orelse return format_shaped(&child, draw.shape, output, &stamp, fields);
-    capture_shaped(&child, draw.shape, &stamp, fields);
+    log_shaped(&child, draw.shape, &stamp, fields);
+    const target = ring orelse {
+        if (writer.end == 0) return error.TestRecordDropped;
+        return writer.buffered();
+    };
     var drain = target.drain(output);
     const record = drain.next() orelse return error.TestRecordDropped;
     try testing.expectEqual(null, drain.next());

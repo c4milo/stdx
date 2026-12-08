@@ -14863,6 +14863,138 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
   - `zig build test` on macOS arm64, with Zig 0.16.0: 166 steps pass, and 2,007 tests pass and 9
     skip.
 
+- **Step 54: the logger holds its writer (decision 91 as amended on 2026-12-08).** A logger takes
+  its destination in `init`, and each level call writes to it. `format` and `print` leave the
+  public API.
+  - **The destination.** `Destination` is a union of `ring: *Ring` and `writer: *std.Io.Writer`,
+    and `log.zig` exports it. `init(self, destination, options)` and `init_with(child, parent,
+    destination, fields)` take one.
+    - The destination is a value at run time, not a part of `Config`. So one type of logger takes
+      a ring or a writer, and a child can take another destination than its parent's.
+    - The logger keeps the destination as two fields, `ring: ?*Ring` and
+      `writer: ?*std.Io.Writer`, and `init` sets one of them. A level call reads `ring` first, as
+      a capture did before this step. A field `?Destination` cost a capture 3 or 4 more
+      instructions, for its tag.
+  - **The writer path.** A call encodes the record into the writer's free buffer, then moves the
+    writer's end past it, as `print` did. When the record does not fit, the call flushes the
+    writer once and tries again.
+    - `init` asserts that the writer's buffer holds `record_len_max` bytes or more. So a writer
+      whose flush empties its buffer takes each record whole.
+    - A record that does not go into the writer's buffer drops, and the logger counts it in
+      `dropped_records`: the flush that makes room failed, or a fixed writer is full.
+    - A call after a drop first writes a `dropped` record at `warn`, with the count, at the time
+      of the call's stamp. It is the record that the drain writes after a drop. When the
+      `dropped` record does not go out, the call's record drops too.
+    - `Options.flush` is `.when_full` or `.each_record`. A flush that makes room is the same in
+      both. When the flush of `.each_record` fails, the record stays in the writer's buffer for
+      the next flush, so it does not count as dropped.
+  - **My choices.**
+    - A logger with a writer belongs to one thread, as a logger with a ring does. A lock needs
+      `std.Thread`, and the io rule refuses it in `src/` (`tools/lint/io.zig`). So each thread
+      makes a child with `init_with` and its own writer.
+    - The level calls take `*Self`, since the writer path changes `dropped_records`. A call to a
+      logger with a ring changes nothing in the logger.
+    - The adapter of `std.log` builds its loggers when the program builds, and no ring or writer
+      exists then. It writes each record through `write_record`, or captures it into the ring of
+      the thread of the call. So its loggers hold neither a ring nor a writer, and `logger.zig`
+      gives the module `init_with_no_destination`, which `log.zig` does not export. A level call
+      to a logger with neither fails an assertion.
+    - `format` becomes `encode`, a call that `log.zig` does not export, and `print` goes.
+      `PrintError` goes from `log.zig`.
+    - `bench-log`'s strategies keep their work and take the names of what they call: `into a
+      buffer`, `flush each record` and `flush when full`. `tools/charts_log.py` reads the old names
+      in the reports of an earlier release, so a chart can compare the two.
+    - The owner ruled the word "strategy" for what bench-log called a way (decision 91 as amended
+      on 2026-12-08). So `bench/log/log_ways.zig` is now `log_strategies.zig`, `Way` is
+      `Strategy`, and the first column of each table of bench-log is `Strategy`. The chart reads
+      a row by its name, so the reports with `Way` still draw.
+    - `tools/log_race.py` and its project keep the word "way". They draw the trace of v0.6.1+44,
+      whose GIF says "ways", and a new hosted run replaces both.
+    - The trace of the race GIF, `bench/results/2026-12-07-log-race-x86_64.md`, keeps its names,
+      and so does its GIF. A new hosted run replaces both later. The README says that the lanes
+      name the call of that release.
+    - The cases of `zig build instructions` keep their names. `format-8` counts a record that a
+      logger with a writer formats.
+  - **Inline or not.** LLVM inlines a generic function when it has one call site. Each choice
+    below was measured with `zig build instructions`:
+    - `log_call` calls `logger_writer.write` with `.never_inline`. Inline, the writer path made
+      each level call larger, LLVM then inlined fewer of them, and a capture took up to 12 more
+      instructions.
+    - `write` calls `put_record` with `.always_inline`: 20 fewer instructions a record.
+    - `put_record` loops over two tries, a try into the free buffer and a try after a flush. So
+      the encoder has one call site, and LLVM inlines it.
+    - The level calls stay plain `pub fn`, as before this step. With `inline`, each case gave the
+      same count.
+  - **The harness.** `bench/log/log_count.zig` gives the cases with a writer their own types of
+    fields: `Written0`, and the results of `written_4()` and `written_8()`. `capture.write` takes
+    the logger as `*const anyopaque`, so its instance depends on the type of the fields alone.
+    With the types of the captures, the writer cases gave that instance a second call site, and
+    LLVM inlined it in neither. Together with the tag of a `?Destination`, that took `off-runtime`
+    from 18 to 42 instructions, and a capture 19% to 28% more.
+  - **Check.**
+    - `zig build instructions`, with cachegrind 3.26.0 on aarch64 Linux, in a container of Ubuntu
+      26.04 on the Mac. The cases of a capture count what they counted at d210a5e, and
+      `off-runtime` counts 17 in place of 18. The cases with a writer, in instructions a record:
+
+      | Case | d210a5e, `format` | A logger with a writer | Change |
+      |---|---:|---:|---:|
+      | `format-0` | 804 | 852 | +6.0% |
+      | `format-4` | 1,530 | 1,589 | +3.9% |
+      | `format-8` | 2,009 | 2,131 | +6.1% |
+      | `format-8-l1-off` | 3,306 | 3,522 | +6.5% |
+      | `format-8-l3-off` | 2,290 | 2,614 | +14.1% |
+      | `format-long` | 1,909 | 1,972 | +3.3% |
+      | `format-long-l4-off` | 12,649 | 12,826 | +1.4% |
+      | `json-8` | 6,197 | 6,387 | +3.1% |
+      | `json-8-l1-off` | 7,503 | 7,773 | +3.6% |
+      | `json-long` | 6,676 | 6,747 | +1.1% |
+      | `json-long-l4-off` | 56,981 | 57,125 | +0.3% |
+      | `text-8` | 2,664 | 2,926 | +9.8% |
+      | `text-8-l1-off` | 3,863 | 3,981 | +3.1% |
+      | `text-blocks` | 7,118 | 7,169 | +0.7% |
+      | `text-blocks-l1-off` | 7,537 | 7,588 | +0.7% |
+
+    - The 48 more instructions of `format-0` are the fixed cost of the writer path: the check of
+      `dropped_records`, the free buffer, the advance and its assertions, the check of the flush,
+      and the call with `.never_inline`. That call copies the fields too, 14 instructions of them.
+    - cg_annotate of `text-8` gives the rest to the encoder. LLVM inlined most calls of
+      `record_text.write_pair_name` into `format`, and calls it in the writer path.
+    - `bench/instructions.zon` holds the new counts, and a second count gave each case again.
+    - `zig build bench-log -Doracles` ran on macOS arm64, with Zig 0.16.0. No strategy with a
+      writer dropped a record, `std.fmt` wrote the line of a logger, and the drain wrote no record
+      of dropped records. macOS publishes no number (decision 10).
+    - Mutations, 15, each against `zig build test-log`, after a run with no mutation passed. `zig
+      ast-check` passed for each mutated file first. Each is `CAUGHT`, and the test that failed
+      follows it:
+      - `write` counts no drop of the call's record: a fixed writer with too little room.
+      - The count stays after its record goes out: the record after a drop.
+      - No record of the count: the record after a drop.
+      - No count when the record of the count drops: the record after a drop.
+      - A flush after each record with `.when_full` too: a sink drains whole records, which
+        stopped at an assertion.
+      - No flush with `.each_record`: `each_record` flushes after each record.
+      - A failed flush of `.each_record` counts a drop: a failed flush of `each_record`.
+      - `put_record` makes one try: a sink drains whole records.
+      - `put_record` leaves the writer's end before the record: a logger writes each record after
+        the records that the writer holds.
+      - `put_dropped` makes no try after a flush: a flush that fails drops the record.
+      - `put_dropped` leaves the writer's end before its record: the record after a drop.
+      - `set_destination` keeps the count of the parent: a child takes its own writer.
+      - `log_call` checks no level at run time: a logger writes each record.
+      - A call with a ring writes to the writer too: a drain writes each captured record, which
+        stopped at an assertion.
+      - `set_destination` keeps the parent's ring for a child with a writer: a child with a writer
+        writes to its writer. The first run gave `NOT CAUGHT` here, and this step adds that test.
+    - No mutation removes the assertion of `init` on the writer's buffer. A test cannot catch the
+      stop of the program.
+    - These passed on macOS arm64: `zig build lint`, `zig build -Doracles`, `python3
+      tools/charts_log_test.py`, `python3 tools/log_picture.py --check`, `python3
+      tools/log_race.py --check` and `python3 tools/chart_docs.py --check`.
+    - `zig build test` on macOS arm64, with Zig 0.16.0: 166 steps pass, and 2,015 tests pass and 9
+      skip.
+    - Not run: bench-log on the hosted runners. The README's table and the race GIF stay those of
+      v0.7.0+8 and v0.6.1+44 until a new run.
+
 ## 9. Performance
 
 Decision 10 fixes the method before the first measurement, so the numbers cannot be shaped

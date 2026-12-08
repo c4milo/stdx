@@ -23,7 +23,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const log = @import("log");
 const timing = @import("timing");
-const ways = @import("log_ways.zig");
+const strategies = @import("log_strategies.zig");
 
 /// The records of each run of a column: 512 bursts of 64, or 32 bursts of 1,024.
 const run_captures = 1 << 15;
@@ -43,10 +43,10 @@ const Column = struct {
 };
 
 const columns = [_]Column{
-    .{ .name = "capture, no drain", .burst_records = ways.alone_records, .drain_pause_microseconds = null },
-    .{ .name = "capture, drain each 1 ms", .burst_records = ways.alone_records, .drain_pause_microseconds = ways.drain_pause_long_microseconds },
-    .{ .name = "capture, drain each 100 µs", .burst_records = ways.alone_records, .drain_pause_microseconds = ways.drain_pause_short_microseconds },
-    .{ .name = "capture of 1,024, drain each 1 ms", .burst_records = long_burst_records, .drain_pause_microseconds = ways.drain_pause_long_microseconds },
+    .{ .name = "capture, no drain", .burst_records = strategies.alone_records, .drain_pause_microseconds = null },
+    .{ .name = "capture, drain each 1 ms", .burst_records = strategies.alone_records, .drain_pause_microseconds = strategies.drain_pause_long_microseconds },
+    .{ .name = "capture, drain each 100 µs", .burst_records = strategies.alone_records, .drain_pause_microseconds = strategies.drain_pause_short_microseconds },
+    .{ .name = "capture of 1,024, drain each 1 ms", .burst_records = long_burst_records, .drain_pause_microseconds = strategies.drain_pause_long_microseconds },
 };
 
 /// The place of the control in `columns`.
@@ -55,12 +55,12 @@ const control_index = 0;
 comptime {
     // The control's ring holds a burst of the table of one record alone.
     assert(columns[control_index].drain_pause_microseconds == null);
-    assert(columns[control_index].burst_records == ways.alone_records);
+    assert(columns[control_index].burst_records == strategies.alone_records);
     for (columns) |column| assert(run_captures % column.burst_records == 0);
     // The ring of the loop holds a burst of each column with a drain.
     for (columns[control_index + 1 ..]) |column| {
         assert(column.drain_pause_microseconds != null);
-        assert(column.burst_records * ways.capture_len_max <= ways.drained_ring_len);
+        assert(column.burst_records * strategies.capture_len_max <= strategies.drained_ring_len);
     }
 }
 
@@ -108,9 +108,9 @@ fn wait_empty(io: std.Io, ring: *const log.Ring) error{RingStaysFull}!void {
 }
 
 /// Captures one burst of `burst_records` records through `capture`, and returns its ns.
-fn time_burst(io: std.Io, loggers: *ways.Loggers, capture: *const ways.Served, burst_records: usize) i96 {
+fn time_burst(io: std.Io, loggers: *strategies.Loggers, capture: *strategies.Served, burst_records: usize) i96 {
     const start = std.Io.Timestamp.now(io, .awake);
-    for (0..burst_records) |index| ways.log_one(.capture, loggers, capture, &ways.record_at(path, index, index));
+    for (0..burst_records) |index| strategies.log_one(.capture, loggers, capture, &strategies.record_at(path, index, index));
     return start.durationTo(std.Io.Timestamp.now(io, .awake)).nanoseconds;
 }
 
@@ -120,7 +120,7 @@ fn per_capture(nanoseconds: i96) f64 {
 
 /// The control: each burst into a ring that starts anew, with no drain. Refuses a burst that
 /// dropped a record.
-fn run_restarted(io: std.Io, loggers: *ways.Loggers, burst_records: usize) error{ControlDropped}!Run {
+fn run_restarted(io: std.Io, loggers: *strategies.Loggers, burst_records: usize) error{ControlDropped}!Run {
     var elapsed: i96 = 0;
     for (0..run_captures / burst_records) |_| {
         loggers.restart();
@@ -131,14 +131,14 @@ fn run_restarted(io: std.Io, loggers: *ways.Loggers, burst_records: usize) error
 }
 
 /// Each burst into the ring of the loop, which a drain thread of the run's own empties.
-fn run_drained(io: std.Io, loggers: *ways.Loggers, sink: std.c.fd_t, core: ?usize, column: *const Column) !Run {
+fn run_drained(io: std.Io, loggers: *strategies.Loggers, sink: std.c.fd_t, core: ?usize, column: *const Column) !Run {
     const pause_microseconds = column.drain_pause_microseconds.?;
     loggers.drain_pause_microseconds.store(pause_microseconds, .monotonic);
-    var drainer: ways.Drainer = .{ .loggers = loggers, .sink = sink, .core = core, .io = io };
+    var drainer: strategies.Drainer = .{ .loggers = loggers, .sink = sink, .core = core, .io = io };
     var elapsed: i96 = 0;
     const start = std.Io.Timestamp.now(io, .awake);
     {
-        const thread = try std.Thread.spawn(.{}, ways.Drainer.run, .{&drainer});
+        const thread = try std.Thread.spawn(.{}, strategies.Drainer.run, .{&drainer});
         defer thread.join();
         defer drainer.done.store(true, .release);
         for (0..run_captures / column.burst_records) |_| {
@@ -161,7 +161,7 @@ fn run_drained(io: std.Io, loggers: *ways.Loggers, sink: std.c.fd_t, core: ?usiz
 /// Refuses a drain that did not write each capture, or whose passes with records found fewer than
 /// half a burst or more than two bursts each. A pass can take the start of the next burst, so a
 /// burst can split between two passes.
-fn check_wakes(drainer: *const ways.Drainer, burst_records: usize) error{ DrainDisagrees, WakeDisagrees }!void {
+fn check_wakes(drainer: *const strategies.Drainer, burst_records: usize) error{ DrainDisagrees, WakeDisagrees }!void {
     if (drainer.lines - drainer.drop_records != run_captures) {
         std.debug.print("bench-log: {d} captures, and the drain wrote {d} records\n", .{ run_captures, drainer.lines - drainer.drop_records });
         return error.DrainDisagrees;
@@ -176,7 +176,7 @@ fn check_wakes(drainer: *const ways.Drainer, burst_records: usize) error{ DrainD
 /// Refuses a drain that `check_wakes` refuses, or that paused for another time than its column
 /// names. Refuses a CPU clock that gave no time, or more time than the thread ran: the thread's
 /// CPU time and its pauses fit in the time from its start to its end, `wall`.
-fn check_drained(drainer: *const ways.Drainer, column: *const Column, wall: i96) error{ DrainDisagrees, WakeDisagrees, PauseDisagrees, CpuClockDisagrees }!void {
+fn check_drained(drainer: *const strategies.Drainer, column: *const Column, wall: i96) error{ DrainDisagrees, WakeDisagrees, PauseDisagrees, CpuClockDisagrees }!void {
     try check_wakes(drainer, column.burst_records);
     const pause_microseconds = column.drain_pause_microseconds.?;
     if (drainer.paused_microseconds != drainer.pauses * pause_microseconds) {
@@ -192,7 +192,7 @@ fn check_drained(drainer: *const ways.Drainer, column: *const Column, wall: i96)
 
 /// Runs each column `timing.run_count` times, interleaved: every column's first run, then every
 /// column's second.
-fn time_columns(io: std.Io, loggers: *ways.Loggers, sink: std.c.fd_t, cores: ways.Cores, runs: *[columns.len][timing.run_count]Run) !void {
+fn time_columns(io: std.Io, loggers: *strategies.Loggers, sink: std.c.fd_t, cores: strategies.Cores, runs: *[columns.len][timing.run_count]Run) !void {
     for (0..timing.run_count) |run_index| {
         inline for (columns, 0..) |column, column_index| {
             runs[column_index][run_index] = if (column.drain_pause_microseconds != null)
@@ -211,7 +211,7 @@ fn summarize(column_runs: *const [timing.run_count]Run, comptime field: []const 
 
 /// Prints the table of a capture while a drain thread empties the ring. `cores` are the cores of
 /// the process, read before the thread that logs took one.
-pub fn report(io: std.Io, out: *std.Io.Writer, loggers: *ways.Loggers, sink: std.c.fd_t, cores: ways.Cores) !void {
+pub fn report(io: std.Io, out: *std.Io.Writer, loggers: *strategies.Loggers, sink: std.c.fd_t, cores: strategies.Cores) !void {
     // On Linux the drain thread needs a CPU of its own, apart from the thread that logs.
     if (cores.logging != null and cores.drain == null) return error.DrainNeedsTwoCores;
     var runs: [columns.len][timing.run_count]Run = undefined;
@@ -224,7 +224,7 @@ pub fn report(io: std.Io, out: *std.Io.Writer, loggers: *ways.Loggers, sink: std
     } else {
         try out.print("The scheduler places each thread.\n\n", .{});
     }
-    try out.print("| Way | burst | capture, ns a record | / no drain | a wake | drain thread, CPU ns a record | both, ns a record |\n|---|---|---|---|---|---|---|\n", .{});
+    try out.print("| Strategy | burst | capture, ns a record | / no drain | a wake | drain thread, CPU ns a record | both, ns a record |\n|---|---|---|---|---|---|---|\n", .{});
     const control = summarize(&runs[control_index], "capture_nanoseconds");
     var drop_records: u64 = 0;
     for (columns, &runs) |column, *column_runs| {

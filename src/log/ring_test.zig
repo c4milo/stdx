@@ -1,6 +1,7 @@
 //! The tests of a capture into a ring and its drain (ring.zig, capture.zig, logger.zig): the drain
-//! writes each record as `format` writes it, in order. A full ring drops a record and counts it,
-//! and the drain writes the count before the next record (decision 91, **Capture and drain**).
+//! writes each record as a logger with a writer writes it, in order. A full ring drops a record and
+//! counts it, and the drain writes the count before the next record (decision 91, **Capture and
+//! drain**).
 
 const std = @import("std");
 const testing = std.testing;
@@ -13,6 +14,8 @@ const Logger = @import("logger.zig").Logger;
 const Format = @import("logger.zig").Format;
 const Stamp = @import("logger.zig").Stamp;
 const Hex = @import("value.zig").Hex;
+const RecordWriter = @import("record_writer_test.zig").RecordWriter;
+const log_at = @import("record_writer_test.zig").log_at;
 
 /// The storage of each ring of a test: the least that a ring takes.
 const Storage = [constants.record_len_max]u8;
@@ -46,7 +49,7 @@ const Color = enum { red, green };
 
 /// The records of `logger`, a value of each kind each, at each level. With `each_value_len_max`,
 /// a string, a `Hex` and a list are cut.
-fn each_record(logger: anytype, path: Path, stamp: *const Stamp, number: u32) void {
+fn each_record(logger: anytype, stamp: *const Stamp, number: u32) void {
     const long: []const u8 = "abcdefghij";
     const items = [_][]const u8{ "a b", "", "null", "€€€" };
     const odd = number & 1 == 1;
@@ -54,34 +57,12 @@ fn each_record(logger: anytype, path: Path, stamp: *const Stamp, number: u32) vo
     const failure: anyerror = if (odd) error.Other else Refusal.Refused;
     const color: Color = if (odd) .green else .red;
     const decimal: json.Decimal = .{ .integer = number, .fraction = number, .fraction_digits = fraction_digits };
-    path.write(logger, .always, stamp, "always", .{ .count = number });
-    path.write(logger, .err, stamp, "a b", .{ .failure = failure, .color = color });
-    path.write(logger, .warn, stamp, "", .{ .text = long, .hex = Hex{ .bytes = long }, .list = &items, .card = long });
-    path.write(logger, .info, stamp, "served", .{ .optional = optional, .signed = -@as(i64, number), .status = status_ok, .path = "/a b" });
-    path.write(logger, .debug, stamp, "debug", .{ .decimal = decimal, .flag = odd, .none = null });
+    log_at(logger, .always, stamp, "always", .{ .count = number });
+    log_at(logger, .err, stamp, "a b", .{ .failure = failure, .color = color });
+    log_at(logger, .warn, stamp, "", .{ .text = long, .hex = Hex{ .bytes = long }, .list = &items, .card = long });
+    log_at(logger, .info, stamp, "served", .{ .optional = optional, .signed = -@as(i64, number), .status = status_ok, .path = "/a b" });
+    log_at(logger, .debug, stamp, "debug", .{ .decimal = decimal, .flag = odd, .none = null });
 }
-
-/// The two paths of a record: the direct path into `Path.output`, and a capture.
-const Path = union(enum) {
-    direct: *std.ArrayList(u8),
-    capture,
-
-    fn write(path: Path, logger: anytype, comptime level: @import("logger.zig").Level, stamp: *const Stamp, comptime message: []const u8, fields: anytype) void {
-        switch (path) {
-            .direct => |output| {
-                const record = logger.format(level, output.unusedCapacitySlice(), stamp, message, fields) catch unreachable;
-                output.items.len += record.len;
-            },
-            .capture => switch (level) {
-                .always => logger.always(stamp, message, fields),
-                .err => logger.err(stamp, message, fields),
-                .warn => logger.warn(stamp, message, fields),
-                .info => logger.info(stamp, message, fields),
-                .debug => logger.debug(stamp, message, fields),
-            },
-        }
-    }
-};
 
 /// The records that the first call of `next` gives.
 fn first_records(ring: *Ring, buffer: []u8) []const u8 {
@@ -106,30 +87,35 @@ fn expect_drained_as_direct(comptime format: Format) !void {
     var storage: Storage align(constants.record_align) = undefined;
     var ring: Ring = undefined;
     ring.init(&storage);
-    // The root has no ring, and its child captures into its own.
-    var root: Tested = undefined;
-    root.init(null, &.{ .prefix = "api", .value_len_max = each_value_len_max, .color_profile = .ansi256 });
-    var child: Tested = undefined;
-    try child.init_with(&root, &ring, .{ .worker = worker, .hosts = &[_][]const u8{ "a", "b" }, .card = "4111" });
-    const stamp: Stamp = .{ .time = .{ .unix_milliseconds = served_milliseconds }, .caller = @src() };
+    // The root writes into `direct`. One child writes there too, and the other captures into
+    // the ring, with the same context.
     var direct_bytes: [buffer_len]u8 = undefined;
-    var direct: std.ArrayList(u8) = .initBuffer(&direct_bytes);
+    var direct: std.Io.Writer = .fixed(&direct_bytes);
+    var root: Tested = undefined;
+    root.init(.{ .writer = &direct }, &.{ .prefix = "api", .value_len_max = each_value_len_max, .color_profile = .ansi256 });
+    const context = .{ .worker = worker, .hosts = &[_][]const u8{ "a", "b" }, .card = "4111" };
+    var direct_child: Tested = undefined;
+    try direct_child.init_with(&root, .{ .writer = &direct }, context);
+    var child: Tested = undefined;
+    try child.init_with(&root, .{ .ring = &ring }, context);
+    const stamp: Stamp = .{ .time = .{ .unix_milliseconds = served_milliseconds }, .caller = @src() };
     var drained_bytes: [buffer_len]u8 = undefined;
     var drained: std.ArrayList(u8) = .initBuffer(&drained_bytes);
     var buffer: [constants.record_len_max]u8 = undefined;
     // Rounds of records that pass the end of the storage, each round drained after it.
     for (0..rounds) |round| {
-        each_record(&child, .{ .direct = &direct }, &stamp, @intCast(round));
-        each_record(&child, .capture, &stamp, @intCast(round));
+        each_record(&direct_child, &stamp, @intCast(round));
+        each_record(&child, &stamp, @intCast(round));
         try drain_all(&ring, &buffer, &drained);
-        try testing.expectEqualStrings(direct.items, drained.items);
-        direct.clearRetainingCapacity();
+        try testing.expectEqualStrings(direct.buffered(), drained.items);
+        direct.end = 0;
         drained.clearRetainingCapacity();
     }
     try testing.expectEqual(0, ring.producer.dropped);
+    try testing.expectEqual(0, direct_child.dropped_records);
 }
 
-test "a drain writes each captured record as format writes it, in each format" {
+test "a drain writes each captured record as a writer takes it, in each format" {
     try expect_drained_as_direct(.logfmt);
     try expect_drained_as_direct(.json);
     try expect_drained_as_direct(.json_sequence);
@@ -140,7 +126,7 @@ const Plain = Logger(.{ .level = .debug });
 
 /// A logger of `Plain` whose captures go into `ring`.
 fn plain_logger(logger: *Plain, ring: *Ring, value_len_max: u32) void {
-    logger.init(ring, &.{ .prefix = "api", .value_len_max = value_len_max });
+    logger.init(.{ .ring = ring }, &.{ .prefix = "api", .value_len_max = value_len_max });
 }
 
 test "a full ring drops each record and counts it, and the drain writes the count first" {
@@ -236,7 +222,7 @@ test "records that fill the storage exactly each fit, and the next one drops" {
     var ring: Ring = undefined;
     ring.init(&storage);
     var logger: Logger(.{ .level = .info }) = undefined;
-    logger.init(&ring, &.{});
+    logger.init(.{ .ring = &ring }, &.{});
     // A header and two fields of 8 bytes: a record of 128 bytes, which the storage holds 32 times.
     var number: u64 = 0;
     _ = &number;
@@ -255,7 +241,7 @@ test "the drain skips the bytes that a record left at the end of the storage, an
     var ring: Ring = undefined;
     ring.init(&storage);
     var logger: Logger(.{ .level = .info }) = undefined;
-    logger.init(&ring, &.{});
+    logger.init(.{ .ring = &ring }, &.{});
     // A header and two fields of 8 bytes: a record of 128 bytes, which the storage holds 32 times.
     const record_len = ring_module.header_len + 2 * @sizeOf(u64);
     const records_per_lap = storage.len / record_len;
@@ -283,7 +269,7 @@ test "the count of dropped records goes out whatever the masks name" {
     var ring: Ring = undefined;
     ring.init(&storage);
     var logger: Logger(.{ .level = .info, .masks = &.{.{ .name = "records", .mask = .redact }} }) = undefined;
-    logger.init(&ring, &.{});
+    logger.init(.{ .ring = &ring }, &.{});
     ring.producer.dropped = 5;
     logger.info(&.{}, "x", .{});
     var buffer: [constants.record_len_max]u8 = undefined;
@@ -291,14 +277,16 @@ test "the count of dropped records goes out whatever the masks name" {
 }
 
 test "a child whose context does not fit captures into its own ring" {
+    var records: RecordWriter = undefined;
+    records.init();
     var storage: Storage align(constants.record_align) = undefined;
     var ring: Ring = undefined;
     ring.init(&storage);
     var root: Plain = undefined;
-    root.init(null, &.{ .prefix = "api" });
+    root.init(records.destination(), &.{ .prefix = "api" });
     var child: Plain = undefined;
     const long: [constants.context_len_max]u8 = @splat('a');
-    try testing.expectError(error.NoSpaceLeft, child.init_with(&root, &ring, .{ .long = @as([]const u8, &long) }));
+    try testing.expectError(error.NoSpaceLeft, child.init_with(&root, .{ .ring = &ring }, .{ .long = @as([]const u8, &long) }));
     child.info(&.{}, "x", .{});
     var buffer: [constants.record_len_max]u8 = undefined;
     try testing.expectEqualStrings("level=info prefix=api msg=x\n", first_records(&ring, &buffer));
@@ -311,7 +299,7 @@ test "a level that is off captures nothing" {
     var cell: LevelCell = undefined;
     cell.init(.warn);
     var logger: Logger(.{ .level = .info }) = undefined;
-    logger.init(&ring, &.{ .level_cell = &cell });
+    logger.init(.{ .ring = &ring }, &.{ .level_cell = &cell });
     logger.debug(&.{}, "x", .{});
     logger.info(&.{}, "x", .{});
     try testing.expectEqual(0, ring.producer.index.load(.monotonic));
@@ -326,7 +314,7 @@ test "a capture of a redacted field keeps the same bytes for each value" {
     var ring: Ring = undefined;
     ring.init(&storage);
     var logger: Logger(.{ .level = .info, .masks = &.{.{ .name = "card", .mask = .redact }} }) = undefined;
-    logger.init(&ring, &.{});
+    logger.init(.{ .ring = &ring }, &.{});
     var card: [640]u8 = @splat('4');
     _ = &card;
     logger.info(&.{}, "x", .{ .card = @as([]const u8, card[0..16]) });
@@ -346,12 +334,12 @@ test "the record of dropped records fits the least buffer, in the longest form i
     // A prefix whose each byte goes out as an escape, and a context that fills its bytes.
     const prefix: [constants.prefix_len_max]u8 = @splat(1);
     var root: Text = undefined;
-    root.init(&ring, &.{ .prefix = &prefix, .color_profile = .true_color, .value_len_max = constants.context_len_max });
+    root.init(.{ .ring = &ring }, &.{ .prefix = &prefix, .color_profile = .true_color, .value_len_max = constants.context_len_max });
     var logger: Text = undefined;
     const context: [constants.context_len_max]u8 = @splat('c');
     // The longest context that fits.
     for (0..context.len) |shorter| {
-        if (logger.init_with(&root, &ring, .{ .c = @as([]const u8, context[0 .. context.len - shorter]) })) |_| break else |_| {}
+        if (logger.init_with(&root, .{ .ring = &ring }, .{ .c = @as([]const u8, context[0 .. context.len - shorter]) })) |_| break else |_| {}
     }
     try testing.expect(logger.context_len > constants.context_len_max - constants.prefix_len_max);
     ring.producer.dropped = std.math.maxInt(u64);

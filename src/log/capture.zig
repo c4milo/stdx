@@ -1,7 +1,8 @@
 //! The capture of a record into a `Ring` (decision 91, **Capture and drain**). A capture copies the
 //! raw values of a call's fields, and escapes and formats nothing. The drain reads them back as a
 //! struct of fields of the type `Captured`, whose strings and lists point into the ring. It formats
-//! that struct as `format` formats the call's fields, so both paths write the same bytes.
+//! that struct as a logger with a writer formats the call's fields, so both paths write the same
+//! bytes.
 //!
 //! A capture keeps the bytes of each value that its record writes, and one more where the record
 //! cuts the value: that byte shows the drain where the cut falls (logfmt.zig, `cut_len`). A field

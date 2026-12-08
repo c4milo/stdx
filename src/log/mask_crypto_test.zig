@@ -10,6 +10,7 @@ const crypto = @import("crypto");
 const constants = @import("constants.zig");
 const mask = @import("mask.zig");
 const Logger = @import("logger.zig").Logger;
+const RecordWriter = @import("record_writer_test.zig").RecordWriter;
 const Ring = @import("ring.zig").Ring;
 const Hex = @import("value.zig").Hex;
 
@@ -202,6 +203,8 @@ test "each item hashes its bytes up to the cut, and the tokens take the cut of a
 }
 
 test "a drain hashes a captured field and the items of a captured list, as format hashes them" {
+    var records: RecordWriter = undefined;
+    records.init();
     const Masked = Logger(.{ .level = .info, .masks = &.{
         .{ .name = "email", .mask = .keyed_hash },
         .{ .name = "emails", .mask = .keyed_hash },
@@ -211,17 +214,16 @@ test "a drain hashes a captured field and the items of a captured list, as forma
     var ring: Ring = undefined;
     ring.init(&storage);
     var direct: Masked = undefined;
-    direct.init(null, &.{ .keyed_hash = test_keyed_hash(&state), .value_len_max = 40 });
+    direct.init(records.destination(), &.{ .keyed_hash = test_keyed_hash(&state), .value_len_max = 40 });
     var captured: Masked = undefined;
-    captured.init(&ring, &.{ .keyed_hash = test_keyed_hash(&state), .value_len_max = 40 });
+    captured.init(.{ .ring = &ring }, &.{ .keyed_hash = test_keyed_hash(&state), .value_len_max = 40 });
     // Values of the run time, which a capture copies: an item whose cut at value_len_max falls
     // inside its last character, and a list whose second token the cut ends.
     var long: [41]u8 = ("a" ** 39 ++ "é").*;
     var items = [_][]const u8{ &long, "b", "c" };
     _ = .{ &long, &items };
     const fields = .{ .email = @as([]const u8, &long), .emails = @as([]const []const u8, &items) };
-    var buffer: [constants.record_len_max]u8 = undefined;
-    const expected = try direct.format(.info, &buffer, &.{}, "refund", fields);
+    const expected = records.of(&direct, .info, &.{}, "refund", fields);
     const a = oracle_token(&test_key, "a" ** 39);
     const b = oracle_token(&test_key, "b");
     try testing.expectEqualStrings("level=info msg=refund email=" ++ a ++ " emails=[" ++ a ++ "," ++ b[0..7] ++ "...]\n", expected);
@@ -245,34 +247,37 @@ test "a failed HMAC takes back the start of a list, and writes the mark" {
 }
 
 test "each format writes the tokens of a masked list on one line" {
+    var records: RecordWriter = undefined;
+    records.init();
     const masks: []const mask.FieldMask = &.{ .{ .name = "email", .mask = .keyed_hash }, .{ .name = "card", .mask = .redact } };
     const fields = .{ .email = [_][]const u8{ "alice@example.com", "bob@example.com" }, .card = [_][]const u8{"4111"} };
     const alice = oracle_token(&test_key, "alice@example.com");
     const bob = oracle_token(&test_key, "bob@example.com");
     var state: u8 = 0;
-    var buffer: [constants.record_len_max]u8 = undefined;
     var plain: Logger(.{ .level = .info, .masks = masks }) = undefined;
-    plain.init(null, &.{ .keyed_hash = test_keyed_hash(&state) });
+    plain.init(records.destination(), &.{ .keyed_hash = test_keyed_hash(&state) });
     try testing.expectEqualStrings(
         "level=info msg=refund email=[" ++ alice ++ "," ++ bob ++ "] card=[redacted]\n",
-        try plain.format(.info, &buffer, &.{}, "refund", fields),
+        records.of(&plain, .info, &.{}, "refund", fields),
     );
     var json_logger: Logger(.{ .level = .info, .format = .json, .masks = masks }) = undefined;
-    json_logger.init(null, &.{ .keyed_hash = test_keyed_hash(&state) });
+    json_logger.init(records.destination(), &.{ .keyed_hash = test_keyed_hash(&state) });
     try testing.expectEqualStrings(
         "{\"level\":\"info\",\"msg\":\"refund\",\"email\":[\"" ++ alice ++ "\",\"" ++ bob ++ "\"],\"card\":\"[redacted]\"}\n",
-        try json_logger.format(.info, &buffer, &.{}, "refund", fields),
+        records.of(&json_logger, .info, &.{}, "refund", fields),
     );
     // In text, a masked list goes out on the first line, and never as a block.
     var text: Logger(.{ .level = .info, .format = .text, .masks = masks }) = undefined;
-    text.init(null, &.{ .keyed_hash = test_keyed_hash(&state) });
+    text.init(records.destination(), &.{ .keyed_hash = test_keyed_hash(&state) });
     try testing.expectEqualStrings(
         "INFO  refund email=[" ++ alice ++ "," ++ bob ++ "] card=[redacted]\n",
-        try text.format(.info, &buffer, &.{}, "refund", fields),
+        records.of(&text, .info, &.{}, "refund", fields),
     );
 }
 
 test "a logger masks the fields of each call and of init_with, under the key of its options" {
+    var records: RecordWriter = undefined;
+    records.init();
     const Masked = Logger(.{ .level = .info, .masks = &.{
         .{ .name = "email", .mask = .keyed_hash },
         .{ .name = "card", .mask = .redact },
@@ -280,11 +285,10 @@ test "a logger masks the fields of each call and of init_with, under the key of 
     } });
     var state: u8 = 0;
     var root: Masked = undefined;
-    root.init(null, &.{ .keyed_hash = test_keyed_hash(&state) });
+    root.init(records.destination(), &.{ .keyed_hash = test_keyed_hash(&state) });
     var child: Masked = undefined;
-    try child.init_with(&root, null, .{ .email = "alice@example.com" });
-    var buffer: [constants.record_len_max]u8 = undefined;
-    const record = try child.format(.info, &buffer, &.{}, "paid", .{ .card = "4111111111111111", .phone = "+1 555 0100", .e_mail = "x" });
+    try child.init_with(&root, records.destination(), .{ .email = "alice@example.com" });
+    const record = records.of(&child, .info, &.{}, "paid", .{ .card = "4111111111111111", .phone = "+1 555 0100", .e_mail = "x" });
     var expected: [constants.record_len_max]u8 = undefined;
     const expected_record = try std.fmt.bufPrint(&expected, "level=info msg=paid email={s} card=[redacted] phone={s} e_mail=x\n", .{
         &oracle_token(&test_key, "alice@example.com"),
@@ -292,12 +296,14 @@ test "a logger masks the fields of each call and of init_with, under the key of 
     });
     try testing.expectEqualStrings(expected_record, record);
     var keyless: Masked = undefined;
-    keyless.init(null, &.{});
-    const keyless_record = try keyless.format(.info, &buffer, &.{}, "paid", .{ .email = "bob@example.com" });
+    keyless.init(records.destination(), &.{});
+    const keyless_record = records.of(&keyless, .info, &.{}, "paid", .{ .email = "bob@example.com" });
     try testing.expectEqualStrings("level=info msg=paid email=[redacted]\n", keyless_record);
 }
 
 test "a JSON logger masks the same fields, each token a string" {
+    var records: RecordWriter = undefined;
+    records.init();
     const Masked = Logger(.{ .level = .info, .format = .json, .masks = &.{
         .{ .name = "email", .mask = .keyed_hash },
         .{ .name = "card", .mask = .redact },
@@ -305,11 +311,10 @@ test "a JSON logger masks the same fields, each token a string" {
     } });
     var state: u8 = 0;
     var root: Masked = undefined;
-    root.init(null, &.{ .keyed_hash = test_keyed_hash(&state) });
+    root.init(records.destination(), &.{ .keyed_hash = test_keyed_hash(&state) });
     var child: Masked = undefined;
-    try child.init_with(&root, null, .{ .email = "alice@example.com" });
-    var buffer: [constants.record_len_max]u8 = undefined;
-    const record = try child.format(.info, &buffer, &.{}, "paid", .{ .card = "4111111111111111", .phone = "+1 555 0100", .e_mail = "x" });
+    try child.init_with(&root, records.destination(), .{ .email = "alice@example.com" });
+    const record = records.of(&child, .info, &.{}, "paid", .{ .card = "4111111111111111", .phone = "+1 555 0100", .e_mail = "x" });
     var expected: [constants.record_len_max]u8 = undefined;
     const expected_record = try std.fmt.bufPrint(
         &expected,
@@ -320,6 +325,8 @@ test "a JSON logger masks the same fields, each token a string" {
 }
 
 test "a text logger masks the same fields, each mask's text as logfmt writes it" {
+    var records: RecordWriter = undefined;
+    records.init();
     const Masked = Logger(.{ .level = .info, .format = .text, .masks = &.{
         .{ .name = "email", .mask = .keyed_hash },
         .{ .name = "card", .mask = .redact },
@@ -327,12 +334,11 @@ test "a text logger masks the same fields, each mask's text as logfmt writes it"
     } });
     var state: u8 = 0;
     var root: Masked = undefined;
-    root.init(null, &.{ .keyed_hash = test_keyed_hash(&state) });
+    root.init(records.destination(), &.{ .keyed_hash = test_keyed_hash(&state) });
     var child: Masked = undefined;
-    try child.init_with(&root, null, .{ .email = "alice@example.com" });
-    var buffer: [constants.record_len_max]u8 = undefined;
+    try child.init_with(&root, records.destination(), .{ .email = "alice@example.com" });
     const absent: ?[]const u8 = null;
-    const record = try child.format(.info, &buffer, &.{}, "paid", .{ .card = "4111111111111111", .phone = "+1 555 0100", .e_mail = "x y", .email = absent });
+    const record = records.of(&child, .info, &.{}, "paid", .{ .card = "4111111111111111", .phone = "+1 555 0100", .e_mail = "x y", .email = absent });
     var expected: [constants.record_len_max]u8 = undefined;
     const expected_record = try std.fmt.bufPrint(&expected, "INFO  paid email={s} card=[redacted] phone={s} e_mail=\"x y\" email=null\n", .{
         &oracle_token(&test_key, "alice@example.com"),
@@ -340,6 +346,6 @@ test "a text logger masks the same fields, each mask's text as logfmt writes it"
     });
     try testing.expectEqualStrings(expected_record, record);
     var keyless: Masked = undefined;
-    keyless.init(null, &.{});
-    try testing.expectEqualStrings("INFO  paid email=[redacted]\n", try keyless.format(.info, &buffer, &.{}, "paid", .{ .email = "bob@example.com" }));
+    keyless.init(records.destination(), &.{});
+    try testing.expectEqualStrings("INFO  paid email=[redacted]\n", records.of(&keyless, .info, &.{}, "paid", .{ .email = "bob@example.com" }));
 }

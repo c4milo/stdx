@@ -27,8 +27,9 @@ The charts are of three kinds ([decision 85](decisions.md)).
     spread of the two cells, combined.
   - An encoder's panel plots each library's speed against its compression ratio.
 - The log chart draws one job ([decision 91](decisions.md)).
-  - A dot is the ns of one record of a way, on a logarithmic axis. A dot further left is better.
-  - The capture's dot is blue. A gray dot is a way that formats each record on the thread that
+  - A dot is the ns of one record of a strategy, on a logarithmic axis. A dot further left is
+    better.
+  - The capture's dot is blue. A gray dot is a strategy that formats each record on the thread that
     logs it.
   - A dashed line marks `level off`, a call that writes nothing. Each multiple of the capture is
     net of it.
@@ -40,9 +41,9 @@ The charts are of three kinds ([decision 85](decisions.md)).
   - A row ahead or behind inside 5% is lighter, and a shaded band marks 5% of 1.
 - Each chart marks the rows that changed since the previous release.
   - A row's change is its ratio at the release over its ratio at the previous release. With 18
-    jobs, each ratio is the median of the jobs. The log chart marks the capture and `format`
-    alone, each as its ratio to `std.fmt` in its job, and compares two releases with one Zig
-    version.
+    jobs, each ratio is the median of the jobs. The log chart marks the capture and `into a
+    buffer` alone, each as its ratio to `std.fmt` in its job, and compares two releases with one
+    Zig version.
   - A green ▲ after a row's name marks a row 5% or more faster, and a red ▼ one 5% or more
     slower. The change must also pass the noise of both releases: the spread of a row's cells,
     or the half width of its interval.
@@ -134,9 +135,13 @@ crate, Go's encoding/base64 and Zig's std.base64, from 60 octets to 1 MiB.
 ## Log
 
 `zig build bench-log -Doracles` times what one record of `log` costs the thread that logs it. The
-chart gives the ns of one record alone for each way: a capture into a ring, `format`, `format` with
-a `write` of each 4 KiB, `format` with a `write` of each record, `std.fmt.bufPrint` and
-`std.log`'s default `logFn`. The drain thread still formats and writes each capture. The report's
+chart gives the ns of one record alone for each strategy: a capture into a ring, `into a buffer`,
+`flush when full`, `flush each record`, `std.fmt.bufPrint` and `std.log`'s default `logFn`. The
+three strategies with a writer give a logger a writer: over a buffer that nothing flushes, over a
+buffer of 4 KiB with a `write` when it is full, and with a `write` of each record. The reports of
+v0.8.0 and before name them `format`, `format, write each 4 KiB` and `format and write`, and the
+chart reads those names as the new ones. The drain thread still formats and writes each
+capture. The report's
 table "A capture while a drain thread empties the ring" gives the drain thread's CPU time for each
 record. It also gives a capture's ns while a drain thread on another core reads the lines of the
 ring.

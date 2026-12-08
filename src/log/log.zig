@@ -1,13 +1,14 @@
 //! log: the records of a structured log, a level, a comptime message and fields each, written in
 //! logfmt, JSON or text with no heap and no I/O (decision 91, design §3).
 //!
-//! - `Logger(config)` holds a prefix, a level and fields that each of its records repeats.
-//!   `format` writes one record into a slice the caller owns: the direct path. `print` writes it
-//!   into the buffer of a `std.Io.Writer`, whole or not at all.
-//! - `always`, `err`, `warn`, `info` and `debug` capture a record into the logger's `Ring`: they
-//!   copy its raw values, and format nothing. On another thread, `Ring.drain` formats the records
-//!   into a buffer the caller owns. A full ring drops a record and counts it, and the drain writes
-//!   the count before the next record (decision 91, **Capture and drain**).
+//! - `Logger(config)` holds a prefix, a level and fields that each of its records repeats, and its
+//!   `Destination`: a `Ring` or a `std.Io.Writer` (decision 91 as amended on 2026-12-08).
+//! - `always`, `err`, `warn`, `info` and `debug` write a record to the destination. Into a ring,
+//!   they copy its raw values, and format nothing. On another thread, `Ring.drain` formats the
+//!   records into a buffer the caller owns (decision 91, **Capture and drain**). Into a writer,
+//!   they write the record whole into its buffer, and flush as `Options.flush` says.
+//! - A record that does not go out drops, and the ring or the logger counts it. The next record
+//!   that goes out follows a record of the count.
 //! - `Config.format` picks logfmt, one JSON object (RFC 8259), one text of a JSON text sequence
 //!   (RFC 7464), or a line of text for people. The `json` module writes each JSON string, with the
 //!   features of `Options.features`. Text writes its time in the layout of `Config.time_layout`,
@@ -43,7 +44,8 @@ pub const Format = logger.Format;
 pub const Level = logger.Level;
 pub const LevelCell = logger.LevelCell;
 pub const Stamp = logger.Stamp;
-pub const PrintError = logger.PrintError;
+pub const Destination = logger.Destination;
+pub const Flush = logger.Flush;
 
 const ring = @import("ring.zig");
 pub const Ring = ring.Ring;
@@ -100,7 +102,7 @@ test {
     _ = @import("record_text.zig");
     _ = @import("record_text_block.zig");
     _ = logger;
-    _ = @import("logger_print_test.zig");
+    _ = @import("logger_writer_test.zig");
     _ = @import("logger_test.zig");
     _ = ring;
     _ = @import("capture.zig");

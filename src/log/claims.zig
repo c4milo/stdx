@@ -5,7 +5,7 @@
 //! each runner leaves with its code (decision 21).
 //!
 //! L2 has no switch: its A/B passes the fields of `init_with` in each call. L5 is the capture, and
-//! `zig build instructions` counts it against `format`.
+//! `zig build instructions` counts it against a logger with a writer.
 
 const json = @import("json");
 

@@ -370,9 +370,9 @@ Change this section when a step adds or renames a command.
 - Log ring: `zig build log-ring-check` runs `tools/log_ring_check.zig` over 64 rounds, each drawn
   from a seed: a producer thread captures records into a ring, a drain thread formats them, and
   in some rounds a third thread sets the `LevelCell`. The drain must give each record that the
-  ring took, in order and with `format`'s bytes, and the exact count of the records that dropped.
-  A record that drops while the ring had room fails the check. For a Linux target, the check
-  builds with ThreadSanitizer. `-- <first seed> <rounds>` runs other rounds.
+  ring took, in order and with the bytes of a logger with a writer, and the exact count of the
+  records that dropped. A record that drops while the ring had room fails the check. For a Linux
+  target, the check builds with ThreadSanitizer. `-- <first seed> <rounds>` runs other rounds.
 - Instructions: `zig build instructions` runs pepegrillo's `instructions` tool
   (`tools/instructions.zig`, decision 91). It counts the instructions of one call of each case of
   `bench/log/log_count.zig` under cachegrind. A case that moves more than 2% from
@@ -560,17 +560,16 @@ Change this section when a step adds or renames a command.
   and says so. The `bench` workflow offers it.
 - Log benchmark: `zig build bench-log -Doracles` times what a record of `log` costs the thread
   that logs it (`bench/log/log.zig`, decision 91). Decision 91's loop decodes the 16 KiB HTTP
-  bodies with gzip and logs a record after each body. The ways are no call, the level off, a
-  capture with a drain thread that pauses 1 ms or 100 µs, `format`, `format` with a `write` to
-  /dev/null, `format` into a buffer of 4 KiB with a `write` when the buffer is full,
-  `std.fmt.bufPrint` and `std.log`'s default `logFn`. It then times one record of each
-  way alone. It times a capture while a drain thread on another core empties the ring, with the
-  drain thread's CPU time for each record (`bench/log/log_drained.zig`). Then it times claims L1
-  to L4 each off against all on, in logfmt and JSON. Claim L4 also runs
-  with the corpus's text files as values. Last, it traces a capture, `format`, `format` with a
-  `write`, `format` with a `write` of each 4 KiB and `std.log` under a steady load, a burst and the
-  steady load again, for the demo
-  (`bench/log/log_trace.zig`). `bench/run.sh` pins it to two cores, and on Linux the drain thread
+  bodies with gzip and logs a record after each body. The strategies are no call, the level off, a
+  capture with a drain thread that pauses 1 ms or 100 µs, and a logger with a writer: into a
+  buffer, with a `write` to /dev/null of each record, and into a buffer of 4 KiB with a `write`
+  when the buffer is full. Then `std.fmt.bufPrint` and `std.log`'s default `logFn`. It then times
+  one record of each strategy alone. It times a capture while a drain thread on another core empties
+  the ring, with the drain thread's CPU time for each record (`bench/log/log_drained.zig`). Then
+  it times claims L1 to L4 each off against all on, in logfmt and JSON. Claim L4 also runs with
+  the corpus's text files as values. Last, it traces a capture, a writer into a buffer, a writer
+  that flushes each record, one that flushes when full and `std.log` under a steady load, a burst
+  and the steady load again, for the demo (`bench/log/log_trace.zig`). `bench/run.sh` pins it to two cores, and on Linux the drain thread
   takes the second. The `bench` workflow offers it.
 - CI: `tools/ci.sh [report.md]` runs every check above that needs no fixed machine, builds every
   program with `zig build -Doracles`, and writes the report; `.github/workflows/main.yml` runs it

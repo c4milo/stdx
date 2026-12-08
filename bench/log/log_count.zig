@@ -5,9 +5,10 @@
 //!     log_count <case> <rounds>
 //!
 //! Each case runs the same loop, and the loop of `no-call` holds nothing else. `off-comptime` adds
-//! a call whose level the build removes, so it must count what `no-call` counts. `off-runtime`
-//! adds a call whose level a `LevelCell` turns off. `capture-<n>` captures a record of n fields
-//! into a ring, and `format-<n>` formats the same record into a buffer: claim L5 compares the two.
+//! a call whose level the build removes, so it must count what `no-call` counts. `off-runtime` adds
+//! a call whose level a `LevelCell` turns off. `capture-<n>` captures a record of n fields into a
+//! ring, and `format-<n>` writes the same record into the buffer of a writer, which each round
+//! empties: claim L5 compares the two.
 //!
 //! The claims' cases format a record with one of claims L1, L3 and L4 off, or with each claim on,
 //! in logfmt (`format-`), JSON (`json-`) and `.text` (`text-`). A case with a claim off ends in
@@ -128,6 +129,22 @@ fn fields_8() @TypeOf(.{ .status = status, .path = path, .bytes = bytes, .cached
     return .{ .status = status, .path = path, .bytes = bytes, .cached = cached, .method = method, .worker = worker, .latency_us = latency_microseconds, .attempt = attempt };
 }
 
+/// The fields of the format cases and of the claims' cases: those of `fields_4` and `fields_8`, in
+/// types of their own. A program's call of a logger takes the type of its fields, so each call
+/// site has its own capture. With the types of `capture-<n>`, these cases would add calls to each
+/// capture, and LLVM would no longer inline it (design §8 step 54).
+const Written0 = struct {};
+const Written4 = struct { status: u16, path: []const u8, bytes: u64, cached: bool };
+const Written8 = struct { status: u16, path: []const u8, bytes: u64, cached: bool, method: []const u8, worker: u32, latency_us: u64, attempt: u8 };
+
+fn written_4() Written4 {
+    return .{ .status = status, .path = path, .bytes = bytes, .cached = cached };
+}
+
+fn written_8() Written8 {
+    return .{ .status = status, .path = path, .bytes = bytes, .cached = cached, .method = method, .worker = worker, .latency_us = latency_microseconds, .attempt = attempt };
+}
+
 fn fields_long() @TypeOf(.{ .status = status, .path = long_path, .user_agent = user_agent }) {
     return .{ .status = status, .path = long_path, .user_agent = user_agent };
 }
@@ -137,7 +154,8 @@ fn fields_blocks() @TypeOf(.{ .status = status, .query = query, .trace = trace }
 }
 
 /// Runs `rounds` rounds of `case`. Each round runs the loop's own work, then the case's call.
-fn run(case: Case, logger: *const Counted, rounds: usize) void {
+/// `logger` captures into the ring, and `direct` writes into `writer`.
+fn run(case: Case, logger: *Counted, direct: *Counted, writer: *std.Io.Writer, rounds: usize) void {
     const stamp: log.Stamp = .{ .time = .{ .unix_milliseconds = served_milliseconds } };
     for (0..rounds) |round| {
         std.mem.doNotOptimizeAway(round);
@@ -147,34 +165,52 @@ fn run(case: Case, logger: *const Counted, rounds: usize) void {
             .@"off-runtime", .@"capture-4" => logger.info(&stamp, "served", fields_4()),
             .@"capture-0" => logger.info(&stamp, "served", .{}),
             .@"capture-8" => logger.info(&stamp, "served", fields_8()),
-            .@"format-0" => std.mem.doNotOptimizeAway(logger.format(.info, &buffer, &stamp, "served", .{}) catch unreachable),
-            .@"format-4" => std.mem.doNotOptimizeAway(logger.format(.info, &buffer, &stamp, "served", fields_4()) catch unreachable),
-            .@"format-8" => std.mem.doNotOptimizeAway(logger.format(.info, &buffer, &stamp, "served", fields_8()) catch unreachable),
+            .@"format-0" => write_record(direct, writer, &stamp, Written0{}),
+            .@"format-4" => write_record(direct, writer, &stamp, written_4()),
+            .@"format-8" => write_record(direct, writer, &stamp, written_8()),
         }
     }
 }
 
-/// Runs `rounds` rounds of a claim's case. A logger of the case's config formats each record, as
-/// the logger of `format-8` does, with the same ring and the same cell.
-fn run_claim(case: ClaimCase, ring: *log.Ring, cell: *const log.LevelCell, rounds: usize) void {
-    switch (case) {
-        inline else => |known| format_rounds(comptime formatted(known), ring, cell, rounds),
-    }
+/// Writes a record of `fields` through `logger`, a logger with the writer `writer`, then empties
+/// the writer.
+fn write_record(logger: anytype, writer: *std.Io.Writer, stamp: *const log.Stamp, fields: anytype) void {
+    logger.info(stamp, "served", fields);
+    std.mem.doNotOptimizeAway(writer.buffered());
+    writer.end = 0;
 }
 
-fn format_rounds(comptime claim: Formatted, ring: *log.Ring, cell: *const log.LevelCell, rounds: usize) void {
+/// Runs `rounds` rounds of a claim's case, and returns the records that dropped. A logger of the
+/// case's config writes each record, as the logger of `format-8` does, with the same writer and
+/// the same cell.
+fn run_claim(case: ClaimCase, writer: *std.Io.Writer, cell: *const log.LevelCell, rounds: usize) u64 {
+    return switch (case) {
+        inline else => |known| format_rounds(comptime formatted(known), writer, cell, rounds),
+    };
+}
+
+fn format_rounds(comptime claim: Formatted, writer: *std.Io.Writer, cell: *const log.LevelCell, rounds: usize) u64 {
     var logger: log.Logger(claim.config) = undefined;
-    logger.init(ring, &.{ .prefix = "api", .level_cell = cell });
+    logger.init(.{ .writer = writer }, &.{ .prefix = "api", .level_cell = cell });
     const stamp: log.Stamp = .{ .time = .{ .unix_milliseconds = served_milliseconds } };
     for (0..rounds) |round| {
         std.mem.doNotOptimizeAway(round);
-        const record = switch (claim.fields) {
-            .eight => logger.format(.info, &buffer, &stamp, "served", fields_8()),
-            .long => logger.format(.info, &buffer, &stamp, "served", fields_long()),
-            .blocks => logger.format(.info, &buffer, &stamp, "served", fields_blocks()),
-        };
-        std.mem.doNotOptimizeAway(record catch unreachable);
+        switch (claim.fields) {
+            .eight => write_record(&logger, writer, &stamp, written_8()),
+            .long => write_record(&logger, writer, &stamp, fields_long()),
+            .blocks => write_record(&logger, writer, &stamp, fields_blocks()),
+        }
     }
+    return logger.dropped_records;
+}
+
+/// Whether `case` captures into the ring, whose rounds stay at `rounds_max` or fewer.
+fn captures(case: ?Case) bool {
+    const known = case orelse return false;
+    return switch (known) {
+        .@"capture-0", .@"capture-4", .@"capture-8" => true,
+        else => false,
+    };
 }
 
 fn usage() noreturn {
@@ -190,21 +226,25 @@ pub fn main(init: std.process.Init) !void {
     const claim_case = std.meta.stringToEnum(ClaimCase, arguments[1]);
     if (case == null and claim_case == null) usage();
     const rounds = std.fmt.parseInt(usize, arguments[2], 10) catch usage();
-    const captures = if (case) |known| switch (known) {
-        .@"capture-0", .@"capture-4", .@"capture-8" => true,
-        else => false,
-    } else false;
-    if (captures and rounds > rounds_max) usage();
+    if (captures(case) and rounds > rounds_max) usage();
     var ring: log.Ring = undefined;
     ring.init(&storage);
     // A cell at `warn` turns `info` off at run time, in `off-runtime` alone.
     var cell: log.LevelCell = undefined;
     cell.init(if (case == Case.@"off-runtime") .warn else .info);
     var logger: Counted = undefined;
-    logger.init(&ring, &.{ .prefix = "api", .level_cell = &cell });
-    if (claim_case) |claim| run_claim(claim, &ring, &cell, rounds) else run(case.?, &logger, rounds);
-    if (ring.producer.dropped != 0) {
-        std.debug.print("log_count: {d} captures dropped\n", .{ring.producer.dropped});
+    logger.init(.{ .ring = &ring }, &.{ .prefix = "api", .level_cell = &cell });
+    var writer: std.Io.Writer = .fixed(&buffer);
+    var direct: Counted = undefined;
+    direct.init(.{ .writer = &writer }, &.{ .prefix = "api", .level_cell = &cell });
+    const dropped = if (claim_case) |claim|
+        run_claim(claim, &writer, &cell, rounds)
+    else dropped: {
+        run(case.?, &logger, &direct, &writer, rounds);
+        break :dropped direct.dropped_records;
+    };
+    if (ring.producer.dropped != 0 or dropped != 0) {
+        std.debug.print("log_count: {d} captures and {d} records dropped\n", .{ ring.producer.dropped, dropped });
         std.process.exit(1);
     }
 }

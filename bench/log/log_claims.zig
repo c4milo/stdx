@@ -1,9 +1,10 @@
-//! bench-log's claims (decision 91, **Where the speed comes from**): `format` with each claim off
-//! against all on (decision 91 as amended on 2026-12-07). A ratio above 1 is the claim's gain.
+//! bench-log's claims (decision 91, **Where the speed comes from**): a logger with a writer, with
+//! each claim off against all on (decision 91 as amended on 2026-12-07). A ratio above 1 is the
+//! claim's gain.
 //!
 //! - L1, L3 and L4 turn off through `Config.claims`.
 //! - L2 turns off with no `init_with`: each call passes the fields of the context.
-//! - L5 is the capture, which the ways time and `zig build instructions` counts.
+//! - L5 is the capture, which the strategies time and `zig build instructions` counts.
 //!
 //! `report_served` times records of the 8 fields of `log_count.zig`'s `capture-8`, under a context
 //! of 3 fields, in logfmt and in JSON. `report_text` times claim L4 alone, with the corpus's text
@@ -101,20 +102,27 @@ fn Served(comptime format: log.Format, comptime claim: Claim) type {
 
         logger: Logger,
         buffer: [log.constants.record_len_max]u8,
+        writer: std.Io.Writer,
 
         fn init(self: *Self, features: platform.CpuFeatures) error{NoSpaceLeft}!void {
+            self.writer = .fixed(&self.buffer);
             const options: log.Options = .{ .prefix = prefix, .features = features };
-            if (comptime passes_context(claim)) return self.logger.init(null, &options);
+            if (comptime passes_context(claim)) return self.logger.init(.{ .writer = &self.writer }, &options);
             var root: Logger = undefined;
-            root.init(null, &options);
-            try self.logger.init_with(&root, null, context());
+            root.init(.{ .writer = &self.writer }, &options);
+            try self.logger.init_with(&root, .{ .writer = &self.writer }, context());
         }
 
-        /// The record at `index` of a run.
+        /// The record at `index` of a run. The writer holds it alone.
         fn write(self: *Self, index: usize) []const u8 {
             const stamp = stamp_of(index);
-            if (comptime passes_context(claim)) return self.logger.format(.info, &self.buffer, &stamp, message, context_and_fields(index)) catch unreachable;
-            return self.logger.format(.info, &self.buffer, &stamp, message, fields(index)) catch unreachable;
+            self.writer.end = 0;
+            if (comptime passes_context(claim)) {
+                self.logger.info(&stamp, message, context_and_fields(index));
+            } else {
+                self.logger.info(&stamp, message, fields(index));
+            }
+            return self.writer.buffered();
         }
 
         fn run_once(context_pointer: *const anyopaque) void {
@@ -152,7 +160,7 @@ fn time_served(comptime format: log.Format, arena: std.mem.Allocator, io: std.Io
 /// Prints the table of claims L1 to L4 over records of 8 fields.
 pub fn report_served(arena: std.mem.Allocator, io: std.Io, out: *std.Io.Writer, features: platform.CpuFeatures) !void {
     try out.print("## Claims L1 to L4: a record of 8 fields under a context of 3, ns a record\n\n", .{});
-    try out.print("Each claim off against all on, {d} records a run, with `format` into a buffer. `L2 off` passes the context's fields in each call, with no `init_with`. A ratio above 1 is the claim's gain.\n\n| Format |", .{records_per_run});
+    try out.print("Each claim off against all on, {d} records a run, with a logger whose writer is a buffer. `L2 off` passes the context's fields in each call, with no `init_with`. A ratio above 1 is the claim's gain.\n\n| Format |", .{records_per_run});
     for (claim_names) |name| try out.print(" {s} |", .{name});
     for (claim_names[1..]) |name| try out.print(" {s} / all on |", .{name});
     try out.print("\n|---|", .{});
@@ -190,10 +198,20 @@ fn Text(comptime format: log.Format, comptime vectors: bool) type {
         logger: Logger,
         values: []const []const u8,
         buffer: [text_buffer_len]u8,
+        writer: std.Io.Writer,
 
+        fn init(self: *Self, values: []const []const u8, features: platform.CpuFeatures) void {
+            self.values = values;
+            self.writer = .fixed(&self.buffer);
+            self.logger.init(.{ .writer = &self.writer }, &.{ .prefix = prefix, .features = features });
+        }
+
+        /// The record of `value`. The writer holds it alone.
         fn write(self: *Self, value: []const u8, index: usize) []const u8 {
             const stamp = stamp_of(index);
-            return self.logger.format(.info, &self.buffer, &stamp, "text", .{ .text = value }) catch unreachable;
+            self.writer.end = 0;
+            self.logger.info(&stamp, "text", .{ .text = value });
+            return self.writer.buffered();
         }
 
         fn run_once(context_pointer: *const anyopaque) void {
@@ -221,8 +239,7 @@ fn time_text(arena: std.mem.Allocator, io: std.Io, values: []const []const u8, f
     inline for (text_columns, 0..) |column, index| {
         const T = Text(column.format, column.vectors);
         const text = try arena.create(T);
-        text.values = values;
-        text.logger.init(null, &.{ .prefix = prefix, .features = features });
+        text.init(values, features);
         if (column.vectors) expected = try written_all(arena, T, text);
         try expect_same(T, text, expected, column.name);
         operations[index] = .{ .context = text, .run_once = T.run_once };

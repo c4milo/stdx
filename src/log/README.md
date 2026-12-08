@@ -11,9 +11,9 @@ text for people, in the colors of a terminal:
 
 ![A terminal in which a server writes five text records of log, in the styles of .ansi256](https://raw.githubusercontent.com/c4milo/stdx/charts/media/log.gif)
 
-- **No heap, no clock, and no I/O of its own.** `log` writes each record into storage that you
-  own, and you give it the time. You then write the record to your own sink: a file, a socket or
-  a pipe. `print` writes only through the `std.Io.Writer` that you give it.
+- **No heap, no clock, and no I/O of its own.** A logger writes each record into the buffer of
+  the `std.Io.Writer` that you give it, and you give it the time. Your writer sends the records to
+  your sink: a file, a socket or a pipe.
 - **A level that the build turns off costs nothing.** A call below `Config.level` compiles to
   nothing, as a `std.log` call below `std.options.log_level` does.
 - **The hot path formats nothing.** A call can copy the values of its record into a ring. Another
@@ -41,54 +41,63 @@ type. Its `Config` is comptime: the format, and the least severe level that the 
 const Logger = stdx.log.Logger(.{ .format = .logfmt, .level = .info });
 ```
 
-Start a logger with `init`, and write a record with `format`. `format` writes into a slice that
-you own, and returns the record with its line feed:
+Start a logger with `init`, and give it a writer. Then write each record with the call of its
+level, as `info`:
 
 ```zig
-fn started_record(port: u16, output: []u8) ![]const u8 {
+fn run_server(out: *std.Io.Writer, port: u16) !void {
     var logger: Logger = undefined;
-    logger.init(null, &.{});
-    return logger.format(.info, output, &.{}, "server started", .{ .port = port });
+    logger.init(.{ .writer = out }, &.{});
+    logger.info(&.{}, "server started", .{ .port = port });
+    // The server's work, which logs through `logger`.
+    logger.info(&.{}, "server stopped", .{});
+    try out.flush();
 }
 ```
 
-With the port 8080, the record is this line:
+`out` is the writer of a file or of stderr. With the port 8080, it gets these records:
 
 ```text
 level=info msg="server started" port=8080
+level=info msg="server stopped"
 ```
 
-When a record does not fit in its slice, `format` returns `error.NoSpaceLeft` and writes no record.
-
-- `init` takes the logger's ring, or null, and its options. `&.{}` takes the default of each
-  option ([Config and Options](#config-and-options)).
-- The third argument of `format` is the record's `Stamp`: its time and the place of the call, as
+- `init` takes the logger's writer, or its ring ([Capture and drain](#capture-and-drain)), and
+  its options. `&.{}` takes the default of each option ([Config and Options](#config-and-options)).
+- The first argument of `info` is the record's `Stamp`: its time and the place of the call, as
   [Time and caller](#time-and-caller) shows. `&.{}` writes neither.
-- `info`, `warn`, `err`, `debug` and `always` capture into the logger's ring
-  ([Capture and drain](#capture-and-drain)). On a logger with no ring, use `format` or `print`.
-  There, these five calls stop the program at an assertion.
+- The calls `always`, `err`, `warn`, `info` and `debug` write a record at their level.
+- The writer's buffer holds `record_len_max` bytes or more, 4,096. `init` asserts it.
+- A logger with a writer belongs to one thread, because the writer has no lock.
 
-In the examples below, `room` is a `[256]u8`, and `Method` is `enum { get, post }`. `logger` and
-`root` are loggers that `init` started, with the prefix that their records show.
+Each call writes its record into the writer's buffer, whole. The record stays there until the
+writer sends it:
 
-To write to a `std.Io.Writer`, use `print`. It writes the record into the writer's buffer, whole or
-not at all:
+- When the buffer has no room for the record, the call flushes the writer once and tries again.
+  The flush sends the whole records before it.
+- `Options.flush` says when else the logger flushes. The default, `.when_full`, flushes only to
+  make room. So flush the writer at the end of your program, as `run_server` does.
+- `.each_record` flushes the writer after each record, as `std.log` does.
 
-```zig
-fn log_started(sink: *std.Io.Writer, port: u16) !void {
-    var logger: Logger = undefined;
-    logger.init(null, &.{});
-    try logger.print(.info, sink, &.{}, "server started", .{ .port = port });
-}
+A level call returns no error. When a record does not go out, the call drops it, and the logger
+counts it in `dropped_records`. The next record that goes out follows a record of the count, at
+`warn`:
+
+```text
+level=warn msg=dropped records=1
+level=info msg=served status=404
 ```
 
-- When the record does not fit in the buffer, `print` flushes the writer once and tries again. The
-  flush sends the whole records before it.
-- When the record does not fit after the flush, `print` returns `error.NoSpaceLeft`, and the writer
-  holds no byte of it. Give the writer a buffer that holds your longest record: [Limits](#limits)
-  says what sets its length.
-- When the flush fails, `print` returns `error.WriteFailed`.
-- The record stays in the buffer until the writer sends it. Call `flush` when you want it out.
+- A record drops when the flush fails, or when the record does not fit after the flush. Give the
+  writer a buffer that holds your longest record: [Limits](#limits) says what sets its length.
+- When the record of the count does not go out, the call's record drops too, and the count holds
+  it.
+- With `.each_record`, a flush that fails after the record drops nothing. The record stays in the
+  buffer, and the next flush sends it.
+
+In the examples below, `out` is a `std.Io.Writer` with a buffer of `record_len_max` bytes, and
+`Method` is `enum { get, post }`. `logger` and `root` are loggers that `init` started with `out`,
+with the prefix that their records show.
 
 ## Levels
 
@@ -109,16 +118,18 @@ Two filters decide which records a logger writes:
 - `Options.level`, at run time. Its default, `debug`, keeps each level that `Config.level` keeps.
   A `LevelCell` can take its place, as the next section shows.
 
-A call at a level that is off returns an empty slice:
+A call at a level that is off writes nothing:
 
 ```zig
 var quiet: Logger = undefined;
-quiet.init(null, &.{ .level = .warn });
-const kept = try quiet.format(.warn, &room, &.{}, "disk almost full", .{ .free_percent = 4 });
-const dropped = try quiet.format(.info, &room, &.{}, "cache warm", .{});
+quiet.init(.{ .writer = &out }, &.{ .level = .warn });
+quiet.warn(&.{}, "disk almost full", .{ .free_percent = 4 });
+quiet.info(&.{}, "cache warm", .{});
+// `Config.level` is `info`, so this call compiles to nothing.
+quiet.debug(&.{}, "not kept", .{});
 ```
 
-`kept` is the record below, and `dropped` is empty:
+`out` gets the record of `warn` alone:
 
 ```text
 level=warn msg="disk almost full" free_percent=4
@@ -133,16 +144,16 @@ its address to `Options.level_cell`. Then the cell's level replaces `Options.lev
 var cell: stdx.log.LevelCell = undefined;
 cell.init(.warn);
 var root: Logger = undefined;
-root.init(null, &.{ .prefix = "api", .level_cell = &cell });
+root.init(.{ .writer = &out }, &.{ .prefix = "api", .level_cell = &cell });
 var worker: Logger = undefined;
-try worker.init_with(&root, null, .{ .worker = 3 });
-const before = try worker.format(.info, &room, &.{}, "cache warm", .{});
+try worker.init_with(&root, .{ .writer = &out }, .{ .worker = 3 });
+worker.info(&.{}, "cache warm", .{});
 // From any thread, while the server runs:
 cell.set(.info);
-const after = try worker.format(.info, &room, &.{}, "cache warm", .{});
+worker.info(&.{}, "cache warm", .{});
 ```
 
-`before` is empty, and `after` is this record:
+The first call writes nothing, and the second writes this record:
 
 ```text
 level=info prefix=api msg="cache warm" worker=3
@@ -163,11 +174,11 @@ log must hold, such as the version of the build:
 
 ```zig
 var errors_only: Logger = undefined;
-errors_only.init(null, &.{ .level = .err });
-const build = try errors_only.format(.always, &room, &.{}, "build", .{ .version = "0.7.0", .commit = "9328af8" });
+errors_only.init(.{ .writer = &out }, &.{ .level = .err });
+errors_only.always(&.{}, "build", .{ .version = "0.7.0", .commit = "9328af8" });
 ```
 
-The logger keeps the errors alone, and `build` is still this record:
+The logger keeps the errors alone, and it still writes this record:
 
 ```text
 msg=build version=0.7.0 commit=9328af8
@@ -177,11 +188,12 @@ With `Config.level = .always`, the binary keeps the calls at `.always` alone.
 
 ## Fields
 
-The last argument of `format` is a struct literal. Each of its fields becomes a pair, in order:
+The last argument of a level call is a struct literal. Each of its fields becomes a pair, in
+order:
 
 ```zig
 const user: ?[]const u8 = null;
-const record = try logger.format(.warn, &room, &.{}, "slow request", .{
+logger.warn(&.{}, "slow request", .{
     .method = Method.get,
     .path = "/a b",
     .status = @as(u16, 504),
@@ -239,13 +251,13 @@ const now: stdx.log.Time = .{ .unix_milliseconds = 1_796_576_645_123 };
 `@src()` gives the place of the call, which the `caller` pair writes:
 
 ```zig
-fn no_route_record(root: *const Logger, time: stdx.log.Time, output: []u8) ![]const u8 {
-    return root.format(.err, output, &.{ .time = time, .caller = @src() }, "no route", .{ .path = "/x" });
+fn log_no_route(root: *Logger, time: stdx.log.Time) void {
+    root.err(&.{ .time = time, .caller = @src() }, "no route", .{ .path = "/x" });
 }
 ```
 
 ```text
-time=2026-12-06T17:04:05.123Z level=error caller=server.zig:41 prefix=api msg="no route" path=/x
+time=2026-12-06T17:04:05.123Z level=error caller=server.zig:37 prefix=api msg="no route" path=/x
 ```
 
 - The time goes out as a `date-time` of RFC 3339 in UTC, to the millisecond.
@@ -260,7 +272,7 @@ strings. logfmt writes a list as one value, in brackets:
 
 ```zig
 const paths = [_][]const u8{ "/a", "/a b" };
-const record = try logger.format(.info, &room, &.{}, "route added", .{
+logger.info(&.{}, "route added", .{
     .methods = [_][]const u8{ "GET", "POST" },
     .paths = &paths,
     .aliases = [_][]const u8{},
@@ -289,7 +301,7 @@ In [text](#text), a list of one item or more goes out as a block of lines under 
 its record. So does a string that holds a line feed:
 
 ```zig
-const record = try logger.format(.warn, &room, &.{ .time = now }, "upstream failed", .{
+logger.warn(&.{ .time = now }, "upstream failed", .{
     .status = 502,
     .hosts = [_][]const u8{ "10.0.0.1:9000", "10.0.0.2:9000" },
     .body = "upstream timed out\nretry after 5 s",
@@ -328,19 +340,21 @@ repeats:
 
 ```zig
 var root: Logger = undefined;
-root.init(null, &.{ .prefix = "api" });
+root.init(.{ .writer = &out }, &.{ .prefix = "api" });
 ```
 
+`init_with` takes the child's own writer or ring, as `init` does:
+
 ```zig
-fn served_record(root: *const Logger, worker_index: u32, time: stdx.log.Time, status: u16, path: []const u8, output: []u8) ![]const u8 {
+fn log_served(root: *const Logger, out: *std.Io.Writer, worker_index: u32, time: stdx.log.Time, status: u16, path: []const u8) !void {
     var worker: Logger = undefined;
-    try worker.init_with(root, null, .{ .worker = worker_index });
-    return worker.format(.info, output, &.{ .time = time }, "served", .{ .status = status, .path = path });
+    try worker.init_with(root, .{ .writer = out }, .{ .worker = worker_index });
+    worker.info(&.{ .time = time }, "served", .{ .status = status, .path = path });
 }
 ```
 
 With worker 3, the status 200, the path "/a b" and the time `now` of
-[Time and caller](#time-and-caller), the record is this line:
+[Time and caller](#time-and-caller), `out` gets this record:
 
 ```text
 time=2026-12-06T17:04:05.123Z level=info prefix=api msg=served worker=3 status=200 path="/a b"
@@ -351,7 +365,8 @@ A child of a child repeats the fields of both, as `request=7` after `worker=1`:
 ![Text records of a logger and of its children, each child with its own fields](https://raw.githubusercontent.com/c4milo/stdx/charts/media/log-children.gif)
 
 `init_with` encodes the fields once, and each record of the child copies their bytes. So a call
-pays for its own fields alone. A logger keeps no pointer to its parent or to its options.
+pays for its own fields alone. A logger keeps no pointer to its parent or to its options. A child
+starts with no dropped record.
 
 ## JSON
 
@@ -371,14 +386,14 @@ The `json` encoder of stdx writes each string, and it takes the CPU's features. 
 when the program starts, with `stdx.platform.CpuFeatures.detect()`, and give them to `init`:
 
 ```zig
-fn json_served_record(features: stdx.platform.CpuFeatures, status: u16, path: []const u8, output: []u8) ![]const u8 {
+fn log_json_served(out: *std.Io.Writer, features: stdx.platform.CpuFeatures, status: u16, path: []const u8) void {
     var logger: JsonLogger = undefined;
-    logger.init(null, &.{ .prefix = "api", .features = features });
-    return logger.format(.info, output, &.{}, "served", .{ .status = status, .path = path, .cached = false });
+    logger.init(.{ .writer = out }, &.{ .prefix = "api", .features = features });
+    logger.info(&.{}, "served", .{ .status = status, .path = path, .cached = false });
 }
 ```
 
-With the status 200 and the path `/a b`, the record is this line:
+With the status 200 and the path `/a b`, `out` gets this record:
 
 ```text
 {"level":"info","prefix":"api","msg":"served","status":200,"path":"/a b","cached":false}
@@ -411,15 +426,15 @@ const TextLogger = stdx.log.Logger(.{ .format = .text, .level = .info, .time_lay
 ```
 
 ```zig
-fn text_served_record(time: stdx.log.Time, utc_offset_minutes: i16, status: u16, path: []const u8, output: []u8) ![]const u8 {
+fn log_text_served(out: *std.Io.Writer, time: stdx.log.Time, utc_offset_minutes: i16, status: u16, path: []const u8) void {
     var logger: TextLogger = undefined;
-    logger.init(null, &.{ .prefix = "api", .utc_offset_minutes = utc_offset_minutes });
-    return logger.format(.info, output, &.{ .time = time }, "served", .{ .status = status, .path = path });
+    logger.init(.{ .writer = out }, &.{ .prefix = "api", .utc_offset_minutes = utc_offset_minutes });
+    logger.info(&.{ .time = time }, "served", .{ .status = status, .path = path });
 }
 ```
 
-At 2026-12-06T17:04:05.123Z, with an offset of 60 minutes, the status 200 and the path `/a b`, the
-record is this line:
+At 2026-12-06T17:04:05.123Z, with an offset of 60 minutes, the status 200 and the path `/a b`,
+`out` gets this record:
 
 ```text
 2026/12/06 18:04:05 INFO  api: served status=200 path="/a b"
@@ -455,14 +470,14 @@ const ColorLogger = stdx.log.Logger(.{ .format = .text, .level = .info, .time_la
 ```
 
 ```zig
-fn color_served_record(profile: stdx.log.ColorProfile, time: stdx.log.Time, status: u16, output: []u8) ![]const u8 {
+fn log_color_served(out: *std.Io.Writer, profile: stdx.log.ColorProfile, time: stdx.log.Time, status: u16) void {
     var logger: ColorLogger = undefined;
-    logger.init(null, &.{ .prefix = "api", .color_profile = profile });
-    return logger.format(.info, output, &.{ .time = time }, "served", .{ .status = status });
+    logger.init(.{ .writer = out }, &.{ .prefix = "api", .color_profile = profile });
+    logger.info(&.{ .time = time }, "served", .{ .status = status });
 }
 ```
 
-In `.ansi256`, at 17:04:05 UTC with the status 200, the record is this line, with `ESC` in place
+In `.ansi256`, at 17:04:05 UTC with the status 200, `out` gets this record, with `ESC` in place
 of the byte 0x1B:
 
 ```text
@@ -512,7 +527,7 @@ A value can come from a peer, so no value changes the shape of its record:
 
 ```zig
 const agent = "x\nlevel=error msg=forged \x1b[2J";
-const record = try root.format(.info, &room, &.{}, "user agent", .{ .agent = agent });
+root.info(&.{}, "user agent", .{ .agent = agent });
 ```
 
 ```text
@@ -562,21 +577,21 @@ as [the README of `stdx.crypto`](../crypto/README.md) shows. Then give the logge
 `hash` value of the context:
 
 ```zig
-fn init_payments(logger: *PaymentLogger, crypto: *const stdx.crypto.Context, key: *const [stdx.log.constants.keyed_hash_key_len]u8) void {
-    logger.init(null, &.{ .keyed_hash = .{ .key = key.*, .hash = crypto.hash } });
+fn init_payments(logger: *PaymentLogger, out: *std.Io.Writer, crypto: *const stdx.crypto.Context, key: *const [stdx.log.constants.keyed_hash_key_len]u8) void {
+    logger.init(.{ .writer = out }, &.{ .keyed_hash = .{ .key = key.*, .hash = crypto.hash } });
 }
 ```
 
 ```zig
-const record = try payments.format(.info, &room, &.{}, "paid", .{
+payments.info(&.{}, "paid", .{
     .email = "alice@example.com",
     .card = "4111 1111 1111 1111",
     .cents = 1250,
 });
 ```
 
-`payments` is a `PaymentLogger` that `init_payments` started. With a key of 32 bytes of 7, the
-record is this line:
+`payments` is a `PaymentLogger` that `init_payments` started. With a key of 32 bytes of 7, `out`
+gets this record:
 
 ```text
 level=info msg=paid email=09870f7a555563284d0f3306c0cb1294 card=[redacted] cents=1250
@@ -585,7 +600,7 @@ level=info msg=paid email=09870f7a555563284d0f3306c0cb1294 card=[redacted] cents
 A list takes a token for each item, so a reader can follow each email:
 
 ```zig
-const refund = try payments.format(.info, &room, &.{}, "refund", .{
+payments.info(&.{}, "refund", .{
     .email = [_][]const u8{ "alice@example.com", "bob@example.com" },
 });
 ```
@@ -617,11 +632,10 @@ One email gives the same token in each record, so a reader can link the records:
 
 ## Capture and drain
 
-`format` and `print` write each record on the thread of the call. A server can move that work to
-another thread. Give a logger a `Ring`, and its calls `always`, `err`, `warn`, `info` and `debug`
-capture each record into the ring. These five calls need the ring: on a logger with no ring, an
-assertion stops the program. A capture copies the values of the record, and escapes and formats
-nothing. Another thread then calls `drain`, which formats the records into a buffer that you own.
+A logger with a writer formats each record on the thread of the call. A server can move that work
+to another thread. Give a logger a `Ring` in place of a writer, and each level call captures its
+record into the ring. A capture copies the values of the record, and escapes and formats nothing.
+Another thread then calls `drain`, which formats the records into a buffer that you own.
 
 A ring is a queue in storage that you own. The length of the storage is a power of two, and
 `record_len_max` bytes or more, as the 65,536 bytes of `ring_len` below. Give each worker thread a
@@ -638,11 +652,11 @@ const Worker = struct {
     /// Starts the worker `index`, whose records repeat the prefix of `root`.
     fn init(worker: *Worker, root: *const Logger, index: u32) !void {
         worker.ring.init(&worker.storage);
-        try worker.logger.init_with(root, &worker.ring, .{ .worker = index });
+        try worker.logger.init_with(root, .{ .ring = &worker.ring }, .{ .worker = index });
     }
 
     /// Captures the record of a request that the worker served at `time`. It formats nothing.
-    fn served(worker: *const Worker, time: stdx.log.Time, status: u16, path: []const u8) void {
+    fn served(worker: *Worker, time: stdx.log.Time, status: u16, path: []const u8) void {
         worker.logger.info(&.{ .time = time }, "served", .{ .status = status, .path = path });
     }
 };
@@ -658,7 +672,7 @@ fn drain_records(ring: *stdx.log.Ring, buffer: []u8, sink: *std.Io.Writer) !void
 ```
 
 When worker 3 serves "/a b" with the status 200, then "/x" with 404, the drain writes the records
-that `format` writes:
+that a logger with a writer writes:
 
 ```text
 time=2026-12-06T17:04:05.123Z level=info prefix=api msg=served worker=3 status=200 path="/a b"
@@ -667,7 +681,6 @@ time=2026-12-06T17:04:05.123Z level=info prefix=api msg=served worker=3 status=4
 
 - One thread captures into a ring, and one other thread drains it. So a logger with a ring
   belongs to one thread.
-- `format` and `print` change nothing in the logger, so threads can share a logger for them.
 - A record refers to its logger. Keep each logger alive and unchanged until the drain takes its
   last record.
 - The buffer of a drain holds `record_len_max` bytes or more. Each call of `next` writes as many
@@ -686,13 +699,17 @@ A record that is longer than the empty buffer of a drain drops too, and the next
 
 A capture takes a header, the values of the record, and the bytes of each string, `Hex` and list
 item that the record writes. Each record starts at a multiple of 8 bytes. Size a ring for the
-records of your largest burst: in a burst, the drain empties the ring only as fast as `format` and
-your sink go. A `dropped` record shows a ring that was too small.
+records of your largest burst: in a burst, the drain empties the ring only as fast as it formats
+the records and your sink takes them. A `dropped` record shows a ring that was too small.
 
-The picture replays a trace from one of GitHub's runners. Five ways answer the same calls to log,
-on one clock: a capture, `format`, `format` into a buffer of 4 KiB, `format` with a `write` for each
-record, and `std.log`. Under steady load each way keeps pace, since gzip takes most of the time. In
-a burst the capture ends first: its ring fills, and it drops the records that do not fit.
+The picture replays a trace from one of GitHub's runners. Five strategies answer the same calls to
+log, on one clock: a capture, three strategies that write each record on the thread of the call,
+and `std.log`. Under steady load each strategy keeps pace, since gzip takes most of the time. In a
+burst the capture ends first: its ring fills, and it drops the records that do not fit.
+
+The trace came from stdx v0.6.1+44, before a logger held its writer. So its lanes name the call of
+that release, `format`: into a buffer, with a `write` of each 4 KiB, and with a `write` for each
+record. A logger with a writer does the same work as each of them.
 
 ![A race of five lanes on one clock: a capture into stdx's ring, format, format into a buffer, format with a write for each record, and std.log. In a burst the capture ends first, while its ring fills and drops records](https://raw.githubusercontent.com/c4milo/stdx/charts/media/log-race.gif)
 
@@ -747,9 +764,11 @@ line. The adapter escapes it:
 ## Performance
 
 The chart gives what one record costs the thread that logs it, at the latest release: a capture,
-`format`, `format` into a buffer of 4 KiB, `format` with a `write`, `std.fmt.bufPrint` and
-`std.log`. A capture leaves the work of `format` and of the `write` to the thread that drains. A
-dot further left is better. [`docs/benchmarks.md`](../../docs/benchmarks.md#log) says how to read
+a record into a buffer, a writer that flushes when full, a writer that flushes each record,
+`std.fmt.bufPrint` and `std.log`. A capture leaves the format and the write of the record to the
+thread that drains. A dot further left is better. The charts of v0.8.0 and before name the
+strategies with a writer by the call of that release: `format`, `format, write each 4 KiB` and
+`format and write`. [`docs/benchmarks.md`](../../docs/benchmarks.md#log) says how to read
 the chart and run the benchmark again.
 
 ![What one record of stdx's log costs the thread that logs it, against its baselines, at the latest release, on GitHub's Arm runner](https://raw.githubusercontent.com/c4milo/stdx/charts/log-aarch64.svg)
@@ -767,25 +786,28 @@ while a drain thread on another core emptied a ring of 1 MiB. The drain paused f
 ring was empty, and each of its wakes found 64 or 1,024 records. The last two columns come from
 the table of one record alone, in the same jobs. In ns a record:
 
-| Runner | Records a wake | Capture | Drain thread, CPU | Both | `format`, write each 4 KiB | `std.log` |
+| Runner | Records a wake | Capture | Drain thread, CPU | Both | Flush when full | `std.log` |
 |---|---:|---:|---:|---:|---:|---:|
 | x86-64, AMD EPYC 7763 | 64 | 28.8 | 310.5 | 339.3 | 142.1 | 648.2 |
 | x86-64, AMD EPYC 7763 | 1,024 | 25.4 | 200.3 | 225.6 | 142.1 | 648.2 |
 | Arm, Neoverse-N2 | 64 | 32.7 | 208.8 | 241.5 | 119.3 | 416.2 |
 | Arm, Neoverse-N2 | 1,024 | 34.2 | 167.2 | 201.4 | 119.3 | 416.2 |
 
-- On the thread that logs, a capture costs 18% to 29% of `format` with a buffer of 4 KiB, and 4%
+- On the thread that logs, a capture costs 18% to 29% of a writer that flushes when full, and 4%
   to 8% of `std.log`.
-- For the process, `format` with a buffer costs least, then a capture with its drain, then
-  `std.log`. A capture with its drain costs 1.6 to 2.4 times `format` with a buffer, and 35% to
-  58% of `std.log`. The drain thread formats each record, writes it, and wakes from each pause.
-  `format` with a buffer and `std.log` do all their work on the thread that logs.
+- For the process, a writer that flushes when full costs least, then a capture with its drain,
+  then `std.log`. A capture with its drain costs 1.6 to 2.4 times the writer, and 35% to 58% of
+  `std.log`. The drain thread formats each record, writes it, and wakes from each pause. A writer
+  and `std.log` do all their work on the thread that logs.
 - The more records each wake finds, the less each record costs the process.
 - Use a ring where the time of the thread that logs matters more than the CPU time of the
   process.
 
 The run's reports are in [`bench/results/`](../../bench/results):
-`2026-12-08-log-drained-x86_64.md` and `2026-12-08-log-drained-aarch64.md`.
+`2026-12-08-log-drained-x86_64.md` and `2026-12-08-log-drained-aarch64.md`. The run timed stdx
+v0.7.0+8, whose strategy with a buffer of 4 KiB called `format`. A logger with a writer does the same
+work in 0.3% to 14.1% more instructions, as `zig build instructions` counts them (design §8 step
+54).
 
 ## Claims
 
@@ -820,8 +842,10 @@ default:
 | `features` | the scalar paths | The CPU's features, for `.json` and `.json_sequence` |
 | `utc_offset_minutes` | 0 | The offset from UTC of the time that `.text` writes |
 | `color_profile` | `.none` | What the terminal shows, for the styles of `.text` |
+| `flush` | `.when_full` | When a logger with a writer flushes it: `.when_full` or `.each_record` |
 
-`init_with` copies its parent, then adds its fields. When the fields do not fit in
+`init_with` copies its parent, takes the child's writer or ring, then adds its fields. When the
+fields do not fit in
 `context_len_max` bytes, it returns `error.NoSpaceLeft`, and the child holds the parent's fields
 alone.
 
@@ -833,13 +857,15 @@ Each limit is a constant of `stdx.log.constants`.
 |---|---|---|
 | `prefix_len_max` | 32 | A logger's prefix |
 | `context_len_max` | 512 | The fields of `init_with`, encoded |
-| `record_len_max` | 4,096 | The largest `Options.value_len_max`, and the least storage of a `Ring` and of a drain's buffer. It does not bound a record |
+| `record_len_max` | 4,096 | The largest `Options.value_len_max`, and the least buffer of a logger's writer, storage of a `Ring` and buffer of a drain. It does not bound a record |
 | `value_len_max_default` | 1,024 | The default of `Options.value_len_max` |
 | `keyed_hash_key_len` | 32 | The key of `.keyed_hash` |
 | `keyed_hash_tag_len` | 16 | The bytes of HMAC-SHA-256's tag that a token keeps |
 
 - `init` asserts that the prefix, `Options.value_len_max` and `Options.utc_offset_minutes` keep
-  their limits. A value outside its limit stops the program.
+  their limits, and that the writer's buffer holds `record_len_max` bytes. A value outside its
+  limit stops the program.
 - No constant bounds a whole record: its length grows with the fields of its call. A string value
   keeps `Options.value_len_max` bytes at most, and an escape writes up to six bytes for one byte
-  of a value. A test that logs your largest fields shows the room that your records need.
+  of a value. A test that logs your largest fields shows the room that your records need. A
+  record longer than the writer's buffer drops, and `dropped_records` counts it.

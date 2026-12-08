@@ -3,11 +3,13 @@
 //! .keyed_hash needs stdx.crypto". The call writes no masked field, so only `Logger`'s check of
 //! its masks can refuse it.
 
+const std = @import("std");
 const log = @import("log");
 
 export fn fixture() void {
     var logger: log.Logger(.{ .level = .info, .masks = &.{.{ .name = "email", .mask = .keyed_hash }} }) = undefined;
-    logger.init(null, &.{});
-    var output: [256]u8 = undefined;
-    _ = logger.format(.info, &output, &.{}, "x", .{ .user = 1 }) catch {};
+    var buffer: [log.constants.record_len_max]u8 = undefined;
+    var writer: std.Io.Writer = .fixed(&buffer);
+    logger.init(.{ .writer = &writer }, &.{});
+    logger.info(&.{}, "x", .{ .user = 1 });
 }

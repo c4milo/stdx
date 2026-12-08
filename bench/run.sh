@@ -26,7 +26,7 @@ readonly step="$2"
 shift 2
 
 # bench-log runs a drain thread beside the thread it measures, and pins the drain thread to the
-# second core of its mask (bench/log/log_ways.zig).
+# second core of its mask (bench/log/log_strategies.zig).
 cores="$core"
 if [[ "$step" == bench-log ]]; then
   cores="$core,$((core + 1))"

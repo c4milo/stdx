@@ -1,8 +1,8 @@
 //! `Logger(config)`: a prefix, a level and the fields of `init_with`, which each record of the
-//! logger repeats (decision 91, **The module**). It gives the direct path: `format` writes a record
-//! into a slice the caller owns (design §8 step 43), and `print` into the free buffer of a
-//! `std.Io.Writer` (step 47). It gives the capture too: `always`, `err`, `warn`, `info` and `debug`
-//! copy a record's raw values into the logger's ring, which `Ring.drain` formats (step 48).
+//! logger repeats (decision 91, **The module**). It holds its `Destination`: a ring or a writer
+//! (decision 91 as amended on 2026-12-08, design §8 step 54). `always`, `err`, `warn`, `info` and
+//! `debug` copy a record's raw values into the ring, which `Ring.drain` formats (step 48), or
+//! write the record into the free buffer of the writer (`logger_writer.zig`).
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -21,6 +21,7 @@ const queue = @import("ring.zig");
 const style = @import("style.zig");
 const time = @import("time.zig");
 const value = @import("value.zig");
+const logger_writer = @import("logger_writer.zig");
 
 pub const Level = record.Level;
 pub const Stamp = record.Stamp;
@@ -94,9 +95,24 @@ pub const Config = struct {
     claims: Claims = .{},
 };
 
-/// The errors of `print`: the record does not fit in the writer's buffer, or the writer's flush
-/// failed. `WriteFailed` is the error of `std.Io.Writer`.
-pub const PrintError = error{ NoSpaceLeft, WriteFailed };
+/// Where the records of a logger go (decision 91 as amended on 2026-12-08). A logger with either
+/// belongs to one thread: a ring has one producer, and a writer has no lock.
+pub const Destination = union(enum) {
+    /// The ring that each call captures its record into. `Ring.drain` formats the records on
+    /// another thread.
+    ring: *Ring,
+    /// The writer that each call writes its record into, whole. Its buffer holds
+    /// `constants.record_len_max` bytes or more.
+    writer: *std.Io.Writer,
+};
+
+/// When a logger with a writer flushes it (decision 91 as amended on 2026-12-08).
+pub const Flush = enum {
+    /// Only to make room for a record. The program flushes the writer at its end.
+    when_full,
+    /// After each record, as `std.log` does.
+    each_record,
+};
 
 /// What `init` copies into a logger. Each field has a default.
 pub const Options = struct {
@@ -130,6 +146,8 @@ pub const Options = struct {
     /// (decision 94, **Colors**). `.text` writes the styles of `Config.styles` in it, and with
     /// `.none` a record holds no ESC byte. The other formats write no style.
     color_profile: style.ColorProfile = .none,
+    /// When a logger with a writer flushes it. A logger with a ring reads nothing here.
+    flush: Flush = .when_full,
 };
 
 /// Writes one record in the format of `config`.
@@ -175,30 +193,9 @@ fn write_context(
     }
 }
 
-/// The body of `Logger.print`, for a logger of each `Config`: the record goes into the writer's
-/// free buffer, or, after one flush, into the room that the flush freed.
-fn print_record(
-    logger: anytype,
-    comptime level: Level,
-    writer: *std.Io.Writer,
-    stamp: *const Stamp,
-    comptime message: []const u8,
-    fields: anytype,
-) PrintError!void {
-    const written = logger.format(level, writer.unusedCapacitySlice(), stamp, message, fields) catch |err| switch (err) {
-        error.NoSpaceLeft => again: {
-            // The flush drains the whole records before this one. A fixed writer's flush frees no
-            // room, so its second try fails too.
-            try writer.flush();
-            break :again try logger.format(level, writer.unusedCapacitySlice(), stamp, message, fields);
-        },
-    };
-    assert(written.len == 0 or written.ptr == writer.unusedCapacitySlice().ptr);
-    writer.advance(written.len);
-}
-
-/// The body of the capture calls of `Logger`, for a logger of each `Config`.
-fn capture_call(logger: anytype, comptime level: Level, stamp: *const Stamp, comptime message: []const u8, fields: anytype) void {
+/// The body of the level calls of `Logger`, for a logger of each `Config`: the record goes into
+/// the logger's ring, or into its writer.
+fn log_call(logger: anytype, comptime level: Level, stamp: *const Stamp, comptime message: []const u8, fields: anytype) void {
     const L = @TypeOf(logger.*);
     const config = L.logger_config;
     // A call that the build removes still checks its message and its fields.
@@ -206,10 +203,17 @@ fn capture_call(logger: anytype, comptime level: Level, stamp: *const Stamp, com
     _ = comptime logfmt.message_text(message);
     if (comptime !config.level.keeps(level)) return;
     if (!logger.level_now().keeps(level)) return;
-    assert(logger.ring != null);
-    const Captured = capture.Captured(@TypeOf(fields), config.masks);
-    const writers = &Drained(L, level, message, Captured).writers;
-    capture.write(logger.ring.?, writers, logger, stamp, config.masks, logger.value_len_max, fields);
+    if (logger.ring) |ring| {
+        const Captured = capture.Captured(@TypeOf(fields), config.masks);
+        const writers = &Drained(L, level, message, Captured).writers;
+        capture.write(ring, writers, logger, stamp, config.masks, logger.value_len_max, fields);
+        return;
+    }
+    // Only a logger of the adapter to `std.log` holds neither, and it makes no level call.
+    assert(logger.writer != null);
+    // Inline, the writer path makes each level call larger, and LLVM then inlines fewer of them:
+    // a capture took up to 12 more instructions (design §8 step 54).
+    @call(.never_inline, logger_writer.write, .{ logger, level, logger.writer.?, stamp, message, fields });
 }
 
 /// The writers of the records of one call of a logger of the type `L`, whose captured fields are
@@ -239,9 +243,15 @@ pub fn Dropped(comptime L: type) type {
         /// Writes the record of `count` records that dropped before the record of `header`: at
         /// `warn`, at that record's time, through that record's logger.
         pub fn write(writer: *codec.Writer, header: *const queue.Header, count: u64) error{NoSpaceLeft}!void {
-            assert(count > 0);
             const logger: *const L = @ptrCast(@alignCast(header.logger));
-            const stamp: Stamp = .{ .time = header.stamp.time };
+            try write_count(writer, logger, header.stamp.time, count);
+        }
+
+        /// Writes the record of `count` records of `logger` that dropped before a record at
+        /// `record_time`: at `warn`, at that time.
+        pub fn write_count(writer: *codec.Writer, logger: *const L, record_time: ?time.Time, count: u64) error{NoSpaceLeft}!void {
+            assert(count > 0);
+            const stamp: Stamp = .{ .time = record_time };
             try write_record(unmasked, writer, .warn, &logger.head(), &stamp, dropped_message, .{ .records = count });
         }
     };
@@ -251,6 +261,26 @@ pub fn Dropped(comptime L: type) type {
 /// writes them (std_log.zig), and `log.zig` exports no such call.
 pub fn head_of(logger: anytype) record.Head {
     return logger.head();
+}
+
+/// Builds `logger`, a `*Logger(config)`, from `options` with no destination: a logger of the
+/// adapter to `std.log`, which writes each record itself. `log.zig` exports no such call.
+pub fn init_with_no_destination(logger: anytype, options: *const Options) void {
+    logger.init_options(options);
+}
+
+/// Writes a record of `logger`, a `*const Logger(config)`, at `level` into `output`, and returns
+/// it, or fails with `error.NoSpaceLeft` and writes no record. The writer path calls it
+/// (`logger_writer.zig`), after the checks of each level call. `log.zig` exports no such call.
+pub fn encode_record(
+    logger: anytype,
+    comptime level: Level,
+    output: []u8,
+    stamp: *const Stamp,
+    comptime message: []const u8,
+    fields: anytype,
+) error{NoSpaceLeft}![]const u8 {
+    return logger.encode(level, output, stamp, message, fields);
 }
 
 /// Whether `logger`, a `*const Logger(config)`, writes a record at `level` now: its
@@ -276,8 +306,16 @@ pub fn Logger(comptime config: Config) type {
         level: Level,
         /// The copy of `Options.level_cell`, which each child of the logger copies too.
         level_cell: ?*const LevelCell,
-        /// The ring that the captures of the logger go into, or null for the direct path alone.
+        /// Where the records of the logger go: one of `ring` and `writer`. Only the loggers of the
+        /// adapter to `std.log` hold neither: the adapter writes their records itself. A capture
+        /// reads `ring` alone, as before the writer path (design §8 step 54).
         ring: ?*Ring,
+        writer: ?*std.Io.Writer,
+        /// The copy of `Options.flush`.
+        flush: Flush,
+        /// The records that a logger with a writer dropped since the last record that went out.
+        /// The next record that goes out follows a record of the count.
+        dropped_records: u64,
         value_len_max: u32,
         prefix_len: u8,
         context_len: u16,
@@ -298,17 +336,26 @@ pub fn Logger(comptime config: Config) type {
         /// The copy of `Options.color_profile`, which `.text` alone reads.
         color_profile: style.ColorProfile,
 
-        /// Copies `options` into the logger, which keeps no pointer to them. The captures of the
-        /// logger go into `ring`, and a logger without a ring has the direct path alone. A ring
-        /// has one producer, so the logger of a ring belongs to one thread.
-        pub fn init(self: *Self, ring: ?*Ring, options: *const Options) void {
+        /// Copies `options` into the logger, which keeps no pointer to them. The records of the
+        /// logger go to `destination`, and the logger belongs to one thread. A writer's buffer
+        /// holds `record_len_max` bytes or more, so a flush makes room for each record.
+        pub fn init(self: *Self, destination: Destination, options: *const Options) void {
+            self.init_options(options);
+            self.set_destination(destination);
+        }
+
+        /// Copies `options` into a logger with no destination, for the adapter to `std.log`.
+        fn init_options(self: *Self, options: *const Options) void {
             assert(options.prefix.len <= constants.prefix_len_max);
             assert(options.value_len_max >= constants.value_len_min);
             assert(options.value_len_max <= constants.record_len_max);
             assert(@abs(options.utc_offset_minutes) <= constants.utc_offset_minutes_max);
             self.level = options.level;
             self.level_cell = options.level_cell;
-            self.ring = ring;
+            self.ring = null;
+            self.writer = null;
+            self.flush = options.flush;
+            self.dropped_records = 0;
             self.value_len_max = options.value_len_max;
             self.prefix_len = @intCast(options.prefix.len);
             self.context_len = 0;
@@ -320,24 +367,42 @@ pub fn Logger(comptime config: Config) type {
             self.color_profile = options.color_profile;
         }
 
-        /// Copies `parent` into `child`, whose captures go into `ring`, then encodes `fields` once
-        /// at the end of the child's context, each masked field as its mask's text. In `.text`,
-        /// the fields of the first line go after those of the parent's first line, and the blocks
-        /// after the parent's blocks. It fails with `error.NoSpaceLeft` when the fields do not fit
-        /// in `context_len_max` bytes, and the child then holds the parent's context.
-        pub fn init_with(child: *Self, parent: *const Self, ring: ?*Ring, fields: anytype) error{NoSpaceLeft}!void {
+        /// Copies `parent` into `child`, whose records go to `destination`, then encodes
+        /// `fields` once at the end of the child's context, each masked field as its mask's text.
+        /// In `.text`, the fields of the first line go after those of the parent's first line,
+        /// and the blocks after the parent's blocks. It fails with `error.NoSpaceLeft` when the
+        /// fields do not fit in `context_len_max` bytes, and the child then holds the parent's
+        /// context. The child starts with no dropped record.
+        pub fn init_with(child: *Self, parent: *const Self, destination: Destination, fields: anytype) error{NoSpaceLeft}!void {
             assert(child != parent);
             assert(parent.context_line_len <= parent.context_len);
             assert(parent.context_len <= constants.context_len_max);
             child.* = parent.*;
-            child.ring = ring;
+            child.set_destination(destination);
             child.add_context(fields) catch |failure| {
                 child.* = parent.*;
-                child.ring = ring;
+                child.set_destination(destination);
                 return failure;
             };
             assert(child.context_line_len <= child.context_len);
             assert(child.context_len <= constants.context_len_max);
+        }
+
+        /// Sets the one of `ring` and `writer` that `destination` names, and clears the other and
+        /// the count of dropped records. A writer's buffer holds `record_len_max` bytes or more.
+        fn set_destination(self: *Self, destination: Destination) void {
+            self.dropped_records = 0;
+            switch (destination) {
+                .ring => |ring| {
+                    self.ring = ring;
+                    self.writer = null;
+                },
+                .writer => |writer| {
+                    assert(writer.buffer.len >= constants.record_len_max);
+                    self.ring = null;
+                    self.writer = writer;
+                },
+            }
         }
 
         /// Encodes `fields` at the end of the context: first the fields of the first line, which
@@ -355,11 +420,9 @@ pub fn Logger(comptime config: Config) type {
             self.context_len += @intCast(writer.written().len);
         }
 
-        /// Writes a record at `level` into `output`, and returns it. It returns an empty slice when
-        /// `Config.level` or the logger's level is less severe than `level`. A record at `always`
-        /// passes each level, and holds no level pair. It returns `error.NoSpaceLeft`, and no
-        /// record, when the record does not fit.
-        pub fn format(
+        /// Writes a record at `level` into `output`, and returns it, or fails with
+        /// `error.NoSpaceLeft` and writes no record.
+        fn encode(
             self: *const Self,
             comptime level: Level,
             output: []u8,
@@ -367,11 +430,6 @@ pub fn Logger(comptime config: Config) type {
             comptime message: []const u8,
             fields: anytype,
         ) error{NoSpaceLeft}![]const u8 {
-            // A call that the build removes still checks its message and its fields.
-            comptime value.check_fields(@TypeOf(fields));
-            _ = comptime logfmt.message_text(message);
-            if (comptime !config.level.keeps(level)) return output[0..0];
-            if (!self.level_now().keeps(level)) return output[0..0];
             var writer: codec.Writer = .init(output);
             try write_record(config, &writer, level, &self.head(), stamp, message, fields);
             const written = writer.written();
@@ -379,55 +437,39 @@ pub fn Logger(comptime config: Config) type {
             return written;
         }
 
-        /// Writes a record at `level` into `writer`, whole or not at all, as `format` writes it into
-        /// a slice (decision 91, **The module**). It encodes the record into the writer's free
-        /// buffer, then moves the writer's end past it. When the record does not fit there, it
-        /// flushes the writer once, which drains the whole records before it, and tries again. It
-        /// returns `error.NoSpaceLeft` when the record does not fit after the flush, and
-        /// `error.WriteFailed` when the flush fails. Then the writer holds no byte of the record.
-        /// The record stays in the writer's buffer until the writer drains it.
-        pub fn print(
-            self: *const Self,
-            comptime level: Level,
-            writer: *std.Io.Writer,
-            stamp: *const Stamp,
-            comptime message: []const u8,
-            fields: anytype,
-        ) PrintError!void {
-            return print_record(self, level, writer, stamp, message, fields);
+        /// Writes a record at `always` to the logger's destination (decision 91 as amended on
+        /// 2026-12-08). A level that is off writes nothing. A record at `always` passes each
+        /// level, and holds no level pair.
+        /// - A ring takes the record's raw values, and `Ring.drain` formats them later (decision
+        ///   91, **Capture and drain**). Keep the logger alive and unchanged until the drain
+        ///   takes its last record.
+        /// - A writer takes the record whole into its buffer, after one flush when the buffer has
+        ///   no room. With `.each_record`, the call then flushes the writer.
+        ///
+        /// A record that does not go out drops, and the ring or the logger counts it. The next
+        /// record that goes out follows a record of the count.
+        pub fn always(self: *Self, stamp: *const Stamp, comptime message: []const u8, fields: anytype) void {
+            log_call(self, .always, stamp, message, fields);
         }
 
-        /// Captures a record at `always` into the logger's ring (decision 91, **Capture and
-        /// drain**). It copies the raw values of `fields`, and formats nothing: `Ring.drain`
-        /// writes the record later, as `format` writes it. A level that is off captures nothing.
-        /// When the ring has no room, the record drops, and the ring counts it. The logger must
-        /// have a ring. Keep the logger alive and unchanged until the drain takes its last record.
-        pub fn always(self: *const Self, stamp: *const Stamp, comptime message: []const u8, fields: anytype) void {
-            self.capture_record(.always, stamp, message, fields);
+        /// Writes a record at `err`, as `always` does.
+        pub fn err(self: *Self, stamp: *const Stamp, comptime message: []const u8, fields: anytype) void {
+            log_call(self, .err, stamp, message, fields);
         }
 
-        /// Captures a record at `err`, as `always` does.
-        pub fn err(self: *const Self, stamp: *const Stamp, comptime message: []const u8, fields: anytype) void {
-            self.capture_record(.err, stamp, message, fields);
+        /// Writes a record at `warn`, as `always` does.
+        pub fn warn(self: *Self, stamp: *const Stamp, comptime message: []const u8, fields: anytype) void {
+            log_call(self, .warn, stamp, message, fields);
         }
 
-        /// Captures a record at `warn`, as `always` does.
-        pub fn warn(self: *const Self, stamp: *const Stamp, comptime message: []const u8, fields: anytype) void {
-            self.capture_record(.warn, stamp, message, fields);
+        /// Writes a record at `info`, as `always` does.
+        pub fn info(self: *Self, stamp: *const Stamp, comptime message: []const u8, fields: anytype) void {
+            log_call(self, .info, stamp, message, fields);
         }
 
-        /// Captures a record at `info`, as `always` does.
-        pub fn info(self: *const Self, stamp: *const Stamp, comptime message: []const u8, fields: anytype) void {
-            self.capture_record(.info, stamp, message, fields);
-        }
-
-        /// Captures a record at `debug`, as `always` does.
-        pub fn debug(self: *const Self, stamp: *const Stamp, comptime message: []const u8, fields: anytype) void {
-            self.capture_record(.debug, stamp, message, fields);
-        }
-
-        fn capture_record(self: *const Self, comptime level: Level, stamp: *const Stamp, comptime message: []const u8, fields: anytype) void {
-            capture_call(self, level, stamp, message, fields);
+        /// Writes a record at `debug`, as `always` does.
+        pub fn debug(self: *Self, stamp: *const Stamp, comptime message: []const u8, fields: anytype) void {
+            log_call(self, .debug, stamp, message, fields);
         }
 
         /// The parts of each record that come from the logger.

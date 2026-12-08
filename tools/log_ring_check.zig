@@ -9,9 +9,9 @@
 //! - in a round whose level changes, a third thread sets the logger's `LevelCell`.
 //!
 //! After the threads end, the check reads the notes in order. The drain must give each record that
-//! the ring took, in order, with the bytes that `format` gives. Before a record that follows drops,
-//! the drain must give a record of dropped records with their exact count. A record longer than
-//! the drain's empty buffer drops in the drain, and the next count holds it.
+//! the ring took, in order, with the bytes that a logger with a writer gives. Before a record that
+//! follows drops, the drain must give a record of dropped records with their exact count. A record
+//! longer than the drain's empty buffer drops in the drain, and the next count holds it.
 //!
 //! On Linux, the build adds ThreadSanitizer. It reports each read that no acquire orders after its
 //! write. Zig 0.16.0 builds no libc++ on macOS, so there the check runs without it.
@@ -73,7 +73,7 @@ fn Context(comptime format: log.Format) type {
         const L = Tested(format);
 
         round: *const Round,
-        logger: *const L,
+        logger: *L,
         ring: *log.Ring,
         cell: *log.LevelCell,
         buffer: []u8,
@@ -169,23 +169,28 @@ fn set_drawn_levels(comptime format: log.Format, context: *Context(format)) void
 }
 
 /// Captures the record of `drawn` through the call of its level.
-fn capture(comptime L: type, logger: *const L, drawn: *const Drawn, index: usize) void {
+fn capture(comptime L: type, logger: *L, drawn: *const Drawn, index: usize) void {
     const stamp = draw.stamp(index);
     switch (drawn.level) {
         inline else => |level| @field(L, @tagName(level))(logger, &stamp, draw.message, drawn.fields(index)),
     }
 }
 
-/// The record of `drawn` on the direct path, or null when it does not fit `output`.
-fn formatted(comptime L: type, logger: *const L, output: []u8, drawn: *const Drawn, index: usize) ?[]const u8 {
-    const stamp = draw.stamp(index);
-    return switch (drawn.level) {
-        inline else => |level| logger.format(level, output, &stamp, draw.message, drawn.fields(index)) catch null,
-    };
+/// The record of `drawn` through `logger`, whose writer is `writer`, or null when the record
+/// drops: it does not fit the writer's empty buffer. The check writes its own record of the drops,
+/// so the logger's count starts again from 0.
+fn formatted(comptime L: type, logger: *L, writer: *std.Io.Writer, drawn: *const Drawn, index: usize) ?[]const u8 {
+    writer.end = 0;
+    capture(L, logger, drawn, index);
+    if (logger.dropped_records > 0) {
+        logger.dropped_records = 0;
+        return null;
+    }
+    return writer.buffered();
 }
 
 /// The loggers of a round: `logger` captures into the ring, and `direct`, with no `LevelCell`,
-/// writes the bytes that the drain must give.
+/// writes the bytes that the drain must give into `writer`. `root` logs nothing.
 fn Loggers(comptime format: log.Format) type {
     return struct {
         const L = Tested(format);
@@ -195,11 +200,11 @@ fn Loggers(comptime format: log.Format) type {
         direct_root: L,
         direct: L,
 
-        fn init(loggers: *@This(), round: *const Round, ring: *log.Ring, cell: *const log.LevelCell) !void {
-            loggers.root.init(null, &.{ .prefix = prefix, .value_len_max = round.value_len_max, .level_cell = cell });
-            try loggers.logger.init_with(&loggers.root, ring, .{ .round = round.seed });
-            loggers.direct_root.init(null, &.{ .prefix = prefix, .value_len_max = round.value_len_max, .level = .debug });
-            try loggers.direct.init_with(&loggers.direct_root, null, .{ .round = round.seed });
+        fn init(loggers: *@This(), round: *const Round, ring: *log.Ring, cell: *const log.LevelCell, writer: *std.Io.Writer) !void {
+            loggers.root.init(.{ .ring = ring }, &.{ .prefix = prefix, .value_len_max = round.value_len_max, .level_cell = cell });
+            try loggers.logger.init_with(&loggers.root, .{ .ring = ring }, .{ .round = round.seed });
+            loggers.direct_root.init(.{ .writer = writer }, &.{ .prefix = prefix, .value_len_max = round.value_len_max, .level = .debug });
+            try loggers.direct.init_with(&loggers.direct_root, .{ .writer = writer }, .{ .round = round.seed });
         }
     };
 }
@@ -218,8 +223,11 @@ fn run_round(comptime format: log.Format, gpa: std.mem.Allocator, round: *const 
     ring.init(storage);
     var cell: log.LevelCell = undefined;
     cell.init(round.level orelse .debug);
+    const scratch = try gpa.alloc(u8, round.buffer_len);
+    defer gpa.free(scratch);
+    var writer: std.Io.Writer = .fixed(scratch);
     var loggers: Loggers(format) = undefined;
-    try loggers.init(round, &ring, &cell);
+    try loggers.init(round, &ring, &cell, &writer);
     var context: Context(format) = .{
         .round = round,
         .logger = &loggers.logger,
@@ -232,9 +240,7 @@ fn run_round(comptime format: log.Format, gpa: std.mem.Allocator, round: *const 
     try run_threads(format, &context);
     if (context.output_full) return error.OutputFull;
     if (context.wrong_drops > 0) return error.DroppedWithRoom;
-    const scratch = try gpa.alloc(u8, round.buffer_len);
-    defer gpa.free(scratch);
-    try check(format, &context, &loggers.direct, scratch, totals);
+    try check(format, &context, &loggers.direct, &writer, totals);
 }
 
 /// Starts the threads of a round, and waits for each to end.
@@ -260,7 +266,7 @@ const Expected = struct {
 
 /// Reads the notes of the producer in order, and requires the drain's output to hold what they
 /// say, byte for byte.
-fn check(comptime format: log.Format, context: *const Context(format), direct: *const Tested(format), scratch: []u8, totals: *Totals) !void {
+fn check(comptime format: log.Format, context: *const Context(format), direct: *Tested(format), writer: *std.Io.Writer, totals: *Totals) !void {
     var expected: Expected = .{};
     var round_totals: Totals = .{ .rounds = 1 };
     const output = context.output[0..context.output_len];
@@ -276,7 +282,7 @@ fn check(comptime format: log.Format, context: *const Context(format), direct: *
             },
             .taken => {
                 round_totals.taken += 1;
-                try check_taken(format, direct, scratch, output, &expected, &drawn, index, &round_totals);
+                try check_taken(format, direct, writer, output, &expected, &drawn, index, &round_totals);
             },
         }
     }
@@ -298,8 +304,8 @@ fn check_level(round: *const Round, level: log.Level, outcome: Outcome) !void {
 /// record `index`, unless it is longer than the drain's empty buffer.
 fn check_taken(
     comptime format: log.Format,
-    direct: *const Tested(format),
-    scratch: []u8,
+    direct: *Tested(format),
+    writer: *std.Io.Writer,
     output: []const u8,
     expected: *Expected,
     drawn: *const Drawn,
@@ -308,12 +314,13 @@ fn check_taken(
 ) !void {
     if (expected.pending > 0) {
         const stamp: log.Stamp = .{ .time = draw.stamp(index).time };
-        const dropped = direct.format(.warn, scratch, &stamp, "dropped", .{ .records = expected.pending }) catch unreachable;
-        try expect_at(output, expected, dropped);
+        writer.end = 0;
+        direct.warn(&stamp, "dropped", .{ .records = expected.pending });
+        try expect_at(output, expected, writer.buffered());
         expected.pending = 0;
         totals.dropped_records += 1;
     }
-    const record = formatted(Tested(format), direct, scratch, drawn, index) orelse {
+    const record = formatted(Tested(format), direct, writer, drawn, index) orelse {
         totals.dropped_by_drain += 1;
         expected.pending = 1;
         return;

@@ -5,7 +5,7 @@
 # tools/charts_release.py then draws each chart into the branch `charts` and compares it with the
 # previous release's reports, and tools/charts_wide.py draws the regex charts from the CPU model
 # that most jobs drew. tools/charts_log.py draws the log chart: what one record costs the thread
-# that logs it, by way (decision 91 as amended on 2026-12-07).
+# that logs it, by strategy (decision 91 as amended on 2026-12-07 and on 2026-12-08).
 deflate aarch64 deflate 1
 deflate x86_64 deflate 1
 zstd aarch64 zstd 1

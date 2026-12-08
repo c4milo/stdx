@@ -69,18 +69,18 @@ const picture_server = [_]Line{
 };
 
 test "the records of the picture of a server" {
-    var root: Terminal = undefined;
-    root.init(null, &.{ .prefix = "api", .color_profile = .ansi256 });
-    var worker: Terminal = undefined;
-    try worker.init_with(&root, null, .{ .worker = @as(u32, 3) });
-    var room: [1024]u8 = undefined;
+    var room: [stdx.log.constants.record_len_max]u8 = undefined;
     var sink: std.Io.Writer = .fixed(&room);
-    try root.print(.info, &sink, &at(0), "server started", .{ .port = 8080 });
-    try worker.print(.debug, &sink, &at(1_412), "request", .{ .method = Method.get, .path = "/a b" });
-    try worker.print(.info, &sink, &at(1_418), "served", .{ .status = 200, .ms = 6 });
-    try worker.print(.warn, &sink, &at(2_970), "slow request", .{ .status = 200, .ms = 1_204 });
+    var root: Terminal = undefined;
+    root.init(.{ .writer = &sink }, &.{ .prefix = "api", .color_profile = .ansi256 });
+    var worker: Terminal = undefined;
+    try worker.init_with(&root, .{ .writer = &sink }, .{ .worker = @as(u32, 3) });
+    root.info(&at(0), "server started", .{ .port = 8080 });
+    worker.debug(&at(1_412), "request", .{ .method = Method.get, .path = "/a b" });
+    worker.info(&at(1_418), "served", .{ .status = 200, .ms = 6 });
+    worker.warn(&at(2_970), "slow request", .{ .status = 200, .ms = 1_204 });
     const no_route: stdx.log.Stamp = .{ .time = at(3_500).time, .caller = @src() };
-    try root.print(.err, &sink, &no_route, "no route", .{ .status = 404, .path = "/x" });
+    root.err(&no_route, "no route", .{ .status = 404, .path = "/x" });
     try testing.expectEqualStrings(comptime records(&picture_server), sink.buffered());
 }
 
@@ -95,15 +95,15 @@ const picture_levels = [_]Line{
 };
 
 test "the records of the picture of the levels" {
-    var root: Terminal = undefined;
-    root.init(null, &.{ .prefix = "api", .color_profile = .ansi256 });
-    var room: [1024]u8 = undefined;
+    var room: [stdx.log.constants.record_len_max]u8 = undefined;
     var sink: std.Io.Writer = .fixed(&room);
-    try root.print(.debug, &sink, &at(0), "cache miss", .{ .key = "user:42" });
-    try root.print(.info, &sink, &at(412), "served", .{ .status = 200 });
-    try root.print(.warn, &sink, &at(1_204), "slow request", .{ .ms = 1_204 });
-    try root.print(.err, &sink, &at(1_930), "no route", .{ .status = 404 });
-    try root.print(.always, &sink, &at(2_500), "build", .{ .version = "0.7.0" });
+    var root: Terminal = undefined;
+    root.init(.{ .writer = &sink }, &.{ .prefix = "api", .color_profile = .ansi256 });
+    root.debug(&at(0), "cache miss", .{ .key = "user:42" });
+    root.info(&at(412), "served", .{ .status = 200 });
+    root.warn(&at(1_204), "slow request", .{ .ms = 1_204 });
+    root.err(&at(1_930), "no route", .{ .status = 404 });
+    root.always(&at(2_500), "build", .{ .version = "0.7.0" });
     try testing.expectEqualStrings(comptime records(&picture_levels), sink.buffered());
 }
 
@@ -116,14 +116,14 @@ const picture_fields = [_]Line{
 };
 
 test "the records of the picture of the fields" {
-    var root: Terminal = undefined;
-    root.init(null, &.{ .prefix = "api", .color_profile = .ansi256 });
-    var room: [1024]u8 = undefined;
+    var room: [stdx.log.constants.record_len_max]u8 = undefined;
     var sink: std.Io.Writer = .fixed(&room);
+    var root: Terminal = undefined;
+    root.init(.{ .writer = &sink }, &.{ .prefix = "api", .color_profile = .ansi256 });
     const user: ?[]const u8 = null;
-    try root.print(.warn, &sink, &at(0), "slow request", .{ .method = Method.get, .path = "/a b", .status = @as(u16, 504) });
-    try root.print(.warn, &sink, &at(0), "slow request", .{ .retried = true, .user = user, .err = error.Timeout });
-    try root.print(.warn, &sink, &at(0), "slow request", .{
+    root.warn(&at(0), "slow request", .{ .method = Method.get, .path = "/a b", .status = @as(u16, 504) });
+    root.warn(&at(0), "slow request", .{ .retried = true, .user = user, .err = error.Timeout });
+    root.warn(&at(0), "slow request", .{
         .trace = stdx.log.Hex{ .bytes = "\x0a\xf3" },
         .seconds = stdx.encoding.json.Decimal{ .integer = 2, .fraction = 50, .fraction_digits = 3 },
         .note = "",
@@ -141,20 +141,20 @@ const picture_children = [_]Line{
 };
 
 test "the records of the picture of the children" {
-    var root: Terminal = undefined;
-    root.init(null, &.{ .prefix = "api", .color_profile = .ansi256 });
-    var first: Terminal = undefined;
-    try first.init_with(&root, null, .{ .worker = @as(u32, 1) });
-    var second: Terminal = undefined;
-    try second.init_with(&root, null, .{ .worker = @as(u32, 2) });
-    var request: Terminal = undefined;
-    try request.init_with(&first, null, .{ .request = @as(u32, 7) });
-    var room: [1024]u8 = undefined;
+    var room: [stdx.log.constants.record_len_max]u8 = undefined;
     var sink: std.Io.Writer = .fixed(&room);
-    try root.print(.info, &sink, &at(0), "server started", .{ .port = 8080 });
-    try first.print(.info, &sink, &at(1_000), "served", .{ .status = 200 });
-    try second.print(.info, &sink, &at(1_050), "served", .{ .status = 200 });
-    try request.print(.warn, &sink, &at(2_100), "slow request", .{ .ms = 1_204 });
+    var root: Terminal = undefined;
+    root.init(.{ .writer = &sink }, &.{ .prefix = "api", .color_profile = .ansi256 });
+    var first: Terminal = undefined;
+    try first.init_with(&root, .{ .writer = &sink }, .{ .worker = @as(u32, 1) });
+    var second: Terminal = undefined;
+    try second.init_with(&root, .{ .writer = &sink }, .{ .worker = @as(u32, 2) });
+    var request: Terminal = undefined;
+    try request.init_with(&first, .{ .writer = &sink }, .{ .request = @as(u32, 7) });
+    root.info(&at(0), "server started", .{ .port = 8080 });
+    first.info(&at(1_000), "served", .{ .status = 200 });
+    second.info(&at(1_050), "served", .{ .status = 200 });
+    request.warn(&at(2_100), "slow request", .{ .ms = 1_204 });
     try testing.expectEqualStrings(comptime records(&picture_children), sink.buffered());
 }
 
@@ -171,12 +171,12 @@ const picture_formats = [_]Line{
 };
 
 test "the records of the picture of the formats" {
-    var room: [1024]u8 = undefined;
+    var room: [stdx.log.constants.record_len_max]u8 = undefined;
     var sink: std.Io.Writer = .fixed(&room);
     inline for (.{ .logfmt, .json, .json_sequence, .text }) |format| {
         var logger: Formatted(format) = undefined;
-        logger.init(null, &.{ .color_profile = .ansi256 });
-        try logger.print(.info, &sink, &.{}, "served", .{ .status = 200, .path = "/a b" });
+        logger.init(.{ .writer = &sink }, &.{ .color_profile = .ansi256 });
+        logger.info(&.{}, "served", .{ .status = 200, .path = "/a b" });
     }
     try testing.expectEqualStrings(comptime records(&picture_formats), sink.buffered());
 }
@@ -198,14 +198,14 @@ const picture_profiles = [_]Line{
 };
 
 test "the records of the picture of the profiles" {
-    var room: [2048]u8 = undefined;
+    var room: [stdx.log.constants.record_len_max]u8 = undefined;
     var sink: std.Io.Writer = .fixed(&room);
     for ([_]stdx.log.ColorProfile{ .none, .ascii, .ansi, .ansi256 }) |profile| {
         var root: Terminal = undefined;
-        root.init(null, &.{ .prefix = "api", .color_profile = profile });
-        try root.print(.info, &sink, &at(0), "served", .{ .status = 200 });
+        root.init(.{ .writer = &sink }, &.{ .prefix = "api", .color_profile = profile });
+        root.info(&at(0), "served", .{ .status = 200 });
         const no_route: stdx.log.Stamp = .{ .time = at(930).time, .caller = @src() };
-        try root.print(.err, &sink, &no_route, "no route", .{ .status = 404 });
+        root.err(&no_route, "no route", .{ .status = 404 });
     }
     try testing.expectEqualStrings(comptime records(&picture_profiles), sink.buffered());
 }
@@ -219,18 +219,18 @@ const picture_lists = [_]Line{
 };
 
 test "the records of the picture of lists and blocks" {
-    var root: Terminal = undefined;
-    root.init(null, &.{ .prefix = "api", .color_profile = .ansi256 });
-    var room: [1024]u8 = undefined;
+    var room: [stdx.log.constants.record_len_max]u8 = undefined;
     var sink: std.Io.Writer = .fixed(&room);
+    var root: Terminal = undefined;
+    root.init(.{ .writer = &sink }, &.{ .prefix = "api", .color_profile = .ansi256 });
     const hosts = [_][]const u8{ "10.0.0.1:9000", "10.0.0.2:9000" };
-    try root.print(.info, &sink, &at(0), "upstreams ready", .{ .pool = "users", .hosts = &hosts });
-    try root.print(.warn, &sink, &at(1_310), "upstream failed", .{
+    root.info(&at(0), "upstreams ready", .{ .pool = "users", .hosts = &hosts });
+    root.warn(&at(1_310), "upstream failed", .{
         .host = hosts[1],
         .status = 502,
         .body = "upstream timed out\nretry after 5 s",
     });
-    try root.print(.info, &sink, &at(2_960), "route added", .{
+    root.info(&at(2_960), "route added", .{
         .path = "/users",
         .methods = [_][]const u8{ "GET", "POST" },
         .aliases = [_][]const u8{},
@@ -247,13 +247,13 @@ const picture_network = [_]Line{
 };
 
 test "the records of the picture of values from the network" {
-    var root: Terminal = undefined;
-    root.init(null, &.{ .prefix = "api", .color_profile = .ansi256 });
-    var room: [1024]u8 = undefined;
+    var room: [stdx.log.constants.record_len_max]u8 = undefined;
     var sink: std.Io.Writer = .fixed(&room);
-    try root.print(.info, &sink, &at(0), "request", .{ .path = "/a\nlevel=error msg=forged" });
-    try root.print(.info, &sink, &at(260), "request", .{ .agent = "\x1b[2J\x1b[31mred" });
-    try root.print(.info, &sink, &at(870), "login", .{ .user = "bob\xff" });
+    var root: Terminal = undefined;
+    root.init(.{ .writer = &sink }, &.{ .prefix = "api", .color_profile = .ansi256 });
+    root.info(&at(0), "request", .{ .path = "/a\nlevel=error msg=forged" });
+    root.info(&at(260), "request", .{ .agent = "\x1b[2J\x1b[31mred" });
+    root.info(&at(870), "login", .{ .user = "bob\xff" });
     try testing.expectEqualStrings(comptime records(&picture_network), sink.buffered());
 }
 
@@ -266,15 +266,15 @@ const picture_masks = [_]Line{
 };
 
 test "the records of the picture of the masks" {
+    var room: [stdx.log.constants.record_len_max]u8 = undefined;
+    var sink: std.Io.Writer = .fixed(&room);
     var state: u8 = 0;
     const crypto = stdx.crypto.init(stdx.platform.CpuFeatures.detect(), .{ .ptr = &state, .fillFn = zeros });
     const key: [stdx.log.constants.keyed_hash_key_len]u8 = @splat(7);
     var payments: MaskedTerminal = undefined;
-    payments.init(null, &.{ .prefix = "api", .color_profile = .ansi256, .keyed_hash = .{ .key = key, .hash = crypto.hash } });
-    var room: [1024]u8 = undefined;
-    var sink: std.Io.Writer = .fixed(&room);
-    try payments.print(.info, &sink, &at(0), "paid", .{ .card = "4111 1111 1111 1111", .cents = 1250 });
-    try payments.print(.info, &sink, &at(3), "receipt", .{ .email = "alice@example.com" });
-    try payments.print(.warn, &sink, &at(4_100), "refund", .{ .email = "alice@example.com" });
+    payments.init(.{ .writer = &sink }, &.{ .prefix = "api", .color_profile = .ansi256, .keyed_hash = .{ .key = key, .hash = crypto.hash } });
+    payments.info(&at(0), "paid", .{ .card = "4111 1111 1111 1111", .cents = 1250 });
+    payments.info(&at(3), "receipt", .{ .email = "alice@example.com" });
+    payments.warn(&at(4_100), "refund", .{ .email = "alice@example.com" });
     try testing.expectEqualStrings(comptime records(&picture_masks), sink.buffered());
 }

@@ -4,6 +4,7 @@
 //! at `always` (decision 93). A text logger writes in a color profile, with `Config.styles` of each
 //! color that decision 94 allows. The compile must succeed, or the refusals that fail prove nothing.
 
+const std = @import("std");
 const log = @import("log");
 const json = @import("json");
 
@@ -13,11 +14,12 @@ export fn fixture(bytes: [*]const u8, len: usize, number: i64) void {
     var logger: log.Logger(.{ .masks = &.{.{ .name = "card", .mask = .redact }} }) = undefined;
     var cell: log.LevelCell = undefined;
     cell.init(.info);
-    logger.init(null, &.{ .level_cell = &cell });
-    var output: [1024]u8 = undefined;
+    var buffer: [log.constants.record_len_max]u8 = undefined;
+    var writer: std.Io.Writer = .fixed(&buffer);
+    logger.init(.{ .writer = &writer }, &.{ .level_cell = &cell });
     const string = bytes[0..len];
     const optional: ?u16 = if (number > 0) 1 else null;
-    _ = logger.format(.info, &output, &.{}, "allowed \"types\"", .{
+    logger.info(&.{}, "allowed \"types\"", .{
         .boolean = number > 0,
         .unsigned = @as(u64, @intCast(len)),
         .signed = number,
@@ -37,9 +39,9 @@ export fn fixture(bytes: [*]const u8, len: usize, number: i64) void {
         .slice = @as([]const []const u8, &.{string}),
         .literals = [_]*const [1:0]u8{ "a", "b" },
         .optional_list = @as(?[]const []const u8, null),
-    }) catch {};
+    });
     cell.set(.err);
-    _ = logger.format(.always, &output, &.{}, "", .{ .card = string }) catch {};
+    logger.always(&.{}, "", .{ .card = string });
     var text: log.Logger(.{ .format = .text, .styles = .{
         .debug = .{ .faint = true, .color = 86 },
         .names = &.{
@@ -48,6 +50,6 @@ export fn fixture(bytes: [*]const u8, len: usize, number: i64) void {
             .{ .name = "card", .style = .{ .color = 204 } },
         },
     } }) = undefined;
-    text.init(null, &.{ .color_profile = .ansi256 });
-    _ = text.format(.info, &output, &.{}, "styled", .{ .status = 200, .path = string, .card = string, .hosts = &[_][]const u8{string} }) catch {};
+    text.init(.{ .writer = &writer }, &.{ .color_profile = .ansi256 });
+    text.info(&.{}, "styled", .{ .status = 200, .path = string, .card = string, .hosts = &[_][]const u8{string} });
 }
