@@ -16,8 +16,8 @@ const records_len_max = 1024;
 var records: [records_len_max]u8 = undefined;
 var records_len: usize = 0;
 
-/// The program's sink, which takes each record of the direct path. A server writes the record to
-/// its output, under a lock. This one keeps it, for `main` to check.
+/// The program's sink, which takes each record that the adapter writes with no ring. A server
+/// writes the record to its output, under a lock. This one keeps it, for `main` to check.
 fn keep_record(record: []const u8) void {
     @memcpy(records[records_len..][0..record.len], record);
     records_len += record.len;

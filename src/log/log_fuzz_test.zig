@@ -10,7 +10,8 @@
 //! record separator (decision 94). In `.text` it is the record that the oracle of
 //! text_oracle_test.zig builds from the same values, with the styles of a color profile that the
 //! fuzzer draws (log_fuzz_text_test.zig). In each format, a capture into a ring and its drain
-//! give the bytes of the direct path, and so does a logger with each claim off (design §8 step 48).
+//! give the bytes of a logger with a writer, and so does a logger with each claim off (design §8
+//! step 48).
 //!
 //! log.zig compiles this file only in a build with `crypto`. `test-log` builds `log` twice, and
 //! Zig's fuzzer locks a corpus by the name of its test, so `--fuzz` cannot run the test twice.
@@ -304,7 +305,7 @@ pub fn format_drawn(comptime format: Format, comptime claims: Claims, draw: *con
 }
 
 /// Requires the record of `draw` from a capture and a drain, and from a logger with each claim off,
-/// to be the record of the direct path, in each format.
+/// to be the record of a logger with a writer, in each format.
 fn expect_drained(draw: *const Draw) !void {
     inline for (.{ Format.logfmt, Format.json, Format.json_sequence, Format.text }) |format| {
         var direct_output: [constants.record_len_max]u8 = undefined;

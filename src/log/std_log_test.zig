@@ -150,7 +150,7 @@ test "the JSON and the text of a record of std.log" {
 /// The storage of the ring of a test: the least that a ring takes.
 const Storage = [constants.record_len_max]u8;
 
-test "with a ring, a message goes into the ring, and the drain writes the record of the direct path" {
+test "with a ring, a message goes into the ring, and the drain writes the record of the adapter with no ring" {
     var storage: Storage align(constants.record_align) = undefined;
     var ring: queue.Ring = undefined;
     ring.init(&storage);
@@ -178,7 +178,7 @@ test "with a ring, a message goes into the ring, and the drain writes the record
 const records_of_two = 2;
 const TwoRecordsStorage = [records_of_two * constants.record_len_max]u8;
 
-test "the drain cuts a long record as the direct path does, each in an empty buffer" {
+test "the drain cuts a long record as the adapter with no ring does, each in an empty buffer" {
     var storage: TwoRecordsStorage align(constants.record_align) = undefined;
     var ring: queue.Ring = undefined;
     ring.init(&storage);
