@@ -17,7 +17,7 @@ text for people, in the colors of a terminal:
 - **A level that the build turns off costs nothing.** A call below `Config.level` compiles to
   nothing, as a `std.log` call below `std.options.log_level` does.
 - **The hot path formats nothing.** A call can copy the values of its record into a ring. Another
-  thread then formats the records and writes them to your sink.
+  thread then formats the records and writes them to your sink ([Hot paths](#hot-paths)).
 - **No value can forge a record.** A value from the network cannot start a record of its own, and
   cannot send a control sequence to a terminal.
 - **Masks for personal data.** A field that `Config.masks` names goes out as `[redacted]`, or as a
@@ -760,6 +760,73 @@ line. The adapter escapes it:
 - `ring` is a function of your program that returns the ring of the thread that calls it, or null
   for a thread with none. With a ring, the adapter formats the message on the thread of the call,
   and captures its text into the ring. The sink then gets no call: your drain writes the record.
+
+## Hot paths
+
+A hot path is code that runs for each request, each packet or each item of a loop. A log call
+there costs its time on each pass. This section gives what each kind of call costs, and how to keep
+that cost low.
+
+`zig build instructions` counts the instructions of one call on aarch64, with cachegrind. Each
+count holds the loop of the count too, 3 instructions. The logger has the prefix `api`, and each
+record has a time. The 8 fields are those of
+[`bench/log/log_count.zig`](../../bench/log/log_count.zig): 5 integers, 2 short strings and a bool.
+
+| The call | Instructions |
+|---|---:|
+| No call: the loop alone | 3 |
+| A call below `Config.level` | 3 |
+| A call that a `LevelCell` turns off | 17 |
+| A capture into a ring, with 0, 4 and 8 fields | 89, 141 and 180 |
+| A record into a writer, in logfmt, with 0, 4 and 8 fields | 852, 1,589 and 2,131 |
+| A record into a writer, in text, with 8 fields | 2,926 |
+| A record into a writer, in JSON with the scalar paths, with 8 fields | 6,387 |
+
+[Run 47975857652](https://github.com/c4milo/stdx/actions/runs/47975857652) timed one record alone
+on GitHub's runners, at stdx v0.7.0+8. Each time holds the loop, the values of the record and its
+stamp. The first row holds those, and a call that writes nothing. In ns a record:
+
+| Strategy | x86-64, AMD EPYC 7763 | Arm, Neoverse-N2 |
+|---|---:|---:|
+| A call that a `LevelCell` turns off | 13.4 | 11.5 |
+| A capture into a ring | 22.9 | 17.7 |
+| A writer that flushes when 4 KiB are full | 142.1 | 119.3 |
+| A writer that flushes after each record | 486.4 | 362.1 |
+| `std.log` | 648.2 | 416.2 |
+
+The run timed `format`. A logger with a writer does the same work in 0.3% to 14.1% more
+instructions than `format` did.
+
+- **Remove at compile time what the build does not need.** A call below `Config.level` compiles
+  to nothing, so it counts what no call counts. The default of `Config.level` removes `debug`
+  from each build except Debug.
+- **Give a field a value that the hot path computes anyway.** Zig evaluates each argument before
+  the call, at each level. So a value that you compute for the record alone costs its time when
+  the level is off too.
+- **A level that changes costs one load and one compare.** A call that a `LevelCell` turns off
+  takes 14 instructions more than no call.
+- **Capture on the hot path, and format on another thread.** A capture copies the values of its
+  record into a ring, and the drain thread does the rest ([Capture and drain](#capture-and-drain)).
+  It takes 89 to 180 instructions, against 852 to 2,131 for the same record into a writer.
+- **Give each thread that logs its own logger.** A logger with a ring or a writer belongs to one
+  thread, so a call takes no lock. `std.log`'s default `logFn` locks stderr for each message.
+- **Size the ring for your largest burst.** A capture never waits for room. When the ring is full,
+  the capture drops the record and counts it, and a `dropped` record shows the count.
+- **With a writer, keep `.flush = .when_full`.** One write then sends many records. `.each_record`
+  makes a write for each record, which took 3.0 to 3.4 times the time of `.when_full` above.
+- **Put the fields that repeat in a child.** `init_with` encodes its fields once, and each record
+  copies their bytes ([Loggers that add fields](#loggers-that-add-fields)). A call then pays for
+  its own fields alone.
+- **Log fewer fields and shorter values.** The cost grows with the fields of a call. A capture
+  copies each byte of a string, and a writer escapes each byte. A string keeps
+  `Options.value_len_max` bytes at most.
+- **Pick logfmt where the thread of the call formats.** With 8 fields, text took 1.4 times the
+  instructions of logfmt, and JSON 3.0 times. With a ring, the drain thread pays for the format.
+- **A keyed hash costs the thread that formats.** With a ring, the drain thread computes each
+  keyed hash, and a capture copies no byte of a `.redact` field. With a writer, the call's thread
+  computes each hash.
+- **`log` reads no clock.** A record with no time costs no read of a clock. A record with a time
+  costs your read of the clock, and `log` adds none.
 
 ## Performance
 
