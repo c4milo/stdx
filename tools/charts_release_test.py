@@ -153,6 +153,8 @@ def slower_then(reports):
     for job in range(1, len(ORDINALS) + 1):
         scale(os.path.join(reports, f"regex-aarch64-{job}.md"), "Search in 1 MiB, MB/s", "literal: a word", "stdx", 1 / 1.25)
     # format took twice its share of std.fmt's time, and std.log, which the chart does not mark, more.
+    # The reports name the strategies of v0.8.0 and before, and the chart draws `format` as
+    # "into a buffer" (decision 91 as amended on 2026-12-08).
     log = os.path.join(reports, "log-aarch64-1.md")
     scale(log, "One record alone, ns", "format", "ns a record", 2)
     scale(log, "One record alone, ns", "std.log", "ns a record", 2)
@@ -175,8 +177,8 @@ def test_release():
         assert "simdutf" not in open(os.path.join(out, "json-aarch64.svg")).read()
         assert len(os.listdir(os.path.join(out, "reports"))) == 50
         log = open(os.path.join(out, "log-aarch64.svg")).read()
-        assert 'format <tspan class="better">▲2.0×</tspan>' in log and "std.log <tspan" not in log, "the log chart marks format alone"
-        assert "| log-aarch64 | One record alone, ns a record: a dot further left is better | format | ▲ 2.0× faster |" in notes_of(out)
+        assert 'into a buffer <tspan class="better">▲2.0×</tspan>' in log and "std.log <tspan" not in log, "the chart marks into a buffer alone"
+        assert "| log-aarch64 | One record alone, ns a record: a dot further left is better | into a buffer | ▲ 2.0× faster |" in notes_of(out)
         assert "| What one record of stdx's log costs the thread that logs it, on Neoverse-V3 | 1 | 0 | 2 |" in notes_of(out)
         chart = open(os.path.join(out, "deflate-aarch64.svg")).read()
         marks = chart.split("</style>")[1]
