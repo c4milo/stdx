@@ -764,18 +764,22 @@ the chart and run the benchmark again.
 The chart gives a capture's best case: each run starts its ring anew, and no other core reads
 it. [Run 47975857652](https://github.com/c4milo/stdx/actions/runs/47975857652) timed captures
 while a drain thread on another core emptied a ring of 1 MiB. The drain paused for 1 ms when the
-ring was empty, and each of its wakes found 64 or 1,024 records. In ns a record:
+ring was empty, and each of its wakes found 64 or 1,024 records. The last two columns come from
+the table of one record alone, in the same jobs. In ns a record:
 
-| Runner | Records a wake | Capture | Drain thread, CPU | Both | `format`, write each 4 KiB |
-|---|---:|---:|---:|---:|---:|
-| x86-64, AMD EPYC 7763 | 64 | 28.8 | 310.5 | 339.3 | 142.1 |
-| x86-64, AMD EPYC 7763 | 1,024 | 25.4 | 200.3 | 225.6 | 142.1 |
-| Arm, Neoverse-N2 | 64 | 32.7 | 208.8 | 241.5 | 119.3 |
-| Arm, Neoverse-N2 | 1,024 | 34.2 | 167.2 | 201.4 | 119.3 |
+| Runner | Records a wake | Capture | Drain thread, CPU | Both | `format`, write each 4 KiB | `std.log` |
+|---|---:|---:|---:|---:|---:|---:|
+| x86-64, AMD EPYC 7763 | 64 | 28.8 | 310.5 | 339.3 | 142.1 | 648.2 |
+| x86-64, AMD EPYC 7763 | 1,024 | 25.4 | 200.3 | 225.6 | 142.1 | 648.2 |
+| Arm, Neoverse-N2 | 64 | 32.7 | 208.8 | 241.5 | 119.3 | 416.2 |
+| Arm, Neoverse-N2 | 1,024 | 34.2 | 167.2 | 201.4 | 119.3 | 416.2 |
 
-- On the thread that logs, a capture costs 18% to 29% of `format` with a buffer of 4 KiB.
-- The process pays more for each record than `format` with a buffer: 1.6 to 2.4 times in this
-  run. The drain thread formats each record, writes it, and wakes from each pause.
+- On the thread that logs, a capture costs 18% to 29% of `format` with a buffer of 4 KiB, and 4%
+  to 8% of `std.log`.
+- For the process, `format` with a buffer costs least, then a capture with its drain, then
+  `std.log`. A capture with its drain costs 1.6 to 2.4 times `format` with a buffer, and 35% to
+  58% of `std.log`. The drain thread formats each record, writes it, and wakes from each pause.
+  `format` with a buffer and `std.log` do all their work on the thread that logs.
 - The more records each wake finds, the less each record costs the process.
 - Use a ring where the time of the thread that logs matters more than the CPU time of the
   process.

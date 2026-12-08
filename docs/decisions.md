@@ -8411,6 +8411,10 @@ last part lists what still waits on a ruling.
     - **The numbers in the README.** The two reports of a hosted run go under `bench/results/`.
       The log README and the notes of v0.8.0 give the numbers, with the cost to the process. The
       alternatives refused: the numbers in design §8 alone, and no numbers until the next release.
+    - **`std.log` beside them.** The owner asked if a capture with its drain makes the log worse
+      than `std.log`. In the same jobs, `std.log` took 416 to 648 ns a record, and a capture with
+      its drain 201 to 339 ns. The table now gives `std.log`, and a bullet gives the order by the
+      cost to the process. The alternatives refused: one sentence only, and no change.
 
 92. **Masks in `log` for a field that holds personal data: a fixed mark, or a keyed hash.** Ruled
     by the owner on 2026-12-06, who asked for a deterministic way to mask sensitive data, such as
