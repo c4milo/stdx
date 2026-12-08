@@ -7837,6 +7837,20 @@ last part lists what still waits on a ruling.
       the ```zig blocks, as Zig decodes it. The owner answered "Yes, after the push". The
       alternative refused: blocks of output with no check.
 
+    **Amended by the owner on 2026-12-08: a picture of the levels of scopes.** After the ruling on
+    `enabled` (entry 91 as amended on 2026-12-08), the owner asked for a demo GIF of "enabling and
+    disabling debug logging on specific scopes, in runtime".
+    - "A level that changes while the program runs" shows a picture of two scopes of a server,
+      `http` and `db`. `debug` turns on for `http`, then for `db` alone, while the program runs.
+    - The section gives the code of the scopes, an excerpt of `src/log/examples/server.zig`.
+    - Each scope is a logger with its own prefix and its own `LevelCell`. The owner saw the GIF
+      and answered "Yes, loggers as scopes" through the question prompt. The alternative refused:
+      a level at run time for each scope of `std.log`, through the adapter.
+    - The caption of the first `set` says "from any thread". The test of the picture calls `set`
+      on the thread that logs, and `zig build log-ring-check` sets a cell from a third thread. The
+      owner answered "from any thread". The alternatives refused: "from another thread"; and a
+      test that calls each `set` from a thread of its own.
+
 89. **No bit-parallel tier for `regex`: the slow rows it could serve need something else.** Ruled
     by the owner on 2026-11-25, after the measurement of design §8 part 22q. The owner asked for
     the tier, and to stop after its measurement where few slow rows qualified.

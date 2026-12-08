@@ -168,6 +168,52 @@ level=info prefix=api msg="cache warm" worker=3
 - The cell sits on a cache line of its own. Keep it alive while a logger reads it. It holds nothing
   to release, so it has no `deinit`.
 
+A scope is a part of the program, such as `http` or `db`. Give each scope its own logger and its
+own cell. Then one `set` turns `debug` on or off for that scope alone. The type of these loggers
+keeps `debug` in each build:
+
+```zig
+const ScopeLogger = stdx.log.Logger(.{ .format = .logfmt, .level = .debug });
+const Scopes = struct {
+    http_level: stdx.log.LevelCell,
+    db_level: stdx.log.LevelCell,
+    http: ScopeLogger,
+    db: ScopeLogger,
+    fn init(scopes: *Scopes, out: *std.Io.Writer) void {
+        scopes.http_level.init(.info);
+        scopes.db_level.init(.info);
+        scopes.http.init(.{ .writer = out }, &.{ .prefix = "http", .level_cell = &scopes.http_level });
+        scopes.db.init(.{ .writer = out }, &.{ .prefix = "db", .level_cell = &scopes.db_level });
+    }
+};
+```
+
+```zig
+var scopes: Scopes = undefined;
+scopes.init(&out);
+// From any thread, while the server runs:
+scopes.http_level.set(.debug);
+scopes.http.debug(&.{}, "headers", .{ .count = 2 });
+scopes.db.debug(&.{}, "plan", .{ .index = "orders_by_user" });
+scopes.http_level.set(.info);
+scopes.http.debug(&.{}, "headers", .{ .count = 2 });
+```
+
+Only the first call at `debug` writes a record:
+
+```text
+level=debug prefix=http msg=headers count=2
+```
+
+- A child that `init_with` makes copies the cell of its scope. So each thread can log through its
+  own child of `http`, and one `set` reaches each child.
+- While a scope is at `info`, each of its calls at `debug` costs one load and one compare
+  ([Hot paths](#hot-paths)).
+
+The picture shows two scopes in text. `debug` turns on for `http`, and then for `db` alone:
+
+![Text records of two scopes, http and db, each with its own LevelCell: debug turns on for http, then for db alone](https://raw.githubusercontent.com/c4milo/stdx/charts/media/log-scopes.gif)
+
 ## A record with no level
 
 A record at `.always` passes each filter, and holds no `level` pair. Use it for a record that each

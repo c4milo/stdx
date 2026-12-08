@@ -1,0 +1,126 @@
+<!-- Written by tools/log_picture.py from `picture_scopes` of src/log/examples/demo.zig: a terminal prints
+     each line in turn. Change the lines there, and run the tool again. -->
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #000000;
+      font-family: "JetBrains Mono", monospace;
+    }
+    #terminal-bar {
+      position: absolute;
+      left: 0;
+      top: 0;
+      right: 0;
+      height: 34px;
+      background: #1b1d22;
+    }
+    .terminal-dot {
+      position: absolute;
+      top: 11px;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+    }
+    #terminal-title {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      line-height: 34px;
+      text-align: center;
+      font-size: 13px;
+      color: #8b919c;
+    }
+    #terminal-screen {
+      position: absolute;
+      left: 24px;
+      top: 52px;
+      right: 24px;
+      bottom: 18px;
+      font-size: 18px;
+      line-height: 28px;
+      color: #d0d4dc;
+    }
+    .terminal-line {
+      position: absolute;
+      left: 0;
+      white-space: pre;
+    }
+    .terminal-caption {
+      color: #8b919c;
+      font-style: italic;
+    }
+    .b {
+      font-weight: 700;
+    }
+    .f {
+      opacity: 0.6;
+    }
+    .rs {
+      display: inline-block;
+      width: 1.2em;
+      text-align: center;
+      opacity: 0.6;
+    }
+    .rs span {
+      font-size: 10px;
+      line-height: 14px;
+      padding: 0 2px;
+      border: 1px solid currentColor;
+      border-radius: 3px;
+      vertical-align: 2px;
+    }
+    #terminal-cursor {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 0.6em;
+      height: 28px;
+      background: #d0d4dc;
+    }
+  </style>
+  <div id="root" data-composition-id="terminal" data-width="800" data-height="418">
+    <div id="terminal-bar">
+      <div class="terminal-dot" style="left: 14px; background: #ff5f56"></div>
+      <div class="terminal-dot" style="left: 34px; background: #ffbd2e"></div>
+      <div class="terminal-dot" style="left: 54px; background: #27c93f"></div>
+      <div id="terminal-title">server</div>
+    </div>
+    <div id="terminal-screen">
+      <div id="terminal-line-1" class="clip terminal-line terminal-caption" style="top: 0px" data-start="0.5" data-duration="13.3"># http and db: two loggers, each with its own LevelCell at .info</div>
+      <div id="terminal-line-2" class="clip terminal-line" style="top: 28px" data-start="1.3" data-duration="12.5">17:04:05 <span class="b" style="color: #5fffd7">INFO</span>  <span class="b f">http:</span> served <span class="b" style="color: #d7ff87">status</span><span class="f">=</span>200 <span class="f">path</span><span class="f">=</span>/orders</div>
+      <div id="terminal-line-3" class="clip terminal-line" style="top: 56px" data-start="2.1" data-duration="11.7">17:04:05 <span class="b" style="color: #5fffd7">INFO</span>  <span class="b f">db:</span> query <span class="f">table</span><span class="f">=</span>orders <span class="f">rows</span><span class="f">=</span>12</div>
+      <div id="terminal-line-4" class="clip terminal-line terminal-caption" style="top: 84px" data-start="2.9" data-duration="10.9"># http_level.set(.debug), from any thread</div>
+      <div id="terminal-line-5" class="clip terminal-line" style="top: 112px" data-start="3.7" data-duration="10.1">17:04:06 <span class="b" style="color: #5f5fff">DEBUG</span> <span class="b f">http:</span> headers <span class="f">count</span><span class="f">=</span>2 <span class="f">bytes</span><span class="f">=</span>18</div>
+      <div id="terminal-line-6" class="clip terminal-line" style="top: 140px" data-start="4.5" data-duration="9.3">17:04:06 <span class="b" style="color: #5fffd7">INFO</span>  <span class="b f">http:</span> served <span class="b" style="color: #d7ff87">status</span><span class="f">=</span>200 <span class="f">path</span><span class="f">=</span>/orders</div>
+      <div id="terminal-line-7" class="clip terminal-line" style="top: 168px" data-start="5.3" data-duration="8.5">17:04:06 <span class="b" style="color: #5fffd7">INFO</span>  <span class="b f">db:</span> query <span class="f">table</span><span class="f">=</span>orders <span class="f">rows</span><span class="f">=</span>12</div>
+      <div id="terminal-line-8" class="clip terminal-line terminal-caption" style="top: 196px" data-start="6.1" data-duration="7.7"># http_level.set(.info), then db_level.set(.debug)</div>
+      <div id="terminal-line-9" class="clip terminal-line" style="top: 224px" data-start="6.9" data-duration="6.9">17:04:07 <span class="b" style="color: #5fffd7">INFO</span>  <span class="b f">http:</span> served <span class="b" style="color: #d7ff87">status</span><span class="f">=</span>200 <span class="f">path</span><span class="f">=</span>/orders</div>
+      <div id="terminal-line-10" class="clip terminal-line" style="top: 252px" data-start="7.7" data-duration="6.1">17:04:07 <span class="b" style="color: #5f5fff">DEBUG</span> <span class="b f">db:</span> plan <span class="f">index</span><span class="f">=</span>orders_by_user</div>
+      <div id="terminal-line-11" class="clip terminal-line" style="top: 280px" data-start="8.5" data-duration="5.3">17:04:07 <span class="b" style="color: #5fffd7">INFO</span>  <span class="b f">db:</span> query <span class="f">table</span><span class="f">=</span>orders <span class="f">rows</span><span class="f">=</span>12</div>
+      <div id="terminal-cursor"></div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    // The cursor shows and hides each half second, and goes down a line with each line.
+    for (let time = 0; time < 13.8; time += 0.5) {
+      tl.set("#terminal-cursor", { opacity: Math.round(time / 0.5) % 2 === 0 ? 1 : 0 }, time);
+    }
+    tl.set("#terminal-cursor", { y: 28 }, 0.5);
+    tl.set("#terminal-cursor", { y: 56 }, 1.3);
+    tl.set("#terminal-cursor", { y: 84 }, 2.1);
+    tl.set("#terminal-cursor", { y: 112 }, 2.9);
+    tl.set("#terminal-cursor", { y: 140 }, 3.7);
+    tl.set("#terminal-cursor", { y: 168 }, 4.5);
+    tl.set("#terminal-cursor", { y: 196 }, 5.3);
+    tl.set("#terminal-cursor", { y: 224 }, 6.1);
+    tl.set("#terminal-cursor", { y: 252 }, 6.9);
+    tl.set("#terminal-cursor", { y: 280 }, 7.7);
+    tl.set("#terminal-cursor", { y: 308 }, 8.5);
+    tl.fromTo("#terminal-screen", { opacity: 1 }, { opacity: 0, duration: 0.5, ease: "power1.in" }, 13.1);
+    window.__timelines["terminal"] = tl;
+  </script>
+</template>

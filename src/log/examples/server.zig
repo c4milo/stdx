@@ -46,6 +46,25 @@ fn log_headers(logger: *Logger, headers: []const []const u8) void {
     logger.info(&.{}, "headers", .{ .count = headers.len, .bytes = bytes });
 }
 
+/// The logger of a scope: its build keeps `debug`, so the cell of the scope can turn `debug` on.
+const ScopeLogger = stdx.log.Logger(.{ .format = .logfmt, .level = .debug });
+
+/// The scopes of a server, `http` and `db`: each a logger with its own prefix and its own level.
+const Scopes = struct {
+    http_level: stdx.log.LevelCell,
+    db_level: stdx.log.LevelCell,
+    http: ScopeLogger,
+    db: ScopeLogger,
+
+    /// Starts each scope at `info`, with its records to `out`.
+    fn init(scopes: *Scopes, out: *std.Io.Writer) void {
+        scopes.http_level.init(.info);
+        scopes.db_level.init(.info);
+        scopes.http.init(.{ .writer = out }, &.{ .prefix = "http", .level_cell = &scopes.http_level });
+        scopes.db.init(.{ .writer = out }, &.{ .prefix = "db", .level_cell = &scopes.db_level });
+    }
+};
+
 /// The bytes of a worker's ring: a power of two, and `record_len_max` or more.
 const ring_len = 65_536;
 
@@ -235,6 +254,20 @@ test "a call checks enabled before it computes a value that only the record read
     // `Config.level` is `info`, so no `set` turns `debug` on.
     cell.set(.debug);
     try testing.expect(!logger.enabled(.debug));
+}
+
+test "the cell of a scope turns debug on and off for that scope alone" {
+    var buffer: Buffer = undefined;
+    var out: std.Io.Writer = .fixed(&buffer);
+    var scopes: Scopes = undefined;
+    scopes.init(&out);
+    // From any thread, while the server runs:
+    scopes.http_level.set(.debug);
+    scopes.http.debug(&.{}, "headers", .{ .count = 2 });
+    scopes.db.debug(&.{}, "plan", .{ .index = "orders_by_user" });
+    scopes.http_level.set(.info);
+    scopes.http.debug(&.{}, "headers", .{ .count = 2 });
+    try testing.expectEqualStrings("level=debug prefix=http msg=headers count=2\n", out.buffered());
 }
 
 test "a record at always passes each level, and holds no level pair" {

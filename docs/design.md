@@ -15039,6 +15039,36 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     - `zig build test` on macOS arm64, with Zig 0.16.0: 166 steps pass, and 2,017 tests pass and 9
       skip.
 
+- **Step 56: the picture of two scopes (decision 88 as amended on 2026-12-08).** "A level that
+  changes while the program runs" shows two scopes of a server, `http` and `db`. `debug` turns on
+  and off for each scope alone while the program runs.
+  - A scope is a logger with its own prefix and its own `LevelCell`, as the owner confirmed
+    (decision 88 as amended on 2026-12-08). So the picture needs no new API.
+  - **My choices.**
+    - The type of the loggers keeps `debug`, with `Config.level = .debug`. No `set` turns on a
+      call that `Config.level` removes.
+    - Each request of `http` checks `enabled(.debug)` before it sums the bytes of its headers, as
+      the README's section on hot paths advises.
+    - The test of the picture sits at the end of `demo.zig`. Before the picture of the profiles,
+      it moved the line of that picture's caller, `<demo.zig:207>`, and that GIF would need a new
+      render.
+    - The README's example, `Scopes` in `src/log/examples/server.zig`, writes logfmt, as the
+      other examples of the section do. The picture writes text in `.ansi256`, as the other
+      pictures do.
+  - **Check.**
+    - The tests of `demo.zig` and `server.zig` require the bytes of each record, and `zig build
+      readme-check` runs them.
+    - `hyperframes check` of the project, with HyperFrames 0.9.52: no error and no warning, and
+      77 checks of contrast pass. Its render at 15 frames a second gave a GIF of 276 KB, 13.8 s
+      long, 800 by 418 pixels.
+    - These passed on macOS arm64: `zig build lint`, `zig build -Doracles`, `python3
+      tools/log_picture.py --check`, `python3 tools/log_picture_test.py`, `python3
+      tools/log_race.py --check` and `python3 tools/chart_docs.py --check`.
+    - `zig build test` on macOS arm64, with Zig 0.16.0: 166 steps pass, and 2,017 tests pass and 9
+      skip. The first run failed: the lint refused the literals 200 and 12 in the helpers of
+      `demo.zig`, which now name them.
+    - Not done: the push of the GIF to `media/` of the branch `charts`, which waits on the owner.
+
 ## 9. Performance
 
 Decision 10 fixes the method before the first measurement, so the numbers cannot be shaped

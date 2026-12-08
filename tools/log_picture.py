@@ -52,6 +52,9 @@ PICTURES = (
     Picture("log", "picture_server", None,
             "A terminal in which a server writes five text records of log, in the styles of .ansi256"),
     Picture("log-levels", "picture_levels", "## Levels", "Text records of log at each level, and one at always"),
+    Picture("log-scopes", "picture_scopes", "## A level that changes while the program runs",
+            "Text records of two scopes, http and db, each with its own LevelCell: debug turns on for http, "
+            "then for db alone"),
     Picture("log-fields", "picture_fields", "## Fields", "Text records of log with a field of each kind of value"),
     Picture("log-lists", "picture_lists", "## Lists and blocks",
             "Text records of log with a list of hosts, a body of two lines and a list of methods, each a block"),

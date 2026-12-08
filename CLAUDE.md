@@ -597,22 +597,21 @@ Change this section when a step adds or renames a command.
   from each report's row `Version`, which `bench/version.sh` writes, or else from the release
   drawn; a chart with no version exits (decision 85 as amended on 2026-12-04). `tools/ci.sh` runs
   `--check` and the tests of each of these tools.
-- Animated pictures: the README of `log` shows ten GIFs from the folder `media/` of the branch
+- Animated pictures: the README of `log` shows eleven GIFs from the folder `media/` of the branch
   `charts`, each in the section that it shows, and main holds no GIF (decision 88 as amended on
-  2026-12-07). The tests of `src/log/examples/demo.zig` require the bytes of each record of each
-  picture, except the picture of `std.log`. `tools/consumer/std_log_picture.zig` requires those,
-  since its root sets the `logFn`, and `zig build readme-check` runs it. `python3
-  tools/log_picture.py` writes a HyperFrames project for each picture in
-  `tools/log_picture/<name>/` from those bytes. `--check` fails where a file of a project
-  differs, or where the README does not show a picture in its section. HyperFrames renders each
-  GIF, and `tools/charts_release.sh media <file>...` adds the GIFs to `media/` with a push that is
-  no force push. `publish` keeps `media/` of the branch's last commit. `tools/ci.sh` runs
-  `--check` and the tests of the tool.
-- The race of `log`: an eleventh GIF in "Capture and drain" replays the trace of
+  2026-12-07 and on 2026-12-08). The tests of `src/log/examples/demo.zig` require the bytes of each
+  record of each picture, except the picture of `std.log`. `tools/consumer/std_log_picture.zig`
+  requires those, since its root sets the `logFn`, and `zig build readme-check` runs it. `python3
+  tools/log_picture.py` writes a HyperFrames project for each picture in `tools/log_picture/<name>/`
+  from those bytes. `--check` fails where a file of a project differs, or where the README does not
+  show a picture in its section. HyperFrames renders each GIF, and `tools/charts_release.sh media
+  <file>...` adds the GIFs to `media/` with a push that is no force push. `publish` keeps `media/`
+  of the branch's last commit. `tools/ci.sh` runs `--check` and the tests of the tool.
+- The race of `log`: a twelfth GIF in "Capture and drain" replays the trace of
   `bench/results/2026-12-07-log-race-x86_64.md`, a report of a hosted runner (decision 91 as
   amended on 2026-12-07). `python3 tools/log_race.py` writes its project in `tools/log_race/`, and
   computes each frame from the trace. `--check` and the tests run in `tools/ci.sh`, and the GIF
-  goes to `media/` as the other ten do.
+  goes to `media/` as the other eleven do.
 - README examples: `zig build readme-check` builds `tools/consumer/`, a project of its own that
   depends on this tree the way the README says, with a nested `zig build`, and runs its programs.
   One of them is the tests of `src/log/examples/server.zig`, which the project builds from this

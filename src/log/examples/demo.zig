@@ -278,3 +278,64 @@ test "the records of the picture of the masks" {
     payments.warn(&at(4_100), "refund", .{ .email = "alice@example.com" });
     try testing.expectEqualStrings(comptime records(&picture_masks), sink.buffered());
 }
+
+/// The picture of the section on a level that changes: two scopes of a server, `http` and `db`,
+/// each a logger with its own cell. `debug` turns on for `http`, then for `db` alone.
+const picture_scopes = [_]Line{
+    .{ .caption = "# http and db: two loggers, each with its own LevelCell at .info" },
+    .{ .record = "17:04:05 \x1b[1;38;5;86mINFO\x1b[m  \x1b[1;2mhttp:\x1b[m served \x1b[1;38;5;192mstatus\x1b[m\x1b[2m=\x1b[m200 \x1b[2mpath\x1b[m\x1b[2m=\x1b[m/orders" },
+    .{ .record = "17:04:05 \x1b[1;38;5;86mINFO\x1b[m  \x1b[1;2mdb:\x1b[m query \x1b[2mtable\x1b[m\x1b[2m=\x1b[morders \x1b[2mrows\x1b[m\x1b[2m=\x1b[m12" },
+    .{ .caption = "# http_level.set(.debug), from any thread" },
+    .{ .record = "17:04:06 \x1b[1;38;5;63mDEBUG\x1b[m \x1b[1;2mhttp:\x1b[m headers \x1b[2mcount\x1b[m\x1b[2m=\x1b[m2 \x1b[2mbytes\x1b[m\x1b[2m=\x1b[m18" },
+    .{ .record = "17:04:06 \x1b[1;38;5;86mINFO\x1b[m  \x1b[1;2mhttp:\x1b[m served \x1b[1;38;5;192mstatus\x1b[m\x1b[2m=\x1b[m200 \x1b[2mpath\x1b[m\x1b[2m=\x1b[m/orders" },
+    .{ .record = "17:04:06 \x1b[1;38;5;86mINFO\x1b[m  \x1b[1;2mdb:\x1b[m query \x1b[2mtable\x1b[m\x1b[2m=\x1b[morders \x1b[2mrows\x1b[m\x1b[2m=\x1b[m12" },
+    .{ .caption = "# http_level.set(.info), then db_level.set(.debug)" },
+    .{ .record = "17:04:07 \x1b[1;38;5;86mINFO\x1b[m  \x1b[1;2mhttp:\x1b[m served \x1b[1;38;5;192mstatus\x1b[m\x1b[2m=\x1b[m200 \x1b[2mpath\x1b[m\x1b[2m=\x1b[m/orders" },
+    .{ .record = "17:04:07 \x1b[1;38;5;63mDEBUG\x1b[m \x1b[1;2mdb:\x1b[m plan \x1b[2mindex\x1b[m\x1b[2m=\x1b[morders_by_user" },
+    .{ .record = "17:04:07 \x1b[1;38;5;86mINFO\x1b[m  \x1b[1;2mdb:\x1b[m query \x1b[2mtable\x1b[m\x1b[2m=\x1b[morders \x1b[2mrows\x1b[m\x1b[2m=\x1b[m12" },
+};
+
+/// The status of each request, and the rows of each query, of the picture of two scopes.
+const scopes_status = 200;
+const scopes_rows = 12;
+
+/// Writes the record of a request of `http` at `milliseconds`. When `debug` is on for `http`, it
+/// first writes a record of the headers. Their sum of bytes runs only then.
+fn log_request(http: *Terminal, milliseconds: i64) void {
+    const request_headers = [_][]const u8{ "host: a", "accept: */*" };
+    if (http.enabled(.debug)) {
+        var bytes: usize = 0;
+        for (request_headers) |header| bytes += header.len;
+        http.debug(&at(milliseconds), "headers", .{ .count = request_headers.len, .bytes = bytes });
+    }
+    http.info(&at(milliseconds), "served", .{ .status = scopes_status, .path = "/orders" });
+}
+
+/// Writes the record of a query of `db` at `milliseconds`, and the plan of the query at `debug`.
+fn log_query(db: *Terminal, milliseconds: i64) void {
+    db.debug(&at(milliseconds), "plan", .{ .index = "orders_by_user" });
+    db.info(&at(milliseconds), "query", .{ .table = "orders", .rows = scopes_rows });
+}
+
+test "the records of the picture of two scopes" {
+    var room: [stdx.log.constants.record_len_max]u8 = undefined;
+    var sink: std.Io.Writer = .fixed(&room);
+    var http_level: stdx.log.LevelCell = undefined;
+    http_level.init(.info);
+    var db_level: stdx.log.LevelCell = undefined;
+    db_level.init(.info);
+    var http: Terminal = undefined;
+    http.init(.{ .writer = &sink }, &.{ .prefix = "http", .level_cell = &http_level, .color_profile = .ansi256 });
+    var db: Terminal = undefined;
+    db.init(.{ .writer = &sink }, &.{ .prefix = "db", .level_cell = &db_level, .color_profile = .ansi256 });
+    log_request(&http, 0);
+    log_query(&db, 3);
+    http_level.set(.debug);
+    log_request(&http, 1_000);
+    log_query(&db, 1_004);
+    http_level.set(.info);
+    db_level.set(.debug);
+    log_request(&http, 2_000);
+    log_query(&db, 2_005);
+    try testing.expectEqualStrings(comptime records(&picture_scopes), sink.buffered());
+}
