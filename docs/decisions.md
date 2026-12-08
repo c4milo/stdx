@@ -8389,6 +8389,18 @@ last part lists what still waits on a ruling.
       `app(http)`.
     - The scope `.default` adds nothing to the prefix, as the last amendment gives it no field.
 
+    **Amended by the owner on 2026-12-07: a capture with a drain, and the drain's CPU time.**
+    Design §8 step 48, part 12, names two limits of the log chart. The owner ruled through the
+    question prompt that `bench-log` measures both, and chose both recommended answers:
+    - **A capture with a drain.** The table of one record alone starts its ring anew after each
+      64 records. So a capture writes the same 16 KiB in L1, and no drain thread reads those
+      lines. A new table times captures while a drain thread on another core empties the ring.
+    - **The drain's CPU time for each record.** The drain thread formats and writes each record.
+      The new table gives its CPU time for each record, so the cost to the process shows beside
+      the cost to the thread that logs.
+
+    The alternative refused: neither, with the limits as design §8 names them.
+
 92. **Masks in `log` for a field that holds personal data: a fixed mark, or a keyed hash.** Ruled
     by the owner on 2026-12-06, who asked for a deterministic way to mask sensitive data, such as
     PII. The owner ruled each point under **What the owner ruled** that day, through the question

@@ -44,8 +44,8 @@ comptime {
 
 /// The pauses of the drain thread when the ring is empty: a timer of a millisecond, and one ten
 /// times as short.
-const drain_pause_long_microseconds = 1000;
-const drain_pause_short_microseconds = 100;
+pub const drain_pause_long_microseconds = 1000;
+pub const drain_pause_short_microseconds = 100;
 
 /// A column of the loop's table: a way, and for a capture, the pause of the drain.
 pub const LoopColumn = struct {
@@ -221,7 +221,7 @@ pub const Loggers = struct {
     }
 
     /// Starts the ring of `Alone` anew, after a run that dropped no record.
-    fn restart(loggers: *Loggers) void {
+    pub fn restart(loggers: *Loggers) void {
         std.debug.assert(loggers.restarted.producer.dropped == 0);
         loggers.restarted.init(&restarted_storage);
     }
@@ -342,16 +342,26 @@ pub const Drainer = struct {
     lines: u64 = 0,
     /// The records of dropped records that the drain wrote: each one follows a drop.
     drop_records: u64 = 0,
+    /// The CPU time of the drain thread from the start of `run` to its end, from the thread's CPU
+    /// clock: 0 where the clock gives no time.
+    cpu_nanoseconds: u64 = 0,
+    /// The pauses of the drain thread, and the µs that they asked to sleep.
+    pauses: u64 = 0,
+    paused_microseconds: u64 = 0,
     buffer: [drain_buffer_len]u8 = undefined,
 
     /// Drains until `done`, then once more.
     pub fn run(drainer: *Drainer) void {
         Cores.pin(drainer.core);
+        const start = std.Io.Timestamp.now(drainer.io, .cpu_thread);
+        defer drainer.cpu_nanoseconds = @intCast(start.durationTo(std.Io.Timestamp.now(drainer.io, .cpu_thread)).nanoseconds);
         for (0..drain_passes_max) |_| {
             const done = drainer.done.load(.acquire);
             drainer.drain_once();
             if (done) return;
             const pause = drainer.loggers.drain_pause_microseconds.load(.monotonic);
+            drainer.pauses += 1;
+            drainer.paused_microseconds += pause;
             drainer.io.sleep(.fromMicroseconds(pause), .awake) catch {};
         }
         @panic("bench-log: the drain thread ran out of passes");

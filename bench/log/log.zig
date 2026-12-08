@@ -7,8 +7,10 @@
 //! 1. Decision 91's loop: one record for each 16 KiB HTTP body that gzip decodes, each way as a
 //!    ratio of the loop with no call (log_ways.zig).
 //! 2. The cost of one record in that loop, and of one record alone.
-//! 3. Claims L1 to L4, each off against all on (log_claims.zig).
-//! 4. The trace of the ring under load, for the demo: a steady load, a burst, and the steady load
+//! 3. A capture while a drain thread empties the ring, and the drain thread's CPU time for each
+//!    record (log_drained.zig).
+//! 4. Claims L1 to L4, each off against all on (log_claims.zig).
+//! 5. The trace of the ring under load, for the demo: a steady load, a burst, and the steady load
 //!    again (log_trace.zig).
 //!
 //! On Linux, bench/run.sh pins the program to two cores, and the drain thread takes the second.
@@ -20,6 +22,7 @@ const gzip = @import("gzip");
 const ways = @import("log_ways.zig");
 const claims = @import("log_claims.zig");
 const trace = @import("log_trace.zig");
+const drained = @import("log_drained.zig");
 
 const inputs = timing.inputs;
 
@@ -74,6 +77,7 @@ pub fn main(init: std.process.Init) !void {
     const cores = ways.Cores.of_process();
     const rows = try report_loop(arena, io, out, loggers, files, features, sink, cores);
     try report_alone(arena, io, out, loggers, sink);
+    try drained.report(io, out, loggers, sink, cores);
     try loggers.check_batches();
     try claims.report_served(arena, io, out, features);
     try claims.report_text(arena, io, out, files, features);

@@ -564,7 +564,9 @@ Change this section when a step adds or renames a command.
   capture with a drain thread that pauses 1 ms or 100 µs, `format`, `format` with a `write` to
   /dev/null, `format` into a buffer of 4 KiB with a `write` when the buffer is full,
   `std.fmt.bufPrint` and `std.log`'s default `logFn`. It then times one record of each
-  way alone, and claims L1 to L4 each off against all on, in logfmt and JSON. Claim L4 also runs
+  way alone. It times a capture while a drain thread on another core empties the ring, with the
+  drain thread's CPU time for each record (`bench/log/log_drained.zig`). Then it times claims L1
+  to L4 each off against all on, in logfmt and JSON. Claim L4 also runs
   with the corpus's text files as values. Last, it traces a capture, `format`, `format` with a
   `write`, `format` with a `write` of each 4 KiB and `std.log` under a steady load, a burst and the
   steady load again, for the demo

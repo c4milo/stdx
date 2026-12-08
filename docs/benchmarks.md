@@ -136,7 +136,10 @@ crate, Go's encoding/base64 and Zig's std.base64, from 60 octets to 1 MiB.
 `zig build bench-log -Doracles` times what one record of `log` costs the thread that logs it. The
 chart gives the ns of one record alone for each way: a capture into a ring, `format`, `format` with
 a `write` of each 4 KiB, `format` with a `write` of each record, `std.fmt.bufPrint` and
-`std.log`'s default `logFn`. The drain thread still formats and writes each capture.
+`std.log`'s default `logFn`. The drain thread still formats and writes each capture. The report's
+table "A capture while a drain thread empties the ring" gives the drain thread's CPU time for each
+record. It also gives a capture's ns while a drain thread on another core reads the lines of the
+ring.
 
 ![What one record of stdx's log costs the thread that logs it, against its baselines, at the latest release, on GitHub's Arm runner](https://raw.githubusercontent.com/c4milo/stdx/charts/log-aarch64.svg)
 

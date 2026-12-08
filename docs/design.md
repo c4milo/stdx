@@ -14766,6 +14766,59 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
   - `zig build test` on macOS arm64, with Zig 0.16.0: 166 steps pass, and 2,007 tests pass and 9
     skip.
 
+- **Step 53: a capture with a drain, and the drain's CPU time (decision 91 as amended on
+  2026-12-07).** Step 48, part 12, names two limits of the log chart. `bench-log` now prints a
+  table for both, after the table of one record alone (`bench/log/log_drained.zig`).
+  - Each run captures 512 bursts of 64 records, the records of a run of the table of one record
+    alone. Nothing goes between the records of a burst, and the clock times each burst.
+  - The captures go into the ring of 1 MiB of decision 91's loop. A drain thread empties it from
+    the second CPU of the process, and pauses for 1 ms or 100 µs when the ring is empty. So a
+    capture writes lines that the drain read, and each line goes back to the core that logs.
+  - A drain takes more time for a record than a capture takes. So before each burst, the thread
+    that logs waits until the ring is empty, and the clock does not time the wait. The thread
+    spins on the clock and reads the ring's indices each 2 µs. So its core does not sleep, and the
+    line of the consumer's index seldom leaves the drain's core.
+  - The control, `capture, no drain`, starts its ring of 64 KiB anew before each burst, as the
+    table of one record alone does. The clock times it the same way, so the two columns differ in
+    the ring alone.
+  - Each run of a column with a drain starts a drain thread of its own. The thread reads
+    `std.Io.Clock.cpu_thread` when it starts and when it stops. Its CPU time over the records that
+    it wrote is its CPU time for each record: the format, the `write` and each wake from a pause.
+    `both` adds the median of the capture and the median of the drain.
+  - Four checks stop the program:
+    - `DrainDisagrees`: the drain did not write each capture.
+    - `PauseDisagrees`: a pause of the drain is not the pause of its column.
+    - `CpuClockDisagrees`: the drain's CPU time is 0, or it and the pauses do not fit in the time
+      from the thread's start to its end.
+    - `ControlDropped`: a burst of the control dropped a record.
+
+  **Limits:**
+  - Each wake of the drain finds one burst, 64 records. A drain that finds more records at each
+    wake takes less CPU time for each record, and one that finds fewer takes more.
+  - The clock read after a burst can come before the stores of its last records reach the cache.
+    The table of one record alone and the control have the same limit.
+  - On macOS the scheduler places each thread, and can put the drain on an efficiency core. macOS
+    publishes no number (decision 10).
+
+  **Check:**
+  - `zig build bench-log -Doracles` passed on macOS arm64, with Zig 0.16.0. The new table gave a
+    capture 12.5 ns with no drain, 27.7 ns with a drain each 1 ms and 20.4 ns with one each 100 µs.
+    The drain took 304.6 and 245.9 CPU ns a record. The spreads of the drain's columns reached
+    45.5%, and macOS publishes no number, so the hosted runners give the table's numbers.
+  - Mutations, 6, each `CAUGHT` against `zig build bench-log -Doracles`, after a run with no
+    mutation passed. `zig ast-check` passed for each mutated file first. Each run stopped with the
+    error of its check:
+    - No wait before a burst, so records drop: `DrainDisagrees`.
+    - The drain's CPU clock is the clock of `.awake`: `CpuClockDisagrees`.
+    - A column does not set the drain's pause, so the drain keeps the loop's 100 µs:
+      `PauseDisagrees`.
+    - The control does not start its ring anew: `ControlDropped`.
+    - A column with a drain captures into the control's ring: `DrainDisagrees`.
+    - The drain never reads its CPU clock: `CpuClockDisagrees`.
+  - The guard `DrainNeedsTwoCores` did not run. It needs Linux with one CPU in the process's mask.
+  - `zig build test` on macOS arm64, with Zig 0.16.0: 166 steps pass, and 2,007 tests pass and 9
+    skip.
+
 ## 9. Performance
 
 Decision 10 fixes the method before the first measurement, so the numbers cannot be shaped
