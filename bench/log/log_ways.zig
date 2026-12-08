@@ -136,7 +136,7 @@ const batch_len = 4096;
 
 /// The bytes of the ring that the drain thread empties: room for the records of a long pause of
 /// the drain.
-const drained_ring_len = 1 << 20;
+pub const drained_ring_len = 1 << 20;
 
 /// The records of one run of `Alone`.
 pub const alone_records = 64;
@@ -145,7 +145,7 @@ pub const alone_records = 64;
 const restarted_ring_len = 1 << 16;
 
 /// The most bytes that one record of a way takes in a ring.
-const capture_len_max = 256;
+pub const capture_len_max = 256;
 
 comptime {
     std.debug.assert(alone_records * capture_len_max <= restarted_ring_len);
@@ -348,6 +348,8 @@ pub const Drainer = struct {
     /// The pauses of the drain thread, and the µs that they asked to sleep.
     pauses: u64 = 0,
     paused_microseconds: u64 = 0,
+    /// The passes of the drain that wrote a record or more.
+    passes_with_records: u64 = 0,
     buffer: [drain_buffer_len]u8 = undefined,
 
     /// Drains until `done`, then once more.
@@ -357,7 +359,9 @@ pub const Drainer = struct {
         defer drainer.cpu_nanoseconds = @intCast(start.durationTo(std.Io.Timestamp.now(drainer.io, .cpu_thread)).nanoseconds);
         for (0..drain_passes_max) |_| {
             const done = drainer.done.load(.acquire);
+            const lines_before = drainer.lines;
             drainer.drain_once();
+            drainer.passes_with_records += @intFromBool(drainer.lines != lines_before);
             if (done) return;
             const pause = drainer.loggers.drain_pause_microseconds.load(.monotonic);
             drainer.pauses += 1;

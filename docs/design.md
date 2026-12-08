@@ -14769,8 +14769,9 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
 - **Step 53: a capture with a drain, and the drain's CPU time (decision 91 as amended on
   2026-12-07).** Step 48, part 12, names two limits of the log chart. `bench-log` now prints a
   table for both, after the table of one record alone (`bench/log/log_drained.zig`).
-  - Each run captures 512 bursts of 64 records, the records of a run of the table of one record
-    alone. Nothing goes between the records of a burst, and the clock times each burst.
+  - Each run captures 32,768 records in bursts. A burst holds 64 records, the records of a run of
+    the table of one record alone, or 1,024 in one column (decision 91 as amended again on
+    2026-12-07). Nothing goes between the records of a burst, and the clock times each burst.
   - The captures go into the ring of 1 MiB of decision 91's loop. A drain thread empties it from
     the second CPU of the process, and pauses for 1 ms or 100 µs when the ring is empty. So a
     capture writes lines that the drain read, and each line goes back to the core that logs.
@@ -14785,27 +14786,44 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     `std.Io.Clock.cpu_thread` when it starts and when it stops. Its CPU time over the records that
     it wrote is its CPU time for each record: the format, the `write` and each wake from a pause.
     `both` adds the median of the capture and the median of the drain.
-  - Four checks stop the program:
+  - The records of a burst share a wake of the drain. So the column of 1,024 records shows how the
+    cost of each record falls as more records share a wake. `a wake` gives the records that each
+    pass of the drain with a record wrote, as the drain counted them.
+  - Five checks stop the program:
     - `DrainDisagrees`: the drain did not write each capture.
+    - `WakeDisagrees`: the passes of the drain with a record are fewer than half the bursts, or
+      more than twice the bursts. A pass can take the start of the next burst, so a burst can
+      split between two passes.
     - `PauseDisagrees`: a pause of the drain is not the pause of its column.
     - `CpuClockDisagrees`: the drain's CPU time is 0, or it and the pauses do not fit in the time
       from the thread's start to its end.
     - `ControlDropped`: a burst of the control dropped a record.
 
   **Limits:**
-  - Each wake of the drain finds one burst, 64 records. A drain that finds more records at each
-    wake takes less CPU time for each record, and one that finds fewer takes more.
+  - Each wake of the drain finds one burst. A program's drain finds the records that the program
+    logged during one pause. A program that logs fewer records between two wakes pays more CPU
+    time for each record than the column of 64 gives.
   - The clock read after a burst can come before the stores of its last records reach the cache.
     The table of one record alone and the control have the same limit.
   - On macOS the scheduler places each thread, and can put the drain on an efficiency core. macOS
     publishes no number (decision 10).
 
   **Check:**
-  - `zig build bench-log -Doracles` passed on macOS arm64, with Zig 0.16.0. The new table gave a
-    capture 12.5 ns with no drain, 27.7 ns with a drain each 1 ms and 20.4 ns with one each 100 µs.
-    The drain took 304.6 and 245.9 CPU ns a record. The spreads of the drain's columns reached
-    45.5%, and macOS publishes no number, so the hosted runners give the table's numbers.
-  - Mutations, 6, each `CAUGHT` against `zig build bench-log -Doracles`, after a run with no
+  - The first hosted run, 47972263149 at 14753a05, had the columns of 64 records alone. Each
+    spread was 4.8% or less, and no record dropped. In ns a record:
+
+    | Runner | capture, no drain | capture with a drain | drain thread, CPU ns | both |
+    |---|---:|---:|---:|---:|
+    | `ubuntu-26.04`, Xeon 6975P-C, 1 ms | 14.6 | 21.5 | 261.2 | 282.8 |
+    | `ubuntu-26.04`, Xeon 6975P-C, 100 µs | 14.6 | 21.0 | 230.0 | 251.0 |
+    | `ubuntu-26.04-arm`, Neoverse-N2, 1 ms | 17.8 | 32.4 | 209.4 | 241.8 |
+    | `ubuntu-26.04-arm`, Neoverse-N2, 100 µs | 17.8 | 35.2 | 204.0 | 239.1 |
+
+    In the same jobs, `format, write each 4 KiB` took 88.5 ns and 119.2 ns a record alone. The
+    owner then ruled the column of 1,024 records (decision 91 as amended again on 2026-12-07).
+  - `zig build bench-log -Doracles` passed on macOS arm64, with Zig 0.16.0. The spreads of the
+    new table reached 456% there, and macOS publishes no number (decision 10).
+  - Mutations, 8, each `CAUGHT` against `zig build bench-log -Doracles`, after a run with no
     mutation passed. `zig ast-check` passed for each mutated file first. Each run stopped with the
     error of its check:
     - No wait before a burst, so records drop: `DrainDisagrees`.
@@ -14815,6 +14833,11 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     - The control does not start its ring anew: `ControlDropped`.
     - A column with a drain captures into the control's ring: `DrainDisagrees`.
     - The drain never reads its CPU clock: `CpuClockDisagrees`.
+    - The thread that logs waits until the ring holds half its bytes or less, not until it is
+      empty. So a wake finds many bursts: `WakeDisagrees`.
+    - A burst holds 64 records in each column: `DrainDisagrees`.
+  - Two of the mutations first gave a compile error: a constant and a parameter went unused. Each
+    took `_ =`, and then compiled.
   - The guard `DrainNeedsTwoCores` did not run. It needs Linux with one CPU in the process's mask.
   - `zig build test` on macOS arm64, with Zig 0.16.0: 166 steps pass, and 2,007 tests pass and 9
     skip.

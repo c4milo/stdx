@@ -8401,6 +8401,17 @@ last part lists what still waits on a ruling.
 
     The alternative refused: neither, with the limits as design §8 names them.
 
+    **Amended again by the owner on 2026-12-07: 1,024 records a wake, and the numbers in the
+    README.** Run 47972263149 ran the new table on both hosted runners. The drain took 204 to 261
+    CPU ns a record, and `format` took 83 to 108 ns. The owner ruled through the question prompt,
+    and chose both recommended answers:
+    - **1,024 records a wake.** The table adds a burst of 1,024 records, which each wake of the
+      drain finds. So it shows how the cost to the process falls as more records share a wake.
+      The alternative refused: 64 records a wake alone, with a sentence in the README.
+    - **The numbers in the README.** The two reports of a hosted run go under `bench/results/`.
+      The log README and the notes of v0.8.0 give the numbers, with the cost to the process. The
+      alternatives refused: the numbers in design §8 alone, and no numbers until the next release.
+
 92. **Masks in `log` for a field that holds personal data: a fixed mark, or a keyed hash.** Ruled
     by the owner on 2026-12-06, who asked for a deterministic way to mask sensitive data, such as
     PII. The owner ruled each point under **What the owner ruled** that day, through the question
