@@ -14821,6 +14821,27 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
 
     In the same jobs, `format, write each 4 KiB` took 88.5 ns and 119.2 ns a record alone. The
     owner then ruled the column of 1,024 records (decision 91 as amended again on 2026-12-07).
+  - The second hosted run, 47975857652 at 138d3fd, had each column. No record dropped, and each
+    wake found 64.0 or 1,024.0 records. With a pause of 1 ms, in ns a record:
+
+    | Runner | a wake | capture | drain thread, CPU ns | both | `format`, write each 4 KiB |
+    |---|---:|---:|---:|---:|---:|
+    | `ubuntu-26.04`, AMD EPYC 7763 | 64 | 28.8 | 310.5 | 339.3 | 142.1 |
+    | `ubuntu-26.04`, AMD EPYC 7763 | 1,024 | 25.4 | 200.3 | 225.6 | 142.1 |
+    | `ubuntu-26.04-arm`, Neoverse-N2 | 64 | 32.7 | 208.8 | 241.5 | 119.3 |
+    | `ubuntu-26.04-arm`, Neoverse-N2 | 1,024 | 34.2 | 167.2 | 201.4 | 119.3 |
+
+    - The process pays 1.6 to 2.4 times `format` with a buffer of 4 KiB for each record.
+    - Take the drain's CPU time for a record as a cost `R` for each record plus a cost `W` for each
+      wake, shared by the records of the wake. Then the two sizes of burst give `W` of 7.5 µs and
+      `R` of 193 ns on the EPYC 7763, and `W` of 2.8 µs and `R` of 164 ns on the N2. This is an
+      estimate from two points, and no column measures `W` apart.
+    - `R` is 51 ns and 45 ns more than `format` with a buffer, which runs on lines in L1. The drain
+      reads lines that the other core wrote, but no column measures that cost apart.
+    - The control on the EPYC 7763 had a spread of 26.0%, so its ratios of 0.82 to 0.94 do not
+      show that a drain makes a capture faster.
+    - `bench/results/2026-12-08-log-drained-<arch>.md` holds the run's reports, and the log
+      README gives the four rows of 1 ms.
   - `zig build bench-log -Doracles` passed on macOS arm64, with Zig 0.16.0. The spreads of the
     new table reached 456% there, and macOS publishes no number (decision 10).
   - Mutations, 8, each `CAUGHT` against `zig build bench-log -Doracles`, after a run with no

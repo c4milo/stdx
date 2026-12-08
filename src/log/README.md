@@ -761,6 +761,28 @@ the chart and run the benchmark again.
 
 </details>
 
+The chart gives a capture's best case: each run starts its ring anew, and no other core reads
+it. [Run 47975857652](https://github.com/c4milo/stdx/actions/runs/47975857652) timed captures
+while a drain thread on another core emptied a ring of 1 MiB. The drain paused for 1 ms when the
+ring was empty, and each of its wakes found 64 or 1,024 records. In ns a record:
+
+| Runner | Records a wake | Capture | Drain thread, CPU | Both | `format`, write each 4 KiB |
+|---|---:|---:|---:|---:|---:|
+| x86-64, AMD EPYC 7763 | 64 | 28.8 | 310.5 | 339.3 | 142.1 |
+| x86-64, AMD EPYC 7763 | 1,024 | 25.4 | 200.3 | 225.6 | 142.1 |
+| Arm, Neoverse-N2 | 64 | 32.7 | 208.8 | 241.5 | 119.3 |
+| Arm, Neoverse-N2 | 1,024 | 34.2 | 167.2 | 201.4 | 119.3 |
+
+- On the thread that logs, a capture costs 18% to 29% of `format` with a buffer of 4 KiB.
+- The process pays more for each record than `format` with a buffer: 1.6 to 2.4 times in this
+  run. The drain thread formats each record, writes it, and wakes from each pause.
+- The more records each wake finds, the less each record costs the process.
+- Use a ring where the time of the thread that logs matters more than the CPU time of the
+  process.
+
+The run's reports are in [`bench/results/`](../../bench/results):
+`2026-12-08-log-drained-x86_64.md` and `2026-12-08-log-drained-aarch64.md`.
+
 ## Claims
 
 Leave `Config.claims` at its default. It holds the switches of three paths that make a record
