@@ -15069,6 +15069,45 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
       `demo.zig`, which now name them.
     - Not done: the push of the GIF to `media/` of the branch `charts`, which waits on the owner.
 
+- **Step 57: the numbers of the release 0.9.0 (decision 65, decision 91).** The README of `log`
+  takes its ns and its race from the release's bench run, 48154273469 at 341436e. So the README
+  states no number of v0.7.0+8 or of v0.6.1+44 now, as step 54 planned.
+  - `bench/results/2026-12-08-log-v0.9.0-x86_64.md` and `2026-12-08-log-v0.9.0-aarch64.md` are
+    the release's two reports of bench-log, as the workflow wrote them. The README cites them, so
+    this step publishes them.
+  - "Hot paths" gives the ns of one record alone from those reports. The note on `format` leaves,
+    since the run timed loggers with a writer. `.each_record` took 3.0 to 3.5 times `.when_full`.
+  - "Performance" gives the captures with a drain thread from those reports. A capture costs 17%
+    to 33% of a writer that flushes when full, and 4% to 10% of `std.log`. With its drain, it
+    costs 1.5 to 2.3 times the writer, and 35% to 60% of `std.log`.
+  - The race replays the trace of the x86-64 report. Its lanes take the names of the strategies,
+    and its texts say "strategy" in place of "way". The README's note on the names of v0.6.1+44
+    leaves, and a list says what each logger with a writer does.
+  - The trace's CPU is an AMD EPYC 7763, where the old trace had an AMD EPYC 9V45. The race lasts
+    49.583 ms of the trace, against 36.425 ms. The lanes end in this order: the capture, `into a
+    buffer`, `flush when full`, `flush each record` and `std.log`. In the burst, 1,689 captures
+    drop.
+  - **My choices.**
+    - The race keeps `SECONDS_PER_MS` at 0.2, so the GIF lasts 13.1 s, against 10.5 s. A faster
+      clock hides the burst more: the capture's burst lasts 0.25 ms of the trace, less than one
+      frame now.
+    - The table of drained captures keeps the drains that pause for 1 ms, as before. The reports
+      also hold a drain that pauses for 100 µs.
+    - The names of the reports hold the date and the release, since the release's archive names
+      them `log-<arch>-1.md`.
+  - **Check.**
+    - `python3 tools/log_race_test.py`: its numbers come from the new trace, and its own trace
+      takes the new names of the columns. 9 tests pass.
+    - `hyperframes check` of the project, with HyperFrames 0.9.52: no error and no warning, and
+      100 checks of contrast pass. Its render at 15 frames a second gave a GIF of 519 KB, 13.1 s
+      long, 800 by 536 pixels.
+    - These passed on macOS arm64: each `python3 -I tools/...` check of `tools/ci.sh`, `zig build
+      lint`, `zig build readme-check`, `zig build test-self-hosted`, `zig build test-avx512`, `zig
+      build checkfree-check` and `zig build -Doracles`.
+    - `zig build test` on macOS arm64, with Zig 0.16.0: 166 steps pass, and 2,017 tests pass and 9
+      skip.
+    - Not done: the push of the GIF to `media/` of the branch `charts`, which waits on the owner.
+
 ## 9. Performance
 
 Decision 10 fixes the method before the first measurement, so the numbers cannot be shaped

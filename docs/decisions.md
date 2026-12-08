@@ -4781,9 +4781,14 @@ last part lists what still waits on a ruling.
       `docs/releases/<tag>.md`, the release's notes. The bench workflow opens the tag's GitHub
       release with those notes as soon as the tag is pushed, and later adds a section that counts
       the rows of each chart that changed since the previous release.
-
-    The alternatives refused:
-    - Hashes alone, with no number. A dependent cannot tell from a hash whether a move breaks its
+    - Amended by the owner on 2026-12-08: the macOS run of `tools/ci.sh` for 0.9.0 went on the
+      owner's laptop, an M1 Pro with macOS 26.6.2. In CI run 48097931038, no hosted macOS runner
+      took the job for hours, and GitHub cancelled it once for lack of capacity. The owner asked:
+      "Can you just use my laptop for that macOS run?" There, 36 checks passed at 341436e, the Lean
+      proofs, the matcher model and differential regex included. The check of instructions
+      skipped, as on each macOS host. The tag then went on, and its message states the laptop run.
+      The hosted macOS job passed later, at 20:51 UTC. The owner's request named the run of 0.9.0
+      alone. A dependent cannot tell from a hash whether a move breaks its
       code or changes its stored output.
     - 1.0.0 first. Decision 64 changed the API on 2026-11-07, and the encoders still change their
       output as their levels improve. A 1.0.0 would promise what stdx cannot keep yet.

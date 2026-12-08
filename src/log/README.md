@@ -749,16 +749,18 @@ item that the record writes. Each record starts at a multiple of 8 bytes. Size a
 records of your largest burst: in a burst, the drain empties the ring only as fast as it formats
 the records and your sink takes them. A `dropped` record shows a ring that was too small.
 
-The picture replays a trace from one of GitHub's runners. Five strategies answer the same calls to
-log, on one clock: a capture, three strategies that write each record on the thread of the call,
-and `std.log`. Under steady load each strategy keeps pace, since gzip takes most of the time. In a
-burst the capture ends first: its ring fills, and it drops the records that do not fit.
+The picture replays a trace of stdx v0.9.0 from one of GitHub's runners. Five strategies answer
+the same calls to log, on one clock: a capture, `std.log`, and three loggers that write each record
+on the thread of the call:
 
-The trace came from stdx v0.6.1+44, before a logger held its writer. So its lanes name the call of
-that release, `format`: into a buffer, with a `write` of each 4 KiB, and with a `write` for each
-record. A logger with a writer does the same work as each of them.
+- `into a buffer` empties a fixed writer after each record, and makes no `write`.
+- `flush when full` makes one `write` when its buffer of 4 KiB is full.
+- `flush each record` makes one `write` for each record.
 
-![A race of five lanes on one clock: a capture into stdx's ring, format, format into a buffer, format with a write for each record, and std.log. In a burst the capture ends first, while its ring fills and drops records](https://raw.githubusercontent.com/c4milo/stdx/charts/media/log-race.gif)
+Under steady load each strategy keeps pace, since gzip takes most of the time. In a burst the
+capture ends first: its ring fills, and it drops the records that do not fit.
+
+![A race of five lanes on one clock: a capture into stdx's ring, a record into a buffer, a writer that flushes when full, a writer that flushes each record, and std.log. In a burst the capture ends first, while its ring fills and drops records](https://raw.githubusercontent.com/c4milo/stdx/charts/media/log-race.gif)
 
 ## Messages of std.log
 
@@ -829,20 +831,17 @@ record has a time. The 8 fields are those of
 | A record into a writer, in text, with 8 fields | 2,924 |
 | A record into a writer, in JSON with the scalar paths, with 8 fields | 6,385 |
 
-[Run 47975857652](https://github.com/c4milo/stdx/actions/runs/47975857652) timed one record alone
-on GitHub's runners, at stdx v0.7.0+8. Each time holds the loop, the values of the record and its
+[Run 48154273469](https://github.com/c4milo/stdx/actions/runs/48154273469) timed one record alone
+on GitHub's runners, at stdx v0.9.0. Each time holds the loop, the values of the record and its
 stamp. The first row holds those, and a call that writes nothing. In ns a record:
 
 | Strategy | x86-64, AMD EPYC 7763 | Arm, Neoverse-N2 |
 |---|---:|---:|
-| A call that a `LevelCell` turns off | 13.4 | 11.5 |
-| A capture into a ring | 22.9 | 17.7 |
-| A writer that flushes when 4 KiB are full | 142.1 | 119.3 |
-| A writer that flushes after each record | 486.4 | 362.1 |
-| `std.log` | 648.2 | 416.2 |
-
-The run timed `format`. A logger with a writer does the same work in 0.3% to 14.1% more
-instructions than `format` did.
+| A call that a `LevelCell` turns off | 13.6 | 12.1 |
+| A capture into a ring | 25.2 | 17.5 |
+| A writer that flushes when 4 KiB are full | 153.4 | 125.5 |
+| A writer that flushes after each record | 543.1 | 374.6 |
+| `std.log` | 667.7 | 411.9 |
 
 - **Remove at compile time what the build does not need.** A call below `Config.level` compiles
   to nothing, so it counts what no call counts. The default of `Config.level` removes `debug`
@@ -870,7 +869,7 @@ instructions than `format` did.
 - **Size the ring for your largest burst.** A capture never waits for room. When the ring is full,
   the capture drops the record and counts it, and a `dropped` record shows the count.
 - **With a writer, keep `.flush = .when_full`.** One write then sends many records. `.each_record`
-  makes a write for each record, which took 3.0 to 3.4 times the time of `.when_full` above.
+  makes a write for each record, which took 3.0 to 3.5 times the time of `.when_full` above.
 - **Put the fields that repeat in a child.** `init_with` encodes its fields once, and each record
   copies their bytes ([Loggers that add fields](#loggers-that-add-fields)). A call then pays for
   its own fields alone.
@@ -905,22 +904,22 @@ the chart and run the benchmark again.
 </details>
 
 The chart gives a capture's best case: each run starts its ring anew, and no other core reads
-it. [Run 47975857652](https://github.com/c4milo/stdx/actions/runs/47975857652) timed captures
+it. [Run 48154273469](https://github.com/c4milo/stdx/actions/runs/48154273469) timed captures
 while a drain thread on another core emptied a ring of 1 MiB. The drain paused for 1 ms when the
 ring was empty, and each of its wakes found 64 or 1,024 records. The last two columns come from
 the table of one record alone, in the same jobs. In ns a record:
 
 | Runner | Records a wake | Capture | Drain thread, CPU | Both | Flush when full | `std.log` |
 |---|---:|---:|---:|---:|---:|---:|
-| x86-64, AMD EPYC 7763 | 64 | 28.8 | 310.5 | 339.3 | 142.1 | 648.2 |
-| x86-64, AMD EPYC 7763 | 1,024 | 25.4 | 200.3 | 225.6 | 142.1 | 648.2 |
-| Arm, Neoverse-N2 | 64 | 32.7 | 208.8 | 241.5 | 119.3 | 416.2 |
-| Arm, Neoverse-N2 | 1,024 | 34.2 | 167.2 | 201.4 | 119.3 | 416.2 |
+| x86-64, AMD EPYC 7763 | 64 | 32.4 | 324.0 | 356.5 | 153.4 | 667.7 |
+| x86-64, AMD EPYC 7763 | 1,024 | 26.5 | 209.2 | 235.6 | 153.4 | 667.7 |
+| Arm, Neoverse-N2 | 64 | 40.8 | 206.5 | 247.3 | 125.5 | 411.9 |
+| Arm, Neoverse-N2 | 1,024 | 41.0 | 166.2 | 207.2 | 125.5 | 411.9 |
 
-- On the thread that logs, a capture costs 18% to 29% of a writer that flushes when full, and 4%
-  to 8% of `std.log`.
+- On the thread that logs, a capture costs 17% to 33% of a writer that flushes when full, and 4%
+  to 10% of `std.log`.
 - For the process, a writer that flushes when full costs least, then a capture with its drain,
-  then `std.log`. A capture with its drain costs 1.6 to 2.4 times the writer, and 35% to 58% of
+  then `std.log`. A capture with its drain costs 1.5 to 2.3 times the writer, and 35% to 60% of
   `std.log`. The drain thread formats each record, writes it, and wakes from each pause. A writer
   and `std.log` do all their work on the thread that logs.
 - The more records each wake finds, the less each record costs the process.
@@ -928,10 +927,7 @@ the table of one record alone, in the same jobs. In ns a record:
   process.
 
 The run's reports are in [`bench/results/`](../../bench/results):
-`2026-12-08-log-drained-x86_64.md` and `2026-12-08-log-drained-aarch64.md`. The run timed stdx
-v0.7.0+8, whose strategy with a buffer of 4 KiB called `format`. A logger with a writer does the same
-work in 0.3% to 14.1% more instructions, as `zig build instructions` counts them (design §8 step
-54).
+`2026-12-08-log-v0.9.0-x86_64.md` and `2026-12-08-log-v0.9.0-aarch64.md`.
 
 ## Claims
 

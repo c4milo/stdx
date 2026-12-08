@@ -1,7 +1,7 @@
 """The tests of the race's rules: `python3 tools/log_race_test.py`.
 
 Each test holds one rule that tools/log_race.py states to the numbers of the committed report of
-run 47901438481 on `ubuntu-26.04`, or to a trace of its own."""
+run 48154273469 on `ubuntu-26.04`, or to a trace of its own."""
 import os
 import sys
 import tempfile
@@ -21,7 +21,7 @@ SMALL = """# bench-log
 
 | Field | Value |
 |---|---|
-| Version | v0.6.1+44 |
+| Version | v0.9.0 |
 | CPU model | A CPU |
 | Run URL | https://github.com/c4milo/stdx/actions/runs/1 |
 
@@ -29,7 +29,7 @@ SMALL = """# bench-log
 
 The capture's ring holds 8 KiB. Each time is ms since the start of the run whose total time is the median of 5.
 
-| Phase | Records | capture, ms | ring KiB | dropped | format, ms | format and write, ms | format, write each 4 KiB, ms | std.log, ms |
+| Phase | Records | capture, ms | ring KiB | dropped | into a buffer, ms | flush each record, ms | flush when full, ms | std.log, ms |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | steady | 0 | 0.000 | 0.0 | 0 | 0.000 | 0.000 | 0.000 | 0.000 |
 | steady | 2 | 1.000 | 1.0 | 0 | 1.000 | 1.000 | 1.000 | 1.000 |
@@ -40,7 +40,7 @@ The capture's ring holds 8 KiB. Each time is ms since the start of the run whose
 
 def test_trace():
     assert len(ROWS) == 1 + 16 + 16 + 16, len(ROWS)
-    assert ROWS[-1][log_race.RECORDS] == 10240 and ROWS[-1]["std.log, ms"] == 36.425
+    assert ROWS[-1][log_race.RECORDS] == 10240 and ROWS[-1]["std.log, ms"] == 49.583
     assert log_race.phases(ROWS) == [("steady", 1024), ("burst", 8192), ("steady again", 1024)]
     assert log_race.facts(TEXT) == ("http/html-16kx64", 1024.0, 5)
 
@@ -54,34 +54,35 @@ def test_place():
 
 
 def test_clock():
-    # 36.425 ms at 0.2 s a ms is 7.285 s, so 110 frames at 15 a second, and the frame at 0.
-    assert len(FRAMES) == 111
+    # 49.583 ms at 0.2 s a ms is 9.917 s, so 149 frames at 15 a second, and the frame at 0.
+    assert len(FRAMES) == 150
     assert [FRAMES[k]["time"] for k in (0, 1, 15)] == [0.0, 0.0667, 1.0]
     assert FRAMES[15]["clock"] == "5.000 ms", "a second of the picture is 5 ms of the trace"
-    assert FRAMES[-1]["clock"] == "36.425 ms", "the clock stops at the end of the last lane"
+    assert FRAMES[-1]["clock"] == "49.583 ms", "the clock stops at the end of the last lane"
 
 
 def test_burst():
-    # Frame 41 is at 13.667 ms, the first frame after the capture's burst, which ends at 13.524 ms.
-    frame = FRAMES[41]
-    assert frame["clock"] == "13.667 ms"
-    assert frame["texts"][log_race.CAPTURE] == "9,226 calls"
-    assert frame["texts"][1:] == ["1,021 calls", "3,141 calls", "989 calls", "956 calls"]
+    # Frame 55 is at 18.333 ms, the first frame after the capture's burst, which ends at 18.128 ms.
+    frame = FRAMES[55]
+    assert frame["clock"] == "18.333 ms"
+    assert frame["texts"][log_race.CAPTURE] == "9,227 calls"
+    assert frame["texts"][1:] == ["3,315 calls", "2,917 calls", "1,007 calls", "967 calls"]
     assert frame["most"] == 1.0, "the mark gives the full ring that no frame shows"
-    assert frame["ring_text"] == "897 KiB" and frame["dropped"] == "1,697"
-    assert FRAMES[40]["most"] < 0.02 and FRAMES[40]["dropped"] == "0", "the ring has not filled before"
+    assert frame["ring_text"] == "978 KiB" and frame["dropped"] == "1,650"
+    assert FRAMES[54]["most"] < 0.6 and FRAMES[54]["dropped"] == "0", "the ring has not filled before"
 
 
 def test_end():
     last = FRAMES[-1]
-    assert last["texts"] == ["done, 27.072 ms", "done, 27.985 ms", "done, 27.645 ms", "done, 31.000 ms",
-                             "done, 36.425 ms"]
-    assert all(last["ended"]) and last["shares"] == [1.0] * 5 and last["dropped"] == "1,713"
-    # The capture ends at 27.072 ms, and the way with a buffer at 27.645 ms: frame 81 is at
-    # 27.000 ms, frame 82 at 27.333 ms and frame 83 at 27.667 ms.
-    assert FRAMES[81]["ended"] == [False] * 5
-    assert FRAMES[82]["ended"] == [True, False, False, False, False]
-    assert FRAMES[83]["ended"] == [True, False, True, False, False]
+    assert last["texts"] == ["done, 36.062 ms", "done, 37.139 ms", "done, 37.360 ms", "done, 41.979 ms",
+                             "done, 49.583 ms"]
+    assert all(last["ended"]) and last["shares"] == [1.0] * 5 and last["dropped"] == "1,689"
+    # The capture ends at 36.062 ms, and `into a buffer` at 37.139 ms: frame 108 is at 36.000 ms,
+    # frame 109 at 36.333 ms, frame 111 at 37.000 ms and frame 112 at 37.333 ms.
+    assert FRAMES[108]["ended"] == [False] * 5
+    assert FRAMES[109]["ended"] == [True, False, False, False, False]
+    assert FRAMES[111]["ended"] == [True, False, False, False, False]
+    assert FRAMES[112]["ended"] == [True, True, False, False, False]
 
 
 def test_small():
@@ -94,8 +95,8 @@ def test_small():
     assert frames[6]["texts"] == ["done, 2.000 ms", "6 calls", "6 calls", "4 calls", "3 calls"]
     assert frames[6]["ring_text"] == "2 KiB" and frames[6]["most"] == 1.0 and frames[6]["dropped"] == "1"
     scene = log_race.scene(SMALL)
-    assert "Five ways answer 8 calls to log, on one clock" in scene
-    assert "A CPU, GitHub's x86-64 runner, run 1, stdx v0.6.1+44" in scene
+    assert "Five strategies answer 8 calls to log, on one clock" in scene
+    assert "A CPU, GitHub's x86-64 runner, run 1, stdx v0.9.0" in scene
     assert "burst: 4 calls with nothing between them" in scene and "median run of 5" in scene
 
 
@@ -111,7 +112,7 @@ def test_refused():
     assert "no section" in refused(SMALL.replace("## The ring under load", "## Another"))
     assert "no column `std.log, ms`" in refused(SMALL.replace("std.log, ms", "std.log ms"))
     back = SMALL.replace("| burst | 6 | 1.000 | 8.0 | 1 | 2.000 |", "| burst | 6 | 1.000 | 8.0 | 1 | 0.500 |")
-    assert "`format, ms` goes back" in refused(back)
+    assert "`into a buffer, ms` goes back" in refused(back)
     assert "counts go down" in refused(SMALL.replace("| steady again | 8 |", "| steady again | 5 |"))
     assert "not steady, burst and steady again" in refused(SMALL.replace("| burst | 6 |", "| steady | 6 |"))
     assert "not steady, burst and steady again" in refused(SMALL.replace("| steady again |", "| cool down |"))

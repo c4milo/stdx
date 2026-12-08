@@ -1,5 +1,5 @@
 """Writes the HyperFrames project of the race in src/log/README.md (decision 91 as amended on
-2026-12-07: a race in lanes, with a fifth lane for the way with a buffer).
+2026-12-07: a race in lanes, with a fifth lane for the strategy with a buffer).
 
     python3 tools/log_race.py           writes the project in tools/log_race/
     python3 tools/log_race.py --check   fails where a file of the project differs
@@ -7,10 +7,10 @@
 The race replays the trace of a report of bench-log that a hosted runner wrote, and each number
 of the picture comes from that trace:
 
-- Five lanes answer the same calls to log on one clock: the capture, `format`, `format` into a
-  buffer of 4 KiB, `format` with a `write` for each record, and `std.log`. A lane's bar is the
-  count of its calls, and its text gives the count, then the time at which the lane ends. A
-  capture that drops its record still ends its call, so the race counts calls, not records.
+- Five lanes answer the same calls to log on one clock: the capture, then the strategies `into a
+  buffer`, `flush when full` and `flush each record`, and `std.log`. A lane's bar is the count of
+  its calls, and its text gives the count, then the time at which the lane ends. A capture that
+  drops its record still ends its call, so the race counts calls, not records.
 - Between two rows of the trace, a lane moves on the straight line between the two rows.
 - The clock runs at `SECONDS_PER_MS` seconds of the picture for each ms of the trace. So the
   picture keeps the ratio of each two times.
@@ -31,16 +31,16 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-REPORT = os.path.join("bench", "results", "2026-12-07-log-race-x86_64.md")
+REPORT = os.path.join("bench", "results", "2026-12-08-log-v0.9.0-x86_64.md")
 RUNNER = "GitHub's x86-64 runner"
 PROJECT = os.path.join(ROOT, "tools", "log_race")
 README = os.path.join("src", "log", "README.md")
 # The name of the picture, the README's section that shows it, and its alt text.
 NAME = "log-race"
 SECTION = "## Capture and drain"
-ALT = ("A race of five lanes on one clock: a capture into stdx's ring, format, format into a buffer, "
-       "format with a write for each record, and std.log. In a burst the capture ends first, while "
-       "its ring fills and drops records")
+ALT = ("A race of five lanes on one clock: a capture into stdx's ring, a record into a buffer, a "
+       "writer that flushes when full, a writer that flushes each record, and std.log. In a burst "
+       "the capture ends first, while its ring fills and drops records")
 MEDIA = "https://raw.githubusercontent.com/c4milo/stdx/charts/media/"
 
 # The heading of the trace in a report of bench-log, and the columns that the race reads.
@@ -50,9 +50,9 @@ PHASE = "Phase"
 RING = "ring KiB"
 DROPPED = "dropped"
 # Each lane: its name on the picture, and the column of its times.
-LANES = (("capture", "capture, ms"), ("format", "format, ms"),
-         ("format, write each 4 KiB", "format, write each 4 KiB, ms"),
-         ("format and write", "format and write, ms"), ("std.log", "std.log, ms"))
+LANES = (("capture", "capture, ms"), ("into a buffer", "into a buffer, ms"),
+         ("flush when full", "flush when full, ms"), ("flush each record", "flush each record, ms"),
+         ("std.log", "std.log, ms"))
 CAPTURE = 0
 
 FPS = 15
@@ -78,8 +78,8 @@ INK2 = "#c3c2b7"
 MUTED = "#8f8e86"
 GRID = "#33332f"
 STDX = "#3987e5"
-# The bars of the other ways: lighter than the chart's gray, so that a bar shows over the burst's
-# band.
+# The bars of the other strategies: lighter than the chart's gray, so that a bar shows over the
+# burst's band.
 OTHER = "#9e9d96"
 LOSE = "#e0663b"
 
@@ -395,16 +395,16 @@ def scene(text):
                               ink2=INK2, muted=MUTED, stdx=STDX, lose=LOSE, track_left=TRACK_LEFT))
     _, hold_end, _ = duration(rows)
     run = known["Run URL"].rsplit("/", 1)[-1]
-    caption = (f"Each way gets a call to log a record after each of {bodies:,} bodies of {escape(payload)} that "
+    caption = (f"Each strategy gets a call to log a record after each of {bodies:,} bodies of {escape(payload)} that "
                f"gzip decodes, then {burst:,} calls with nothing between them, then {again:,} bodies again. Each lane replays "
                f"its median run of {runs}, and the clock runs {1 / SECONDS_PER_MS:g} times slower than the trace.")
     footer = (f"A drain thread on another CPU empties the capture's ring of {capacity:,.0f} KiB. When the ring is "
-              "full, a capture drops the record. Each other way keeps its thread until the record is out. The "
+              "full, a capture drops the record. Each other strategy keeps its thread until the record is out. The "
               "white mark gives the most that the ring held.")
     lines = ",\n".join("      " + json.dumps(frame, ensure_ascii=False) for frame in frames(rows, capacity))
     body = SCENE.format(report=REPORT, surface=SURFACE, ink=INK, ink2=INK2, muted=MUTED, grid=GRID,
                         track_left=TRACK_LEFT, track_width=TRACK_WIDTH, width=WIDTH, height=HEIGHT,
-                        title=f"Five ways answer {int(total):,} calls to log, on one clock",
+                        title=f"Five strategies answer {int(total):,} calls to log, on one clock",
                         subtitle=escape(f"{known['CPU model']}, {RUNNER}, run {run}, stdx {known['Version']}"),
                         caption=caption, burst_left=TRACK_LEFT + band_left - 40, burst_width=band_width + 80,
                         burst_top=LANE_TOP - 24, burst=f"burst: {burst:,} calls with nothing between them",

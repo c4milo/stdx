@@ -608,10 +608,10 @@ Change this section when a step adds or renames a command.
   <file>...` adds the GIFs to `media/` with a push that is no force push. `publish` keeps `media/`
   of the branch's last commit. `tools/ci.sh` runs `--check` and the tests of the tool.
 - The race of `log`: a twelfth GIF in "Capture and drain" replays the trace of
-  `bench/results/2026-12-07-log-race-x86_64.md`, a report of a hosted runner (decision 91 as
-  amended on 2026-12-07). `python3 tools/log_race.py` writes its project in `tools/log_race/`, and
-  computes each frame from the trace. `--check` and the tests run in `tools/ci.sh`, and the GIF
-  goes to `media/` as the other eleven do.
+  `bench/results/2026-12-08-log-v0.9.0-x86_64.md`, the report of a hosted runner for v0.9.0
+  (decision 91 as amended on 2026-12-07). `python3 tools/log_race.py` writes its project in
+  `tools/log_race/`, and computes each frame from the trace. `--check` and the tests run in
+  `tools/ci.sh`, and the GIF goes to `media/` as the other eleven do.
 - README examples: `zig build readme-check` builds `tools/consumer/`, a project of its own that
   depends on this tree the way the README says, with a nested `zig build`, and runs its programs.
   One of them is the tests of `src/log/examples/server.zig`, which the project builds from this
