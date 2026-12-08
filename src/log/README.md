@@ -356,8 +356,9 @@ pays for its own fields alone. A logger keeps no pointer to its parent or to its
 ## JSON
 
 `Config.format` picks the format of each record. `.json` writes one JSON object (RFC 8259), then a
-line feed. `.json_sequence` writes the same object after a record separator, 0x1E, as one text of
-a JSON text sequence (RFC 7464). One record in each format:
+line feed: the format that log tools call JSON Lines or NDJSON. `.json_sequence` writes the same
+object after a record separator, RS (0x1E), as one text of a JSON text sequence (RFC 7464, the
+media type `application/json-seq`). One record in each format:
 
 ![One record of log in logfmt, in JSON, in a JSON text sequence and in text](https://raw.githubusercontent.com/c4milo/stdx/charts/media/log-formats.gif)
 
@@ -392,6 +393,10 @@ With the status 200 and the path `/a b`, the record is this line:
 - Each byte outside a UTF-8 character goes out as U+FFFD, and the cut of a long string is the
   same as in logfmt.
 - Without `.features`, the encoder takes its scalar paths, with the same output.
+- Pick `.json` for most collectors, which read one JSON object on each line.
+- Pick `.json_sequence` for a reader of RFC 7464, such as `jq --seq`. JSON never holds a raw RS, so
+  RS marks the start of each record. A reader drops a record that a crash or a full disk cut, and
+  goes on at the next RS.
 
 ## Text
 
