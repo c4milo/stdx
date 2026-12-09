@@ -79,7 +79,7 @@ size_t stdx_bench_simdjson_encode(void *builder, const stdx_bench_token *tokens,
                                   char *scratch);
 size_t stdx_bench_simdjson_copy(void *builder, uint8_t *out, size_t out_len);
 
-/* serde_json 1.0.154 (bench/json/rust) and Go's encoding/json/jsontext (bench/json/go), the
+/* serde_json 1.0.157 (bench/json/rust) and Go's encoding/json/jsontext (bench/json/go), the
  * baselines of decision 69: whether each was built, its walk of one text into the tally, 0 when
  * it took the text, and the octets it wrote for one text's tokens, 0 when it failed. */
 int stdx_bench_serde_built(void);

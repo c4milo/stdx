@@ -90,10 +90,10 @@
             .hash = "N-V-__8AAJudKgCQCuIiH6MJjAiIJHfg_tT_Ew-0vZwVkCo_",
             .lazy = true,
         },
-        // The JSON baselines of decision 27, from design §8 step 16: simdjson 5.1.1.
+        // The JSON baselines of decision 27, from design §8 step 16: simdjson 5.4.1.
         .simdjson = .{
-            .url = "https://github.com/simdjson/simdjson/archive/refs/tags/v5.1.1.tar.gz",
-            .hash = "N-V-__8AAM0jQgJHHW_pFfW_fH5XwZU3cR2JJ5OjFq_WoOJD",
+            .url = "https://github.com/simdjson/simdjson/archive/refs/tags/v5.4.1.tar.gz",
+            .hash = "N-V-__8AAFvMaQLBtDhGHaGVafsElWl9MqvX8-58Mrb3cXg6",
             .lazy = true,
         },
         // The JSON baselines of decision 27, from design §8 step 16: yyjson 0.13.0.

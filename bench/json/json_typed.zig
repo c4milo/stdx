@@ -42,7 +42,7 @@ const Serde = struct {
 pub fn report(arena: std.mem.Allocator, io: std.Io, out: *std.Io.Writer, all: []const Workload) !void {
     try out.print("\n## Messages against serde_json's typed code\n\n", .{});
     if (stdx_bench_serde_built() == 0) return out.print("serde_json is not built on this host.\n", .{});
-    try out.print("stdx's encoder a token a call through `TextWriter`'s methods, a member's name and its value in one `member_*` call, beside serde_json 1.0.154 writing the same messages from Rust types, as code of the form serde's derive generates writes them. Octets are the ones written.\n\n", .{});
+    try out.print("stdx's encoder a token a call through `TextWriter`'s methods, a member's name and its value in one `member_*` call, beside serde_json 1.0.157 writing the same messages from Rust types, as code of the form serde's derive generates writes them. Octets are the ones written.\n\n", .{});
     try out.print("| Workload | Octets | TextWriter's methods, MB/s | serde_json typed, MB/s | stdx / serde_json typed |\n|---|---|---|---|---|\n", .{});
     for (all) |*workload| {
         if (!std.mem.startsWith(u8, workload.name, prefix)) continue;

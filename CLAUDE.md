@@ -260,7 +260,7 @@ stdx's appendix to it.
     commit that first uses it; simdjson and yyjson, bench-json's baselines beside Zig's std.json
     (decision 27); simdutf, the baseline of the `json` module's UTF-8 check (decision 38); and
     Rust's `base64` crate 0.23.1 and Go's encoding/base64, bench-base64's baselines (decision 68),
-    and serde_json 1.0.154 and Go's encoding/json/jsontext, bench-json's (decision 69), built by
+    and serde_json 1.0.157 and Go's encoding/json/jsontext, bench-json's (decision 69), built by
     cargo and go; and Go's regexp, differential-regex's oracle (decision 86), built by go; and
     bench-regex's baselines (decision 86): Rust's `regex` crate 1.13.2 and Go's regexp, built by
     cargo and go, and two libraries in Zig, zig-regex and mvzr, as lazy packages;
