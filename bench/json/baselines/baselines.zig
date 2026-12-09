@@ -407,7 +407,8 @@ fn report_losses(out: *std.Io.Writer, side: []const u8, row: Row) !bool {
     return any;
 }
 
-fn table(out: *std.Io.Writer, title: []const u8, octets_are: []const u8, rows: []const Row) !void {
+/// Prints one table of `rows` beside the baselines, under the heading `title`.
+pub fn table(out: *std.Io.Writer, title: []const u8, octets_are: []const u8, rows: []const Row) !void {
     try out.print("\n## {s}\n\n{s}\n\n| Workload | Octets | stdx, MB/s |", .{ title, octets_are });
     for (names) |name| try out.print(" {s}, MB/s |", .{name});
     for (names) |name| try out.print(" stdx / {s} |", .{name});

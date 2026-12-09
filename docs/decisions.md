@@ -8915,3 +8915,51 @@ last part lists what still waits on a ruling.
     - In logfmt, an index in each name, as `ingredients.0=flour`. The name grammar must then allow
       the dot and the index.
     - The list and the block after step 49, as a step of their own.
+
+95. **bench-json times the decoder with stdx built for x86-64-v3 and x86-64-v4.** Ruled by the
+    owner on 2026-12-08, through the question prompt, after the x86-64 job of v0.9.0 drew an Intel
+    Xeon 6975P-C (run [48154273469](https://github.com/c4milo/stdx/actions/runs/48154273469)). It
+    amends entry 75 for one table, as entry 34 did for DEFLATE, and the stop of 2026-10-11 on the
+    module's speed work for this measurement alone
+    ([issue 17](https://github.com/c4milo/stdx/issues/17)).
+
+    **Why.**
+    - On the 6975P-C, stdx decoded CLDR's texts, qlog's records and the three message shapes at
+      0.520 to 0.902 of simdjson's speed. The corpus files' text as strings ran at 1.018 to 2.690,
+      and the hex rows at 2.501 to 3.602.
+    - The token loop of claim J10 decodes those five texts nearly alone. The build compiles it once,
+      for the architecture's baseline CPU: SSE2's 16 bytes, and no BMI1, BMI2 or AVX.
+    - The AVX2 kernels of entries 30 and 80 take a string past its first 32 bytes, a string with
+      an escape or a non-ASCII character, and a hex string. In "messages: 11 string members",
+      each name and value is plain ASCII of 21 bytes or fewer, so no kernel runs.
+    - simdjson picks its whole parser at run time, and on that CPU it takes its AVX-512 kernel.
+      On an EPYC 9V45, simdjson without that kernel still decoded CLDR's texts 1.18 times as fast
+      as stdx (issue 17), so AVX-512 is not the whole gap.
+    - The new table shows what the instructions of a newer CPU give the token loop alone. If they
+      close the rows, a variant object for the token loop is the next candidate. If they do not,
+      the cause is elsewhere.
+
+    **What it measures.**
+    - On an x86-64 host with x86-64-v3's instructions, a program of its own times stdx's decoder
+      with every claim on, many tokens a call, beside the baselines, over every workload. On a host
+      with x86-64-v4's instructions too, a third program does the same.
+    - Each program builds stdx and its module graph for Zig's model of that level, ReleaseSafe. The
+      baselines stay as entry 75 builds them, and the `json` module still picks its kernels from
+      the CPU's features, as entry 30 says.
+    - The token loop's vectors stay at 16 bytes. A level changes the instructions that LLVM may
+      use, and not the widths of the module.
+    - Each program runs after the one before it, in the same job and on the same core. A row's
+      ratio to simdjson in each program is the measure, since simdjson is the same build in all
+      three.
+
+    **What it leaves as it was.**
+    - Entry 75: every other table builds stdx for the architecture's baseline CPU.
+    - Entry 30's widths. No library code changes.
+
+    The alternatives refused:
+    - An AVX-512 level for entry 30's kernels first. The rows that lose run none of those kernels.
+    - Entry 30's dropped J6, at 64 bytes, first. It is larger work, and this table first shows
+      what the instructions alone give.
+    - A profile of the token loop on short strings first. On the N2 it runs 96.3 instructions a
+      token on "messages: 11 string members" against simdjson's 133.1, at 2.30 instructions a
+      cycle against 3.64. The owner picked the measurement first.

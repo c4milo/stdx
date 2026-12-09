@@ -21,7 +21,9 @@
 //!   counters (`bench/profile/profile.zig`), and then per JSON token (`bench/json/json_profile.zig`).
 //! - `zig build bench-json -Doracles` times the json module's vector paths against its scalar ones
 //!   and beside simdjson, yyjson and Zig's std.json, over CLDR's JSON texts and texts made from the
-//!   corpus (`bench/json/json.zig`, build/oracle_json.zig).
+//!   corpus (`bench/json/json.zig`, build/oracle_json.zig). On an x86-64 host with x86-64-v3's
+//!   instructions, and again with x86-64-v4's, it then times the decoder with stdx built for that
+//!   level (decision 95).
 //! - `zig build bench-log -Doracles` times what a record of the `log` module costs the thread that
 //!   logs it, and each claim of decision 91 off against all on (`bench/log/log.zig`,
 //!   build/oracle_log.zig).
@@ -247,8 +249,8 @@ pub fn add(b: *std.Build, options: Options) void {
     bench_module.addImport("baselines", baselines_module);
     // Decision 34: on an x86-64 host with x86-64-v3's instructions, the decoding table again with
     // stdx built for x86-64-v3, after the two programs above.
-    if (x86_64_v3_host(b)) {
-        const v3 = b.resolveTargetQuery(.{ .cpu_model = .{ .explicit = &std.Target.x86.cpu.x86_64_v3 } });
+    if (host_runs(b, .x86_64_v3)) {
+        const v3 = level_target(b, .x86_64_v3);
         const v3_graph = modules.add(b, .{ .target = v3, .optimize = .ReleaseSafe, .visibility = .private });
         const v3_module = deflate_bench_module(b, inputs, v3_graph, v3, .x86_64_v3);
         v3_module.addImport("baselines", baselines_module);
@@ -295,8 +297,11 @@ pub fn add(b: *std.Build, options: Options) void {
     oracle_base64.add(b, bench_base64_step, timing, graph, baseline);
     oracle_log.add(b, bench_log_step, timing, graph, baseline, corpus);
 
-    if (oracle_json.add_bench_json(b, timing, graph, baseline)) |bench_json| {
-        bench_json_step.dependOn(&oracle_json.run(b, bench_json, corpus, .time).step);
+    if (oracle_json.add_baselines(b)) |json_baselines| {
+        const bench_json = oracle_json.add_bench_json(b, timing, graph, json_baselines, .{ .name = "bench_json", .target = baseline, .stdx_cpu = null });
+        const json_run = oracle_json.run(b, bench_json, corpus, .time);
+        bench_json_step.dependOn(&json_run.step);
+        add_bench_json_levels(b, bench_json_step, &json_run.step, json_baselines, corpus);
         // After the decoders' counters, so the two programs neither share the core nor mix their
         // tables.
         const json_profile = oracle_json.run(b, bench_json, corpus, .profile);
@@ -395,14 +400,63 @@ fn bench_options(b: *std.Build, mode: BenchMode) *std.Build.Step.Options {
     return options;
 }
 
-/// Whether the build host runs x86-64-v3's instructions, which `bench_deflate_x86_64_v3` needs: the
-/// level's instruction sets alone, since Zig's model of the level also names tuning features a
-/// CPU's detection need not report.
-fn x86_64_v3_host(b: *std.Build) bool {
+/// The x86-64 levels a benchmark builds stdx for, beside the architecture's baseline: what a
+/// caller that builds for its servers' CPUs gets (decisions 34 and 95).
+const Level = enum {
+    x86_64_v3,
+    x86_64_v4,
+
+    /// The level's name, as the x86-64 psABI spells it.
+    fn name(self: Level) []const u8 {
+        return switch (self) {
+            .x86_64_v3 => "x86-64-v3",
+            .x86_64_v4 => "x86-64-v4",
+        };
+    }
+};
+
+/// Whether the build host runs `level`'s instructions, which a program built for it needs: the
+/// level's instruction sets alone, since Zig's model of a level also names tuning features a CPU's
+/// detection need not report.
+fn host_runs(b: *std.Build, level: Level) bool {
     const cpu = b.graph.host.result.cpu;
-    return cpu.arch == .x86_64 and std.Target.x86.featureSetHasAll(cpu.features, .{
+    const x86 = std.Target.x86;
+    const v3 = cpu.arch == .x86_64 and x86.featureSetHasAll(cpu.features, .{
         .avx2, .bmi, .bmi2, .f16c, .fma, .lzcnt, .movbe, .xsave, .cx16, .popcnt, .sahf, .sse4_2, .ssse3,
     });
+    return switch (level) {
+        .x86_64_v3 => v3,
+        .x86_64_v4 => v3 and x86.featureSetHasAll(cpu.features, .{ .avx512f, .avx512bw, .avx512cd, .avx512dq, .avx512vl }),
+    };
+}
+
+/// The target of Zig's model of `level`.
+fn level_target(b: *std.Build, level: Level) std.Build.ResolvedTarget {
+    const model = switch (level) {
+        .x86_64_v3 => &std.Target.x86.cpu.x86_64_v3,
+        .x86_64_v4 => &std.Target.x86.cpu.x86_64_v4,
+    };
+    return b.resolveTargetQuery(.{ .cpu_model = .{ .explicit = model } });
+}
+
+/// Decision 95: on an x86-64 host with each level's instructions, bench-json's decoder beside the
+/// baselines again, with stdx built for that level, each program after the one before it.
+fn add_bench_json_levels(b: *std.Build, step: *std.Build.Step, first: *std.Build.Step, json_baselines: oracle_json.Baselines, corpus: oracle_corpus.Corpus) void {
+    var previous = first;
+    for ([_]Level{ .x86_64_v3, .x86_64_v4 }) |level| {
+        if (!host_runs(b, level)) continue;
+        const target = level_target(b, level);
+        const graph = modules.add(b, .{ .target = target, .optimize = .ReleaseSafe, .visibility = .private });
+        const program = oracle_json.add_bench_json(b, timing_module(b, graph), graph, json_baselines, .{
+            .name = b.fmt("bench_json_{t}", .{level}),
+            .target = target,
+            .stdx_cpu = level.name(),
+        });
+        const level_run = oracle_json.run(b, program, corpus, .time);
+        level_run.step.dependOn(previous);
+        step.dependOn(&level_run.step);
+        previous = &level_run.step;
+    }
 }
 
 /// The SIMD features Zig's own detection finds on the build host, which runs the checks: the
