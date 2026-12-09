@@ -1853,7 +1853,7 @@ last part lists what still waits on a ruling.
     and Zig's std.json time beside stdx in `bench-json`, in the same interleaved run as the claims'
     candidates. Each reaches the benchmark through its documented API alone, and nobody working on
     stdx reads its source (entry 9).
-    - simdjson 5.1.1 and yyjson 0.13.0 are lazy packages pinned by hash, compiled in `bench/` for
+    - simdjson 5.4.1 and yyjson 0.13.0 are lazy packages pinned by hash, compiled in `bench/` for
       the host in ReleaseFast, as the codecs' baselines are. simdjson picks its kernel at run time.
       simdjson was 4.6.11 until 2026-10-05, when the owner asked for 5.0.2; every number recorded
       before that day is against 4.6.11. On 2026-11-10 the owner asked for each baseline's latest
@@ -1863,6 +1863,26 @@ last part lists what still waits on a ruling.
       0.987 to 1.008 of 5.0.2 on the N2, median 0.992, and at 0.944 to 1.033 on an EPYC 7763,
       median 1.003, and it encoded at a median of 0.978 and 0.994, where yyjson, which did not
       change, moved as much. So the rows beside simdjson stand.
+    - On 2026-12-09 the owner asked again for each baseline's latest release: simdjson 5.4.1,
+      and serde_json 1.0.157 (entry 69). yyjson 0.13.0 and simdutf 9.5.1 were the latest
+      already. Every number recorded from 2026-11-10 to that day is against simdjson 5.1.1.
+      bench-json ran beside both in one job, run
+      [48318146683](https://github.com/c4milo/stdx/actions/runs/48318146683). On the N2:
+      - simdjson 5.4.1 decoded 8 of the 19 corpus files as one string 1.35 to 1.78 times as
+        fast as 5.1.1, and the text of Cyrillic and CJK characters 1.15 times. The other 10
+        files moved by 0.99 to 1.08. stdx and yyjson moved 4% or less on every string row.
+      - Its hex strings and its rows of short tokens moved 2% or less, decoded and encoded, but
+        for qlog's records: it encoded them 1.09 times as fast, as stdx's encoder stayed level.
+      - So stdx's median over the 19 strings went from 2.36 to 1.75 times simdjson's speed. No
+        row became a loss to simdjson.
+      - serde_json 1.0.157 decoded each row at 0.97 to 1.03 of 1.0.154's speed. It encoded the
+        strings at a median of 0.964 of it, and json-1m at 0.891.
+      - An AMD EPYC 9V45 showed the same, from 0.641 to 2.293 on the strings. There yyjson,
+        which did not change, encoded the hex strings at 1.15 to 1.45 of its speed in the
+        first program, so no row of that job stands alone. Two string rows became losses to
+        simdjson there: samba at 0.932, and the text of Cyrillic and CJK characters at 0.874.
+        js-1m fell to 0.951, inside simdjson's spread of 57.6%.
+      - So the rows of strings beside simdjson do not stand across the change. The others do.
     - std.json comes with Zig 0.16.0, so it adds no package; the benchmark builds it for the host in
       ReleaseFast.
     - Decoding visits every value of each text: names and strings unescaped, numbers checked, and
@@ -4962,13 +4982,14 @@ last part lists what still waits on a ruling.
       beside one token a call and the batches, and bench-profile counts them.
 
     **The bar, as the owner set it.** The dependent competes with a Rust library that writes and
-    reads JSON with serde_json, and with Go's protobuf. So bench-json times serde_json 1.0.154 and
-    Go's encoding/json/jsontext, Go's reader and writer of JSON tokens, beside its other
-    baselines, and sets the methods' rows and `next`'s rows beside every baseline in tables of
-    their own. cargo and go build the two, as decision 68's baselines; a host without one reports
-    it as not built. serde_json walks a text with a visitor and builds no document, and takes each
-    number as a value, which is its only form. Go's jsontext allows a name that repeats, which no
-    other candidate checks for.
+    reads JSON with serde_json, and with Go's protobuf. So bench-json times serde_json and Go's
+    encoding/json/jsontext, Go's reader and writer of JSON tokens, beside its other baselines, and
+    sets the methods' rows and `next`'s rows beside every baseline in tables of their own.
+    serde_json was 1.0.154 for the numbers below, and is 1.0.157 since 2026-12-09, when the owner
+    asked for each baseline's latest release (entry 27). cargo and go build the two, as decision
+    68's baselines; a host without one reports it as not built. serde_json walks a text with a
+    visitor and builds no document, and takes each number as a value, which is its only form. Go's
+    jsontext allows a name that repeats, which no other candidate checks for.
 
     **What the runners measured.** Two pairs on each hosted runner held the series and its base in
     one job (runs 42850737740 and 42850753063). The base was the series' programs with main's
@@ -5726,7 +5747,7 @@ last part lists what still waits on a ruling.
       member's name and its value in one `member_*` call.
     - The typed table. bench-json's serde_json baseline writes from tokens, a cost a typed caller
       does not pay. Buffa serializes Rust types. So a last table, "Messages against serde_json's
-      typed code", times `TextWriter`'s methods beside serde_json 1.0.154 writing the same messages
+      typed code", times `TextWriter`'s methods beside serde_json writing the same messages
       from Rust structs. It uses `serialize_struct` and one `serialize_field` a field, as serde's
       derive generates. Both must write the same octets.
     - What it showed (runs 43654495501, 43654501495). On the N2, the methods wrote the strings
