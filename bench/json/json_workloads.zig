@@ -133,21 +133,48 @@ const message_seed = 0x6d_73_67;
 const message_names = [_][]const u8{ "id", "name", "email", "phone", "address", "city", "country", "postal_code", "company", "title", "note" };
 const message_words = [_][]const u8{ "u-8812", "Ada Lovelace", "ada@example.org", "+44 20 7946 0958", "12 St James's Square", "London", "United Kingdom", "SW1Y 4JH", "Analytical Engines", "Mathematician", "first program", "x", "", "a note of some length" };
 
+/// The decoder's first block of a string, in bytes: a value of fewer bytes ends in it, and a value
+/// of this many or more goes on to the second block (experiment exp-json-blocks).
+const first_block_len = 16;
+/// The words of `message_words` that end in the first block, and the words that do not.
+const message_words_short = [_][]const u8{ "u-8812", "Ada Lovelace", "ada@example.org", "London", "United Kingdom", "SW1Y 4JH", "Mathematician", "first program", "x", "" };
+const message_words_long = [_][]const u8{ "+44 20 7946 0958", "12 St James's Square", "Analytical Engines", "a note of some length" };
+
+comptime {
+    std.debug.assert(message_words_short.len + message_words_long.len == message_words.len);
+    for (message_words_short) |word| std.debug.assert(word.len < first_block_len);
+    for (message_words_long) |word| std.debug.assert(word.len >= first_block_len);
+}
+
 /// Objects of 11 string members, the values drawn from short words.
 pub fn messages_strings(arena: std.mem.Allocator) !Workload {
+    return messages_strings_of(arena, "messages: 11 string members", &message_words);
+}
+
+/// The same objects, the values drawn from the words that end in the decoder's first block.
+pub fn messages_strings_short(arena: std.mem.Allocator) !Workload {
+    return messages_strings_of(arena, "messages: 11 string members, short values", &message_words_short);
+}
+
+/// The same objects, the values drawn from the words that go on to the decoder's second block.
+pub fn messages_strings_long(arena: std.mem.Allocator) !Workload {
+    return messages_strings_of(arena, "messages: 11 string members, long values", &message_words_long);
+}
+
+fn messages_strings_of(arena: std.mem.Allocator, name: []const u8, words: []const []const u8) !Workload {
     var random = std.Random.SplitMix64.init(message_seed);
     var texts: std.ArrayList([]const Item) = .empty;
     for (0..message_count) |_| {
         var items: std.ArrayList(Item) = .empty;
         try items.append(arena, .{ .token = .begin_object });
-        for (message_names) |name| {
-            try items.append(arena, .{ .token = .{ .name = .last }, .octets = try arena.dupe(u8, name) });
-            try items.append(arena, .{ .token = .{ .string = .last }, .octets = try arena.dupe(u8, message_words[random.next() % message_words.len]) });
+        for (message_names) |member| {
+            try items.append(arena, .{ .token = .{ .name = .last }, .octets = try arena.dupe(u8, member) });
+            try items.append(arena, .{ .token = .{ .string = .last }, .octets = try arena.dupe(u8, words[random.next() % words.len]) });
         }
         try items.append(arena, .{ .token = .end_object });
         try texts.append(arena, try items.toOwnedSlice(arena));
     }
-    return finish(arena, "messages: 11 string members", .text, try texts.toOwnedSlice(arena), 64);
+    return finish(arena, name, .text, try texts.toOwnedSlice(arena), 64);
 }
 
 /// Objects nested 50 deep, each of a label, a value and a child.
