@@ -15107,6 +15107,58 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     - `zig build test` on macOS arm64, with Zig 0.16.0: 166 steps pass, and 2,017 tests pass and 9
       skip.
     - Not done: the push of the GIF to `media/` of the branch `charts`, which waits on the owner.
+- **Step 58: bench-json packs each workload's texts back to back (decision 27).**
+  [Issue 17](https://github.com/c4milo/stdx/issues/17). After decision 95, the owner ruled on
+  2026-12-09, through the question prompt, to profile the token loop on short strings. The unmerged
+  branch `exp-json-stall` holds the two instruments. `bench_json --profile` counts the PMUv3 events
+  CPU_CYCLES, STALL_FRONTEND, STALL_BACKEND, STALL_BACKEND_MEM, L1D_CACHE_REFILL and
+  L1I_CACHE_REFILL per token on an aarch64 host. The `bench` workflow's `json-sample` option has
+  perf record sample stdx's decoder alone at 20 kHz over "messages: 11 string members".
+  **What the profile found.**
+  - On the N2, stdx decoded that row at 41.4 to 47.4 cycles a token, 16.9 to 22.9 of them stalled
+    in the back end, in runs [48219191968](https://github.com/c4milo/stdx/actions/runs/48219191968),
+    [48219207298](https://github.com/c4milo/stdx/actions/runs/48219207298) and
+    [48224621943](https://github.com/c4milo/stdx/actions/runs/48224621943). simdjson took 36.5
+    cycles, 3.3 of them stalled in the back end. The front end stalled each about a cycle a token.
+    STALL_BACKEND_MEM read 0.0 in every row, the baselines' too, so no claim rests on it.
+  - Run [48226733815](https://github.com/c4milo/stdx/actions/runs/48226733815) sampled the decoder
+    on an N2 and on a Xeon Platinum 8573C, whose VM gives no counters and was sampled by the
+    kernel's timer. `decoder_loop.take` held 77% and 76% of the samples.
+  - On the N2, 31% of `take`'s samples fell after the branch of a string's stop test, which waits
+    on the block's load, its compares, SHRN and FMOV. 13% fell after the load of each text's
+    first byte, and 6.6% on the Xeon.
+  - stdx refilled 0.153 to 0.170 L1D lines a token on the N2, and simdjson 0.024 to 0.033.
+  **The fault.** `finish` kept each text in a room of its own of `encoded_len_max`. The 4000 texts
+  of "messages: 11 string members", about 256 bytes each, spread 1 MiB over about 7 MiB.
+  `baselines.prepare` copies each text, packed, for simdjson alone. yyjson, std.json, serde_json
+  and Go's jsontext read the workload's own texts, as stdx does. Since this step, `finish` encodes
+  each text into one room and copies it to the end of the text before it.
+  **Check:** two runs of the `bench` workflow's `json` option on `exp-json-stall` at 06ae1cb, each
+  with `base` 56096f6 in the same job:
+  [48295373175](https://github.com/c4milo/stdx/actions/runs/48295373175) and
+  [48305694746](https://github.com/c4milo/stdx/actions/runs/48305694746). Each cell is stdx's
+  speed with packed texts over its speed in the base report, beside the larger spread of the two.
+
+  | Row | EPYC 9V74 | Neoverse-N2 | EPYC 7763 | Neoverse-V3 |
+  |---|---|---|---|---|
+  | CLDR supplemental, 34 texts | +6.4% (3.6%) | +2.1% (0.6%) | +1.4% (1.9%) | +1.1% (0.5%) |
+  | qlog records, JSON text sequence | +12.9% (4.2%) | +8.0% (0.7%) | +3.8% (1.6%) | +5.2% (0.3%) |
+  | messages: 11 string members | +7.9% (4.6%) | +13.7% (0.3%) | +2.0% (0.8%) | +4.9% (0.4%) |
+  | messages: 50 nested objects | +11.7% (1.4%) | +1.1% (0.7%) | -0.1% (5.9%) | +0.9% (0.6%) |
+  | messages: a tree of 341 objects | +18.0% (7.6%) | +0.8% (0.7%) | +16.0% (5.7%) | -0.5% (0.8%) |
+
+  - qlog's records and "messages: 11 string members" moved past decision 20's noise in all four
+    jobs, and no row lost in any. The rows of one text each, the strings and the hex strings,
+    moved 1% or less.
+  - On the N2, yyjson rose 15% and 16% on those two rows with stdx, and simdjson 1%.
+  - stdx / simdjson on "messages: 11 string members", with packed texts: 0.994 on the N2, 0.865
+    on the V3, 0.806 on the EPYC 7763 and 0.920 on the EPYC 9V74.
+  - With packed texts, run [48295397028](https://github.com/c4milo/stdx/actions/runs/48295397028)
+    drew a Neoverse-V3. There stdx took 32.1 cycles a token on that row, 16.1 of them stalled in the
+    back end, with 0.007 L1D refills. simdjson took 27.6, 6.9 and 0.019.
+  - The next release's charts mark these rows as faster. The benchmark moved them, not the decoder.
+  **What is left.** The wait on a string's stop test. Step 19's floor rules out a structural index
+  for it, and the owner ruled on 2026-12-09 that the `json` module's speed work stops here.
 
 ## 9. Performance
 
