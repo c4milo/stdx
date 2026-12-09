@@ -8916,7 +8916,7 @@ last part lists what still waits on a ruling.
       the dot and the index.
     - The list and the block after step 49, as a step of their own.
 
-95. **bench-json times the decoder with stdx built for x86-64-v3 and x86-64-v4.** Ruled by the
+95. **bench-json timed the decoder with stdx built for x86-64-v3 and x86-64-v4, once.** Ruled by the
     owner on 2026-12-08, through the question prompt, after the x86-64 job of v0.9.0 drew an Intel
     Xeon 6975P-C (run [48154273469](https://github.com/c4milo/stdx/actions/runs/48154273469)). It
     amends entry 75 for one table, as entry 34 did for DEFLATE, and the stop of 2026-10-11 on the
@@ -8998,7 +8998,16 @@ last part lists what still waits on a ruling.
       baselines of that one table are left out above. stdx's own speeds there agree with the other
       jobs.
 
-    The owner ruled on 2026-12-09, through the question prompt, that the programs stay in
-    bench-json, as entry 34's program stays in bench-deflate. The next step is a profile of the
-    token loop on short strings: on the N2 it runs 2.30 instructions a cycle on "messages: 11
-    string members", against simdjson's 3.64.
+    **Amended by the owner on 2026-12-09: bench-json drops the two programs.** The owner first
+    ruled, through the question prompt, that the programs stay. This entry did not cite design §8
+    step 18's run [36556972630](https://github.com/c4milo/stdx/actions/runs/36556972630) of
+    2026-09-29. That run paired an x86-64-v3 build with the baseline build on an EPYC 7763, and
+    ended "bench-json gains no v3 program". Then the owner ruled, through the question prompt, that
+    bench-json drops both programs and this entry keeps the results.
+    - Two runs on two CPU models now show that the build is not the gap to simdjson.
+    - The programs added about 6 minutes to each x86-64 json job: 27 minutes in run 48154273469,
+      and 31 to 33 in the four runs above.
+    - Commit b8037e9 holds the programs, for a later measurement that needs them.
+
+    The next step is a profile of the token loop on short strings: on the N2 it runs 2.30
+    instructions a cycle on "messages: 11 string members", against simdjson's 3.64.

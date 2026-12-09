@@ -34,11 +34,6 @@
 //! stdx is built for the architecture's baseline CPU and ReleaseSafe, as a caller shipping one
 //! binary builds it (decisions 17 and 21), so the vectors are SSE2's and NEON's 16 octets.
 //!
-//! On an x86-64 host with x86-64-v3's instructions, and again with x86-64-v4's, a program of its
-//! own times the decoder with every claim on, many tokens a call, beside the baselines, with stdx
-//! built for that level (decision 95). It prints that table alone, which the table of this
-//! program's baseline build is compared with.
-//!
 //! Usage: `bench_json [--profile] <name>=<path>... cldr=<directory>`. It prints Markdown tables to
 //! standard output. With `--profile`, it counts the hardware counters of json_profile.zig instead
 //! of timing.
@@ -55,8 +50,6 @@ const json_profile = @import("json_profile.zig");
 const json_utf8 = @import("json_utf8.zig");
 const calls = @import("json_calls.zig");
 const json_typed = @import("json_typed.zig");
-/// The x86-64 level stdx is built for, or null for the architecture's baseline CPU (decision 95).
-const stdx_cpu = @import("bench_json_options").stdx_cpu;
 const Item = workloads.Item;
 const Workload = workloads.Workload;
 
@@ -278,10 +271,6 @@ pub fn main(init: std.process.Init) !void {
         try profile(arena, out, all);
         return out.flush();
     }
-    if (stdx_cpu) |cpu| {
-        try report_level(arena, io, out, all, loaded.note, cpu);
-        return out.flush();
-    }
     var losses: std.ArrayList(Loss) = .empty;
     const encoded = try encoded_of(arena, all);
     const decoding_rows = try arena.alloc(baselines.Row, all.len);
@@ -332,50 +321,6 @@ pub fn main(init: std.process.Init) !void {
         .{ .title = "TextWriter's methods against the baselines", .octets_are = try std.fmt.allocPrint(arena, "stdx's encoder a token a call through `TextWriter`'s methods, as a caller that writes a text a value at a time calls it (decision 69). Octets are the ones stdx writes.{s}", .{loaded.note}), .side = "encoding through TextWriter's methods", .rows = writer_rows },
     });
     try out.flush();
-}
-
-/// The operations of a program built for an x86-64 level: stdx's decoder with every claim on, many
-/// tokens a call, and the baselines.
-const level_operation_count = 1 + baselines.count;
-
-/// stdx's decoder over `workload` with every claim on, many tokens a call, beside the baselines,
-/// interleaved. stdx must count the tokens the scalar reference counts and write the same bytes
-/// for them, and each baseline must count them too.
-fn time_level(arena: std.mem.Allocator, io: std.Io, workload: *const Workload) !baselines.Row {
-    var baseline_memory: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
-    defer baseline_memory.deinit();
-    var prepared = try baselines.prepare(baseline_memory.allocator(), workload);
-    defer prepared.deinit();
-    const room: calls.DecodeRoom = .{
-        .output = try arena.alloc(u8, calls.text_len_max(workload)),
-        .slots = try arena.alloc(json.Decoder.Slot, calls.batch_slots),
-        .features = platform.CpuFeatures.detect(),
-    };
-    const reference = calls.decode(json.claims.scalar, .batch, workload, room);
-    if (!std.meta.eql(calls.decode(.{}, .batch, workload, room), reference)) return error.CandidatesDiffer;
-    if (calls.tokens_hash(.{}, workload, room) != calls.tokens_hash(json.claims.scalar, workload, room)) return error.CandidatesDiffer;
-    var operations: [level_operation_count]timing.Operation = undefined;
-    operations[0] = try decode_operation(arena, .{}, .batch, workload, room);
-    operations[1..].* = try baselines.decode_operations(&prepared, reference);
-    var runs: [level_operation_count][timing.run_count]f64 = undefined;
-    timing.time_interleaved(io, &operations, &runs);
-    var row: baselines.Row = .{ .name = workload.name, .octets = workload.octets, .median = undefined, .spread = undefined };
-    for (&runs, &row.median, &row.spread) |*operation_runs, *median, *spread| {
-        const summary = timing.summarize(operation_runs.*);
-        median.* = timing.megabytes_per_second(workload.octets, summary.median);
-        spread.* = summary.spread;
-    }
-    return row;
-}
-
-/// The table of a program built for the x86-64 level `cpu` (decision 95): the decoder beside the
-/// baselines, which the same table of the baseline build is compared with.
-fn report_level(arena: std.mem.Allocator, io: std.Io, out: *std.Io.Writer, all: []const Workload, note: []const u8, cpu: []const u8) !void {
-    const rows = try arena.alloc(baselines.Row, all.len);
-    for (all, rows) |*workload, *row| row.* = try time_level(arena, io, workload);
-    const title = try std.fmt.allocPrint(arena, "Decoding against the baselines, stdx built for {s}", .{cpu});
-    const octets_are = try std.fmt.allocPrint(arena, "stdx with every claim on, many tokens a call, built for {s} in ReleaseSafe, beside the baselines of the table \"Decoding against the baselines\", built as there (decision 95). This program runs after the one built for the architecture's baseline CPU, in the same job. The Octets column counts the text's bytes.{s}", .{ cpu, note });
-    try baselines.table(out, title, octets_are, rows);
 }
 
 /// `--profile`: json_profile.zig's counters over both sides of the workloads it takes.

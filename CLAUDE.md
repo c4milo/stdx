@@ -531,9 +531,7 @@ Change this section when a step adds or renames a command.
   pick, and on a host with AVX-512 with AVX2 alone, beside simdutf's `validate_utf8`, once every copy
   of the check and simdutf have judged seeded buffers alike (decisions 38 and 39). Last, it times the
   three message shapes through `TextWriter`'s methods beside serde_json writing the same messages from
-  Rust types, as serde's derive does (decision 81). On an x86-64 host with x86-64-v3's
-  instructions, and again with x86-64-v4's, a program of its own then times the decoder with every
-  claim on beside the baselines, with stdx built for that level (decision 95). A macOS host builds it without simdjson and simdutf, as Zig 0.16.0 builds no
+  Rust types, as serde's derive does (decision 81). A macOS host builds it without simdjson and simdutf, as Zig 0.16.0 builds no
   libc++ there, and a host without cargo or go builds it without serde_json or Go's jsontext. `bench/run.sh <report.md> bench-json -Doracles`
   pins and records it, and the `bench` workflow offers it.
 - regex benchmark: `zig build bench-regex -Doracles` times the `regex` module, by a searcher with

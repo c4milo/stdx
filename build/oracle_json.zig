@@ -1,29 +1,28 @@
-//! `zig build bench-json -Doracles`'s programs: bench/json/json.zig, with the baselines of decision
-//! 27 in bench/json/baselines/, built for the architecture's baseline CPU, and for each x86-64 level
-//! the host runs (decision 95). Split from build/oracle.zig, which wires them into its step.
+//! `zig build bench-json -Doracles`'s program: bench/json/json.zig, with the baselines of decision
+//! 27 in bench/json/baselines/. Split from build/oracle.zig, which wires it into its step.
 const std = @import("std");
 const modules = @import("modules.zig");
 const oracle_corpus = @import("oracle_corpus.zig");
 const toolchains = @import("oracle_toolchains.zig");
 
-/// What every bench-json program links beside stdx: the baselines of decisions 27 and 69, each
-/// built once for the architecture's baseline CPU (decision 75).
-pub const Baselines = struct {
-    /// The C ABI that the bindings share.
-    abi: *std.Build.Module,
-    /// Zig's std.json, built ReleaseFast.
-    std_json: *std.Build.Module,
-    /// simdjson, yyjson and simdutf, with the absent bindings of a host without cargo or go.
-    library: *std.Build.Step.Compile,
-    /// serde_json, built by cargo, where the host has cargo.
-    rust: ?std.Build.LazyPath,
-    /// Go's jsontext, built by go, where the host has go.
-    go: ?std.Build.LazyPath,
-};
-
-/// The baselines, or null when the build fetched no oracles.
-pub fn add_baselines(b: *std.Build) ?Baselines {
-    const baseline = b.resolveTargetQuery(.{ .cpu_model = .baseline });
+/// `bench/json/json.zig` over the corpus files and CLDR's JSON texts: the json module's vector paths
+/// against its scalar ones (decision 27), built as the other benchmarks build stdx.
+pub fn add_bench_json(b: *std.Build, timing: *std.Build.Module, graph: modules.Modules, baseline: std.Build.ResolvedTarget) ?*std.Build.Step.Compile {
+    const module = b.createModule(.{
+        .root_source_file = b.path("bench/json/json.zig"),
+        .target = baseline,
+        .optimize = .ReleaseSafe,
+        .link_libcpp = builds_cpp(b),
+    });
+    module.addImport("timing", timing);
+    module.addImport("json", graph.json);
+    // The check over a whole buffer that the UTF-8 section times (decision 86 as amended).
+    module.addImport("utf8", graph.utf8);
+    module.addImport("codec", graph.codec);
+    module.addImport("platform", graph.platform);
+    // The baselines of decision 27: simdjson and yyjson from C and C++, and Zig's std.json, each
+    // built ReleaseFast for the architecture's baseline CPU, as the codecs' baselines are
+    // (decision 75).
     const abi = b.createModule(.{ .root_source_file = b.path("bench/json/baselines/baselines_abi.zig") });
     const std_json = b.createModule(.{
         .root_source_file = b.path("bench/json/baselines/baselines_std.zig"),
@@ -31,52 +30,19 @@ pub fn add_baselines(b: *std.Build) ?Baselines {
         .optimize = .ReleaseFast,
     });
     std_json.addImport("abi", abi);
-    // A host without cargo or go takes the absent bindings, and bench-json reports the baseline as
-    // not built.
+    module.addImport("abi", abi);
+    module.addImport("std_json_baseline", std_json);
+    // The baselines of decision 69: serde_json, built by cargo, and Go's jsontext, built by go. A
+    // host without one of them takes its absent bindings, and bench-json reports it as not built.
     const has_cargo = toolchains.has(b, "cargo");
     const has_go = toolchains.has(b, "go");
-    return .{
-        .abi = abi,
-        .std_json = std_json,
-        .library = add_json_baselines(b, has_cargo, has_go) orelse return null,
-        .rust = if (has_cargo) toolchains.cargo_archive(b, "bench/json/rust", "libstdx_bench_json_rust.a", &.{"src/lib.rs"}) else null,
-        .go = if (has_go) toolchains.go_archive(b, "bench/json/go", "go_jsontext.a", &.{ "jsontext.go", "go.mod" }) else null,
-    };
-}
-
-/// A bench-json program: its name, the target that `graph`'s stdx is built for, and that target's
-/// name for the report, or null for the architecture's baseline CPU, which prints every table.
-pub const Program = struct { name: []const u8, target: std.Build.ResolvedTarget, stdx_cpu: ?[]const u8 };
-
-/// `bench/json/json.zig` over the corpus files and CLDR's JSON texts: the json module's vector paths
-/// against its scalar ones (decision 27), built as the other benchmarks build stdx. With
-/// `program.stdx_cpu`, it times the decoder beside the baselines alone, with stdx built for that
-/// x86-64 level (decision 95). `timing` must import `graph`'s `platform`.
-pub fn add_bench_json(b: *std.Build, timing: *std.Build.Module, graph: modules.Modules, baselines: Baselines, program: Program) *std.Build.Step.Compile {
-    const module = b.createModule(.{
-        .root_source_file = b.path("bench/json/json.zig"),
-        .target = program.target,
-        .optimize = .ReleaseSafe,
-        .link_libcpp = builds_cpp(b),
-    });
-    const options = b.addOptions();
-    options.addOption(?[]const u8, "stdx_cpu", program.stdx_cpu);
-    module.addOptions("bench_json_options", options);
-    module.addImport("timing", timing);
-    module.addImport("json", graph.json);
-    // The check over a whole buffer that the UTF-8 section times (decision 86 as amended).
-    module.addImport("utf8", graph.utf8);
-    module.addImport("codec", graph.codec);
-    module.addImport("platform", graph.platform);
-    module.addImport("abi", baselines.abi);
-    module.addImport("std_json_baseline", baselines.std_json);
-    module.linkLibrary(baselines.library);
-    if (baselines.rust) |archive| module.addObjectFile(archive);
-    if (baselines.go) |archive| module.addObjectFile(archive);
-    if (baselines.rust != null or baselines.go != null) toolchains.link_runtimes(module, program.target);
-    const executable = b.addExecutable(.{ .name = program.name, .root_module = module });
-    b.installArtifact(executable);
-    return executable;
+    module.linkLibrary(add_json_baselines(b, has_cargo, has_go) orelse return null);
+    if (has_cargo) module.addObjectFile(toolchains.cargo_archive(b, "bench/json/rust", "libstdx_bench_json_rust.a", &.{"src/lib.rs"}));
+    if (has_go) module.addObjectFile(toolchains.go_archive(b, "bench/json/go", "go_jsontext.a", &.{ "jsontext.go", "go.mod" }));
+    if (has_cargo or has_go) toolchains.link_runtimes(module, baseline);
+    const program = b.addExecutable(.{ .name = "bench_json", .root_module = module });
+    b.installArtifact(program);
+    return program;
 }
 
 /// What a run of bench-json does: time every candidate, or count the hardware counters per token.
