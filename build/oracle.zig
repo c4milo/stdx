@@ -79,10 +79,14 @@ pub fn add(b: *std.Build, options: Options) void {
     const bench_checksum_step = b.step("bench-checksum", "Time CRC-32 and Adler-32 against the baselines (-Doracles)");
     const profile_step = b.step("bench-profile", "Count cycles, instructions and branch misses per gzip, Zstandard and brotli decoder, per gzip and Zstandard encoder, and per json token (-Doracles)");
     const bench_json_step = b.step("bench-json", "Time the json module's vector paths against its scalar ones (-Doracles)");
+    // Experiment exp-json-stall, never merged: the stall counters of the json decoder alone, and a
+    // perf sample of its decoding of one workload.
+    const json_stall_step = b.step("bench-json-stall", "Count the json decoder's stall cycles per token (-Doracles)");
+    const json_sample_step = b.step("bench-json-sample", "Sample stdx's json decoder with perf record over one workload (-Doracles)");
     const bench_base64_step = b.step("bench-base64", "Time base 64 encoding and decoding against std.base64 (-Doracles)");
     const bench_log_step = b.step("bench-log", "Time what a log record costs the thread that logs it, and each claim off (-Doracles)");
     const regex_steps = oracle_regex.steps(b);
-    const steps = .{ selftest_step, corpus_step, test_step, bench_step, checksum_step, bench_checksum_step, deflate_step, encode_step, zstd_step, zstd_encode_step, brotli_step, brotli_encode_step, bench_zstd_step, bench_brotli_step, profile_step, bench_json_step, bench_base64_step, bench_log_step, regex_steps.check, regex_steps.bench };
+    const steps = .{ selftest_step, corpus_step, test_step, bench_step, checksum_step, bench_checksum_step, deflate_step, encode_step, zstd_step, zstd_encode_step, brotli_step, brotli_encode_step, bench_zstd_step, bench_brotli_step, profile_step, bench_json_step, json_stall_step, json_sample_step, bench_base64_step, bench_log_step, regex_steps.check, regex_steps.bench };
     if (!options.enabled) {
         const fail = b.addFail(disabled_message);
         inline for (steps) |step| step.dependOn(&fail.step);
@@ -302,6 +306,8 @@ pub fn add(b: *std.Build, options: Options) void {
         const json_profile = oracle_json.run(b, bench_json, corpus, .profile);
         json_profile.step.dependOn(&profile_run.step);
         profile_step.dependOn(&json_profile.step);
+        json_stall_step.dependOn(&oracle_json.run(b, bench_json, corpus, .profile).step);
+        json_sample_step.dependOn(&add_json_sample(b, bench_json, corpus).step);
     }
 
     const tested = .{ oracle, corpus_names, shuffle_module, timing, baselines_module, selftest_module, bench_module, checksum_module, verdicts, deflate_module, encode_module, zstd_module, brotli_module, profile_module };
@@ -434,4 +440,17 @@ fn host_module(b: *std.Build, root_source_file: []const u8) *std.Build.Module {
         .target = b.graph.host,
         .optimize = .Debug,
     });
+}
+
+/// Experiment exp-json-stall, never merged: perf record over bench_json's `--sample` mode.
+fn add_json_sample(b: *std.Build, bench_json: *std.Build.Step.Compile, corpus: oracle_corpus.Corpus) *std.Build.Step.Run {
+    const perf = b.option([]const u8, "perf", "The perf program bench-json-sample runs (perf)") orelse "perf";
+    const event = b.option([]const u8, "sample-event", "The event bench-json-sample samples (cycles:u)") orelse "cycles:u";
+    const sample = b.addSystemCommand(&.{ perf, "record", "-F", "20000", "-e", event, "-o", b.pathFromRoot("perf-json.data"), "--" });
+    sample.has_side_effects = true;
+    sample.addArtifactArg(bench_json);
+    sample.addArgs(&.{ "--sample", "messages: 11 string members" });
+    oracle_corpus.add_args(b, sample, corpus);
+    sample.addPrefixedDirectoryArg("cldr=", corpus.cldr_supplemental);
+    return sample;
 }

@@ -99,3 +99,42 @@ fn row(out: *std.Io.Writer, open: *const counters.Counters, workload: *const Wor
         instructions / @max(1, cycles),
     });
 }
+
+/// Prints the line a host without the stall counters gets instead of their table.
+pub fn stalls_unavailable(out: *std.Io.Writer, reason: []const u8) !void {
+    try out.print("\n## Stall cycles per JSON token, decoding\n\nThe stall counters are unavailable: {s}.\n", .{reason});
+}
+
+pub fn stall_header(out: *std.Io.Writer) !void {
+    try out.print("\n## Stall cycles per JSON token, decoding\n\n", .{});
+    try out.print("The PMU's common events of Arm's PMUv3, per stdx token, as the table \"Hardware counters per JSON token, decoding\" counts them. A front-end stall cycle is one the front end gave the back end no operation in; a back-end stall cycle is one the back end took none in, and a memory one waited on memory. \"Whole\" says no counter shared a hardware counter with another; otherwise the counts are scaled to the whole time.\n\n", .{});
+    try out.print("| Workload | Operation | Cycles per token | Front-end stall cycles per token | Back-end stall cycles per token | Back-end memory stall cycles per token | L1D refills per token | L1I refills per token | Whole |\n", .{});
+    try out.print("|---|---|---|---|---|---|---|---|---|\n", .{});
+}
+
+/// Counts the stall counters of stdx with every claim on, and of each baseline this host builds,
+/// over the decoding side of `workload`, whose runs each count `octets`, and prints a row for each.
+pub fn stall_rows(out: *std.Io.Writer, open: *const counters.Counters, workload: *const Workload, operations: []const timing.Operation, octets: usize, places: Places) !void {
+    try stall_row(out, open, workload, operations[places.all_on], octets, "stdx, every claim on");
+    for (baselines.names, baselines.built(), 0..) |name, is_built, index| {
+        if (is_built) try stall_row(out, open, workload, operations[places.first_baseline + index], octets, name);
+    }
+}
+
+fn stall_row(out: *std.Io.Writer, open: *const counters.Counters, workload: *const Workload, operation: timing.Operation, octets: usize, name: []const u8) !void {
+    const rounds = @max(1, counted_len_min / @max(1, octets));
+    operation.run_once(operation.context);
+    open.start();
+    for (0..rounds) |_| operation.run_once(operation.context);
+    const counts = open.stop_counts();
+    const tokens: f64 = @floatFromInt(rounds * tokens_of(workload));
+    var per_token: [counters.stall_events.len]f64 = undefined;
+    for (&per_token, counts.values[0..per_token.len]) |*value, count| value.* = @as(f64, @floatFromInt(count)) / tokens;
+    try out.print("| {s} | {s} | {d:.1} | {d:.1} | {d:.1} | {d:.1} | {d:.3} | {d:.3} | {s} |\n", .{
+        workload.name,                         name,
+        per_token[counters.stall_cycles],      per_token[counters.stall_frontend],
+        per_token[counters.stall_backend],     per_token[counters.stall_backend_memory],
+        per_token[counters.l1d_refills],       per_token[counters.l1i_refills],
+        if (counts.whole) "yes" else "scaled",
+    });
+}

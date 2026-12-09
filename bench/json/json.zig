@@ -265,8 +265,10 @@ pub fn main(init: std.process.Init) !void {
     const out = &stdout.interface;
     const args = try init.minimal.args.toSlice(arena);
     const profiling = args.len > 1 and std.mem.eql(u8, args[1], "--profile");
-    const loaded = try load(arena, io, if (profiling) args[2..] else args[1..]);
+    const sampling = args.len > 2 and std.mem.eql(u8, args[1], "--sample");
+    const loaded = try load(arena, io, if (sampling) args[3..] else if (profiling) args[2..] else args[1..]);
     const all = loaded.workloads;
+    if (sampling) return sample(arena, all, args[2]);
     if (profiling) {
         try profile(arena, out, all);
         return out.flush();
@@ -329,6 +331,47 @@ fn profile(arena: std.mem.Allocator, out: *std.Io.Writer, all: []const Workload)
     const open = timing.counters.Counters.open() catch return json_profile.unavailable(out, "perf_event_open refused them");
     try profile_side(arena, out, &open, all, "decoding", decoding, null, items_index);
     try profile_side(arena, out, &open, try encoded_of(arena, all), "encoding", encoding, unchecked_index, null);
+    try profile_stalls(arena, out, all);
+}
+
+/// `--profile`'s last table: the stall counters of decoding, on an aarch64 host.
+fn profile_stalls(arena: std.mem.Allocator, out: *std.Io.Writer, all: []const Workload) !void {
+    if (comptime !timing.counters.stalls_available) return json_profile.stalls_unavailable(out, "their event numbers are Arm's, and this host is not aarch64 Linux");
+    const open = timing.counters.Counters.open_events(&timing.counters.stall_events) catch return json_profile.stalls_unavailable(out, "perf_event_open refused them");
+    const places: json_profile.Places = .{ .all_on = 0, .one_token = one_token_index, .methods = methods_index, .items = items_index, .all_off = scalar_index, .unchecked = null, .first_baseline = first_baseline };
+    try json_profile.stall_header(out);
+    for (all) |*workload| {
+        if (!json_profile.is_profiled(workload)) continue;
+        var baseline_memory: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
+        defer baseline_memory.deinit();
+        var prepared = try baselines.prepare(baseline_memory.allocator(), workload);
+        defer prepared.deinit();
+        const side = try decoding(arena, workload, &prepared);
+        try json_profile.stall_rows(out, &open, workload, &side.operations, side.octets, places);
+        try out.flush();
+    }
+}
+
+/// The bytes `--sample` decodes, at least.
+const sample_len = 4 << 30;
+
+/// `--sample <prefix>`: decodes the first workload whose name starts with `prefix`, with every
+/// claim on and many tokens a call, over `sample_len` bytes at least, and prints nothing, so that
+/// perf record samples stdx's decoder alone.
+fn sample(arena: std.mem.Allocator, all: []const Workload, prefix: []const u8) !void {
+    for (all) |*workload| {
+        if (!std.mem.startsWith(u8, workload.name, prefix)) continue;
+        var baseline_memory: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
+        defer baseline_memory.deinit();
+        var prepared = try baselines.prepare(baseline_memory.allocator(), workload);
+        defer prepared.deinit();
+        const side = try decoding(arena, workload, &prepared);
+        const operation = side.operations[0];
+        const rounds = @max(1, sample_len / @max(1, side.octets));
+        for (0..rounds) |_| operation.run_once(operation.context);
+        return;
+    }
+    return error.NoWorkload;
 }
 
 fn profile_side(arena: std.mem.Allocator, out: *std.Io.Writer, open: *const timing.counters.Counters, all: []const Workload, side_name: []const u8, comptime build: Build, unchecked_place: ?usize, items_place: ?usize) !void {

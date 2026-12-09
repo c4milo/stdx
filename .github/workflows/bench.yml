@@ -18,7 +18,7 @@ on:
       benchmark:
         description: "Which benchmark to run"
         type: choice
-        options: [costs, deflate, checksum, profile, zstd, brotli, json, base64, regex, log]
+        options: [costs, deflate, checksum, profile, zstd, brotli, json, base64, regex, log, json-stall]
         default: deflate
       base:
         description: "A commit, branch or tag to benchmark first, in the same job; empty for none"
@@ -181,6 +181,10 @@ jobs:
             base64) step=bench-base64; options=-Doracles ;;
             regex) step=bench-regex; options=-Doracles ;;
             log) step=bench-log; options=-Doracles ;;
+            # Experiment exp-json-stall, never merged.
+            json-stall)
+              sudo sysctl -w kernel.perf_event_paranoid=1
+              step=bench-json-stall; options=-Doracles ;;
             profile)
               # perf_event_open lets a process count its own events only where the kernel allows it.
               sudo sysctl -w kernel.perf_event_paranoid=1
@@ -193,6 +197,22 @@ jobs:
         run: cd base && bench/run.sh "$GITHUB_WORKSPACE/base-report.md" "$step" $options
       - name: Measure
         run: bench/run.sh bench-report.md "$step" $options
+      # Experiment exp-json-stall, never merged: perf samples stdx's json decoder alone, by
+      # instruction and by source line. The x86-64 VM gives no hardware counters, so its sample
+      # takes the kernel's timer.
+      - name: Sample the json decoder
+        if: env.BENCHMARK == 'json-stall'
+        continue-on-error: true
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q "linux-tools-$(uname -r)" || sudo apt-get install -y -q linux-tools-azure linux-tools-generic
+          perf="$(ls /usr/lib/linux-tools/*/perf | head -1)"
+          event=cycles:u
+          if [ "$(uname -m)" = x86_64 ]; then event=cpu-clock:u; fi
+          taskset -c 1 zig build bench-json-sample -Doracles -Dperf="$perf" -Dsample-event="$event"
+          "$perf" report -i perf-json.data --stdio --sort sym --percent-limit 0.5 > perf-symbols.txt
+          "$perf" report -i perf-json.data --stdio --sort srcline --percent-limit 0.3 > perf-lines.txt
+          "$perf" annotate -i perf-json.data --stdio > perf-annotate.txt
       - name: Summarize
         run: |
           if [ -f base-report.md ]; then
@@ -206,6 +226,7 @@ jobs:
           path: |
             bench-report.md
             base-report.md
+            perf-*.txt
   # A release's charts, once every job of the release passed: tools/charts_release.py draws each
   # chart and compares it with the previous release's archive of reports, and
   # tools/charts_release.sh attaches the charts and the reports to the release, writes them to the
