@@ -358,14 +358,28 @@ fn one_token_texts(arena: std.mem.Allocator, name: []const u8, items: []const It
     return finish(arena, name, .text, texts, content_len_max);
 }
 
-/// The workload whose texts are `texts`' tokens, encoded with every claim off.
+/// The workload whose texts are `texts`' tokens, encoded with every claim off. Each text is
+/// encoded into one room, then copied to the end of the one before it, as the baselines' copies
+/// lie: in its room of `encoded_len_max`, a text of 256 bytes started about 1.6 KiB past the end
+/// of the one before it (experiment exp-json-stall).
 fn finish(arena: std.mem.Allocator, name: []const u8, framing: json.Framing, items: []const []const Item, content_len_max: usize) !Workload {
     const texts = try arena.alloc([]const u8, items.len);
+    var room_len: usize = 0;
+    for (items) |text_items| room_len = @max(room_len, encoded_len_max(text_items));
+    const room = try arena.alloc(u8, room_len);
+    const lens = try arena.alloc(usize, items.len);
     var octets: usize = 0;
-    for (items, texts) |text_items, *text| {
-        const buffer = try arena.alloc(u8, encoded_len_max(text_items));
-        text.* = buffer[0..try encode_scalar(framing, text_items, buffer)];
-        octets += text.len;
+    for (items, lens) |text_items, *len| {
+        len.* = try encode_scalar(framing, text_items, room);
+        octets += len.*;
+    }
+    const packed_texts = try arena.alloc(u8, octets);
+    var start: usize = 0;
+    for (items, texts, lens) |text_items, *text, len| {
+        std.debug.assert(try encode_scalar(framing, text_items, room) == len);
+        @memcpy(packed_texts[start..][0..len], room[0..len]);
+        text.* = packed_texts[start..][0..len];
+        start += len;
     }
     return .{ .name = name, .framing = framing, .texts = texts, .octets = octets, .items = items, .content_len_max = content_len_max };
 }
