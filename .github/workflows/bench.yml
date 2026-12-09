@@ -206,7 +206,9 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q "linux-tools-$(uname -r)" || sudo apt-get install -y -q linux-tools-azure linux-tools-generic
-          perf="$(ls /usr/lib/linux-tools/*/perf | head -1)"
+          perf="$(find /usr/lib /usr/bin -name perf -type f -perm -u+x 2>/dev/null | grep -m1 linux-tools || true)"
+          if [ -z "$perf" ]; then dpkg -L "linux-tools-$(uname -r)" | grep -i perf; exit 1; fi
+          "$perf" --version
           event=cycles:u
           if [ "$(uname -m)" = x86_64 ]; then event=cpu-clock:u; fi
           taskset -c 1 zig build bench-json-sample -Doracles -Dperf="$perf" -Dsample-event="$event"
