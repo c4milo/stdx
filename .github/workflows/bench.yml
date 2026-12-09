@@ -18,7 +18,7 @@ on:
       benchmark:
         description: "Which benchmark to run"
         type: choice
-        options: [costs, deflate, checksum, profile, zstd, brotli, json, base64, regex, log, json-stall]
+        options: [costs, deflate, checksum, profile, zstd, brotli, json, base64, regex, log, json-stall, json-sample]
         default: deflate
       base:
         description: "A commit, branch or tag to benchmark first, in the same job; empty for none"
@@ -185,6 +185,19 @@ jobs:
             json-stall)
               sudo sysctl -w kernel.perf_event_paranoid=1
               step=bench-json-stall; options=-Doracles ;;
+            # Experiment exp-json-stall, never merged: perf samples stdx's json decoder alone. The
+            # x86-64 VM gives no hardware counters, so its sample takes the kernel's timer.
+            json-sample)
+              sudo sysctl -w kernel.perf_event_paranoid=1
+              perf=""
+              while read -r candidate; do
+                if "$candidate" --version; then perf="$candidate"; break; fi
+              done < <(find /usr -name perf -type f -perm -u+x 2>/dev/null)
+              if [ -z "$perf" ]; then find /usr -name 'perf*' 2>/dev/null | head -40; exit 1; fi
+              event=cycles:u
+              if [ "$(uname -m)" = x86_64 ]; then event=cpu-clock:u; fi
+              echo "perf=$perf" >> "$GITHUB_ENV"
+              step=bench-json-sample; options="-Doracles -Dperf=$perf -Dsample-event=$event" ;;
             profile)
               # perf_event_open lets a process count its own events only where the kernel allows it.
               sudo sysctl -w kernel.perf_event_paranoid=1
@@ -197,21 +210,11 @@ jobs:
         run: cd base && bench/run.sh "$GITHUB_WORKSPACE/base-report.md" "$step" $options
       - name: Measure
         run: bench/run.sh bench-report.md "$step" $options
-      # Experiment exp-json-stall, never merged: perf samples stdx's json decoder alone, by
-      # instruction and by source line. The x86-64 VM gives no hardware counters, so its sample
-      # takes the kernel's timer.
-      - name: Sample the json decoder
-        if: env.BENCHMARK == 'json-stall'
-        continue-on-error: true
+      # Experiment exp-json-stall, never merged: the sample by symbol, by source line and by
+      # instruction.
+      - name: Read the sample
+        if: env.BENCHMARK == 'json-sample'
         run: |
-          sudo apt-get update -q
-          sudo apt-get install -y -q "linux-tools-$(uname -r)" || sudo apt-get install -y -q linux-tools-azure linux-tools-generic
-          perf="$(find /usr/lib /usr/bin -name perf -type f -perm -u+x 2>/dev/null | grep -m1 linux-tools || true)"
-          if [ -z "$perf" ]; then dpkg -L "linux-tools-$(uname -r)" | grep -i perf; exit 1; fi
-          "$perf" --version
-          event=cycles:u
-          if [ "$(uname -m)" = x86_64 ]; then event=cpu-clock:u; fi
-          taskset -c 1 zig build bench-json-sample -Doracles -Dperf="$perf" -Dsample-event="$event"
           "$perf" report -i perf-json.data --stdio --sort sym --percent-limit 0.5 > perf-symbols.txt
           "$perf" report -i perf-json.data --stdio --sort srcline --percent-limit 0.3 > perf-lines.txt
           "$perf" annotate -i perf-json.data --stdio > perf-annotate.txt
