@@ -8963,3 +8963,42 @@ last part lists what still waits on a ruling.
     - A profile of the token loop on short strings first. On the N2 it runs 96.3 instructions a
       token on "messages: 11 string members" against simdjson's 133.1, at 2.30 instructions a
       cycle against 3.64. The owner picked the measurement first.
+
+    **What the table showed, 2026-12-09.** Four runs at b8037e9:
+    [48208838125](https://github.com/c4milo/stdx/actions/runs/48208838125),
+    [48208849599](https://github.com/c4milo/stdx/actions/runs/48208849599),
+    [48208860962](https://github.com/c4milo/stdx/actions/runs/48208860962) and
+    [48208871289](https://github.com/c4milo/stdx/actions/runs/48208871289). Three x86-64 jobs drew
+    a Xeon 6975P-C. One drew an EPYC 9V74 whose VM showed no AVX-512, so it ran no x86-64-v4
+    program. Each figure is stdx's speed with the level's build over its speed with the baseline
+    build, the range of the three Xeon jobs.
+
+    | Row | x86-64-v3 | x86-64-v4 |
+    |---|---|---|
+    | CLDR supplemental, 34 texts | 1.056 to 1.064 | 0.965 to 0.972 |
+    | qlog records, JSON text sequence | 1.046 to 1.065 | 1.002 to 1.008 |
+    | messages: 11 string members | 1.003 to 1.011 | 0.929 to 0.933 |
+    | messages: 50 nested objects | 1.076 to 1.090 | 0.991 to 1.008 |
+    | messages: a tree of 341 objects | 1.122 to 1.133 | 1.099 to 1.112 |
+    | The corpus files' text as strings, median | 1.009 to 1.018 | 0.905 to 0.918 |
+    | Hex strings, median | 0.985 to 0.993 | 0.879 to 0.882 |
+
+    - The instructions of a newer CPU do not close the rows. "messages: 11 string members" gains
+      0.3% to 1.1% with x86-64-v3 and loses 7% with x86-64-v4. stdx / simdjson on it reads 0.519
+      to 0.538 with the baseline build, 0.532 to 0.540 with x86-64-v3, and 0.504 to 0.508 with
+      x86-64-v4.
+    - x86-64-v3 gives the other four texts of short tokens 5% to 13%, and none passes simdjson.
+      CLDR's texts come nearest, at 0.97.
+    - x86-64-v4 runs slower than x86-64-v3 on every row, and the string and hex rows 8% to 12%
+      slower than the baseline build. No measurement names the cause.
+    - On the EPYC 9V74, x86-64-v3 ran the five texts of short tokens at 0.979 to 1.224 of the
+      baseline build.
+    - In run 48208849599, simdjson and yyjson ran up to 57% slower on the texts of short tokens in
+      the x86-64-v3 program than in the other two programs, and stdx did not. The ratios to the
+      baselines of that one table are left out above. stdx's own speeds there agree with the other
+      jobs.
+
+    The owner ruled on 2026-12-09, through the question prompt, that the programs stay in
+    bench-json, as entry 34's program stays in bench-deflate. The next step is a profile of the
+    token loop on short strings: on the N2 it runs 2.30 instructions a cycle on "messages: 11
+    string members", against simdjson's 3.64.
