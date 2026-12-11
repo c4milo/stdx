@@ -7756,6 +7756,17 @@ last part lists what still waits on a ruling.
       - The alternative refused: a rule of the caller's own that keeps
         `tls.key_update_record_len` bytes free in each seal. It gives up that room on each seal
         that writes no KeyUpdate, and it repeats a rule that chapulin's seal keeps.
+    - Amended a thirteenth time on 2026-12-11: stdx pins chapulin v0.14.0 (design §8 step 59).
+      The owner asked for the bump that day, so that colibri's servers refuse a host name longer
+      than 253 bytes (chapulin's decision 306).
+      - stdx's options and sessions take each name that chapulin's v0.13.0 and v0.14.0 add. Each
+        options type holds every field of chapulin's but `cpu` and `random`, and each session
+        forwards every call, as the ninth amendment and its tests require.
+      - `tls.x509` and `quic.x509` name chapulin's readers of a certificate's fields. They need
+        an object built with X509_FIELDS=on, which `build/crypto.zig` does not ask for, so each
+        names that in a compile error.
+      - The alternative refused: X509_FIELDS=on in stdx's request. No program asks for the
+        readers, and each dependent that builds stdx's request would carry them.
     - **owner** Still open (https://github.com/c4milo/stdx/issues/42): AEGIS, which stompy's
       checksum runs on through `std.crypto`, and which chapulin does not hold: chapulin adds it, or
       stompy keeps Zig's.

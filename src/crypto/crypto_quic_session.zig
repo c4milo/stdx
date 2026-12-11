@@ -48,6 +48,13 @@ fn Session(comptime side: Side, comptime receive_len: usize, comptime limits: qu
         /// Client: `crypto_in(level, bytes)`. Server: `crypto_in(level, bytes, outgoing)`, which
         /// writes the server's CRYPTO bytes into `outgoing`.
         pub const crypto_in = if (side == .client) crypto_in_client else crypto_in_server;
+        /// Client alone: `crypto_in_flight(level, bytes, outgoing)`, for a client whose options
+        /// carry an identity. The session writes the CRYPTO bytes of its last flight into
+        /// `outgoing`.
+        pub const crypto_in_flight = if (side == .client) crypto_in_flight_client else Inner.crypto_in_flight;
+        /// Server alone: the client that a connected server session authenticated with a
+        /// certificate, or null.
+        pub const client_auth = if (side == .server) client_auth_server else Inner.client_auth;
 
         fn init_client(self: *Self, context: Context, options: *const ClientOptions, transport_params: []const u8, peer_params: []u8) session_module.InitError!void {
             const values = options_file.chapulin_of(quic, quic.ClientOptions, options, context);
@@ -65,6 +72,14 @@ fn Session(comptime side: Side, comptime receive_len: usize, comptime limits: qu
 
         fn crypto_in_server(self: *Self, level: Level, bytes: []const u8, outgoing: *session_module.Outgoing) session_module.ServerCryptoInError!void {
             return self.session.crypto_in(level, bytes, outgoing);
+        }
+
+        fn crypto_in_flight_client(self: *Self, level: Level, bytes: []const u8, outgoing: *session_module.Outgoing) session_module.CryptoInFlightError!void {
+            return self.session.crypto_in_flight(level, bytes, outgoing);
+        }
+
+        fn client_auth_server(self: *const Self) ?quic.ClientAuthInfo {
+            return self.session.client_auth();
         }
 
         pub fn crypto_out(self: *Self, level: Level, out: []u8) session_module.CryptoOutError!usize {
@@ -89,6 +104,16 @@ fn Session(comptime side: Side, comptime receive_len: usize, comptime limits: qu
 
         pub fn server_cert_type(self: *const Self) quic.CertType {
             return self.session.server_cert_type();
+        }
+
+        pub fn peer_scheme(self: *const Self) ?quic.Scheme {
+            return self.session.peer_scheme();
+        }
+
+        /// The certificate at `index` of the path the session verified, the peer's leaf at index
+        /// 0, from the options' `peer_chain`, or null.
+        pub fn peer_certificate(self: *const Self, index: usize) ?[]const u8 {
+            return self.session.peer_certificate(index);
         }
 
         pub fn initial_keys(self: *Self, dcid: []const u8) error{Invalid}!void {

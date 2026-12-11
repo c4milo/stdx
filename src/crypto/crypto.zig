@@ -37,6 +37,7 @@ pub const tls = struct {
     pub const plaintext_offset = chapulin.tcp.tcp.plaintext_offset;
     pub const InitError = chapulin.tcp.tcp.InitError;
     pub const RecordInError = chapulin.tcp.tcp.RecordInError;
+    pub const RecordInFlightError = chapulin.tcp.tcp.RecordInFlightError;
     pub const ServerRecordInError = chapulin.tcp.tcp.ServerRecordInError;
     pub const RecordOutError = chapulin.tcp.tcp.RecordOutError;
     pub const ReadError = chapulin.tcp.tcp.ReadError;
@@ -60,11 +61,19 @@ pub const tls = struct {
     pub const RsaKey = chapulin.tcp.RsaKey;
     pub const MlDsa87Key = chapulin.tcp.MlDsa87Key;
     pub const Anchors = chapulin.tcp.Anchors;
+    pub const Crls = chapulin.tcp.Crls;
     pub const EcdsaP256Identity = chapulin.tcp.EcdsaP256Identity;
     pub const RsaPssIdentity = chapulin.tcp.RsaPssIdentity;
     pub const MlDsa87Identity = chapulin.tcp.MlDsa87Identity;
+    pub const ClientAuth = chapulin.tcp.ClientAuth;
+    pub const ClientCaKey = chapulin.tcp.ClientCaKey;
+    pub const ClientPin = chapulin.tcp.ClientPin;
+    pub const CrlScope = chapulin.tcp.CrlScope;
+    pub const ClientMatch = chapulin.tcp.ClientMatch;
+    pub const ClientAuthInfo = chapulin.tcp.ClientAuthInfo;
     pub const Group = chapulin.tcp.Group;
     pub const Suite = chapulin.tcp.Suite;
+    pub const Scheme = chapulin.tcp.Scheme;
     pub const State = chapulin.tcp.State;
     pub const CertType = chapulin.tcp.CertType;
     pub const AlertDescription = chapulin.tcp.AlertDescription;
@@ -73,6 +82,11 @@ pub const tls = struct {
     pub const Hook = chapulin.tcp.Hook;
     pub const RandomSource = chapulin.tcp.RandomSource;
     pub const hook_context = chapulin.tcp.hook_context;
+    pub const ChooseAlpn = chapulin.tcp.ChooseAlpn;
+    pub const AlpnOffer = chapulin.tcp.AlpnOffer;
+    /// The readers of a certificate's fields. They need an object built with X509_FIELDS=on,
+    /// which stdx does not ask chapulin for, so each names that in a compile error.
+    pub const x509 = chapulin.tcp.x509;
 
     /// Reads a PEM key into `key`, an `*EcdsaP256Key`, `*RsaKey` or `*MlDsa87Key`, checked
     /// against the leaf certificate's key, on the instructions the context's features hold.
@@ -110,6 +124,7 @@ pub const quic = struct {
     pub const InitError = chapulin.quic.quic.InitError;
     pub const CryptoInError = chapulin.quic.quic.CryptoInError;
     pub const ServerCryptoInError = chapulin.quic.quic.ServerCryptoInError;
+    pub const CryptoInFlightError = chapulin.quic.quic.CryptoInFlightError;
     pub const CryptoOutError = chapulin.quic.quic.CryptoOutError;
     pub const SealError = chapulin.quic.quic.SealError;
     pub const OpenError = chapulin.quic.quic.OpenError;
@@ -128,11 +143,19 @@ pub const quic = struct {
     pub const RsaKey = chapulin.quic.RsaKey;
     pub const MlDsa87Key = chapulin.quic.MlDsa87Key;
     pub const Anchors = chapulin.quic.Anchors;
+    pub const Crls = chapulin.quic.Crls;
     pub const EcdsaP256Identity = chapulin.quic.EcdsaP256Identity;
     pub const RsaPssIdentity = chapulin.quic.RsaPssIdentity;
     pub const MlDsa87Identity = chapulin.quic.MlDsa87Identity;
+    pub const ClientAuth = chapulin.quic.ClientAuth;
+    pub const ClientCaKey = chapulin.quic.ClientCaKey;
+    pub const ClientPin = chapulin.quic.ClientPin;
+    pub const CrlScope = chapulin.quic.CrlScope;
+    pub const ClientMatch = chapulin.quic.ClientMatch;
+    pub const ClientAuthInfo = chapulin.quic.ClientAuthInfo;
     pub const Group = chapulin.quic.Group;
     pub const Suite = chapulin.quic.Suite;
+    pub const Scheme = chapulin.quic.Scheme;
     pub const State = chapulin.quic.State;
     pub const CertType = chapulin.quic.CertType;
     pub const AlertDescription = chapulin.quic.AlertDescription;
@@ -141,6 +164,11 @@ pub const quic = struct {
     pub const Hook = chapulin.quic.Hook;
     pub const RandomSource = chapulin.quic.RandomSource;
     pub const hook_context = chapulin.quic.hook_context;
+    pub const ChooseAlpn = chapulin.quic.ChooseAlpn;
+    pub const AlpnOffer = chapulin.quic.AlpnOffer;
+    /// The readers of a certificate's fields. They need an object built with X509_FIELDS=on,
+    /// which stdx does not ask chapulin for, so each names that in a compile error.
+    pub const x509 = chapulin.quic.x509;
 
     /// Reads a PEM key into `key`, the QUIC object's `*EcdsaP256Key`, `*RsaKey` or `*MlDsa87Key`.
     pub fn init_from_pem(context: Context, key: anytype, pem: []const u8, leaf: []const u8) error{Invalid}!void {
@@ -158,8 +186,8 @@ pub const dnssec = chapulin.tcp.dnssec;
 /// SCRAM's calls (RFC 5802, RFC 7677): SHA-256, HMAC-SHA-256, PBKDF2, a compare in constant time,
 /// base 64 and RFC 5929's tls-server-end-point.
 pub const scram = chapulin.tcp.scram;
-/// The hashes, HMAC and HKDF of chapulin's key schedule: SHA-256, SHA-384 and SHA-512 as a stream
-/// and over a whole input (FIPS 180-4), SHA3-256 and SHA3-512, SHAKE128 and SHAKE256 (FIPS 202),
+/// The hashes, HMAC and HKDF of chapulin's key schedule: SHA-256, SHA-384, SHA-512 and SHA-512/256
+/// as a stream and over a whole input (FIPS 180-4), SHA3-256 and SHA3-512, SHAKE128 and SHAKE256 (FIPS 202),
 /// HMAC over the three SHA-2 hashes (RFC 2104), and HKDF's Extract and Expand (RFC 5869). The type
 /// is also the value's field `hash`: a program calls `crypto.hash.sha256(&digest, bytes)`, and a
 /// stream starts with `hash.Sha256.init(crypto)`.
@@ -235,6 +263,7 @@ test {
     _ = quic_session;
     _ = hash;
     _ = @import("crypto_session_test.zig");
+    _ = @import("crypto_session_client_auth_test.zig");
 }
 
 test "each session names every call of chapulin's session" {

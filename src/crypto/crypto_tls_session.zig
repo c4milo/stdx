@@ -50,6 +50,12 @@ fn Session(comptime side: Side, comptime limits: tcp.Limits) type {
         /// Client: `record_in(input)`. Server: `record_in(input, output)`, which writes the
         /// server's flight into `output`.
         pub const record_in = if (side == .client) record_in_client else record_in_server;
+        /// Client alone: `record_in_flight(input, output)`, for a client whose options carry an
+        /// identity. The session writes the records of its last flight into `output`.
+        pub const record_in_flight = if (side == .client) record_in_flight_client else Inner.record_in_flight;
+        /// Server alone: the client that a connected server session authenticated with a
+        /// certificate, or null.
+        pub const client_auth = if (side == .server) client_auth_server else Inner.client_auth;
         /// chapulin has no call that starts a KeyUpdate over TCP, and names that in a compile error.
         pub const key_update = Inner.key_update;
 
@@ -69,6 +75,14 @@ fn Session(comptime side: Side, comptime limits: tcp.Limits) type {
 
         fn record_in_server(self: *Self, input: []u8, output: []u8) session_module.ServerRecordInError!session_module.Progress {
             return self.session.record_in(input, output);
+        }
+
+        fn record_in_flight_client(self: *Self, input: []u8, output: []u8) session_module.RecordInFlightError!session_module.Progress {
+            return self.session.record_in_flight(input, output);
+        }
+
+        fn client_auth_server(self: *const Self) ?tcp.ClientAuthInfo {
+            return self.session.client_auth();
         }
 
         pub fn record_out(self: *Self, output: []u8) session_module.RecordOutError!usize {
@@ -101,6 +115,16 @@ fn Session(comptime side: Side, comptime limits: tcp.Limits) type {
 
         pub fn server_cert_type(self: *const Self) tcp.CertType {
             return self.session.server_cert_type();
+        }
+
+        pub fn peer_scheme(self: *const Self) ?tcp.Scheme {
+            return self.session.peer_scheme();
+        }
+
+        /// The certificate at `index` of the path the session verified, the peer's leaf at index
+        /// 0, from the options' `peer_chain`, or null.
+        pub fn peer_certificate(self: *const Self, index: usize) ?[]const u8 {
+            return self.session.peer_certificate(index);
         }
 
         pub fn state(self: *const Self) tcp.State {

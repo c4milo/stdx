@@ -18,6 +18,7 @@ description: init_file.Description(chapulin.tcp),
 pub const sha256_len = chapulin_hash.sha256_len;
 pub const sha384_len = chapulin_hash.sha384_len;
 pub const sha512_len = chapulin_hash.sha512_len;
+pub const sha512_256_len = chapulin_hash.sha512_256_len;
 pub const sha3_256_len = chapulin_hash.sha3_256_len;
 pub const sha3_512_len = chapulin_hash.sha3_512_len;
 /// The longest `info` that `hkdf_expand` takes.
@@ -28,11 +29,12 @@ pub const HmacOptions = chapulin_hash.HmacOptions;
 pub const HkdfExtractOptions = chapulin_hash.HkdfExtractOptions;
 pub const HkdfExpandOptions = chapulin_hash.HkdfExpandOptions;
 
-/// SHA-256, SHA-384 and SHA-512 as a stream (FIPS 180-4): `init`, `update`, and `final`, which
-/// wipes the state.
+/// SHA-256, SHA-384, SHA-512 and SHA-512/256 as a stream (FIPS 180-4): `init`, `update`, and
+/// `final`, which wipes the state.
 pub const Sha256 = Sha2(chapulin_hash.Sha256, c.ch_sha256_init);
 pub const Sha384 = Sha2(chapulin_hash.Sha384, c.ch_sha384_init);
 pub const Sha512 = Sha2(chapulin_hash.Sha512, c.ch_sha512_init);
+pub const Sha512_256 = Sha2(chapulin_hash.Sha512_256, c.ch_sha512_256_init);
 
 /// SHAKE128 and SHAKE256 as a stream (FIPS 202): `init`, `absorb`, `squeeze`, and `wipe`.
 pub const Shake128 = Shake(chapulin_hash.Shake128, c.ch_shake128_init);
@@ -102,6 +104,10 @@ pub fn sha384(self: *const Hash, out: *[sha384_len]u8, bytes: []const u8) error{
 
 pub fn sha512(self: *const Hash, out: *[sha512_len]u8, bytes: []const u8) error{Invalid}!void {
     return result(c.ch_sha512_hash(self.bits(), bytes.ptr, bytes.len, out));
+}
+
+pub fn sha512_256(self: *const Hash, out: *[sha512_256_len]u8, bytes: []const u8) error{Invalid}!void {
+    return result(c.ch_sha512_256_hash(self.bits(), bytes.ptr, bytes.len, out));
 }
 
 pub fn sha3_256(self: *const Hash, out: *[sha3_256_len]u8, bytes: []const u8) error{Invalid}!void {
@@ -178,6 +184,9 @@ test "each whole-input call gives what chapulin's own call gives" {
     try context.hash.sha512(&ours, bytes);
     try chapulin_hash.sha512(cpu, &theirs, bytes);
     try testing.expectEqualSlices(u8, &theirs, &ours);
+    try context.hash.sha512_256(ours[0..sha512_256_len], bytes);
+    try chapulin_hash.sha512_256(cpu, theirs[0..sha512_256_len], bytes);
+    try testing.expectEqualSlices(u8, theirs[0..sha512_256_len], ours[0..sha512_256_len]);
     try context.hash.sha3_256(ours[0..sha3_256_len], bytes);
     try chapulin_hash.sha3_256(cpu, theirs[0..sha3_256_len], bytes);
     try testing.expectEqualSlices(u8, theirs[0..sha3_256_len], ours[0..sha3_256_len]);
@@ -234,6 +243,14 @@ test "each stream gives what chapulin's own stream gives" {
     ours.final(&our_digest);
     theirs.final(&their_digest);
     try testing.expectEqualSlices(u8, &their_digest, &our_digest);
+    var ours_truncated = try Sha512_256.init(context);
+    var theirs_truncated = try chapulin_hash.Sha512_256.init(cpu);
+    ours_truncated.update("two ");
+    ours_truncated.update("parts");
+    theirs_truncated.update("two parts");
+    ours_truncated.final(our_digest[0..sha512_256_len]);
+    theirs_truncated.final(their_digest[0..sha512_256_len]);
+    try testing.expectEqualSlices(u8, their_digest[0..sha512_256_len], our_digest[0..sha512_256_len]);
     var our_shake = try Shake256.init(context);
     var their_shake = try chapulin_hash.Shake256.init(cpu);
     our_shake.absorb("a message");

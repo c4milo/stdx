@@ -1,43 +1,24 @@
 //! Handshakes through stdx's sessions, over TCP and under QUIC, which hold that each session's
-//! `init` fills chapulin's options from the `Context` and that its calls reach chapulin's.
-//!
-//! The server's identity in testdata/ is a self-signed P-256 certificate for localhost, which the
-//! client trusts by the SHA-256 of its SubjectPublicKeyInfo alone, so no clock or anchor takes
-//! part. These openssl 3 commands made it:
-//!
-//!     openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes \
-//!       -keyout leaf.key.pem -out leaf.pem -days 36500 -subj "/CN=localhost" \
-//!       -addext "subjectAltName=DNS:localhost"
-//!     openssl pkcs8 -topk8 -nocrypt -in leaf.key.pem -out leaf.key.pem
-//!     openssl x509 -in leaf.pem -pubkey -noout | openssl pkey -pubin -outform DER \
-//!       | openssl dgst -sha256 -hex | awk '{print $2}' > leaf.spki.sha256
+//! `init` fills chapulin's options from the `Context` and that its calls reach chapulin's. The
+//! harness and the identity are crypto_session_test_support.zig's.
 const std = @import("std");
-const platform = @import("platform");
 const crypto = @import("crypto.zig");
+const support = @import("crypto_session_test_support.zig");
 const tls = crypto.tls;
 const quic = crypto.quic;
 const testing = std.testing;
+const Counter = support.Counter;
+const Identity = support.Identity;
+const Pipe = support.Pipe;
+const Pair = support.Pair;
+const server_name_len_max = support.server_name_len_max;
+const receive_len = support.receive_len;
+const alpn = support.alpn;
+const server_name = support.server_name;
+const cookie_key = support.cookie_key;
 
-const leaf_pem = @embedFile("testdata/leaf.pem");
-const key_pem = @embedFile("testdata/leaf.key.pem");
-const pin_hex = @embedFile("testdata/leaf.spki.sha256");
-
-/// The room of a TCP session's handshake buffer, the length chapulin's docs/zig.md gives.
-const handshake_len = 20_480;
-/// The room for the server_name the client sends, which the server's session copies.
-const server_name_len_max = 255;
-/// The room of a QUIC session's receive buffer.
-const receive_len = 20_480;
-const alpn = [_][]const u8{"h2"};
-const server_name = "localhost";
-/// The room for the leaf certificate's DER, which is under 1 KiB.
-const der_len_max = 2048;
-/// The room of each direction's pipe, which holds a whole flight.
-const pipe_len = 32_768;
 /// The room for one record of a test's plaintext, with the record's header and tag.
 const record_len_max = 256;
-/// The rounds of a TCP handshake: the ClientHello, then the client's Finished.
-const handshake_rounds_max = 4;
 /// The room for one test packet, its header and its tag.
 const packet_len_max = 64;
 /// A 1-RTT packet's first byte with the fixed bit and a 2-byte packet number (RFC 9000 §17.3.1).
@@ -45,105 +26,6 @@ const short_header_byte = 0x41;
 const packet_number_len = 2;
 /// The length of the secret each side exports.
 const secret_len = 32;
-/// The byte the HelloRetryRequest cookie key repeats.
-const cookie_byte = 0x5a;
-
-/// A fixed source for the tests, which writes the bytes of a counter. It is no random source: a
-/// program passes the operating system's entropy, as src/crypto/README.md shows.
-const Counter = struct {
-    count: u8 = 1,
-
-    fn fill(pointer: *anyopaque, bytes: []u8) void {
-        const counter: *Counter = @ptrCast(@alignCast(pointer));
-        for (bytes) |*byte| {
-            byte.* = counter.count;
-            counter.count +%= 1;
-        }
-    }
-
-    fn context(self: *Counter) crypto.Context {
-        return crypto.init(platform.CpuFeatures.detect(), .{ .ptr = self, .fillFn = fill });
-    }
-};
-
-/// The server's identity, decoded from testdata/ into its own storage.
-const Identity = struct {
-    der: [der_len_max]u8 = undefined,
-    slices: [1][]const u8 = undefined,
-    chain: tls.Chain = .{},
-    key: tls.EcdsaP256Key = .{},
-    pins: [1]tls.SpkiPin = undefined,
-
-    fn load(self: *Identity, context: crypto.Context) !void {
-        self.chain = try tls.Chain.from_pem(leaf_pem, &self.der, &self.slices);
-        try tls.init_from_pem(context, &self.key, key_pem, self.chain.leaf());
-        _ = try std.fmt.hexToBytes(&self.pins[0], std.mem.trimEnd(u8, pin_hex, "\n"));
-    }
-};
-
-/// Bytes one side wrote and the other has not yet taken.
-const Pipe = struct {
-    bytes: [pipe_len]u8 = undefined,
-    start: usize = 0,
-    end: usize = 0,
-
-    fn pending(self: *Pipe) []u8 {
-        return self.bytes[self.start..self.end];
-    }
-
-    fn free(self: *Pipe) []u8 {
-        return self.bytes[self.end..];
-    }
-
-    fn push(self: *Pipe, n: usize) void {
-        self.end += n;
-    }
-
-    fn pop(self: *Pipe, n: usize) void {
-        self.start += n;
-    }
-};
-
-const cookie_key = [_]u8{cookie_byte} ** tls.c.CH_SRV_COOKIE_KEY_LEN;
-
-/// A TCP client and server, the handshake buffer each `init` takes, and a pipe each way. A
-/// connected session answers at the address its `init` got alone, so a test makes one `Pair`
-/// and passes its address.
-const Pair = struct {
-    server: tls.Server(.{}) = undefined,
-    client: tls.Client(.{}) = undefined,
-    server_handshake: [handshake_len]u8 = undefined,
-    client_handshake: [handshake_len]u8 = undefined,
-    sni_buf: [server_name_len_max]u8 = undefined,
-    to_server: Pipe = .{},
-    to_client: Pipe = .{},
-
-    /// Starts both sessions on `identity` and runs the handshake until both are connected.
-    fn connect(self: *Pair, context: crypto.Context, identity: *Identity) !void {
-        const server_options: tls.ServerOptions = .{
-            .ecdsa_p256 = .{ .chain = identity.chain.certs, .public_key = &identity.key.public_key, .private_key = &identity.key.private_key },
-            .cookie_key = &cookie_key,
-            .alpn = &alpn,
-        };
-        try server_options.check(context);
-        const client_options: tls.ClientOptions = .{ .trust = .{ .pins = .{ .pins = &identity.pins, .server_name = server_name } }, .alpn = &alpn };
-        try self.server.init(context, &server_options, &self.sni_buf, &self.server_handshake);
-        try self.client.init(context, &client_options, &self.client_handshake);
-        for (0..handshake_rounds_max) |_| {
-            self.to_server.push(try self.client.record_out(self.to_server.free()));
-            if (self.to_server.pending().len > 0) {
-                const progress = try self.server.record_in(self.to_server.pending(), self.to_client.free());
-                self.to_server.pop(progress.consumed);
-                self.to_client.push(progress.written);
-            }
-            if (self.client.state() == .connected) break;
-            if (self.to_client.pending().len > 0) self.to_client.pop(try self.client.record_in(self.to_client.pending()));
-        }
-        try testing.expectEqual(tls.State.connected, self.client.state());
-        try testing.expectEqual(tls.State.connected, self.server.state());
-    }
-};
-
 test "a TCP client and server run a handshake through stdx's sessions and move data both ways" {
     var counter: Counter = .{};
     const context = counter.context();

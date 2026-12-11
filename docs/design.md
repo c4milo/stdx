@@ -15160,6 +15160,42 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
   **What is left.** The wait on a string's stop test. Step 19's floor rules out a structural index
   for it, and the owner ruled on 2026-12-09 that the `json` module's speed work stops here.
 
+- **Step 59: chapulin v0.14.0, whose sessions take a client's certificate (decision 87 as amended
+  a thirteenth time).** stdx pins chapulin at v0.14.0, a1b9bb91. `zig fetch` could not reach
+  GitHub through the proxy of the session that made this step. So the hash comes from `zig fetch`
+  of `git archive a1b9bb91`, which gives v0.12.0's pinned hash for v0.12.0 too. The request of
+  `build/crypto.zig` does not change. chapulin's v0.13.0 and v0.14.0 add mutual TLS (chapulin's
+  decision 257), a server's choice of protocol (258), the copy of a peer's path (259), a server's
+  set of groups (260), CRLs (262) and SHA-512/256 (278). Two of chapulin's fixes break a caller:
+  a `TRUST=webpki` client with anchors offers no raw public key (305), and a server refuses a host
+  name longer than 253 bytes (306). colibri bumps stdx after this step. New public names:
+  - A client's options: `ecdsa_p256`, `rsa_pss`, `mldsa87` and `peer_chain`.
+  - A server's options: `choose_alpn`, `groups`, `client_auth`, `client_ca_key`, `client_pins`,
+    `client_anchors`, `client_crls`, `client_crl_scope` and `peer_chain`.
+  - Each session's `peer_scheme` and `peer_certificate`, a TCP client's `record_in_flight`, a QUIC
+    client's `crypto_in_flight`, and a server's `client_auth`.
+  - In `tls` and `quic`: `Crls`, `ClientAuth`, `ClientCaKey`, `ClientPin`, `CrlScope`,
+    `ClientMatch`, `ClientAuthInfo`, `ChooseAlpn`, `AlpnOffer`, `Scheme` and `x509`. `tls` also
+    names `RecordInFlightError`, and `quic` names `CryptoInFlightError`.
+  - In `hash`: `sha512_256`, `Sha512_256` and `sha512_256_len`.
+  **Check:**
+  - `zig build test-crypto` runs `crypto_session_client_auth_test.zig`, whose harness moved into
+    `crypto_session_test_support.zig`:
+    - Over TCP and under QUIC, the server requires a certificate and names the client's key by
+      its pin. The client presents the identity of `testdata/`, and reads the server's flight
+      through `record_in_flight` or `crypto_in_flight`. The server reports the pin and copies the
+      client's leaf, and each side reports the peer's scheme.
+    - A TCP server that asks for no certificate reports no client.
+  - The hash tests hold `sha512_256` and `Sha512_256` to chapulin's own calls.
+  - Mutations, 11, each `CAUGHT` against `zig build test-crypto`:
+    - over TCP: `record_in_flight` given no output; a server's `client_auth` answering null;
+      `peer_certificate` answering the next index; `peer_scheme` answering null;
+    - under QUIC: `crypto_in_flight` given no bytes; a server's `client_auth` answering null;
+      `peer_certificate` answering the next index; `peer_scheme` answering null;
+    - `sha512_256` calling SHA-256's C call; `tls.Crls` removed; the server's option `groups`
+      removed.
+  - `zig build test` passed on x86-64 Linux with AVX-512, with Zig 0.16.0.
+
 ## 9. Performance
 
 Decision 10 fixes the method before the first measurement, so the numbers cannot be shaped

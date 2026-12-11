@@ -32,6 +32,15 @@ pub fn ClientOptions(comptime Object: type) type {
         quic_version: @FieldType(Chapulin, "quic_version") = default_of(Chapulin, "quic_version"),
         /// Suites to offer, most preferred first, empty for the build's order.
         cipher_suites: @FieldType(Chapulin, "cipher_suites") = default_of(Chapulin, "cipher_suites"),
+        /// This client's ecdsa_secp256r1_sha256 identity, for a server that asks for a
+        /// certificate, null for none.
+        ecdsa_p256: @FieldType(Chapulin, "ecdsa_p256") = default_of(Chapulin, "ecdsa_p256"),
+        /// This client's rsa_pss_rsae_sha256 identity, null for none.
+        rsa_pss: @FieldType(Chapulin, "rsa_pss") = default_of(Chapulin, "rsa_pss"),
+        /// This client's mldsa87 identity, null for none.
+        mldsa87: @FieldType(Chapulin, "mldsa87") = default_of(Chapulin, "mldsa87"),
+        /// Where the session copies the certificates of the path it verified, empty for no copy.
+        peer_chain: @FieldType(Chapulin, "peer_chain") = default_of(Chapulin, "peer_chain"),
         /// The caller's context, which the session's hook stores.
         context: @FieldType(Chapulin, "context") = default_of(Chapulin, "context"),
     };
@@ -59,14 +68,32 @@ pub fn ServerOptions(comptime Object: type) type {
         clock: @FieldType(Chapulin, "clock") = default_of(Chapulin, "clock"),
         /// Protocol names to select from, in this server's order.
         alpn: @FieldType(Chapulin, "alpn") = default_of(Chapulin, "alpn"),
+        /// The chooser of the protocol from the client's list, in place of `alpn`.
+        choose_alpn: @FieldType(Chapulin, "choose_alpn") = default_of(Chapulin, "choose_alpn"),
         /// Refuse a ClientHello with no server_name.
         require_server_name: @FieldType(Chapulin, "require_server_name") = default_of(Chapulin, "require_server_name"),
         /// Suites in this server's order, empty for the default.
         cipher_suites: @FieldType(Chapulin, "cipher_suites") = default_of(Chapulin, "cipher_suites"),
+        /// The groups this server may select, empty for every group the build holds.
+        groups: @FieldType(Chapulin, "groups") = default_of(Chapulin, "groups"),
         /// The Version field of the client's first Initial packet, in the QUIC object alone.
         quic_version: @FieldType(Chapulin, "quic_version") = default_of(Chapulin, "quic_version"),
         /// The negotiated version's chooser, in the QUIC object alone.
         choose_version: @FieldType(Chapulin, "choose_version") = default_of(Chapulin, "choose_version"),
+        /// Whether this server asks its client for a certificate.
+        client_auth: @FieldType(Chapulin, "client_auth") = default_of(Chapulin, "client_auth"),
+        /// The key of the clients' CA, null for none.
+        client_ca_key: @FieldType(Chapulin, "client_ca_key") = default_of(Chapulin, "client_ca_key"),
+        /// Pins of client keys.
+        client_pins: @FieldType(Chapulin, "client_pins") = default_of(Chapulin, "client_pins"),
+        /// The roots a client's chain may end at.
+        client_anchors: @FieldType(Chapulin, "client_anchors") = default_of(Chapulin, "client_anchors"),
+        /// The DER CRLs a client's path is checked against.
+        client_crls: @FieldType(Chapulin, "client_crls") = default_of(Chapulin, "client_crls"),
+        /// Which certificates of the client's path the CRLs judge.
+        client_crl_scope: @FieldType(Chapulin, "client_crl_scope") = default_of(Chapulin, "client_crl_scope"),
+        /// Where the session copies the certificates of the client's path, empty for no copy.
+        peer_chain: @FieldType(Chapulin, "peer_chain") = default_of(Chapulin, "peer_chain"),
         /// The caller's context, which the session's hook stores.
         context: @FieldType(Chapulin, "context") = default_of(Chapulin, "context"),
 

@@ -134,12 +134,12 @@ the object it comes from.
 
 | Name | What it is | chapulin's name |
 | --- | --- | --- |
-| `tls` | TLS 1.3 over TCP: `tls.Client` and `tls.Server`, stdx's sessions over chapulin's, and stdx's options, the readers of PEM keys, chains and anchors, and the values a session negotiates. Each session's `init`, `ServerOptions.check` and `init_from_pem` take the `Context` | `tcp`, with its sessions in `tcp.tcp` |
+| `tls` | TLS 1.3 over TCP: `tls.Client` and `tls.Server`, stdx's sessions over chapulin's, and stdx's options, the readers of PEM keys, chains, anchors and CRLs, and the values a session negotiates. Each session's `init`, `ServerOptions.check` and `init_from_pem` take the `Context` | `tcp`, with its sessions in `tcp.tcp` |
 | `quic` | TLS 1.3 under QUIC: `quic.Client` and `quic.Server`, stdx's sessions over chapulin's, the handshake and packet protection a QUIC stack drives, and the QUIC object's own options and keys, which take the `Context` as `tls`'s do | `quic`, with its sessions in `quic.quic` |
 | `jws` | JSON Web Signatures: RS256, ES256 and EdDSA, and base64url ([RFC 7515](https://www.rfc-editor.org/rfc/rfc7515)). The value's field `jws` signs, as `crypto.jws.sign` | `tcp.jws` |
 | `dnssec` | The check of an RRSIG, and the digests of NSEC3 and DS records ([RFC 4034](https://www.rfc-editor.org/rfc/rfc4034)) | `tcp.dnssec` |
 | `scram` | SHA-256, HMAC-SHA-256, PBKDF2, a compare in constant time, and RFC 5929's tls-server-end-point ([RFC 7677](https://www.rfc-editor.org/rfc/rfc7677)) | `tcp.scram` |
-| `hash` | SHA-256, SHA-384 and SHA-512 as a stream and over a whole input, SHA3-256 and SHA3-512, SHAKE128 and SHAKE256, HMAC over the three SHA-2 hashes, and HKDF's Extract and Expand ([RFC 5869](https://www.rfc-editor.org/rfc/rfc5869)). The value's field `hash` calls them, as `crypto.hash.sha256`, and a stream's `init` takes the value | `tcp.hash` |
+| `hash` | SHA-256, SHA-384, SHA-512 and SHA-512/256 as a stream and over a whole input, SHA3-256 and SHA3-512, SHAKE128 and SHAKE256, HMAC over the three SHA-2 hashes, and HKDF's Extract and Expand ([RFC 5869](https://www.rfc-editor.org/rfc/rfc5869)). The value's field `hash` calls them, as `crypto.hash.sha256`, and a stream's `init` takes the value | `tcp.hash` |
 | `init` and `Context` | The value a program makes once from its CPU features, [`stdx.platform.CpuFeatures`](../platform/README.md), and its random source | none: stdx's own |
 
 A QUIC session takes the QUIC object's types: `quic.ClientOptions`, never `tls.ClientOptions`.
