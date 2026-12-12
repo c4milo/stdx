@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 458" width="900" height="458" role="img" aria-labelledby="t d">
+<title id="t">What one record of stdx's log costs the thread that logs it, on Neoverse-N2</title>
+<desc id="d">One record alone, ns a record: a dot further left is better: the capture takes 17.5 ns, 5.4 ns over level off; net of level off, each strategy takes this many times the capture: into a buffer 19×; flush when full 21×; flush each record 70×; std.fmt 61×; std.log 75×.</desc>
+<style>
+svg { --surface:#fcfcfb; --ink:#0b0b0b; --ink2:#52514e; --muted:#8a8984; --grid:#e4e3df; --stdx:#2a78d6; --lose:#d4552b; --tie:#a3a29c; --m0:#1c9e77; --m1:#9467bd; --m2:#b8860b; --m3:#8a8984; }
+@media (prefers-color-scheme: dark) {
+  svg { --surface:#1a1a19; --ink:#f0efec; --ink2:#c3c2b7; --muted:#8f8e86; --grid:#33332f; --stdx:#3987e5; --lose:#e0663b; --tie:#6b6a64; --m0:#2bb38b; --m1:#a982cf; --m2:#d4a62a; --m3:#8f8e86; }
+}
+text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--ink); }
+.title { font-size: 17px; font-weight: 600; } .sub { font-size: 12.5px; fill: var(--ink2); }
+.panel { font-size: 13.5px; font-weight: 600; } .row { font-size: 11.5px; fill: var(--ink2); }
+.val { font-size: 10.5px; font-weight: 600; } .tick { font-size: 10.5px; fill: var(--muted); }
+.legend { font-size: 12px; fill: var(--ink2); }
+.better { fill: #1a7f37; } .worse { fill: #cf222e; }
+@media (prefers-color-scheme: dark) { .better { fill: #3fb950; } .worse { fill: #f85149; } }
+.was { stroke: var(--ink2); stroke-width: 1.5; stroke-dasharray: 2 2; }
+</style>
+<rect width="900" height="458" fill="var(--surface)"/>
+<text class="title" x="16" y="26">What one record of stdx's log costs the thread that logs it, on Neoverse-N2</text>
+<text class="sub" x="16" y="46">stdx v0.10.0, commit 793beb4</text>
+<text class="sub" x="16" y="62">One job of run 48990963291. The records follow one another with nothing between them, and no capture drops.</text>
+<text class="panel" x="16" y="94">One record alone, ns a record: a dot further left is better</text>
+<text class="sub" x="16" y="111">the capture takes 17.5 ns, 5.4 ns over level off</text>
+<text class="sub" x="16" y="127">net of level off, each strategy takes this many times the capture: into a buffer 19×; flush when full 21×; flush each record 70×; std.fmt 61×; std.log 75×</text>
+<line x1="190.0" y1="156" x2="190.0" y2="312" stroke="var(--grid)"/>
+<text class="tick" x="190.0" y="325" text-anchor="middle">5</text>
+<line x1="256.7" y1="156" x2="256.7" y2="312" stroke="var(--grid)"/>
+<text class="tick" x="256.7" y="325" text-anchor="middle">10</text>
+<line x1="323.4" y1="156" x2="323.4" y2="312" stroke="var(--grid)"/>
+<text class="tick" x="323.4" y="325" text-anchor="middle">20</text>
+<line x1="411.6" y1="156" x2="411.6" y2="312" stroke="var(--grid)"/>
+<text class="tick" x="411.6" y="325" text-anchor="middle">50</text>
+<line x1="478.4" y1="156" x2="478.4" y2="312" stroke="var(--grid)"/>
+<text class="tick" x="478.4" y="325" text-anchor="middle">100</text>
+<line x1="545.1" y1="156" x2="545.1" y2="312" stroke="var(--grid)"/>
+<text class="tick" x="545.1" y="325" text-anchor="middle">200</text>
+<line x1="633.3" y1="156" x2="633.3" y2="312" stroke="var(--grid)"/>
+<text class="tick" x="633.3" y="325" text-anchor="middle">500</text>
+<line x1="700.0" y1="156" x2="700.0" y2="312" stroke="var(--grid)"/>
+<text class="tick" x="700.0" y="325" text-anchor="middle">1,000</text>
+<text class="tick" x="700.0" y="339" text-anchor="end">ns a record</text>
+<line x1="275.1" y1="142" x2="275.1" y2="312" stroke="var(--ink2)" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text class="tick" x="279.1" y="150">level off, 12.1 ns: a call that writes nothing</text>
+<text class="row" x="182" y="173.0" text-anchor="end">capture</text>
+<line x1="190" y1="169.0" x2="700" y2="169.0" stroke="var(--grid)" stroke-dasharray="1 3"/>
+<line class="was" x1="310.8" y1="162.0" x2="310.8" y2="176.0"/>
+<line x1="310.5" y1="169.0" x2="310.7" y2="169.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="310.5" y1="166.0" x2="310.5" y2="172.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="310.7" y1="166.0" x2="310.7" y2="172.0" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="310.6" cy="169.0" r="5" fill="var(--stdx)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="321.6" y="173.0">17.5 ns: 5.4 ns over level off</text>
+<text class="row" x="182" y="199.0" text-anchor="end">into a buffer</text>
+<line x1="190" y1="195.0" x2="700" y2="195.0" stroke="var(--grid)" stroke-dasharray="1 3"/>
+<line class="was" x1="493.4" y1="188.0" x2="493.4" y2="202.0"/>
+<line x1="493.0" y1="195.0" x2="493.8" y2="195.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="493.0" y1="192.0" x2="493.0" y2="198.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="493.8" y1="192.0" x2="493.8" y2="198.0" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="493.4" cy="195.0" r="5" fill="var(--tie)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="504.4" y="199.0">116.9 ns: 19× the capture</text>
+<text class="row" x="182" y="225.0" text-anchor="end">flush when full</text>
+<line x1="190" y1="221.0" x2="700" y2="221.0" stroke="var(--grid)" stroke-dasharray="1 3"/>
+<line x1="500.7" y1="221.0" x2="500.9" y2="221.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="500.7" y1="218.0" x2="500.7" y2="224.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="500.9" y1="218.0" x2="500.9" y2="224.0" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="500.8" cy="221.0" r="5" fill="var(--tie)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="511.8" y="225.0">126.3 ns: 21× the capture</text>
+<text class="row" x="182" y="251.0" text-anchor="end">flush each record</text>
+<line x1="190" y1="247.0" x2="700" y2="247.0" stroke="var(--grid)" stroke-dasharray="1 3"/>
+<line x1="608.0" y1="247.0" x2="610.1" y2="247.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="608.0" y1="244.0" x2="608.0" y2="250.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="610.1" y1="244.0" x2="610.1" y2="250.0" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="609.1" cy="247.0" r="5" fill="var(--tie)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="620.1" y="251.0">388.8 ns: 70× the capture</text>
+<text class="row" x="182" y="277.0" text-anchor="end">std.fmt</text>
+<line x1="190" y1="273.0" x2="700" y2="273.0" stroke="var(--grid)" stroke-dasharray="1 3"/>
+<line x1="596.7" y1="273.0" x2="596.9" y2="273.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="596.7" y1="270.0" x2="596.7" y2="276.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="596.9" y1="270.0" x2="596.9" y2="276.0" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="596.8" cy="273.0" r="5" fill="var(--tie)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="607.8" y="277.0">342.3 ns: 61× the capture</text>
+<text class="row" x="182" y="303.0" text-anchor="end">std.log</text>
+<line x1="190" y1="299.0" x2="700" y2="299.0" stroke="var(--grid)" stroke-dasharray="1 3"/>
+<line x1="615.1" y1="299.0" x2="615.7" y2="299.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="615.1" y1="296.0" x2="615.1" y2="302.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="615.7" y1="296.0" x2="615.7" y2="302.0" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="615.4" cy="299.0" r="5" fill="var(--tie)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="626.4" y="303.0">415.3 ns: 75× the capture</text>
+<circle cx="22" cy="361" r="5" fill="var(--stdx)"/>
+<text class="legend" x="33" y="365">the capture into stdx's ring, with no drain thread in this table</text>
+<circle cx="426" cy="361" r="5" fill="var(--tie)"/>
+<text class="legend" x="437" y="365">a strategy that formats on the thread that logs</text>
+<text class="legend" x="16" y="383">|—| the cell's spread. Each multiple is net of level off. into a buffer and both flush strategies are stdx's log with a writer.</text>
+<text class="legend" x="16" y="401">std.fmt is std.fmt.bufPrint of the same line. std.log is std.log's default logFn, which writes a shorter line.</text>
+<text class="legend" x="16" y="419">A capture drops a record when the ring is full. The other strategies drop none here, but the thread waits for each.</text>
+<text class="legend" x="16" y="437">▲ marks a row 5% or more faster than at v0.9.0, past the noise of both, ▼ one that much slower, and a dashed line its value at v0.9.0.</text>
+</svg>
