@@ -11,8 +11,8 @@
         // requested only when a build passes `.crypto = true`, which stdx's own build does, so a
         // dependent that does not fetches no chapulin and compiles no C (build/crypto.zig).
         .chapulin = .{
-            .url = "git+https://github.com/c4milo/chapulin?ref=v0.14.0#a1b9bb91e52e8bfc11c25a6478f32724f650f20f",
-            .hash = "chapulin-0.14.0-btv9Ngo1SQA3zyuIxHnvZbI9k5_K-tSJPfMfCrMGmIVL",
+            .url = "git+https://github.com/c4milo/chapulin?ref=v0.14.0#1b8473ab47d291c4f007e52679b81d77fbb28240",
+            .hash = "chapulin-0.14.0-btv9NhE1SQAuQVD65Wm_j-rdq4-n3lyib50zymrbjAEy",
             .lazy = true,
         },
         // Developer tooling only, never linked into the library (decision 7). Lazy, and requested

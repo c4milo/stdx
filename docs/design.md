@@ -15161,9 +15161,11 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
   for it, and the owner ruled on 2026-12-09 that the `json` module's speed work stops here.
 
 - **Step 59: chapulin v0.14.0, whose sessions take a client's certificate (decision 87 as amended
-  a thirteenth time).** stdx pins chapulin at v0.14.0, a1b9bb91. `zig fetch` could not reach
-  GitHub through the proxy of the session that made this step. So the hash comes from `zig fetch`
-  of `git archive a1b9bb91`, which gives v0.12.0's pinned hash for v0.12.0 too. The request of
+  a thirteenth time).** stdx pins chapulin at v0.14.0, 1b8473ab. The step first pinned a1b9bb91,
+  the commit that sets the version. 1b8473ab follows it on chapulin's main and changes a comment's
+  lines in a packaged header, so its hash differs. `zig fetch` could not reach GitHub through the
+  proxy of the session that made this step. So the hash comes from `zig fetch` of
+  `git archive 1b8473ab`, which gives v0.12.0's pinned hash for v0.12.0 too. The request of
   `build/crypto.zig` does not change. chapulin's v0.13.0 and v0.14.0 add mutual TLS (chapulin's
   decision 257), a server's choice of protocol (258), the copy of a peer's path (259), a server's
   set of groups (260), CRLs (262) and SHA-512/256 (278). Two of chapulin's fixes break a caller:
