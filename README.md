@@ -51,7 +51,7 @@ Each module's folder holds a README with its examples, its options, its limits a
 Run `zig fetch` to add stdx to your `build.zig.zon`:
 
 ```bash
-zig fetch --save git+https://github.com/c4milo/stdx#v0.9.0
+zig fetch --save git+https://github.com/c4milo/stdx#v0.10.0
 ```
 
 Then import it in `build.zig`:
@@ -109,7 +109,7 @@ benchmark again.
 ## Status
 
 stdx is before 1.0, and its releases follow SemVer 2.0.0 ([decision 65](docs/decisions.md)). The
-latest release is [0.9.0](https://github.com/c4milo/stdx/releases/tag/v0.9.0). Open work is in
+latest release is [0.10.0](https://github.com/c4milo/stdx/releases/tag/v0.10.0). Open work is in
 [the issues](https://github.com/c4milo/stdx/issues).
 
 ## Development
