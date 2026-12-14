@@ -43,6 +43,15 @@ pub const CpuFeatures = struct {
     /// x86-64: BMI2's SHLX, SHRX and BZHI, with SSSE3's PSHUFB: what the Zstandard decoder's x86-64
     /// assembly runs (decision 23). Neither needs the operating system to save a register.
     bmi2: bool = false,
+    /// x86-64: BMI1's ANDN, the AND of one operand's complement and a second operand. It needs no
+    /// register the operating system saves.
+    bmi1: bool = false,
+    /// x86-64: ADX's ADCX and ADOX, two adds with carry that each read and write one flag.
+    /// Neither needs the operating system to save a register.
+    adx: bool = false,
+    /// x86-64: AVX-512 F and IFMA, whose VPMADD52LUQ and VPMADD52HUQ multiply 52-bit digits, with
+    /// the operating system saving the ZMM registers. A CPU can hold AVX-512 F without IFMA.
+    avx512_ifma: bool = false,
     /// x86-64: VPMULLQ, AVX-512 DQ's multiply of 64-bit lanes, as fast as a scalar multiply. It
     /// chooses a path rather than naming an instruction: an AMD CPU with AVX-512, Zen 4 or later,
     /// takes 3 cycles, and Intel's take about 15 (design §8 step 10, decision 21).
@@ -143,6 +152,9 @@ fn from_target(cpu: std.Target.Cpu) CpuFeatures {
             .pclmul = has_x86(cpu, .pclmul) and has_x86(cpu, .sse4_1),
             .avx2 = has_x86(cpu, .avx2),
             .bmi2 = has_x86(cpu, .bmi2) and has_x86(cpu, .ssse3),
+            .bmi1 = has_x86(cpu, .bmi),
+            .adx = has_x86(cpu, .adx),
+            .avx512_ifma = has_x86(cpu, .avx512f) and has_x86(cpu, .avx512ifma),
             .avx512 = has_avx512(cpu),
             .vpmullq_fast = has_avx512(cpu) and std.mem.startsWith(u8, cpu.model.name, amd_model_prefix),
             .vpclmul = has_x86(cpu, .vpclmulqdq),
@@ -360,6 +372,19 @@ test "the target's SSSE3 counts alone, and its BMI2 only with SSSE3" {
     try testing.expect(!from_target(cpu).sse4_1);
     cpu.features.addFeature(@intFromEnum(std.Target.x86.Feature.sse4_1));
     try testing.expect(from_target(cpu).sse4_1);
+}
+
+test "the target's BMI1 and ADX each count alone, and its IFMA only with AVX-512 F" {
+    var cpu = std.Target.x86.cpu.x86_64.toCpu(.x86_64);
+    try testing.expect(!from_target(cpu).bmi1 and !from_target(cpu).adx and !from_target(cpu).avx512_ifma);
+    cpu.features.addFeature(@intFromEnum(std.Target.x86.Feature.bmi));
+    try testing.expect(from_target(cpu).bmi1 and !from_target(cpu).adx and !from_target(cpu).bmi2);
+    cpu.features.addFeature(@intFromEnum(std.Target.x86.Feature.adx));
+    try testing.expect(from_target(cpu).adx);
+    cpu.features.addFeature(@intFromEnum(std.Target.x86.Feature.avx512ifma));
+    try testing.expect(!from_target(cpu).avx512_ifma);
+    cpu.features.addFeature(@intFromEnum(std.Target.x86.Feature.avx512f));
+    try testing.expect(from_target(cpu).avx512_ifma and !from_target(cpu).avx512);
 }
 
 test "detection on this host finds what its architecture's feature set should" {

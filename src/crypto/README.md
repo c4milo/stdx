@@ -119,8 +119,21 @@ Under the statement, chapulin runs AES-GCM and the widening multiplies on the in
 features hold. Without it, chapulin runs TLS_CHACHA20_POLY1305_SHA256 and its code that needs no
 such mode. On arm64 under the statement, SHA-256, SHA-512 and SHA-3 run on the instructions the
 features hold, except SHA-3 on an Arm Neoverse N2, which `CpuFeatures.midr` names. That core runs
-Keccak faster in its general registers, and AES-GCM keeps the SHA-3 extension's EOR3 there. On x86-64, SHA-384 and SHA-512 run on AVX2 where the features hold it. Every other
-hash runs chapulin's portable code.
+Keccak faster in its general registers, and AES-GCM keeps the SHA-3 extension's EOR3 there. On
+x86-64, SHA-384 and SHA-512 run on AVX2 where the features hold it, and SHA-3 on BMI1 and BMI2.
+Every other hash runs chapulin's portable code.
+
+On x86-64, chapulin also runs each kernel whose instructions the features hold:
+
+- `avx512` with `vaes`: AES-GCM on the 512-bit registers, and the four-way Keccak of ML-KEM and
+  ML-DSA-87 on AVX-512 VL.
+- `avx512_ifma`: ChaCha20, Poly1305 and RSA on the 512-bit registers.
+- `bmi2` with `adx`: X25519, P-256 and RSA signing on MULX, ADCX and ADOX.
+- `bmi1` with those two: SHA-3 and SHAKE on ANDN and RORX.
+
+A program that does not want a kernel clears its feature in the value that it passes to `init`.
+On some Intel CPUs the first record after a quiet period takes longer on the 512-bit registers
+([decision 87](../../docs/decisions.md) as amended a fifteenth time).
 
 stdx is the one place that asks chapulin for its module. So a program that names chapulin only
 through stdx links one chapulin, which chapulin requires.

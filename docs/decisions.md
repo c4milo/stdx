@@ -3069,6 +3069,28 @@ last part lists what still waits on a ruling.
       - A benchmark that offers ChaCha20 where the core is not listed. Its runs would mix two
         suites across runners, and still measure a path no deployment on a V3 needs.
 
+    **Amended an eighth time by the owner on 2026-12-14: BMI1, ADX and AVX-512 IFMA.** The owner
+    asked for `stdx.crypto` to run chapulin's AVX-512 kernels. In the question prompt the owner
+    chose that it sets each x86-64 bit of chapulin's (entry 87 as amended a fifteenth time).
+    Three of those bits name a feature that `CpuFeatures` did not hold.
+    - `CpuFeatures` gains `bmi1`, `adx` and `avx512_ifma`, each false by default. No codec reads
+      them.
+    - x86-64: `bmi1` from CPUID leaf 7, EBX bit 3, and `adx` from EBX bit 19. Neither needs a
+      register that the operating system saves.
+    - x86-64: `avx512_ifma` from EBX bits 16 (AVX-512 F) and 21 (IFMA). It is true only when
+      XCR0 holds the opmask and ZMM state, as for `avx512`. chapulin's `CH_CPU_AVX512_IFMA`
+      states those two features alone, so the field does not read `avx512`.
+    - aarch64, on every system: false, as for `avx2`.
+    - `target()` gives them from the build target's `bmi`, its `adx`, and its `avx512f` with
+      `avx512ifma`.
+    - The check compares them with /proc/cpuinfo's `bmi1`, `adx`, and `avx512f` with
+      `avx512ifma` on x86-64, and with `machdep.cpu.leaf7_features`' `BMI1` and `ADX` on an Intel
+      Mac. It leaves `avx512_ifma` out there, as it leaves `avx512`.
+    - The tests of `tools/platform_check.zig` move to `tools/platform_check_test.zig`, to keep
+      each file under 500 lines.
+    - The alternative refused: one field for BMI2 with ADX, as chapulin's bit pairs them.
+      The DEFLATE, Zstandard and brotli decoders read `bmi2`, and it must not need ADX.
+
 41. **Fills go through `@memset`, and the program that links stdx owns `memset`.** Ruled by the
     owner on 2026-09-30, after 97e42ca gave every benchmark program a vector `memset` of its own.
     Zig 0.16's compiler runtime defines `memset` one octet at a time, and on Linux that copy serves
@@ -7779,6 +7801,43 @@ last part lists what still waits on a ruling.
         bit picks, the eight-way Keccak of ML-DSA-87 among them (chapulin's decision 311).
       - The alternative refused: a count of packet numbers in stdx's session. chapulin holds the
         next number of each space, and a second count would repeat its rule.
+    - Amended a fifteenth time on 2026-12-14: stdx sets each x86-64 bit of chapulin's (design §8
+      step 61). The owner asked for AVX-512, and chose each point below in the question prompt.
+      It replaces the fourteenth amendment's statement that stdx sets `avx2` and `vaes` alone.
+      - `avx512`: where the features hold `avx512` and `vaes`. chapulin's bit states AVX-512 F,
+        BW and VL, and VAES and VPCLMULQDQ on the 512-bit registers. `avx512` holds the first
+        three with DQ, and `vaes` holds the last two.
+      - `avx512_ifma`, `bmi2_adx` and `bmi1`: where the features hold `avx512_ifma`, both `bmi2`
+        and `adx`, and `bmi1` (entry 40 as amended an eighth time).
+      - What a session runs under them, on a CPU that holds each feature:
+        - AES-GCM: each seal and open whole on the 512-bit kernel (chapulin's decision 130).
+        - ChaCha20 and Poly1305: the 512-bit kernels, and RSA on IFMA's 52-bit products
+          (chapulin's decisions 119 to 121 and 226).
+        - X25519, P-256 and RSA signing: MULX, ADCX and ADOX (chapulin's decisions 165, 171
+          and 183).
+        - SHA-3 and SHAKE: ANDN and RORX, and the four-way Keccak on AVX-512 VL (chapulin's
+          decisions 217 and 311).
+      - The statement of timing does not change: stdx states it for every x86-64 core. It now
+        covers MULX's products and IFMA's VPMADD52LUQ and VPMADD52HUQ, which chapulin's multiply
+        bit covers (chapulin's decisions 120 and 165). Intel's list of instructions whose time
+        does not depend on their data names all three, with ADCX, ADOX, ANDN and RORX. The
+        list was read on 2026-12-14, in its revision of 2026-02-23.
+      - No switch. A program that does not want a kernel clears the feature in the
+        `CpuFeatures` value that it passes to `crypto.init`: `avx512` for the AES-GCM kernel
+        and the Keccak form, `avx512_ifma` for the IFMA kernels.
+      - What the AES-GCM kernel costs, by chapulin's decision 130, which stdx did not measure
+        again. A seal or an open of 16 KiB took 0.36 to 0.68 of the 256-bit path's time on
+        four server CPUs. On a Xeon Platinum 8573C the first record after a quiet period took
+        1.4 to 4.0 µs, where a later record took about 1.1 µs. An EPYC 9V45 showed no such
+        cost.
+      - The alternatives refused:
+        - The AVX-512 bits alone. A CPU with BMI2 and ADX would keep the 64x64 multiply of
+          chapulin's wide files, where chapulin holds a faster form.
+        - A field of `Context`, or an argument of `init`, that turns the 512-bit AES-GCM off.
+          A program already holds the switch: the value it passes. A second one would name
+          chapulin's kernel in stdx's API.
+        - `avx512_ifma` set and `avx512` clear by default, for the first record's cost. Most
+          records follow another record, and the kernel takes 0.36 to 0.68 of their time.
     - **owner** Still open (https://github.com/c4milo/stdx/issues/42): AEGIS, which stompy's
       checksum runs on through `std.crypto`, and which chapulin does not hold: chapulin adds it, or
       stompy keeps Zig's.

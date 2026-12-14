@@ -15219,6 +15219,56 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
   - Mutation, 1, `CAUGHT` against `zig build test-crypto`: the pin of v0.14.0 in place of
     v0.15.0's.
   - `zig build test` passed on x86-64 Linux with AVX-512, with Zig 0.16.0.
+- **Step 61: `stdx.crypto` sets each x86-64 bit of chapulin's (decision 87 as amended a fifteenth
+  time, decision 40 as amended an eighth time).** The owner asked for AVX-512. Step 60 says that
+  stdx sets no `avx512` bit, and this step replaces that. New public names, which `stdx.crypto`
+  reads: `CpuFeatures.bmi1`, `CpuFeatures.adx` and `CpuFeatures.avx512_ifma`.
+  - `platform` reads BMI1 and ADX from CPUID leaf 7's EBX bits 3 and 19. It reads IFMA from
+    bits 16 and 21, where XCR0 holds the opmask and ZMM state. `target()` reads the build
+    target's `bmi`, `adx`, and `avx512f` with `avx512ifma`.
+  - `cpu_of` in `crypto_init.zig` sets four more bits of chapulin's, on x86-64 alone:
+    - `avx512`, where the features hold `avx512` and `vaes`;
+    - `avx512_ifma`, where they hold `avx512_ifma`;
+    - `bmi2_adx`, where they hold `bmi2` and `adx`;
+    - `bmi1`, where they hold `bmi1`.
+  - No call of `stdx.crypto` changes, and the pin of chapulin does not change. A session on a
+    CPU with those features runs chapulin's kernels for them. A program that does not want a
+    kernel clears its feature in the value that it passes to `crypto.init`.
+  - `tools/platform_check.zig` compares the three fields with the host's report, and its tests
+    move to `tools/platform_check_test.zig`.
+  **Check:**
+  - `zig build test-platform`: fixed registers give `bmi1` and `adx` each alone, with no
+    register saved. They give `avx512_ifma` only with AVX-512 F's bit and the ZMM state.
+  - `zig build test-crypto`: every feature gives all four bits on x86-64 and none on arm64.
+    Each of `avx512`, `vaes`, `avx512_ifma`, `bmi2`, `adx` and `bmi1`, cleared alone, clears
+    the one bit that needs it and no other of the four.
+  - `zig build platform-check` on x86-64 Linux, without libc and with it: detection and
+    /proc/cpuinfo both gave `bmi1`, `adx` and `avx512_ifma`.
+  - Mutations, 18, each `CAUGHT`:
+    - Against `zig build test-platform`, 7:
+      - `bmi1` read from BMI2's bit;
+      - `adx` read from BMI1's bit;
+      - `avx512_ifma` without the ZMM state;
+      - `avx512_ifma` without AVX-512 F's bit;
+      - the target's `bmi1` read from `bmi2`;
+      - the target's `avx512_ifma` without `avx512f`;
+      - the target's `adx` never set.
+    - Against `zig build test-crypto`, 5:
+      - `avx512` without `vaes`;
+      - `bmi2_adx` without `adx`;
+      - `avx512_ifma` on arm64 too;
+      - `bmi1` never set;
+      - `avx512` never set.
+    - Against `zig build test-tools`, 6:
+      - the report's `avx512_ifma` without `avx512f`;
+      - the report's `adx` not given;
+      - `adx` left out of the x86-64 fields;
+      - a Mac's `bmi1` read from `BMI2`;
+      - a Mac's `adx` read from `BMI1`;
+      - a Mac's report that covers `avx512_ifma`.
+  - `zig build test` passed on x86-64 Linux, with Zig 0.16.0. The host's Xeon holds AVX-512 F,
+    BW, DQ, VL and IFMA, VAES, VPCLMULQDQ, BMI1, BMI2 and ADX. So each test of `crypto` that
+    detects the CPU ran chapulin's code under all four bits.
 
 ## 9. Performance
 

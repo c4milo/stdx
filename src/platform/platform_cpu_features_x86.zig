@@ -27,11 +27,14 @@ const x86 = struct {
     const ecx_sse4_1 = 0x0008_0000;
     const ecx_osxsave = 0x0800_0000;
     const ecx_avx = 0x1000_0000;
-    // Leaf 7, EBX: bits 5, 8, 16, 17, 30 and 31; ECX: bits 10 and 11.
+    // Leaf 7, EBX: bits 3, 5, 8, 16, 17, 19, 21, 30 and 31; ECX: bits 10 and 11.
+    const ebx_bmi1 = 0x0000_0008;
     const ebx_avx2 = 0x0000_0020;
     const ebx_bmi2 = 0x0000_0100;
     const ebx_avx512f = 0x0001_0000;
     const ebx_avx512dq = 0x0002_0000;
+    const ebx_adx = 0x0008_0000;
+    const ebx_avx512ifma = 0x0020_0000;
     const ebx_avx512bw = 0x4000_0000;
     const ebx_avx512vl = 0x8000_0000;
     const ecx_vpclmulqdq = 0x0000_0400;
@@ -109,7 +112,7 @@ fn read() X86Registers {
 /// no extended registers.
 const X86Registers = struct { vendor_amd: bool, vendor_intel: bool, leaf_1_ecx: u32, leaf_7_ebx: u32, leaf_7_ecx: u32, leaf_7_1_eax: u32, xcr0: u64 };
 
-/// The features the registers report. AVX2, AVX-512, VPCLMULQDQ, SHA512 and VAES need the
+/// The features the registers report. AVX2, AVX-512, IFMA, VPCLMULQDQ, SHA512 and VAES need the
 /// operating system to save the registers they use, which XCR0 reports.
 fn from_x86(registers: X86Registers) CpuFeatures {
     const ymm = registers.xcr0 & x86.xcr0_ymm == x86.xcr0_ymm;
@@ -123,6 +126,9 @@ fn from_x86(registers: X86Registers) CpuFeatures {
         .pclmul = all(registers.leaf_1_ecx, x86.ecx_pclmulqdq | x86.ecx_sse4_1),
         .avx2 = avx2,
         .bmi2 = all(registers.leaf_1_ecx, x86.ecx_ssse3) and all(registers.leaf_7_ebx, x86.ebx_bmi2),
+        .bmi1 = all(registers.leaf_7_ebx, x86.ebx_bmi1),
+        .adx = all(registers.leaf_7_ebx, x86.ebx_adx),
+        .avx512_ifma = zmm and all(registers.leaf_7_ebx, x86.ebx_avx512f | x86.ebx_avx512ifma),
         .avx512 = avx512,
         .vpmullq_fast = avx512 and registers.vendor_amd,
         .lazy_loop_fast = registers.vendor_intel,
@@ -190,6 +196,27 @@ test "SSSE3 counts alone, BMI2 only with SSSE3, and neither needs a register sav
     var no_bmi2 = both;
     no_bmi2.leaf_7_ebx = 0;
     try testing.expectEqual(CpuFeatures{ .ssse3 = true }, from_x86(no_bmi2));
+}
+
+test "BMI1 and ADX each count alone with no register saved, and IFMA only with AVX-512 F and ZMM" {
+    const none: X86Registers = .{ .vendor_amd = false, .vendor_intel = false, .leaf_1_ecx = 0, .leaf_7_ebx = 0, .leaf_7_ecx = 0, .leaf_7_1_eax = 0, .xcr0 = 0 };
+    var bmi1 = none;
+    bmi1.leaf_7_ebx = x86.ebx_bmi1;
+    try testing.expectEqual(CpuFeatures{ .bmi1 = true }, from_x86(bmi1));
+    var adx = none;
+    adx.leaf_7_ebx = x86.ebx_adx;
+    try testing.expectEqual(CpuFeatures{ .adx = true }, from_x86(adx));
+    var ifma = none;
+    ifma.leaf_7_ebx = x86.ebx_avx512f | x86.ebx_avx512ifma;
+    ifma.xcr0 = x86.xcr0_ymm | x86.xcr0_zmm | 1;
+    try testing.expectEqual(CpuFeatures{ .avx512_ifma = true }, from_x86(ifma));
+    // No ZMM state saved, and IFMA's bit without AVX-512 F's: no IFMA.
+    var no_zmm = ifma;
+    no_zmm.xcr0 = x86.xcr0_ymm | 1;
+    try testing.expectEqual(CpuFeatures{}, from_x86(no_zmm));
+    var no_f = ifma;
+    no_f.leaf_7_ebx = x86.ebx_avx512ifma;
+    try testing.expectEqual(CpuFeatures{}, from_x86(no_f));
 }
 
 test "AES and SSE4.1 alone, SHA-256 with SSSE3 and SSE4.1, SHA-512 with YMM, VAES with AVX2 and VPCLMULQDQ" {

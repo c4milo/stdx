@@ -135,7 +135,9 @@ pub fn quic_cpu(context: Context) chapulin.quic.Cpu {
 ///   runs chapulin's code.
 /// - x86-64: AES-NI, PCLMULQDQ and the widening multiply are on Intel's list of instructions
 ///   whose time does not depend on their data, and no program can read DOITM, so stdx states it
-///   for every x86-64 core, as the owner ruled on 2026-11-26.
+///   for every x86-64 core, as the owner ruled on 2026-11-26. The list names MULX and AVX-512
+///   IFMA's VPMADD52LUQ and VPMADD52HUQ too, whose products chapulin's multiply bit covers
+///   (chapulin's decisions 120 and 165).
 /// - Any other architecture: no statement.
 fn statement_of(features: platform.CpuFeatures, arch: std.Target.Cpu.Arch) Statement {
     return switch (arch) {
@@ -171,6 +173,13 @@ fn cpu_of(comptime Cpu: type, features: platform.CpuFeatures, stated: bool, arch
         .constant_time_eor3 = sha3_stated,
         .avx2 = x86_64 and features.avx2,
         .vaes = x86_64 and features.vaes,
+        // chapulin's bit states AVX-512 F, BW and VL, and VAES and VPCLMULQDQ on the 512-bit
+        // registers. `avx512` holds the first three with DQ, and `vaes` holds the last two.
+        .avx512 = x86_64 and features.avx512 and features.vaes,
+        .avx512_ifma = x86_64 and features.avx512_ifma,
+        // chapulin's bit states BMI2 and ADX together.
+        .bmi2_adx = x86_64 and features.bmi2 and features.adx,
+        .bmi1 = x86_64 and features.bmi1,
         .sve2 = arm64 and features.sve2,
     };
 }
@@ -203,6 +212,11 @@ const every_feature: platform.CpuFeatures = .{
     .sve2 = true,
     .avx2 = true,
     .vaes = true,
+    .avx512 = true,
+    .avx512_ifma = true,
+    .bmi2 = true,
+    .adx = true,
+    .bmi1 = true,
 };
 
 fn described(features: platform.CpuFeatures, stated: bool, arch: std.Target.Cpu.Arch) chapulin.tcp.Cpu {
@@ -214,10 +228,12 @@ test "a statement of timing gives the bits of each instruction the features hold
     try testing.expect(arm.constant_time_aes and arm.constant_time_multiply);
     try testing.expect(arm.constant_time_sha256 and arm.constant_time_sha512 and arm.constant_time_sha3);
     try testing.expect(arm.sve2 and !arm.avx2 and !arm.vaes);
+    try testing.expect(!arm.avx512 and !arm.avx512_ifma and !arm.bmi2_adx and !arm.bmi1);
     const x86 = described(every_feature, true, .x86_64);
     try testing.expect(x86.constant_time_aes and x86.constant_time_multiply);
     try testing.expect(!x86.constant_time_sha256 and !x86.constant_time_sha512 and !x86.constant_time_sha3);
     try testing.expect(x86.avx2 and x86.vaes and !x86.sve2);
+    try testing.expect(x86.avx512 and x86.avx512_ifma and x86.bmi2_adx and x86.bmi1);
 }
 
 test "no statement of timing gives no bit of timing, and every bit of presence" {
@@ -227,6 +243,28 @@ test "no statement of timing gives no bit of timing, and every bit of presence" 
         try testing.expect(!cpu.constant_time_sha256 and !cpu.constant_time_sha512 and !cpu.constant_time_sha3);
         try testing.expectEqual(arch == .aarch64, cpu.sve2);
         try testing.expectEqual(arch == .x86_64, cpu.avx2 and cpu.vaes);
+        try testing.expectEqual(arch == .x86_64, cpu.avx512 and cpu.avx512_ifma and cpu.bmi2_adx and cpu.bmi1);
+    }
+}
+
+test "chapulin's AVX-512 bit needs VAES, its BMI2 bit needs ADX, and each other x86-64 bit its own feature" {
+    const Case = struct { field: []const u8, lost: []const u8 };
+    // Each feature that `lost` names clears the bit that `field` names, and no other of the four.
+    const cases = [_]Case{
+        .{ .field = "avx512", .lost = "avx512" },
+        .{ .field = "avx512", .lost = "vaes" },
+        .{ .field = "avx512_ifma", .lost = "avx512_ifma" },
+        .{ .field = "bmi2_adx", .lost = "bmi2" },
+        .{ .field = "bmi2_adx", .lost = "adx" },
+        .{ .field = "bmi1", .lost = "bmi1" },
+    };
+    inline for (cases) |case| {
+        var features = every_feature;
+        @field(features, case.lost) = false;
+        const cpu = described(features, true, .x86_64);
+        inline for (.{ "avx512", "avx512_ifma", "bmi2_adx", "bmi1" }) |field| {
+            try testing.expectEqual(!std.mem.eql(u8, field, case.field), @field(cpu, field));
+        }
     }
 }
 

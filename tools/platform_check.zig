@@ -15,9 +15,9 @@
 //!   VPCLMULQDQ, is true only where the report holds each.
 //! - A field of the other architecture is false, and `midr` is null on x86-64 and on a Mac, since
 //!   detection sets none of them there.
-//! - `madd_addend_slow` names no instruction, and no aarch64 report covers it. On a Mac, `avx512`
-//!   and `vnni` are left out too: macOS saves the AVX-512 registers only from a thread's first use
-//!   of them, so XCR0 can say nothing where the CPU has them.
+//! - `madd_addend_slow` names no instruction, and no aarch64 report covers it. On a Mac, `avx512`,
+//!   `avx512_ifma` and `vnni` are left out too: macOS saves the AVX-512 registers only from a
+//!   thread's first use of them, so XCR0 can say nothing where the CPU has them.
 //! - A macOS release older than a sysctl name reports nothing for it, and the field is left out.
 //!
 //! The build compiles `platform` for the generic CPU of the host's architecture, so no feature
@@ -51,10 +51,10 @@ const sysctl_path = "/usr/sbin/sysctl";
 const aarch64_fields = [_][]const u8{ "crc32", "pmull", "dotprod", "madd_addend_slow", "sha3", "sve2", "dit" };
 
 /// The fields of x86-64's features, which detection never sets on aarch64.
-const x86_fields = [_][]const u8{ "ssse3", "sse4_1", "pclmul", "avx2", "avx512", "vpclmul", "vnni", "bmi2", "vpmullq_fast", "lazy_loop_fast", "vaes" };
+const x86_fields = [_][]const u8{ "ssse3", "sse4_1", "pclmul", "avx2", "avx512", "avx512_ifma", "vpclmul", "vnni", "bmi2", "bmi1", "adx", "vpmullq_fast", "lazy_loop_fast", "vaes" };
 
 /// A report of the host's features, where it came from, and the fields it covers.
-const Reference = struct {
+pub const Reference = struct {
     source: []const u8,
     /// The features the report holds, in the fields it covers alone.
     features: CpuFeatures = .{},
@@ -64,13 +64,13 @@ const Reference = struct {
     midr_covered: bool = false,
 
     /// Records that the report gives `field` as `present`.
-    fn give(self: *Reference, comptime field: []const u8, present: bool) void {
+    pub fn give(self: *Reference, comptime field: []const u8, present: bool) void {
         @field(self.covered, field) = true;
         @field(self.features, field) = present;
     }
 
     /// Records that the report gives the core as `midr`.
-    fn give_midr(self: *Reference, midr: ?Midr) void {
+    pub fn give_midr(self: *Reference, midr: ?Midr) void {
         self.midr_covered = true;
         self.features.midr = midr;
     }
@@ -81,7 +81,7 @@ const Reference = struct {
     }
 
     /// The fields of `detected` that this report covers.
-    fn covered_of(self: Reference, detected: CpuFeatures) CpuFeatures {
+    pub fn covered_of(self: Reference, detected: CpuFeatures) CpuFeatures {
         var compared = detected.intersect(self.covered);
         compared.midr = if (self.midr_covered) detected.midr else null;
         return compared;
@@ -164,7 +164,7 @@ fn run_sysctl(arena: std.mem.Allocator, io: std.Io, argv: []const []const u8) ![
 }
 
 /// The report a Linux /proc/cpuinfo gives on `arch`, or null when it holds no line of features.
-fn from_cpuinfo(arch: std.Target.Cpu.Arch, text: []const u8, detected: ?Midr) ?Reference {
+pub fn from_cpuinfo(arch: std.Target.Cpu.Arch, text: []const u8, detected: ?Midr) ?Reference {
     return switch (arch) {
         .x86_64 => from_x86_flags(value_of(text, "flags") orelse return null, value_of(text, "vendor_id") orelse ""),
         .aarch64 => from_aarch64_cpuinfo(text, detected),
@@ -195,7 +195,7 @@ fn core_midr(text: []const u8, detected: ?Midr) ?Midr {
 
 /// The MIDR one core's lines give. Linux prints the architecture as 8 for every core, which
 /// stands for MIDR_EL1's 0xf.
-fn midr_of(core: []const u8) ?Midr {
+pub fn midr_of(core: []const u8) ?Midr {
     const architecture = std.mem.trim(u8, value_of(core, "CPU architecture") orelse return null, " \t");
     if (!std.mem.eql(u8, architecture, "8")) return null;
     return .{
@@ -235,6 +235,9 @@ fn from_x86_flags(words: []const u8, vendor: []const u8) Reference {
     reference.give("vpclmul", has(words, &.{ "avx", "vpclmulqdq" }));
     reference.give("vnni", has(words, &.{ "avx512f", "avx512_vnni" }));
     reference.give("bmi2", has(words, &.{ "ssse3", "bmi2" }));
+    reference.give("bmi1", has(words, &.{"bmi1"}));
+    reference.give("adx", has(words, &.{"adx"}));
+    reference.give("avx512_ifma", has(words, &.{ "avx512f", "avx512ifma" }));
     reference.give("vpmullq_fast", avx512 and amd);
     reference.give("lazy_loop_fast", has_word(vendor, "GenuineIntel"));
     reference.give("aes", has(words, &.{"aes"}));
@@ -264,7 +267,7 @@ fn from_aarch64_features(words: []const u8) Reference {
 
 /// The report `sysctl hw.optional` gives on an aarch64 Mac: 1 is present, 0 is absent, and a name
 /// it does not print leaves its field out.
-fn from_sysctl_arm(text: []const u8) Reference {
+pub fn from_sysctl_arm(text: []const u8) Reference {
     var reference: Reference = .{ .source = "sysctl hw.optional" };
     give_sysctl(&reference, "crc32", text, "hw.optional.armv8_crc32");
     give_sysctl(&reference, "pmull", text, "hw.optional.arm.FEAT_PMULL");
@@ -291,7 +294,7 @@ fn give_sysctl(reference: *Reference, comptime field: []const u8, text: []const 
 /// The report of the words `sysctl -n machdep.cpu.vendor machdep.cpu.features
 /// machdep.cpu.leaf7_features` prints. No Intel Mac has the SHA-512 instructions, and none is an
 /// AMD part.
-fn from_machdep(text: []const u8) Reference {
+pub fn from_machdep(text: []const u8) Reference {
     var reference: Reference = .{ .source = "sysctl machdep.cpu" };
     reference.give("ssse3", has_word(text, "SSSE3"));
     reference.give("sse4_1", has_word(text, "SSE4.1"));
@@ -299,6 +302,8 @@ fn from_machdep(text: []const u8) Reference {
     reference.give("avx2", has_word(text, "AVX2"));
     reference.give("vpclmul", has_word(text, "AVX1.0") and has_word(text, "VPCLMULQDQ"));
     reference.give("bmi2", has_word(text, "SSSE3") and has_word(text, "BMI2"));
+    reference.give("bmi1", has_word(text, "BMI1"));
+    reference.give("adx", has_word(text, "ADX"));
     reference.give("vpmullq_fast", false);
     reference.give("lazy_loop_fast", has_word(text, "GenuineIntel"));
     reference.give("aes", has_word(text, "AES"));
@@ -328,166 +333,7 @@ fn has_word(words: []const u8, word: []const u8) bool {
     return false;
 }
 
-// Tests. Each fixture is shaped as the host prints it.
-
-const testing = std.testing;
-
-const x86_64_cpuinfo = "processor\t: 0\n" ++
-    "vendor_id\t: AuthenticAMD\n" ++
-    "flags\t\t: fpu vme sse sse2 pni pclmulqdq ssse3 sse4_1 aes xsave avx avx2 bmi2 vaes vpclmulqdq " ++
-    "avx512f avx512dq avx512bw avx512vl avx512_vnni sha_ni\n" ++
-    "vmx flags\t: vnmi preemption_timer sha512\n" ++
-    "bugs\t\t: sysret_ss_attrs\n";
-
-const aarch64_cpuinfo = "processor\t: 0\n" ++
-    "BogoMIPS\t: 2000.00\n" ++
-    "Features\t: fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics asimddp dit uscat sveaes svepmull\n" ++
-    "CPU implementer\t: 0x41\n";
-
-test "the flags line of x86-64's cpuinfo gives each feature from its own words" {
-    const zen4 = from_cpuinfo(.x86_64, x86_64_cpuinfo, null).?;
-    try testing.expectEqual(CpuFeatures{
-        .ssse3 = true,
-        .sse4_1 = true,
-        .pclmul = true,
-        .avx2 = true,
-        .avx512 = true,
-        .vpclmul = true,
-        .vnni = true,
-        .bmi2 = true,
-        .vpmullq_fast = true,
-        .aes = true,
-        .sha256 = true,
-        .vaes = true,
-    }, zen4.features);
-    // The words of `vmx flags` are no features, and the report covers every field.
-    var every = CpuFeatures{};
-    inline for (std.meta.fields(CpuFeatures)) |field| {
-        if (field.type == bool) @field(every, field.name) = true;
-    }
-    try testing.expectEqual(every, zen4.covered);
-    try testing.expect(zen4.midr_covered and zen4.features.midr == null);
-    try testing.expectEqual(null, from_cpuinfo(.x86_64, "vmx flags\t: aes pclmulqdq\n", null));
-}
-
-test "a field that needs more than one word is false where one is missing" {
-    const at = struct {
-        fn flags(comptime words: []const u8) CpuFeatures {
-            return from_cpuinfo(.x86_64, "vendor_id\t: GenuineIntel\nflags\t\t: fpu sse2 " ++ words ++ "\n", null).?.features;
-        }
-    };
-    try testing.expect(at.flags("ssse3 sse4_1 sha_ni").sha256);
-    try testing.expect(!at.flags("ssse3 sha_ni").sha256 and !at.flags("sse4_1 sha_ni").sha256);
-    try testing.expect(!at.flags("pclmulqdq").pclmul and at.flags("pclmulqdq sse4_1").pclmul);
-    try testing.expect(at.flags("sse4_1").sse4_1 and !at.flags("sse4_2").sse4_1);
-    try testing.expect(at.flags("avx2 vaes vpclmulqdq").vaes and !at.flags("avx2 vaes").vaes);
-    try testing.expect(!at.flags("vaes vpclmulqdq").vaes);
-    try testing.expect(!at.flags("vpclmulqdq").vpclmul and at.flags("avx vpclmulqdq").vpclmul);
-    try testing.expect(!at.flags("sha512").sha512 and at.flags("avx sha512").sha512);
-    try testing.expect(!at.flags("avx512f avx512bw avx512dq").avx512);
-    try testing.expect(!at.flags("avx512_vnni").vnni and at.flags("avx512f avx512_vnni").vnni);
-    try testing.expect(!at.flags("bmi2").bmi2 and at.flags("ssse3 bmi2").bmi2);
-}
-
-test "the vendor_id line gives the two fields that choose a path" {
-    const avx512 = "flags\t\t: avx512f avx512bw avx512dq avx512vl\n";
-    const intel = from_cpuinfo(.x86_64, "vendor_id\t: GenuineIntel\n" ++ avx512, null).?.features;
-    try testing.expect(intel.lazy_loop_fast and !intel.vpmullq_fast);
-    const amd = from_cpuinfo(.x86_64, "vendor_id\t: AuthenticAMD\n" ++ avx512, null).?.features;
-    try testing.expect(!amd.lazy_loop_fast and amd.vpmullq_fast);
-    const amd_without_avx512 = from_cpuinfo(.x86_64, "vendor_id\t: AuthenticAMD\nflags\t\t: avx2\n", null).?.features;
-    try testing.expect(!amd_without_avx512.vpmullq_fast);
-}
-
-test "the Features line of aarch64's cpuinfo gives each feature from its own word" {
-    const n1 = from_cpuinfo(.aarch64, aarch64_cpuinfo, null).?;
-    try testing.expectEqual(CpuFeatures{ .crc32 = true, .pmull = true, .dotprod = true, .aes = true, .sha256 = true, .dit = true }, n1.features);
-    try testing.expect(!n1.covered.madd_addend_slow and n1.covered.avx2 and n1.covered.sve2);
-    const every = from_cpuinfo(.aarch64, "Features\t: fp asimd aes pmull sha2 sha3 sha512 sve2 dit\n", null).?.features;
-    try testing.expect(every.sha3 and every.sha512 and every.sve2);
-    // SVE's own words are not the features.
-    const sve = from_cpuinfo(.aarch64, "Features\t: fp asimd sve svesha3 sveaes svepmull\n", null).?.features;
-    try testing.expectEqual(CpuFeatures{}, sve);
-    try testing.expectEqual(null, from_cpuinfo(.aarch64, x86_64_cpuinfo, null));
-    try testing.expectEqual(null, from_cpuinfo(.riscv64, aarch64_cpuinfo, null));
-}
-
-test "sysctl's values give 1 as present and 0 as absent, and a missing name leaves its field out" {
-    const every = "hw.optional.armv8_crc32: 1\nhw.optional.arm.FEAT_PMULL: 1\nhw.optional.arm.FEAT_DotProd: 1\n" ++
-        "hw.optional.arm.FEAT_AES: 1\nhw.optional.arm.FEAT_SHA256: 1\nhw.optional.arm.FEAT_SHA512: 1\n" ++
-        "hw.optional.arm.FEAT_SHA3: 1\nhw.optional.arm.FEAT_SVE2: 0\nhw.optional.arm.FEAT_DIT: 1\n";
-    const m1 = from_sysctl_arm(every);
-    try testing.expectEqual(CpuFeatures{ .crc32 = true, .pmull = true, .dotprod = true, .aes = true, .sha256 = true, .sha512 = true, .sha3 = true, .dit = true }, m1.features);
-    try testing.expect(m1.covered.sve2 and !m1.covered.madd_addend_slow);
-    const older = from_sysctl_arm("hw.optional.arm.FEAT_AES: 1\nhw.optional.arm.FEAT_SHA1: 1\nhw.optional.arm.FEAT_DIT: 2\n");
-    try testing.expect(older.covered.aes and older.features.aes and older.midr_covered);
-    try testing.expect(!older.covered.sve2 and !older.covered.sha256 and !older.covered.dit);
-}
-
-test "machdep's words give each x86-64 feature, and no Intel Mac has SHA-512 or AMD's path" {
-    const ice_lake = from_machdep("GenuineIntel\nFPU SSE AES PCLMULQDQ SSSE3 SSE4.1 AVX1.0\nAVX2 BMI2 SHA VAES VPCLMULQDQ AVX512F\n");
-    try testing.expectEqual(CpuFeatures{
-        .ssse3 = true,
-        .sse4_1 = true,
-        .pclmul = true,
-        .avx2 = true,
-        .vpclmul = true,
-        .bmi2 = true,
-        .lazy_loop_fast = true,
-        .aes = true,
-        .sha256 = true,
-        .vaes = true,
-    }, ice_lake.features);
-    try testing.expect(!ice_lake.covered.avx512 and !ice_lake.covered.vnni and ice_lake.covered.sha512);
-    const without_sse4_1 = from_machdep("GenuineIntel\nFPU SSE AES PCLMULQDQ SSSE3\nAVX2 SHA VAES\n").features;
-    try testing.expect(!without_sse4_1.pclmul and !without_sse4_1.sha256 and !without_sse4_1.sse4_1);
-}
-
-test "a report compares the fields it covers, and no other" {
-    var reference: Reference = .{ .source = "a test" };
-    reference.give("aes", true);
-    reference.give("sha3", false);
-    try testing.expectEqual(CpuFeatures{ .aes = true }, reference.covered_of(.{ .aes = true, .sha3 = false, .avx2 = true, .midr = neoverse_n2 }));
-    try testing.expect(!std.meta.eql(reference.features, reference.covered_of(.{ .sha3 = true })));
-    reference.give_midr(neoverse_n2);
-    try testing.expectEqual(neoverse_n2, reference.covered_of(.{ .midr = neoverse_n2 }).midr.?);
-    try testing.expect(!std.meta.eql(reference.features, reference.covered_of(.{ .aes = true, .midr = cortex_a55 })));
-}
-
-/// Two cores of different kinds, as a big.LITTLE system's /proc/cpuinfo lists them.
-const two_cores = "processor\t: 0\n" ++
-    "Features\t: fp asimd aes pmull sha2 cpuid sve2\n" ++
-    "CPU implementer\t: 0x41\nCPU architecture: 8\nCPU variant\t: 0x1\nCPU part\t: 0xd05\nCPU revision\t: 0\n\n" ++
-    "processor\t: 1\n" ++
-    "Features\t: fp asimd aes pmull sha2 cpuid sve2\n" ++
-    "CPU implementer\t: 0x41\nCPU architecture: 8\nCPU variant\t: 0x0\nCPU part\t: 0xd49\nCPU revision\t: 2\n";
-
-const cortex_a55: Midr = .{ .implementer = 0x41, .variant = 1, .architecture = 0xf, .part = 0xd05, .revision = 0 };
-const neoverse_n2: Midr = .{ .implementer = 0x41, .variant = 0, .architecture = 0xf, .part = 0xd49, .revision = 2 };
-
-test "the MIDR is the core whose lines match detection's, or the first core's, where cpuid is named" {
-    try testing.expectEqual(neoverse_n2, from_cpuinfo(.aarch64, two_cores, neoverse_n2).?.features.midr.?);
-    try testing.expectEqual(cortex_a55, from_cpuinfo(.aarch64, two_cores, cortex_a55).?.features.midr.?);
-    try testing.expectEqual(cortex_a55, from_cpuinfo(.aarch64, two_cores, null).?.features.midr.?);
-    // Without cpuid, detection reads no MIDR, whatever the lines say.
-    const without_cpuid = "processor\t: 0\nFeatures\t: fp asimd sve2\nCPU implementer\t: 0x41\nCPU architecture: 8\n" ++
-        "CPU variant\t: 0x0\nCPU part\t: 0xd49\nCPU revision\t: 2\n";
-    const reference = from_cpuinfo(.aarch64, without_cpuid, neoverse_n2).?;
-    try testing.expect(reference.midr_covered and reference.features.midr == null);
-}
-
-test "a core's lines give its MIDR in hexadecimal and decimal, and Linux's architecture 8 is 0xf" {
-    const core = "\t: 3\nCPU implementer\t: 0x61\nCPU architecture: 8\nCPU variant\t: 0x2\nCPU part\t: 0x022\nCPU revision\t: 11\n";
-    try testing.expectEqual(Midr{ .implementer = 0x61, .variant = 2, .architecture = 0xf, .part = 0x22, .revision = 11 }, midr_of(core).?);
-    try testing.expectEqual(null, midr_of("CPU implementer\t: 0x41\nCPU architecture: 7\nCPU variant\t: 0x0\nCPU part\t: 0xd49\nCPU revision\t: 0\n"));
-    try testing.expectEqual(null, midr_of("CPU implementer\t: 0x41\nCPU architecture: 8\nCPU variant\t: 0x0\nCPU revision\t: 0\n"));
-    try testing.expectEqual(null, midr_of("CPU implementer\t: 0x141\nCPU architecture: 8\nCPU variant\t: 0x0\nCPU part\t: 0xd49\nCPU revision\t: 0\n"));
-}
-
-test "this build's target guarantees no feature" {
-    try testing.expectEqual(CpuFeatures.none(), CpuFeatures.target());
-}
-
 test {
     _ = platform_check_dit;
+    _ = @import("platform_check_test.zig");
 }
