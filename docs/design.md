@@ -15198,6 +15198,28 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
       removed.
   - `zig build test` passed on x86-64 Linux with AVX-512, with Zig 0.16.0.
 
+- **Step 60: chapulin v0.15.0, whose QUIC seal refuses a packet number sealed before (decision 87
+  as amended a fourteenth time).** stdx pins chapulin at v0.15.0, 26c4db18. The hash comes from
+  `zig fetch` of `git archive 26c4db18`, as in step 59. chapulin's Zig API is the same at both
+  versions, so stdx adds no name, and the request of `build/crypto.zig` does not change. colibri
+  bumps stdx after this step. What a dependent sees:
+  - A QUIC session's `seal` and `seal_close` return `error.Invalid` for a packet number below
+    the next one of its space, or of 2^62 or more (chapulin's decision 316). The next number is
+    the last one sealed plus one. A Retry, a version change and a key update keep it. chapulin's
+    decision counts 24 bytes more in each `ch_quic`.
+  - A server refuses a ClientHello whose binder count differs from its PSK count, and a retried
+    ClientHello that adds a PSK. It ends the handshake with illegal_parameter.
+  - RSA-PSS verification refuses an even modulus.
+  - ML-DSA-87 and ML-KEM-768 run faster (chapulin's decisions 307 to 323). stdx sets no `avx512`
+    bit, so an x86-64 session runs none of the forms that the bit picks.
+  **Check:**
+  - `zig build test-crypto` runs the QUIC handshake test of `crypto_session_test.zig`. Each side
+    seals a packet. Then a seal of the same number, and a seal of a lower one, must return
+    `error.Invalid`. After a key update the client's seal of its last number must return it too.
+  - Mutation, 1, `CAUGHT` against `zig build test-crypto`: the pin of v0.14.0 in place of
+    v0.15.0's.
+  - `zig build test` passed on x86-64 Linux with AVX-512, with Zig 0.16.0.
+
 ## 9. Performance
 
 Decision 10 fixes the method before the first measurement, so the numbers cannot be shaped

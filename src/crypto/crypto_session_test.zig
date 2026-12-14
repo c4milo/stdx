@@ -268,10 +268,16 @@ test "a QUIC client and server run a handshake through stdx's sessions and seal 
     try testing.expectEqualSlices(u8, &client_params, (try server.peer_transport_params()).?);
     try expect_packet(&server, &client, 5);
     try expect_packet(&client, &server, 6);
+    // chapulin's decision 316: a space refuses the number it sealed last, and each lower one.
+    try expect_refused_packet(&server, 5);
+    try expect_refused_packet(&client, 6);
+    try expect_refused_packet(&client, 0);
     try testing.expect(client.alert() == null and client.error_code() == 0 and !client.psk_selected());
     try testing.expectEqual(@as(u1, 0), client.key_phase());
     try client.key_update();
     try testing.expectEqual(@as(u1, 1), client.key_phase());
+    // A key update starts no packet number space, so the space keeps its next number.
+    try expect_refused_packet(&client, 6);
     try client.discard(.initial);
     try testing.expect(!client.keys_ready(.initial, .write) and client.keys_ready(.application, .write));
 }
@@ -286,4 +292,13 @@ fn expect_packet(sealer: anytype, opener: anytype, pn: u8) !void {
     const opened = try opener.open(.application, version, packet[0..n], 1, 0, 0);
     try testing.expectEqual(@as(u64, pn), opened.pn);
     try testing.expectEqualStrings(pt, packet[header.len..][0..opened.pt_len]);
+}
+
+/// A seal of one 1-RTT packet numbered `pn`, which `sealer`'s space sealed before, is refused
+/// (RFC 9000 §12.3, chapulin's decision 316).
+fn expect_refused_packet(sealer: anytype, pn: u8) !void {
+    var packet: [packet_len_max]u8 = undefined;
+    const header = [_]u8{ short_header_byte, 0x00, pn };
+    const sealed = sealer.seal(.application, sealer.negotiated_version(), pn, packet_number_len, &header, "one packet", &packet);
+    try testing.expectError(error.Invalid, sealed);
 }

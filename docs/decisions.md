@@ -7767,6 +7767,18 @@ last part lists what still waits on a ruling.
         names that in a compile error.
       - The alternative refused: X509_FIELDS=on in stdx's request. No program asks for the
         readers, and each dependent that builds stdx's request would carry them.
+    - Amended a fourteenth time on 2026-12-14: stdx pins chapulin v0.15.0 (design §8 step 60).
+      The owner asked for the bump that day, after chapulin's release.
+      - chapulin's Zig API adds no name, so stdx's options and sessions add none, and the request
+        of `build/crypto.zig` does not change.
+      - A QUIC session's `seal` and `seal_close` return `error.Invalid` for a packet number that
+        is below the next one of its space (chapulin's decision 316). RFC 9000 §12.3 forbids such
+        a number, so a caller that keeps the RFC sees no change.
+      - stdx's map of the CPU does not change. On x86-64 it sets `avx2` and `vaes` alone of
+        chapulin's presence bits. So a session runs none of the forms that chapulin's `avx512`
+        bit picks, the eight-way Keccak of ML-DSA-87 among them (chapulin's decision 311).
+      - The alternative refused: a count of packet numbers in stdx's session. chapulin holds the
+        next number of each space, and a second count would repeat its rule.
     - **owner** Still open (https://github.com/c4milo/stdx/issues/42): AEGIS, which stompy's
       checksum runs on through `std.crypto`, and which chapulin does not hold: chapulin adds it, or
       stompy keeps Zig's.
