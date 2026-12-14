@@ -20,7 +20,7 @@ const Buckets = buckets_module.Buckets;
 const ways = buckets_module.ways;
 
 /// Whether the assembly searches the hits: an x86-64 target built by LLVM.
-pub const takes = builtin.cpu.arch == .x86_64 and builtin.zig_backend == .stage2_llvm;
+pub const takes = builtin.target.cpu.arch == .x86_64 and builtin.zig_backend == .stage2_llvm;
 
 /// The search's values, which `consider`'s text reads by address at these offsets. A candidate is
 /// its position less `low`, the lowest position in reach.

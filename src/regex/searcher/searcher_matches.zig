@@ -221,6 +221,7 @@ fn counts_ends(searcher: *const Searcher) bool {
 }
 
 const testing = std.testing;
+const fuzz_input = @import("fuzz_input");
 const searcher_test = @import("searcher_test.zig");
 
 fn expect_matches(pattern: []const u8, haystack: []const u8, expected: []const [constants.group_slots]u64) !void {
@@ -294,7 +295,7 @@ test "a count of a literal counts no place inside another, by its searches and b
     try testing.expectEqual(@as(u64, 2), few.count());
     try testing.expectEqual(@as(?usize, 4), few.last_end);
     const searches = constants.literal_count_searches;
-    var many: Matches = .{ .searcher = &fixture.searcher, .haystack = "a" ** (4 * searches + 1) };
+    var many: Matches = .{ .searcher = &fixture.searcher, .haystack = fuzz_input.repeat("a", 4 * searches + 1) };
     try testing.expectEqual(@as(u64, 2 * searches), many.count());
     try testing.expectEqual(@as(?usize, 4 * searches), many.last_end);
 }

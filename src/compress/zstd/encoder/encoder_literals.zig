@@ -90,7 +90,7 @@ fn raw_header_len(size: usize) usize {
 /// The header of a raw or RLE section: Literals_Block_Type, Size_Format, then Regenerated_Size,
 /// least significant first (RFC 8878 §3.1.1.3.1.1).
 fn write_raw_header(writer: *codec.Writer, block_type: BlockType, size: usize) Error!void {
-    const kind: u32 = @intFromEnum(block_type);
+    const kind: u32 = @backingInt(block_type);
     switch (raw_header_len(size)) {
         // Size_Format 00: Regenerated_Size in the top 5 bits.
         1 => try writer.write_octet(@intCast(kind | size << constants.literals_size_one_octet_shift)),
@@ -147,7 +147,7 @@ fn write_compressed(writer: *codec.Writer, literals: []const u8, stream_count: u
     }
     const compressed_len = writer.position - content_at;
     if (compressed_len >= @as(usize, 1) << format.size_bits) return error.NoSpaceLeft;
-    const header: u64 = @as(u64, @intFromEnum(BlockType.compressed)) |
+    const header: u64 = @as(u64, @backingInt(BlockType.compressed)) |
         @as(u64, format.size_format) << constants.literals_size_format_shift |
         @as(u64, literals.len) << constants.literals_size_shift |
         @as(u64, compressed_len) << (constants.literals_size_shift + format.size_bits);

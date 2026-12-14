@@ -50,8 +50,8 @@ const no_row = std.math.maxInt(u16);
 comptime {
     // A row number fits the map from instructions to rows, and a row's first entry its field.
     assert(constants.one_pass_instructions_max < no_row);
-    assert(@typeInfo(Kind).@"enum".fields.len <= 1 << kind_bits);
-    assert(@typeInfo(Context).@"enum".fields.len <= 1 << context_bits);
+    assert(@typeInfo(Kind).@"enum".field_names.len <= 1 << kind_bits);
+    assert(@typeInfo(Context).@"enum".field_names.len <= 1 << context_bits);
 }
 
 /// The table in the matcher's tables of slots: the row of each instruction, the seed of each
@@ -134,15 +134,15 @@ fn add_row(table: Table, seed: u32, rows: u32) u32 {
 
 fn make(kind: Kind, contexts: u4, mask: u32, next: u32) u64 {
     assert(next <= next_mask);
-    return @as(u64, @intFromEnum(kind)) << kind_shift | @as(u64, contexts) << contexts_shift | @as(u64, next) << mask_bits | mask;
+    return @as(u64, @backingInt(kind)) << kind_shift | @as(u64, contexts) << contexts_shift | @as(u64, next) << mask_bits | mask;
 }
 
 fn kind_of(entry: u64) Kind {
-    return @enumFromInt(entry >> kind_shift);
+    return @fromBackingInt(@intCast(entry >> kind_shift));
 }
 
 fn is_looked(entry: u64) bool {
-    return @intFromEnum(kind_of(entry)) >= @intFromEnum(Kind.took_looked);
+    return @backingInt(kind_of(entry)) >= @backingInt(Kind.took_looked);
 }
 
 fn outcome_of(entry: u64) Outcome {
@@ -162,7 +162,7 @@ fn contexts_of(entry: u64) u4 {
 fn contexts_at(haystack: []const u8, index: usize) u4 {
     const behind: Context = if (index == 0) .edge else Context.of(haystack[index - 1]);
     const ahead: Context = if (index == haystack.len) .edge else Context.of(haystack[index]);
-    return @intCast(@as(u8, @intFromEnum(behind)) << context_bits | @intFromEnum(ahead));
+    return @intCast(@as(u8, @backingInt(behind)) << context_bits | @backingInt(ahead));
 }
 
 fn mask_of(entry: u64) u32 {
@@ -289,12 +289,12 @@ const Closure = struct {
             .dead => .dead,
         };
         if (!walk.looked) return make(plain, 0, mask, next);
-        return make(@enumFromInt(@intFromEnum(plain) + @intFromEnum(Kind.took_looked) - @intFromEnum(Kind.took)), walk.contexts, mask, next);
+        return make(@fromBackingInt(@intCast(@backingInt(plain) + @backingInt(Kind.took_looked) - @backingInt(Kind.took))), walk.contexts, mask, next);
     }
 
     fn holds(walk: *const Closure, look: program_file.Look) bool {
-        const behind: Context = @enumFromInt(walk.contexts >> context_bits);
-        const ahead: Context = @enumFromInt(walk.contexts & ((1 << context_bits) - 1));
+        const behind: Context = @fromBackingInt(@intCast(walk.contexts >> context_bits));
+        const ahead: Context = @fromBackingInt(@intCast(walk.contexts & ((1 << context_bits) - 1)));
         return look.holds(behind, ahead);
     }
 };

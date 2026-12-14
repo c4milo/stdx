@@ -220,7 +220,7 @@ pub fn Table(comptime entries_len: usize, comptime root_bits: u5) type {
         /// As `decode_whole`, from the root alone: for a table that `build_within_root` or
         /// `build_single` wrote, whose codes all fit the root, so no entry links a second level.
         pub inline fn decode_root(self: *const Self, bits: u64) WholeSymbol {
-            const entry = self.entries[@as(std.meta.Int(.unsigned, root_bits), @truncate(bits))];
+            const entry = self.entries[@as(@Int(.unsigned, root_bits), @truncate(bits))];
             return .{ .value = entry.value, .len = entry.len };
         }
     };
@@ -307,7 +307,7 @@ inline fn look_up(comptime root_bits: u5, comptime checks: bool, entries: anytyp
 /// `reversed_octets`.
 pub fn reversed(code: u32, len: u8) u32 {
     if (len == 0) return 0;
-    if (comptime builtin.cpu.arch.isAARCH64()) return @bitReverse(code) >> @intCast(@bitSizeOf(u32) - @as(u32, len));
+    if (comptime builtin.target.cpu.arch.isAARCH64()) return @bitReverse(code) >> @intCast(@bitSizeOf(u32) - @as(u32, len));
     assert(len <= @bitSizeOf(u8));
     return reversed_octets[@as(u8, @truncate(code))] >> @intCast(@bitSizeOf(u8) - len);
 }

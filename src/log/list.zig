@@ -212,7 +212,7 @@ test "a list keeps the items that value_len_max holds, and cuts the first that i
     try expect_logfmt("[ab,...]", &list, 3);
     try expect_logfmt("[a...]", &list, 1);
     // An empty item counts one byte after the first, so no list holds more than value_len_max items.
-    const empty = [_][]const u8{""} ** 5;
+    const empty: [5][]const u8 = @splat("");
     try expect_logfmt("\"[\\\"\\\",\\\"\\\",\\\"\\\",...]\"", &empty, 2);
     // A cut keeps whole characters (RFC 3629 §3).
     try expect_logfmt("[a,€...]", &[_][]const u8{ "a", "€€" }, 5);

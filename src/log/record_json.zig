@@ -106,15 +106,15 @@ pub fn write_fields(
 ) error{NoSpaceLeft}!void {
     const Fields = @TypeOf(fields);
     comptime value.check_fields(Fields);
-    inline for (@typeInfo(Fields).@"struct".fields, 0..) |field, index| {
+    inline for (@typeInfo(Fields).@"struct".field_names, 0..) |field_name, index| {
         const at: Place = if (index == 0) place else .after;
         if (comptime claims.comptime_names) {
-            try writer.write_all(record.opening(",\"" ++ field.name ++ "\":", at));
+            try writer.write_all(record.opening(",\"" ++ field_name ++ "\":", at));
         } else {
-            try record.write_name_apart(writer, record.opening(",\"", at), field.name, "\":");
+            try record.write_name_apart(writer, record.opening(",\"", at), field_name, "\":");
         }
-        const field_value = @field(fields, field.name);
-        if (comptime mask.of(masks, field.name)) |field_mask| {
+        const field_value = @field(fields, field_name);
+        if (comptime mask.of(masks, field_name)) |field_mask| {
             try mask.write(writer, field_mask, .json, keyed_hash, field_value, value_len_max);
         } else {
             try write_value(writer, claims, features, field_value, value_len_max);
@@ -136,7 +136,7 @@ pub fn write_value(writer: *codec.Writer, comptime claims: Claims, features: *co
         .enumeration => if (std.enums.tagName(T, field_value)) |name| {
             try write_string(writer, claims, features, name, value_len_max);
         } else {
-            try write_value(writer, claims, features, @intFromEnum(field_value), value_len_max);
+            try write_value(writer, claims, features, @backingInt(field_value), value_len_max);
         },
         .error_name => try write_string(writer, claims, features, @errorName(field_value), value_len_max),
         .string => try write_string(writer, claims, features, field_value, value_len_max),
@@ -172,7 +172,7 @@ fn write_list(writer: *codec.Writer, comptime claims: Claims, features: *const p
 
 /// Writes the `caller` member: the last directory and the file of the call, a colon and the line,
 /// as one string (decision 94).
-fn write_caller(writer: *codec.Writer, comptime claims: Claims, features: *const platform.CpuFeatures, caller: std.builtin.SourceLocation, place: Place) error{NoSpaceLeft}!void {
+fn write_caller(writer: *codec.Writer, comptime claims: Claims, features: *const platform.CpuFeatures, caller: std.lang.SourceLocation, place: Place) error{NoSpaceLeft}!void {
     var digits: json.number_text.Buffer = undefined;
     const line = json.number_text.unsigned(&digits, caller.line);
     var tail: [1 + digits.len]u8 = undefined;
@@ -267,7 +267,7 @@ fn expect_record(
 
 const empty_head: Head = .{ .prefix = "", .context = "", .value_len_max = constants.value_len_max_default, .keyed_hash = &mask.no_keyed_hash };
 
-fn location(file: [:0]const u8, line: u32) std.builtin.SourceLocation {
+fn location(file: [:0]const u8, line: u32) std.lang.SourceLocation {
     return .{ .module = "m", .file = file, .fn_name = "f", .line = line, .column = 1 };
 }
 
@@ -351,7 +351,7 @@ test "each kind of value writes as a JSON value" {
     try expect_value("\"get\"", Method.get, test_value_len_max);
     try expect_value("\"not bare\"", Method.@"not bare", test_value_len_max);
     try expect_value("\"http\"", Port.http, test_value_len_max);
-    try expect_value("8080", @as(Port, @enumFromInt(8080)), test_value_len_max);
+    try expect_value("8080", @as(Port, @fromBackingInt(@intCast(8080))), test_value_len_max);
     try expect_value("null", null, test_value_len_max);
     try expect_value("null", @as(?u8, null), test_value_len_max);
     try expect_value("null", @as(??u8, @as(?u8, null)), test_value_len_max);

@@ -84,7 +84,7 @@ const options = @import("stdx_options");
 test "each category names its modules" {
     const categories = .{ compress, encoding, unicode, testing };
     inline for (categories) |category| {
-        try std.testing.expect(@typeInfo(category).@"struct".decls.len > 0);
+        try std.testing.expect(@typeInfo(category).@"struct".decl_names.len > 0);
     }
     try std.testing.expect(@hasDecl(compress.gzip, "Decoder"));
     try std.testing.expect(@hasDecl(encoding.json, "TextReader"));

@@ -155,7 +155,7 @@ pub fn WideFolding(
 
         /// The multipliers that move every lane of a register forward by `bits`.
         fn wide_fold_by(comptime bits: usize) Wide {
-            return @bitCast([_]Lane{fold_by(bits)} ** width);
+            return @bitCast(@as([width]Lane, @splat(fold_by(bits))));
         }
 
         fn wide_fold(wide: Wide, comptime by: Wide, next: Wide) Wide {

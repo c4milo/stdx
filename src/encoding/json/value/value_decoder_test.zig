@@ -10,6 +10,7 @@ const Decimal = @import("../format.zig").Decimal;
 const Piece = @import("../framing.zig").Piece;
 const value_decoder = @import("value_decoder.zig");
 const value_encoder = @import("value_encoder.zig");
+const fuzz_input = @import("fuzz_input");
 
 test "a text decodes into a value of every shape, whole and under any split of the input" {
     const Color = enum { red, green };
@@ -109,7 +110,7 @@ test "each text the type cannot hold is refused with its own error" {
     try expect_refused(u8, error.NumberOutOfRange, "300");
     try expect_refused(?u8, error.TypeMismatch, "\"5\"");
     try expect_refused(bool, error.TypeMismatch, "1");
-    try expect_refused([]const u8, error.NoSpaceLeft, "\"" ++ "a" ** 40 ++ "\"");
+    try expect_refused([]const u8, error.NoSpaceLeft, "\"" ++ fuzz_input.repeat("a", 40) ++ "\"");
     try expect_refused(Point, error.Truncated, "{\"x\":1");
     // The token decoder's own refusals pass through.
     try expect_refused(Point, error.ExpectedName, "{\"x\":1,}");

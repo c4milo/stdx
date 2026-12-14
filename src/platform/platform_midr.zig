@@ -75,7 +75,7 @@ fn readable(word: usize) bool {
 
 /// MIDR_EL1, through `mrs`. Call it only where `readable` holds: elsewhere the read raises SIGILL.
 fn read_register() u64 {
-    if (builtin.cpu.arch != .aarch64 or builtin.os.tag != .linux) unreachable;
+    if (builtin.target.cpu.arch != .aarch64 or builtin.target.os.tag != .linux) unreachable;
     return asm volatile ("mrs %[midr], MIDR_EL1"
         : [midr] "=r" (-> u64),
     );
@@ -139,7 +139,7 @@ test "a Neoverse N2 or V3 of any revision implements FEAT_DIT, and no other core
 }
 
 test "detection on aarch64 Linux reads MIDR_EL1 exactly where AT_HWCAP lets it" {
-    if (builtin.cpu.arch != .aarch64 or builtin.os.tag != .linux) return error.SkipZigTest;
+    if (builtin.target.cpu.arch != .aarch64 or builtin.target.os.tag != .linux) return error.SkipZigTest;
     const word = if (builtin.link_libc) std.c.getauxval(std.elf.AT_HWCAP) else std.os.linux.getauxval(std.elf.AT_HWCAP);
     const midr = read(word);
     try testing.expectEqual(readable(word), midr != null);

@@ -113,9 +113,9 @@ fn compare_sources(
     build_source: [:0]const u8,
     check_source: [:0]const u8,
 ) ![]const report.Finding {
-    var build_tree = try Ast.parse(arena, build_source, .zig);
+    var build_tree = try Ast.parse(arena, build_source, .{});
     try testing.expectEqual(0, build_tree.errors.len);
-    var check_tree = try Ast.parse(arena, check_source, .zig);
+    var check_tree = try Ast.parse(arena, check_source, .{});
     try testing.expectEqual(0, check_tree.errors.len);
     var findings: report.Findings = .{ .arena = arena };
     try module_graph.compare(
@@ -131,7 +131,7 @@ fn compare_sources(
 /// `passing_build` with one line replaced, so each fixture states only what it changes.
 fn build_with(arena: Allocator, old: []const u8, new: []const u8) ![:0]const u8 {
     const replaced = try std.mem.replaceOwned(u8, arena, passing_build, old, new);
-    return arena.dupeZ(u8, replaced);
+    return arena.dupeSentinel(u8, replaced, 0);
 }
 
 test "module-graph passes the graph design §3 states" {
@@ -261,7 +261,7 @@ test "module-graph reads the created modules and the edges of every receiver" {
     var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    var tree = try Ast.parse(arena, passing_build, .zig);
+    var tree = try Ast.parse(arena, passing_build, .{});
     const calls = try module_graph.collect_calls(arena, &tree);
     try testing.expectEqual(17, calls.modules.len);
     try testing.expectEqual(66, calls.edges.len);

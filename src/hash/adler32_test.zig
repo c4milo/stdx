@@ -126,7 +126,7 @@ test "the vector path equals the reference at every width a variant uses, on any
 }
 
 test "fastest picks the path the features allow on this architecture" {
-    const arch = @import("builtin").cpu.arch;
+    const arch = @import("builtin").target.cpu.arch;
     try testing.expectEqual(.vector, Adler32Path.fastest(.{}));
     try testing.expectEqual(.vector, Adler32Path.fastest(.{ .pclmul = true, .crc32 = true, .pmull = true }));
     const avx2: Adler32Path = if (arch == .x86_64) .avx2 else .vector;
@@ -146,7 +146,7 @@ test "fastest picks the path the features allow on this architecture" {
 
 test "the tests run every path the target's CPU model has" {
     // A path the target has but these tests skip would pass untested.
-    const cpu = @import("builtin").cpu;
+    const cpu = @import("builtin").target.cpu;
     if (cpu.arch == .x86_64 and std.Target.x86.featureSetHas(cpu.features, .avx2)) {
         try testing.expect(runs_here(.avx2));
     }

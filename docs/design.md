@@ -15220,6 +15220,24 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     v0.15.0's.
   - `zig build test` passed on x86-64 Linux with AVX-512, with Zig 0.16.0.
 
+- **Step 61: stdx builds with Zig 0.17.1 (decision 96, proposed).** The branch `zig-0.17` moves
+  the tree, the pins of pepegrillo, chapulin, zig-regex and mvzr, and `tools/install_zig.sh` to
+  Zig 0.17.1. Decision 96 lists what changed. Step 60 pinned chapulin v0.15.0 first.
+  **Check passed, 2026-12-14.** Zig 0.17.1 on x86-64 Linux 7.2, by hand: `tools/ci.sh` passed
+  every check but `instructions`, which needs valgrind on aarch64 Linux. `test-self-hosted`,
+  `test-avx512` and `test -Drelease` passed too. The encoders gave the hashes they pinned.
+  - Mutations, each against the named module's test step:
+    - `CAUGHT`: `fuzz_input.repeat` copies one time fewer; it writes every copy over the first;
+      `write_escaped` writes a byte past ASCII as it is, leaves a reverse solidus bare, or leaves
+      a newline bare; `json`'s `repeated` fills its first copy alone; a level's padding keeps
+      every space; zlib's and `json`'s `refusal` read no unsupported name; a missing field takes
+      no default; an enum's tag maps to its first value; a member writes the first field's name;
+      a brotli symbol's entry links a second level; a key range takes one octet's bits; stdx's
+      options copy no field to chapulin's; a field's name or type is not checked, by
+      `log-refusals-check`.
+    - A capture that keeps a comptime field as a value fails to compile in `log`'s tests.
+    - gzip's `refusal` reading no unsupported name changes nothing: gzip's `Unsupported` is empty.
+
 ## 9. Performance
 
 Decision 10 fixes the method before the first measurement, so the numbers cannot be shaped

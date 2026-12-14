@@ -59,7 +59,7 @@ pub const Options = struct {
     enabled: bool,
     /// The mode differential-encode, differential-zstd-encode and differential-brotli-encode build stdx in: the encoders'
     /// output must be the same in every mode (invariant 5).
-    encode_optimize: std.builtin.OptimizeMode,
+    encode_optimize: std.lang.Optimize,
 };
 
 pub fn add(b: *std.Build, options: Options) void {
@@ -94,14 +94,14 @@ pub fn add(b: *std.Build, options: Options) void {
     // instructions and not because the target promised them (decision 21); ReleaseSafe (decision
     // 17); exported to nobody.
     const baseline = b.resolveTargetQuery(.{ .cpu_model = .baseline });
-    const graph = modules.add(b, .{ .target = baseline, .optimize = .ReleaseSafe, .visibility = .private });
+    const graph = modules.add(b, .{ .target = baseline, .optimize = .safe, .visibility = .private });
     const timing = timing_module(b, graph);
     const corpus_names = host_module(b, "tools/corpus/corpus.zig");
     // The shuffle draws its order from the codec module's generator, so it is built as the checks are.
     const shuffle_module = b.createModule(.{
         .root_source_file = b.path("tools/corpus/shuffle.zig"),
         .target = baseline,
-        .optimize = .ReleaseSafe,
+        .optimize = .safe,
     });
     shuffle_module.addImport("codec", graph.codec);
     shuffle_module.addImport("platform", graph.platform);
@@ -126,7 +126,7 @@ pub fn add(b: *std.Build, options: Options) void {
     // Decision 17's measurement: the same A/B with stdx built ReleaseFast, a measuring device
     // only, run after the benchmark on the same host. The two graphs share source files, which one
     // compilation cannot hold twice, so it is a program of its own.
-    const release_fast_graph = modules.add(b, .{ .target = baseline, .optimize = .ReleaseFast, .visibility = .private });
+    const release_fast_graph = modules.add(b, .{ .target = baseline, .optimize = .fast, .visibility = .private });
     const release_fast_module = deflate_bench_module(b, inputs, release_fast_graph, baseline, .release_fast);
     const release_fast_run = run_program(b, inputs, "bench_deflate_release_fast", release_fast_module);
     release_fast_run.step.dependOn(&bench_run.step);
@@ -142,7 +142,7 @@ pub fn add(b: *std.Build, options: Options) void {
     const checksum_module = b.createModule(.{
         .root_source_file = b.path("tools/differential/checksum.zig"),
         .target = baseline,
-        .optimize = .ReleaseSafe,
+        .optimize = .safe,
     });
     checksum_module.addImport("oracle", oracle);
     checksum_module.addImport("corpus", corpus_names);
@@ -159,7 +159,7 @@ pub fn add(b: *std.Build, options: Options) void {
     const deflate_module = b.createModule(.{
         .root_source_file = b.path("tools/differential/deflate.zig"),
         .target = baseline,
-        .optimize = .ReleaseSafe,
+        .optimize = .safe,
     });
     deflate_module.addImport("oracle", oracle);
     deflate_module.addImport("corpus", corpus_names);
@@ -177,9 +177,9 @@ pub fn add(b: *std.Build, options: Options) void {
     const encode_module = b.createModule(.{
         .root_source_file = b.path("tools/differential/encode.zig"),
         .target = baseline,
-        .optimize = .ReleaseSafe,
+        .optimize = .safe,
     });
-    const encode_graph = if (options.encode_optimize == .ReleaseSafe) graph else modules.add(b, .{ .target = baseline, .optimize = options.encode_optimize, .visibility = .private });
+    const encode_graph = if (options.encode_optimize == .safe) graph else modules.add(b, .{ .target = baseline, .optimize = options.encode_optimize, .visibility = .private });
     encode_module.addImport("oracle", oracle);
     encode_module.addImport("corpus", corpus_names);
     encode_module.addImport("codec", encode_graph.codec);
@@ -190,17 +190,17 @@ pub fn add(b: *std.Build, options: Options) void {
     const encode_check = b.addExecutable(.{ .name = "differential_encode", .root_module = encode_module });
     const encode_run = b.addRunArtifact(encode_check);
     encode_run.has_side_effects = true;
-    if (b.args) |args| encode_run.addArgs(args);
+    encode_run.addPassthruArgs();
     // A Debug build of stdx keeps the encoder's runtime safety checks whatever a caller chose
     // (decision 49), and the check is told so.
-    if (options.encode_optimize == .Debug) encode_run.addArg("--stdx-debug");
+    if (options.encode_optimize == .debug) encode_run.addArg("--stdx-debug");
     oracle_corpus.add_args(b, encode_run, corpus);
     encode_step.dependOn(&encode_run.step);
 
     const zstd_module = b.createModule(.{
         .root_source_file = b.path("tools/differential/zstd.zig"),
         .target = baseline,
-        .optimize = .ReleaseSafe,
+        .optimize = .safe,
     });
     zstd_module.addImport("oracle", oracle);
     zstd_module.addImport("corpus", corpus_names);
@@ -220,7 +220,7 @@ pub fn add(b: *std.Build, options: Options) void {
     const brotli_module = b.createModule(.{
         .root_source_file = b.path("tools/differential/brotli.zig"),
         .target = baseline,
-        .optimize = .ReleaseSafe,
+        .optimize = .safe,
     });
     brotli_module.addImport("oracle", oracle);
     brotli_module.addImport("corpus", corpus_names);
@@ -249,7 +249,7 @@ pub fn add(b: *std.Build, options: Options) void {
     // stdx built for x86-64-v3, after the two programs above.
     if (x86_64_v3_host(b)) {
         const v3 = b.resolveTargetQuery(.{ .cpu_model = .{ .explicit = &std.Target.x86.cpu.x86_64_v3 } });
-        const v3_graph = modules.add(b, .{ .target = v3, .optimize = .ReleaseSafe, .visibility = .private });
+        const v3_graph = modules.add(b, .{ .target = v3, .optimize = .safe, .visibility = .private });
         const v3_module = deflate_bench_module(b, inputs, v3_graph, v3, .x86_64_v3);
         v3_module.addImport("baselines", baselines_module);
         const v3_run = run_program(b, inputs, "bench_deflate_x86_64_v3", v3_module);
@@ -259,7 +259,7 @@ pub fn add(b: *std.Build, options: Options) void {
     const profile_module = b.createModule(.{
         .root_source_file = b.path("bench/profile/profile.zig"),
         .target = baseline,
-        .optimize = .ReleaseSafe,
+        .optimize = .safe,
     });
     profile_module.addImport("oracle", oracle);
     profile_module.addImport("codec", graph.codec);
@@ -279,7 +279,7 @@ pub fn add(b: *std.Build, options: Options) void {
     const bench_checksum_module = b.createModule(.{
         .root_source_file = b.path("bench/checksum/checksum.zig"),
         .target = baseline,
-        .optimize = .ReleaseSafe,
+        .optimize = .safe,
     });
     bench_checksum_module.addImport("timing", timing);
     bench_checksum_module.addImport("oracle", oracle);
@@ -332,7 +332,7 @@ fn add_bench_decoder(b: *std.Build, inputs: BenchInputs, graph: modules.Modules,
     const module = b.createModule(.{
         .root_source_file = b.path(bench.source),
         .target = inputs.baseline,
-        .optimize = if (release_fast) .ReleaseFast else .ReleaseSafe,
+        .optimize = if (release_fast) .fast else .safe,
     });
     module.addImport("oracle", inputs.oracle);
     module.addImport("timing", timing_module(b, graph));
@@ -350,7 +350,7 @@ fn deflate_bench_module(b: *std.Build, inputs: BenchInputs, graph: modules.Modul
     const module = b.createModule(.{
         .root_source_file = b.path("bench/deflate/deflate.zig"),
         .target = target,
-        .optimize = if (mode == .release_fast) .ReleaseFast else .ReleaseSafe,
+        .optimize = if (mode == .release_fast) .fast else .safe,
     });
     module.addImport("oracle", inputs.oracle);
     module.addImport("timing", timing_module(b, graph));
@@ -367,7 +367,7 @@ fn timing_module(b: *std.Build, graph: modules.Modules) *std.Build.Module {
     const timing = b.createModule(.{
         .root_source_file = b.path("bench/timing/timing.zig"),
         .target = b.graph.host,
-        .optimize = .ReleaseSafe,
+        .optimize = .safe,
     });
     timing.addImport("platform", graph.platform);
     return timing;
@@ -432,6 +432,6 @@ fn host_module(b: *std.Build, root_source_file: []const u8) *std.Build.Module {
     return b.createModule(.{
         .root_source_file = b.path(root_source_file),
         .target = b.graph.host,
-        .optimize = .Debug,
+        .optimize = .debug,
     });
 }

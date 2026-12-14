@@ -21,7 +21,7 @@ Open work and what comes next are [GitHub issues](https://github.com/c4milo/stdx
 
 ## Setup
 
-stdx needs Zig 0.16.0 to build and test. After you clone it:
+stdx needs Zig 0.17.1 to build and test. After you clone it:
 
 ```bash
 zig build hooks

@@ -57,7 +57,7 @@ const Totals = struct {
     dropped_records: usize = 0,
 
     fn add(totals: *Totals, round: *const Totals) void {
-        inline for (@typeInfo(Totals).@"struct".fields) |field| @field(totals, field.name) += @field(round, field.name);
+        inline for (@typeInfo(Totals).@"struct".field_names) |field_name| @field(totals, field_name) += @field(round, field_name);
     }
 };
 

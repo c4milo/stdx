@@ -42,7 +42,7 @@ fn expect_same(input: []const u8) !void {
 /// The levels of claim J7 this CPU runs: the target's, and each wider one its features allow.
 fn levels_run() []const wide.Level {
     const levels = comptime std.enums.values(wide.Level);
-    return levels[0 .. @intFromEnum(wide.Level.of(platform.CpuFeatures.detect())) + 1];
+    return levels[0 .. @backingInt(wide.Level.of(platform.CpuFeatures.detect())) + 1];
 }
 
 fn expect_same_hex(input: []const u8) !void {
@@ -97,7 +97,7 @@ const Draw = struct {
         for (weights) |weight| total += weight;
         var draw = generator.below(total);
         for (weights, 0..) |weight, index| {
-            if (draw < weight) return @enumFromInt(index);
+            if (draw < weight) return @fromBackingInt(@intCast(index));
             draw -= weight;
         }
         unreachable;

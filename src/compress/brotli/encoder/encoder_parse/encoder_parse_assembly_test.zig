@@ -114,7 +114,7 @@ fn expect_same(got: *const encoder_commands.Commands, want: *const encoder_comma
 
 /// Fills the window with runs of literals and copies of earlier octets.
 fn fill(generator: *codec.testing.split.Generator) void {
-    var distances = [_]usize{1} ** recent_distances;
+    var distances: [recent_distances]usize = @splat(1);
     var at: usize = 0;
     for (0..window_len) |_| {
         if (at == window_len) break;

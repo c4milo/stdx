@@ -13,7 +13,7 @@ const constants = @import("constants.zig");
 
 /// True where a step of `width` lanes gives its places by SHRN: NEON's 16 lanes on aarch64.
 pub fn narrows(comptime width: usize) bool {
-    return builtin.cpu.arch == .aarch64 and width == constants.skip_lanes;
+    return builtin.target.cpu.arch == .aarch64 and width == constants.skip_lanes;
 }
 
 /// The places of a step of `width` lanes.
@@ -23,7 +23,7 @@ pub fn Places(comptime width: usize) type {
 
         /// The bits of the mask that stand for one place.
         pub const bits_per_lane = if (narrows(width)) constants.nibble_bits else 1;
-        pub const Mask = std.meta.Int(.unsigned, width * bits_per_lane);
+        pub const Mask = @Int(.unsigned, width * bits_per_lane);
 
         /// The top bit of each nibble of a word, where SHRN gives the places.
         const top_bits: Mask = if (narrows(width)) (std.math.maxInt(u64) / constants.nibble_mask) << (constants.nibble_bits - 1) else 0;

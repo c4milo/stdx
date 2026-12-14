@@ -223,8 +223,8 @@ pub const Parsed = struct {
 pub fn render(arena: std.mem.Allocator, parsed: Parsed) ParseError![]u8 {
     var out: std.Io.Writer.Allocating = .init(arena);
     render_into(&out.writer, parsed) catch return error.OutOfMemory;
-    const source = try arena.dupeZ(u8, out.written());
-    const tree = try std.zig.Ast.parse(arena, source, .zig);
+    const source = try arena.dupeSentinel(u8, out.written(), 0);
+    const tree = try std.zig.Ast.parse(arena, source, .{});
     return tree.renderAlloc(arena);
 }
 
@@ -249,14 +249,36 @@ fn render_into(writer: *std.Io.Writer, parsed: Parsed) std.Io.Writer.Error!void 
         \\
     );
     for (parsed.transforms) |transform| {
-        try writer.print("    .{{ .prefix = \"{f}\", .kind = .{s}, .suffix = \"{f}\" }},\n", .{
-            std.zig.fmtString(transform.prefix),
-            transform.kind,
-            std.zig.fmtString(transform.suffix),
-        });
+        try writer.writeAll("    .{ .prefix = \"");
+        try write_escaped(writer, transform.prefix);
+        try writer.print("\", .kind = .{s}, .suffix = \"", .{transform.kind});
+        try write_escaped(writer, transform.suffix);
+        try writer.writeAll("\" },\n");
     }
     try writer.writeAll("};\n");
     for (lut_names, parsed.luts) |name, lut| try render_lut(writer, name, lut);
+}
+
+/// Writes `bytes` as the inside of a Zig string literal: printable ASCII as it is, and every other
+/// byte as an escape. Zig 0.17's `std.zig.fmtString` writes UTF-8 as it is, which would put a
+/// no-break space into the file where Appendix B names the bytes C2 A0.
+fn write_escaped(writer: *std.Io.Writer, bytes: []const u8) std.Io.Writer.Error!void {
+    for (bytes) |octet| {
+        const escape: ?[]const u8 = switch (octet) {
+            '\\' => "\\\\",
+            '"' => "\\\"",
+            '\n' => "\\n",
+            '\t' => "\\t",
+            else => null,
+        };
+        if (escape) |text| {
+            try writer.writeAll(text);
+        } else if (std.ascii.isPrint(octet)) {
+            try writer.writeByte(octet);
+        } else {
+            try writer.print("\\x{x:0>2}", .{octet});
+        }
+    }
 }
 
 fn render_lut(writer: *std.Io.Writer, name: []const u8, lut: [lut_len]u8) std.Io.Writer.Error!void {
@@ -392,13 +414,18 @@ test "render writes Zig that holds each field as the RFC gives it" {
     defer arena_state.deinit();
     var parsed: Parsed = .{
         .dictionary_bits = @splat(1),
-        .transforms = &.{.{ .prefix = " ", .kind = "ferment_all", .suffix = "=\"" }},
+        .transforms = &.{
+            .{ .prefix = " ", .kind = "ferment_all", .suffix = "=\"" },
+            .{ .prefix = "\xc2\xa0", .kind = "identity", .suffix = "\n\t\\" },
+        },
         .luts = @splat(@splat(0)),
     };
     parsed.luts[2][lut_len - 1] = 7;
     const text = try render(arena_state.allocator(), parsed);
     try testing.expect(std.mem.indexOf(u8, text, "pub const dictionary_bits = [_]u5{ 1, 1,") != null);
     try testing.expect(std.mem.indexOf(u8, text, ".{ .prefix = \" \", .kind = .ferment_all, .suffix = \"=\\\"\" },") != null);
+    // A byte past ASCII stays an escape, as Appendix B writes it, and so do a newline and a tab.
+    try testing.expect(std.mem.indexOf(u8, text, ".{ .prefix = \"\\xc2\\xa0\", .kind = .identity, .suffix = \"\\n\\t\\\\\" },") != null);
     try testing.expect(std.mem.indexOf(u8, text, "pub const lut2 = [_]u8{\n    0,") != null);
     try testing.expect(std.mem.indexOf(u8, text, " 0, 7,\n};\n") != null);
 }

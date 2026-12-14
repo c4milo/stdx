@@ -159,7 +159,7 @@ test "a searcher goes to no literal that a rule does not hold for, or that is no
 
 /// The slot of the state that a forward scan with no anchor starts in, for a program with no
 /// assertion: a search from a literal's places leaves it unknown.
-const plain_start = @intFromEnum(Context.other);
+const plain_start = @backingInt(Context.other);
 
 /// The octets of a text long enough to tell a scan of a few octets from a scan of the text.
 const long_text_len = 4096;
@@ -169,7 +169,7 @@ const few_bytes = 16;
 
 test "a search from a literal's places scans from each place alone, and no text before it" {
     var fixture: Fixture = .{};
-    const text = [_]u8{' '} ** long_text_len ++ "ab@cd ";
+    const text = @as([long_text_len]u8, @splat(' ')) ++ "ab@cd ";
     try fixture.init("\\w+@\\w+", searcher_test.cache_words_max);
     try testing.expectEqualStrings("@", fixture.searcher.inner.?.slice());
     const expected: Span = .{ .start = long_text_len, .end = long_text_len + "ab@cd".len };
@@ -309,7 +309,7 @@ test "a searcher gives what the matcher gives for generated patterns with a lite
 /// The bytes of a text whose every byte is a place of the literal `x`, and that holds no match
 /// of `[ab]+x[ab]+`: a search from its places pays for each and covers one byte.
 const dense_len = 4096;
-const dense = [_]u8{'x'} ** dense_len;
+const dense: [dense_len]u8 = @splat('x');
 
 /// The rests of a claim before it is dropped: the first, and one for each doubling.
 const rests = constants.account_rest_doublings_max + 1;
@@ -381,7 +381,7 @@ test "a search that finds no place pays nothing for its start, gains the text it
     var fixture: Fixture = .{ .fresh_account = false };
     try fixture.init("[ab]+x[ab]+", searcher_test.cache_words_max);
     const searcher = &fixture.searcher;
-    const text = [_]u8{' '} ** far_gap;
+    const text: [far_gap]u8 = @splat(' ');
     searcher.matcher.work = 0;
     try testing.expectEqual(@as(?Span, null), searcher.find(&text, 0));
     var balance: usize = constants.account_credit_bytes + far_gap;
@@ -401,7 +401,7 @@ test "a search of a text with no place pays for each candidate of the literal th
     try testing.expectEqualStrings("x:y", literal.slice());
     // Each copy changes the octet at neither compared offset: a candidate and no place. The text
     // holds a step, which compares both offsets at once.
-    var text = ("ax:yb ax:yb ax:yb" ++ "b" ** constants.skip_lanes).*;
+    var text = ("ax:yb ax:yb ax:yb" ++ @as([constants.skip_lanes]u8, @splat('b'))).*;
     for (0..3) |copy| text[copy * "ax:yb ".len + 1 + 3 - literal.first_at - literal.last_at] = '!';
     try testing.expect(!fixture.searcher.is_match(&text));
     const balance = constants.account_credit_bytes + text.len - 3 * constants.account_miss_bytes;
@@ -412,7 +412,7 @@ test "an is_match of a text with no place pays nothing for its start, and runs n
     var fixture: Fixture = .{ .fresh_account = false };
     try fixture.init("[ab]+x[ab]+", searcher_test.cache_words_max);
     const searcher = &fixture.searcher;
-    const text = [_]u8{' '} ** far_gap;
+    const text: [far_gap]u8 = @splat(' ');
     searcher.matcher.work = 0;
     try testing.expect(!searcher.is_match(&text));
     try testing.expectEqual(@as(usize, constants.account_credit_bytes + far_gap), searcher.account.balance);
@@ -468,7 +468,7 @@ test "a forward scan that reads far and finds no match rests the claim at once" 
     const pattern = "[ab]+x(?:[^:]*:|y)";
     try fixture.init(pattern, searcher_test.cache_words_max);
     // From the first place the forward scan reads `[^:]*` to the text's end and finds no `:`.
-    const text = "ax" ++ [_]u8{' '} ** far_read ++ "bxy";
+    const text = "ax" ++ @as([far_read]u8, @splat(' ')) ++ "bxy";
     const span: Span = .{ .start = text.len - "bxy".len, .end = text.len };
     try testing.expectEqual(@as(?Span, span), fixture.searcher.find(text, 0));
     try testing.expectEqual(@as(usize, constants.account_rest_bytes - text.len), fixture.searcher.account.rest);
@@ -489,7 +489,7 @@ test "a forward scan from a place goes past the bytes its state stays over, and 
     // The pattern ends with a class, so no literal ends every match and claim R4 takes none.
     try fixture.init("[ab]+x[^:]*[:;]", searcher_test.cache_words_max);
     try testing.expectEqualStrings("x", fixture.searcher.inner.?.slice());
-    const text = "ax" ++ [_]u8{'b'} ** stay_run ++ ":";
+    const text = "ax" ++ @as([stay_run]u8, @splat('b')) ++ ":";
     // The first scans build the states, and a later one stays.
     for (0..constants.stay_records) |_| try fixture.expect_agree(text, 0);
     var passed: u64 = 0;

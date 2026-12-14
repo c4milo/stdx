@@ -49,7 +49,7 @@ pub const Emit = struct {
 };
 
 /// The phases a block passes through, at most.
-const phases_max = @typeInfo(Phase).@"enum".fields.len;
+const phases_max = @typeInfo(Phase).@"enum".field_names.len;
 
 /// Writes as much of the planned block as the output takes. Returns true when all of it is in the
 /// bit writer, and false when the output filled first; the next call goes on from there.
@@ -137,7 +137,7 @@ fn write_header(comptime runtime_safety: bool, emit: *Emit, plan: *const Plan, w
     if (!writer.make_room(constants.final_bits + constants.type_bits)) return false;
     // RFC 1951 §3.2.3: BFINAL, then BTYPE.
     put(runtime_safety, emit, writer, @intFromBool(plan.final), constants.final_bits);
-    put(runtime_safety, emit, writer, @intFromEnum(plan.kind), constants.type_bits);
+    put(runtime_safety, emit, writer, @backingInt(plan.kind), constants.type_bits);
     return true;
 }
 

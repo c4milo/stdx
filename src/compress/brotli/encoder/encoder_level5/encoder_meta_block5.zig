@@ -56,7 +56,7 @@ pub fn write_compressed(comptime safety: bool, writer: *codec.BitWriter, window:
     // RFC 7932 §9.2: NBLTYPESI and NBLTYPESD of 1, then NPOSTFIX and NDIRECT 0.
     try put(writer, 0, constants.encoder_count_one_bits * (constants.block_categories - 1));
     try put(writer, 0, constants.postfix_field_bits + constants.direct_field_bits);
-    for (0..types_count) |_| try put(writer, @intFromEnum(context.Mode.lsb6), constants.context_mode_bits);
+    for (0..types_count) |_| try put(writer, @backingInt(context.Mode.lsb6), constants.context_mode_bits);
     try write_count(writer, types_count);
     if (types_count >= constants.context_map_trees_min) try write_map(writer, &codes.map, types_count);
     // NTREESD of 1.

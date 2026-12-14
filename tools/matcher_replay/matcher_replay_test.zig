@@ -444,6 +444,6 @@ test "same holds a searcher's span to both offsets of the answer, and to none" {
 
 test "no_claims turns every claim of a searcher off" {
     const claims = no_claims();
-    inline for (std.meta.fields(regex.SearcherClaims)) |field| try testing.expect(!@field(claims, field.name));
+    inline for (@typeInfo(regex.SearcherClaims).@"struct".field_names) |field_name| try testing.expect(!@field(claims, field_name));
     try testing.expect((regex.SearcherClaims{}).suffix);
 }

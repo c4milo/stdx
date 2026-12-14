@@ -11,6 +11,7 @@ const Fixture = searcher_test.Fixture;
 const searcher_file = @import("searcher.zig");
 const Matches = searcher_file.Matches;
 const Span = @import("../matcher.zig").Span;
+const fuzz_input = @import("fuzz_input");
 
 /// The bytes of a test's haystack: some steps of `skip_lanes` bytes, and a part of one.
 const haystack_steps = 3;
@@ -163,7 +164,7 @@ const few_bytes = 8;
 test "an anchored scan stops where no thread is left, and reads few bytes of a long text" {
     var fixture: Fixture = .{};
     // Every place of this text holds the literal `aa`, which claim R3 goes to in turn.
-    const text = [_]u8{'a'} ** long_text_len;
+    const text: [long_text_len]u8 = @splat('a');
     // Claim R13 would refuse the text by its length, so it is off here.
     try fixture.init_claims("^a{2,5}$", .{ .length = false }, searcher_test.cache_words_max);
     try testing.expectEqual(@as(?Span, null), fixture.searcher.find(&text, 0));
@@ -179,7 +180,7 @@ test "an anchored scan stops where no thread is left, and reads few bytes of a l
 
 test "a search from the text's end reads few bytes of a long text, and none forward" {
     var fixture: Fixture = .{};
-    const text = [_]u8{'*'} ** long_text_len ++ "X";
+    const text = @as([long_text_len]u8, @splat('*')) ++ "X";
     const pattern = "\\w$";
     try fixture.init(pattern, searcher_test.cache_words_max);
     const expected: Span = .{ .start = long_text_len, .end = long_text_len + 1 };
@@ -247,7 +248,7 @@ test "a searcher keeps no lengths for a pattern with a loop, or one that a part 
 
 test "a text of a length that no match has is read by no DFA, and each length of a match is" {
     var fixture: Fixture = .{};
-    const text = [_]u8{'a'} ** long_text_len;
+    const text: [long_text_len]u8 = @splat('a');
     try fixture.init("^a{2,5}$", searcher_test.cache_words_max);
     // One byte under the least length, one over the greatest, and a long text.
     for ([_]usize{ 1, 6, long_text_len }) |len| {
@@ -283,12 +284,12 @@ test "a pattern of scalar values refuses a text by its count of bytes, at each e
     try testing.expectEqual(@as(usize, 3), fixture.searcher.len_least);
     try testing.expectEqual(@as(usize, 9), fixture.searcher.len_span);
     const wide = "\xF0\x9F\x98\x80";
-    for ([_][]const u8{ "aa", wide ** 3 ++ "a", wide ** 4 }) |text| {
+    for ([_][]const u8{ "aa", fuzz_input.repeat(wide, 3) ++ "a", fuzz_input.repeat(wide, 4) }) |text| {
         try testing.expectEqual(@as(?Span, null), fixture.searcher.find(text, 0));
         try testing.expect(!fixture.searcher.is_match(text));
     }
     try testing.expectEqual(@as(u32, 0), fixture.searcher.forward.cache.state_count);
-    for ([_][]const u8{ "aaa", wide ** 3, "a" ++ wide ++ "\xC3\xA9" }) |text| {
+    for ([_][]const u8{ "aaa", fuzz_input.repeat(wide, 3), "a" ++ wide ++ "\xC3\xA9" }) |text| {
         try testing.expectEqual(@as(?Span, .{ .start = 0, .end = text.len }), fixture.searcher.find(text, 0));
         try testing.expect(fixture.searcher.is_match(text));
     }

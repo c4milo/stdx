@@ -138,7 +138,7 @@ fn add_bench(b: *std.Build, step: *std.Build.Step, inputs: Inputs) void {
     const module = b.createModule(.{
         .root_source_file = b.path("bench/regex/regex.zig"),
         .target = inputs.baseline,
-        .optimize = .ReleaseSafe,
+        .optimize = .safe,
     });
     module.addImport("timing", inputs.timing);
     module.addImport("codec", inputs.graph.codec);
@@ -158,14 +158,14 @@ fn add_bench(b: *std.Build, step: *std.Build.Step, inputs: Inputs) void {
         fetch.addFileInput(b.path("tools/corpus/fetch.sh"));
         run.addPrefixedFileArg(b.fmt("rebar/{s}=", .{file.path}), fetch.addOutputFileArg(std.fs.path.basename(file.path)));
     }
-    if (b.args) |args| run.addArgs(args);
+    run.addPassthruArgs();
     run.has_side_effects = true;
     step.dependOn(&run.step);
 }
 
 /// A baseline library in Zig: ReleaseFast, for the architecture's baseline CPU (decision 75).
 fn baseline_module(b: *std.Build, root: std.Build.LazyPath, baseline: std.Build.ResolvedTarget) *std.Build.Module {
-    return b.createModule(.{ .root_source_file = root, .target = baseline, .optimize = .ReleaseFast });
+    return b.createModule(.{ .root_source_file = root, .target = baseline, .optimize = .fast });
 }
 
 fn add_check(b: *std.Build, step: *std.Build.Step, inputs: Inputs) void {
@@ -178,14 +178,14 @@ fn add_check(b: *std.Build, step: *std.Build.Step, inputs: Inputs) void {
     const oracle = b.createModule(.{
         .root_source_file = b.path("tools/oracle/oracle_regexp.zig"),
         .target = baseline,
-        .optimize = .ReleaseSafe,
+        .optimize = .safe,
     });
     oracle.addObjectFile(toolchains.go_archive(b, "tools/oracle/go_regexp", "go_regexp.a", &.{ "regexp.go", "go.mod" }));
     toolchains.link_runtimes(oracle, baseline);
     const module = b.createModule(.{
         .root_source_file = b.path("tools/differential/regex.zig"),
         .target = baseline,
-        .optimize = .ReleaseSafe,
+        .optimize = .safe,
     });
     module.addImport("codec", graph.codec);
     module.addImport("platform", graph.platform);
@@ -194,7 +194,7 @@ fn add_check(b: *std.Build, step: *std.Build.Step, inputs: Inputs) void {
     module.addImport("verdicts", b.createModule(.{
         .root_source_file = b.path("tools/oracle/verdicts_regex.zig"),
         .target = baseline,
-        .optimize = .ReleaseSafe,
+        .optimize = .safe,
     }));
     const program = b.addExecutable(.{ .name = "differential_regex", .root_module = module });
     const run = b.addRunArtifact(program);
@@ -212,7 +212,7 @@ fn add_check(b: *std.Build, step: *std.Build.Step, inputs: Inputs) void {
 /// Debug, as every tool's tests do, over a library graph of their own.
 pub fn add_tests(b: *std.Build) *std.Build.Step {
     const step = b.step("test-differential-regex", "Run the tests of differential-regex's own parts, which need no oracle");
-    const graph = modules.add(b, .{ .target = b.graph.host, .optimize = .Debug, .visibility = .private });
+    const graph = modules.add(b, .{ .target = b.graph.host, .optimize = .debug, .visibility = .private });
     const timing = host_module(b, "bench/timing/timing.zig");
     timing.addImport("platform", graph.platform);
     for (tested) |entry| {
@@ -236,6 +236,6 @@ fn host_module(b: *std.Build, root: []const u8) *std.Build.Module {
     return b.createModule(.{
         .root_source_file = b.path(root),
         .target = b.graph.host,
-        .optimize = .Debug,
+        .optimize = .debug,
     });
 }

@@ -33,8 +33,8 @@ pub const Error = Corrupt || Unsupported;
 
 /// The class of every error `decode` returns (decision 11).
 pub fn refusal(err: Error) codec.Refusal {
-    inline for (@typeInfo(Unsupported).error_set orelse &.{}) |unsupported| {
-        if (err == @field(anyerror, unsupported.name)) return .unsupported;
+    inline for (@typeInfo(Unsupported).error_set.error_names orelse &.{}) |unsupported_name| {
+        if (err == @field(anyerror, unsupported_name)) return .unsupported;
     }
     return .corrupt;
 }
@@ -147,7 +147,7 @@ fn run(decoder: *Decoder, input: []const u8, output: []u8, cursor: *Cursor) Erro
 /// The part of the member after `after`: the next optional part FLG names, or the DEFLATE stream.
 fn next_phase(flags: u8, after: Phase) Phase {
     for (optional_parts) |part| {
-        if (@intFromEnum(part[0]) <= @intFromEnum(after)) continue;
+        if (@backingInt(part[0]) <= @backingInt(after)) continue;
         if (flags & part[1] != 0) return part[0];
     }
     return .stream;

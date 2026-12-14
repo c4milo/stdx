@@ -174,7 +174,7 @@ pub const Draw = struct {
     }
 
     fn pick(comptime T: type, source: anytype) T {
-        return @enumFromInt(source.below(std.enums.values(T).len));
+        return @fromBackingInt(@intCast(source.below(std.enums.values(T).len)));
     }
 
     pub fn value(source: anytype, program: *Program, depth: usize) void {

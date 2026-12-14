@@ -36,7 +36,7 @@ const literal_common = @import("literal_common.zig");
 
 /// Whether this target has the AVX2 variant object's searches (variants.zig): x86-64 alone
 /// builds it.
-pub const has_kernels = builtin.cpu.arch == .x86_64;
+pub const has_kernels = builtin.target.cpu.arch == .x86_64;
 
 /// What the variant object's searches give where the text holds no place.
 pub const no_place = std.math.maxInt(usize);
@@ -51,7 +51,7 @@ extern fn stdx_regex_literal_find_places_x86_64_avx2(literal: *const Literal, ha
 extern fn stdx_regex_literal_find_counting_x86_64_avx2(literal: *const Literal, haystack: [*]const u8, haystack_len: usize, from: usize, misses: *usize) callconv(.c) usize;
 
 /// A bit for each place of a literal.
-pub const Folds = std.meta.Int(.unsigned, constants.literal_len_max);
+pub const Folds = @Int(.unsigned, constants.literal_len_max);
 
 /// An extern struct, so that the variant object, built for other CPU features, reads the same
 /// fields at the same offsets.
@@ -109,7 +109,7 @@ pub const Literal = extern struct {
         for (literal.slice()) |octet| past += @intFromBool(octet > constants.one_octet_max);
         const past_ascii = literal_rank.mostly(past, literal.len);
         var ranks: [constants.literal_len_max]u8 = undefined;
-        for (ranks[0..literal.len], literal.slice()) |*one, octet| one.* = @intFromEnum(literal_rank.rank(octet, past_ascii));
+        for (ranks[0..literal.len], literal.slice()) |*one, octet| one.* = @backingInt(literal_rank.rank(octet, past_ascii));
         const pair = literal_rank.rarest_pair(ranks[0..literal.len]);
         literal.first_at = pair.first;
         literal.last_at = pair.last;

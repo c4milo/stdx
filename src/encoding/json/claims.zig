@@ -92,16 +92,16 @@ pub const Claims = struct {
 /// loop's inlined functions.
 pub const runtime_safety_kept = runtime_safety_kept_in(builtin.is_test, builtin.mode);
 
-fn runtime_safety_kept_in(is_test: bool, mode: std.builtin.OptimizeMode) bool {
-    return is_test or mode == .Debug;
+fn runtime_safety_kept_in(is_test: bool, mode: std.lang.Optimize) bool {
+    return is_test or mode == .debug;
 }
 
 test "runtime safety stays on unless the caller turns it off, and in a test or a Debug build" {
     try std.testing.expect((Claims{}).encoder_token_loop_runtime_safety);
     try std.testing.expect(runtime_safety_kept);
-    try std.testing.expect(!runtime_safety_kept_in(false, .ReleaseSafe));
-    try std.testing.expect(runtime_safety_kept_in(true, .ReleaseSafe));
-    try std.testing.expect(runtime_safety_kept_in(false, .Debug));
+    try std.testing.expect(!runtime_safety_kept_in(false, .safe));
+    try std.testing.expect(runtime_safety_kept_in(true, .safe));
+    try std.testing.expect(runtime_safety_kept_in(false, .debug));
 }
 
 /// Every claim off: the scalar and checked paths alone, the reference every vector path and each

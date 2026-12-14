@@ -32,7 +32,7 @@ pub const Features = struct {
 
     /// The instructions the build target guarantees, which a test may run without detection.
     pub fn target() Features {
-        const cpu = builtin.cpu;
+        const cpu = builtin.target.cpu;
         return comptime switch (cpu.arch) {
             .x86_64 => .{
                 .pclmul = std.Target.x86.featureSetHasAll(cpu.features, .{ .pclmul, .sse4_1 }),
@@ -55,8 +55,8 @@ pub const Features = struct {
     /// These fields of `features`: a `platform.CpuFeatures`, or any struct with the same names.
     pub fn from(features: anytype) Features {
         var result: Features = .{};
-        inline for (@typeInfo(Features).@"struct".fields) |field| {
-            @field(result, field.name) = @field(features, field.name);
+        inline for (@typeInfo(Features).@"struct".field_names) |field_name| {
+            @field(result, field_name) = @field(features, field_name);
         }
         return result;
     }

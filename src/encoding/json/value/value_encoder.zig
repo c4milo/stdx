@@ -99,15 +99,15 @@ fn current(comptime U: type, value: *const U, positions: []u32, level: usize) Em
 }
 
 fn current_member(comptime U: type, value: *const U, positions: []u32, level: usize) Emit {
-    const fields = std.meta.fields(U);
+    const info = @typeInfo(U).@"struct";
     const position = positions[level];
     if (position == 0) return .{ .token = .begin_object };
-    if (position == end_of(fields.len)) return .{ .token = .end_object };
+    if (position == end_of(info.field_names.len)) return .{ .token = .end_object };
     const field_index = (position - 1) / member_positions;
-    inline for (fields, 0..) |field, index| {
+    inline for (info.field_names, info.field_types, 0..) |field_name, field_type, index| {
         if (index == field_index) {
-            if (position % member_positions == 1) return .{ .token = .{ .name = .last }, .octets = field.name };
-            return current(field.type, &@field(value, field.name), positions, level + 1);
+            if (position % member_positions == 1) return .{ .token = .{ .name = .last }, .octets = field_name };
+            return current(field_type, &@field(value, field_name), positions, level + 1);
         }
     }
     unreachable;
@@ -138,16 +138,16 @@ fn advance(comptime U: type, value: *const U, positions: []u32, level: usize) bo
 }
 
 fn advance_member(comptime U: type, value: *const U, positions: []u32, level: usize) bool {
-    const fields = std.meta.fields(U);
+    const info = @typeInfo(U).@"struct";
     const position = positions[level];
     // A value's position: it moves on once the field's value ends.
-    if (position > 1 and position % member_positions == 0 and position < end_of(fields.len)) {
+    if (position > 1 and position % member_positions == 0 and position < end_of(info.field_names.len)) {
         const field_index = position / member_positions - 1;
-        inline for (fields, 0..) |field, index| {
-            if (index == field_index and !advance(field.type, &@field(value, field.name), positions, level + 1)) return false;
+        inline for (info.field_names, info.field_types, 0..) |field_name, field_type, index| {
+            if (index == field_index and !advance(field_type, &@field(value, field_name), positions, level + 1)) return false;
         }
     }
-    return step(positions, level, end_of(fields.len));
+    return step(positions, level, end_of(info.field_names.len));
 }
 
 fn advance_container(comptime Element: type, len: usize, value: anytype, positions: []u32, level: usize) bool {

@@ -104,7 +104,7 @@ test "a distance past the octets produced names a dictionary word" {
 test "a distance one past the window names a dictionary word, whatever the octets produced" {
     var stream: Stream = .{};
     stream.window_bits_10();
-    const produced = [_]u8{'a'} ** 1010;
+    const produced: [1010]u8 = @splat('a');
     stream.uncompressed(&produced);
     stream.meta_block(true, 4);
     stream.simple_header(0, 0, 0);
@@ -193,7 +193,7 @@ test "a code length code that over-subscribes or has no length is refused" {
     try expect_refused(error.OverSubscribedCodeLengthCode, over.written());
     var none: Stream = .{};
     literal_code_start(&none);
-    none.complex_code(0, &(.{0} ** 18), &.{});
+    none.complex_code(0, &@as([18]u8, @splat(0)), &.{});
     try expect_refused(error.IncompleteCodeLengthCode, none.written());
 }
 

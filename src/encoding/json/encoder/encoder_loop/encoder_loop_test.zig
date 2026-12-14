@@ -185,11 +185,11 @@ test "the loop writes a string whose blocks of 16 cut characters, none left to t
     // Ten characters of three octets and a quotation mark: the first block of 16 ends inside the
     // sixth, and the octets left are fewer than a block, which the walk then takes from that
     // character's start.
-    const content = "\xe2\x82\xac" ** 10 ++ "\"";
+    const content = fuzz_input.repeat("\xe2\x82\xac", 10) ++ "\"";
     const items = [_]Encoder.Item{.{ .token = .{ .string = .last }, .octets = content }};
     var encoder: Encoder = undefined;
     encoder.init(.text, .required, platform.CpuFeatures.detect());
-    const expected = "\"" ++ "\xe2\x82\xac" ** 10 ++ "\\\"\"";
+    const expected = "\"" ++ fuzz_input.repeat("\xe2\x82\xac", 10) ++ "\\\"\"";
     var output: [text_len_max]u8 = undefined;
     var written: usize = 0;
     try testing.expectEqual(items.len, token_loop.take(&encoder, claims.vector, &items, output[0..expected.len], &written));
@@ -343,14 +343,14 @@ test "the loop writes a long name or string of plain ASCII, and one with an esca
 test "the loop writes long strings of close escapes as the checked path does" {
     const lists = [_][]const encoder_test.Item{
         // ASCII with a letter's escape in every block: claim J14's blocks take it past its first.
-        &.{with(.string, "{\"name\":\"value\",\n\t\"list\":[1,2,3],\r\n\t\"path\":\"C:\\\\dir\\\\file\"}" ** 6)},
+        &.{with(.string, fuzz_input.repeat("{\"name\":\"value\",\n\t\"list\":[1,2,3],\r\n\t\"path\":\"C:\\\\dir\\\\file\"}", 6))},
         // A control character with no letter and a character of two octets, inside the blocks'
         // reach: the walk takes each, and the blocks the string past it.
-        &.{with(.string, "\"a\"\n" ** 9 ++ "\x01" ++ "\"b\"\n" ** 9 ++ "caf\xc3\xa9 \"c\"\n" ++ "\"d\"\n" ** 9)},
+        &.{with(.string, fuzz_input.repeat("\"a\"\n", 9) ++ "\x01" ++ fuzz_input.repeat("\"b\"\n", 9) ++ "caf\xc3\xa9 \"c\"\n" ++ fuzz_input.repeat("\"d\"\n", 9))},
         // A name, and a string of escapes alone, which doubles in length.
-        &.{ .{ .token = .begin_object }, with(.name, "\"quoted\" name\twith\ttabs and a tail of plain ASCII octets"), with(.string, "\n" ** 40), .{ .token = .end_object } },
+        &.{ .{ .token = .begin_object }, with(.name, "\"quoted\" name\twith\ttabs and a tail of plain ASCII octets"), with(.string, fuzz_input.repeat("\n", 40)), .{ .token = .end_object } },
         // An octet UTF-8 rules out past blocks of escapes: the checked path names it.
-        &.{with(.string, "\"a\"\n" ** 9 ++ "\xff" ++ "\"b\"\n" ** 9)},
+        &.{with(.string, fuzz_input.repeat("\"a\"\n", 9) ++ "\xff" ++ fuzz_input.repeat("\"b\"\n", 9))},
     };
     for (lists, 0..) |items, seed| try check(items, seed);
 }

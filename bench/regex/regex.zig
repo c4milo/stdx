@@ -120,7 +120,7 @@ fn prepare(arena: std.mem.Allocator, features: platform.CpuFeatures, calls: *[en
     const go = (try engines.compile(.go, arena, features, forms.pattern)) orelse return error.GoRefusesThePattern;
     const expected = (Call{ .pattern = go, .work = work }).answer().?;
     for (std.enums.values(Engine)) |engine| {
-        const index = @intFromEnum(engine);
+        const index = @backingInt(engine);
         const compiled = (try engines.compile(engine, arena, features, forms.of(engine))) orelse {
             row.cells[index] = .refused;
             continue;
@@ -139,7 +139,7 @@ fn prepare(arena: std.mem.Allocator, features: platform.CpuFeatures, calls: *[en
     }
     const ours = [_]Engine{ .stdx, .stdx_no_skip, .stdx_matcher, .stdx_again };
     const agree = for (ours) |engine| {
-        if (row.cells[@intFromEnum(engine)] != .timed) break false;
+        if (row.cells[@backingInt(engine)] != .timed) break false;
     } else true;
     if (!agree) {
         std.debug.print("bench-regex: stdx does not give Go's answer for `{s}`\n", .{forms.pattern});
@@ -210,7 +210,7 @@ fn report_compiles(io: std.Io, out: *std.Io.Writer, arena: std.mem.Allocator, fe
         var compiles: [engine_count]Compile = undefined;
         var row: Row = .{};
         for (std.enums.values(Engine)) |engine| {
-            const index = @intFromEnum(engine);
+            const index = @backingInt(engine);
             compiles[index] = .{ .engine = engine, .scratch = &scratch, .pattern = entry.forms.of(engine) };
             if (!engines.compile_once(engine, &scratch, entry.forms.of(engine))) {
                 row.cells[index] = .refused;

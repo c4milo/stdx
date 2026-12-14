@@ -217,7 +217,7 @@ inline fn past_high(walked: usize, step: usize, mask: usize, high: usize) usize 
 
 /// A cell that holds `symbol` in its `baseline`, as the spread leaves it.
 inline fn holding(comptime Cell: type, symbol: u8) Cell {
-    var cell: Cell = @bitCast(@as(std.meta.Int(.unsigned, @bitSizeOf(Cell)), 0));
+    var cell: Cell = @bitCast(@as(@Int(.unsigned, @bitSizeOf(Cell)), 0));
     cell.baseline = symbol;
     return cell;
 }
@@ -233,9 +233,9 @@ comptime {
 /// `Cell` holds them, the rest of the cell 0 (RFC 8878 §4.1.1, Table 21). A state lies from 1 to
 /// below 2^(Accuracy_Log+1): its highest bit gives the bits it reads, and it shifted by them lies
 /// from 2^Accuracy_Log to twice that, the Baseline above 2^Accuracy_Log.
-fn state_fields(comptime Cell: type, comptime accuracy_log: u4) [1 << (accuracy_log + 1)]std.meta.Int(.unsigned, @bitSizeOf(Cell)) {
+fn state_fields(comptime Cell: type, comptime accuracy_log: u4) [1 << (accuracy_log + 1)]@Int(.unsigned, @bitSizeOf(Cell)) {
     @setEvalBranchQuota(default_table_eval_quota);
-    const Bits = std.meta.Int(.unsigned, @bitSizeOf(Cell));
+    const Bits = @Int(.unsigned, @bitSizeOf(Cell));
     var fields: [1 << (accuracy_log + 1)]Bits = @splat(0);
     for (fields[1..], 1..) |*field, state| {
         const bits = accuracy_log - std.math.log2_int(usize, state);
@@ -271,8 +271,8 @@ fn assign_baselines(comptime Cell: type, comptime make: fn (u8) Cell, comptime s
 }
 
 /// The cell `make` gives each symbol below `symbol_limit`, 0 past it.
-fn symbol_cells_of(comptime Cell: type, comptime make: fn (u8) Cell, comptime symbol_limit: usize) [1 << symbol_index_bits]std.meta.Int(.unsigned, @bitSizeOf(Cell)) {
-    var cells: [1 << symbol_index_bits]std.meta.Int(.unsigned, @bitSizeOf(Cell)) = @splat(0);
+fn symbol_cells_of(comptime Cell: type, comptime make: fn (u8) Cell, comptime symbol_limit: usize) [1 << symbol_index_bits]@Int(.unsigned, @bitSizeOf(Cell)) {
+    var cells: [1 << symbol_index_bits]@Int(.unsigned, @bitSizeOf(Cell)) = @splat(0);
     for (cells[0..symbol_limit], 0..) |*cell, symbol| cell.* = @bitCast(make(symbol));
     return cells;
 }

@@ -172,7 +172,7 @@ fn or_group_errors(comptime width: usize, comptime form: Form, errors: *Block(wi
 /// wider block the module's own code judges by the compares passes as it is.
 inline fn loaded_by(comptime width: usize, comptime form: Form, block: Block(width)) Block(width) {
     if (width == constants.vector_len or form != .lookup) return block_file.loaded(width, block);
-    return switch (builtin.cpu.arch) {
+    return switch (builtin.target.cpu.arch) {
         .x86_64 => if (width == constants.avx512_vector_len) asm (""
             : [ret] "=v" (-> Block(width)),
             : [block] "0" (block),
@@ -188,7 +188,7 @@ inline fn loaded_by(comptime width: usize, comptime form: Form, block: Block(wid
 /// gathers into a mask; elsewhere from the largest octet, which one instruction gives, and which ran
 /// 4% faster than a compare on an M-series host.
 inline fn has_non_ascii(comptime width: usize, block: Block(width)) bool {
-    if (comptime builtin.cpu.arch == .x86_64) return @reduce(.Or, @as(@Vector(width, i8), @bitCast(block)) < @as(@Vector(width, i8), @splat(0)));
+    if (comptime builtin.target.cpu.arch == .x86_64) return @reduce(.Or, @as(@Vector(width, i8), @bitCast(block)) < @as(@Vector(width, i8), @splat(0)));
     return @reduce(.Max, block) >= constants.non_ascii_min;
 }
 
@@ -213,18 +213,20 @@ fn incomplete_max(comptime width: usize) Block(width) {
 // a start whose block before cuts a character, which `valid` never gives it before a group of
 // ASCII: a wider copy's unaligned first block judges that character first.
 
+const fuzz_input = @import("fuzz_input");
+
 test "groups_errors flags a character the block before cuts, where a group of ASCII follows" {
     var previous: Block(constants.vector_len) = @splat('a');
     previous[constants.vector_len - 1] = 0xc3;
     var errors: Block(constants.vector_len) = @splat(0);
-    const group = "a" ** constants.group_len;
+    const group = fuzz_input.repeat("a", constants.group_len);
     try std.testing.expectEqual(group.len, groups_errors(constants.vector_len, form_16, group, 0, &previous, &errors));
     try std.testing.expect(@reduce(.Max, errors) != 0);
     // A group of other text that goes on with the character breaks nothing.
     previous = @splat('a');
     previous[constants.vector_len - 1] = 0xc3;
     errors = @splat(0);
-    const going_on = "\xa9" ++ "a" ** (constants.group_len - 1);
+    const going_on = "\xa9" ++ fuzz_input.repeat("a", constants.group_len - 1);
     try std.testing.expectEqual(going_on.len, groups_errors(constants.vector_len, form_16, going_on, 0, &previous, &errors));
     try std.testing.expectEqual(0, @reduce(.Max, errors));
 }

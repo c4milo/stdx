@@ -202,7 +202,7 @@ fn expand(items: []const code.Item, lengths: []u8) usize {
 }
 
 test "code lengths as runs: zeros as 17 and 18, a repeated length as 16, and back" {
-    const lengths = [_]u8{0} ** 20 ++ [_]u8{5} ** 8 ++ [_]u8{3} ++ [_]u8{0} ** 7 ++ [_]u8{4} ++ [_]u8{0} ** 11 ++ [_]u8{2};
+    const lengths = @as([20]u8, @splat(0)) ++ @as([8]u8, @splat(5)) ++ [_]u8{3} ++ @as([7]u8, @splat(0)) ++ [_]u8{4} ++ @as([11]u8, @splat(0)) ++ [_]u8{2};
     var items: [code.items_max]code.Item = undefined;
     var counts: code.ItemCounts = undefined;
     const count = code.run_lengths(&lengths, &.{}, &items, &counts);

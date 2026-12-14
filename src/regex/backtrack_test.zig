@@ -11,6 +11,7 @@ const program_file = @import("program.zig");
 const matcher_file = @import("matcher.zig");
 const backtrack = @import("backtrack.zig");
 const searcher_test = @import("searcher/searcher_test.zig");
+const fuzz_input = @import("fuzz_input");
 const Matcher = matcher_file.Matcher;
 const Generator = codec.testing.split.Generator;
 
@@ -94,10 +95,10 @@ const deep_text_len = 60;
 
 test "find gives way where the visited bits or the stack do not fit the matcher's tables" {
     var fixture: Fixture = .{};
-    const long = "a" ** long_text_len;
+    const long = fuzz_input.repeat("a", long_text_len);
     try fixture.init("(a+)");
     try testing.expectEqual(null, backtrack.find(&fixture.matcher, long, 0, long.len));
-    const deep = "a" ** deep_text_len;
+    const deep = fuzz_input.repeat("a", deep_text_len);
     try fixture.init("(a)*");
     const forward_len: usize = fixture.program.forward_len;
     try testing.expect(forward_len * (deep.len + 1) <= fixture.matcher.seed_slots.len * @bitSizeOf(u64));
@@ -134,7 +135,7 @@ const line_len = 100;
 test "the alternatives that fail at once leave no entry on the stack" {
     var fixture: Fixture = .{};
     var reference: Fixture = .{};
-    const line = "a" ** line_len ++ "!";
+    const line = fuzz_input.repeat("a", line_len) ++ "!";
     // A group inside the loop pushes two entries an octet to restore its slots, so the loops
     // here hold none.
     for ([_][]const u8{ "(.*)!", "(?:x|.)*(!)", "(?:\\w|\\d)+(!)" }) |pattern| {
@@ -226,12 +227,12 @@ fn two_ways(comptime b_len: usize) []const u8 {
 
 test "find gives way where the span's bits pass their bound, though the tables would hold them" {
     const constants = @import("constants.zig");
-    const text = "aaaaaa" ++ "b" ** 700;
+    const text = "aaaaaa" ++ fuzz_input.repeat("b", 700);
     const words = try bound_words(two_ways(700), text);
     try testing.expect(words.bits > constants.backtrack_bits_words_max and words.bits <= words.table);
     try testing.expectEqual(null, backtrack.find(&bound.matcher, text, 0, text.len));
     // A shorter span of the same shape keeps the backtracker.
-    const short = "aaaaaa" ++ "b" ** 300;
+    const short = "aaaaaa" ++ fuzz_input.repeat("b", 300);
     const fits = try bound_words(two_ways(300), short);
     try testing.expect(fits.bits <= constants.backtrack_bits_words_max and fits.bits <= fits.table);
     const span = backtrack.find(&bound.matcher, short, 0, short.len) orelse return error.TestExpectedMatch;
@@ -240,7 +241,7 @@ test "find gives way where the span's bits pass their bound, though the tables w
 
 test "find counts a bit for each node, and none for the ranges of a node" {
     const constants = @import("constants.zig");
-    const long = "aaaaaa" ++ "b" ** 800;
+    const long = "aaaaaa" ++ fuzz_input.repeat("b", 800);
     // Each `\w` is one node of four ranges: its bits by instruction pass the bound, and by node not.
     const words = try bound_words("(a)(a)(a)(a)(a)(a)(\\w{800})", long);
     try testing.expect(words.by_instruction > constants.backtrack_bits_words_max);

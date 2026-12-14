@@ -66,13 +66,13 @@ pub const short_codes: [constants.distance_short_codes_count]u64 = codes: {
 };
 
 /// The parts p1 and p2 give a context ID in each mode (RFC 7932 §7.1), one table per part.
-pub const context_luts: [@typeInfo(context.Mode).@"enum".fields.len][context_parts][constants.lut_len]u8 = luts: {
+pub const context_luts: [@typeInfo(context.Mode).@"enum".field_names.len][context_parts][constants.lut_len]u8 = luts: {
     @setEvalBranchQuota(packed_tables_quota);
-    var luts: [@typeInfo(context.Mode).@"enum".fields.len][context_parts][constants.lut_len]u8 = undefined;
+    var luts: [@typeInfo(context.Mode).@"enum".field_names.len][context_parts][constants.lut_len]u8 = undefined;
     for (std.enums.values(context.Mode)) |mode| {
         for (0..constants.lut_len) |value| {
-            luts[@intFromEnum(mode)][0][value] = context.p1_part(mode, @intCast(value));
-            luts[@intFromEnum(mode)][1][value] = context.p2_part(mode, @intCast(value));
+            luts[@backingInt(mode)][0][value] = context.p1_part(mode, @intCast(value));
+            luts[@backingInt(mode)][1][value] = context.p2_part(mode, @intCast(value));
         }
     }
     break :luts luts;
@@ -140,7 +140,7 @@ test "the context luts give each mode's context ID" {
     for (std.enums.values(context.Mode)) |mode| {
         for (0..constants.lut_len) |p1| {
             for ([_]usize{ 0, 1, 100, 200, 255 }) |p2| {
-                const id = context_luts[@intFromEnum(mode)][0][p1] | context_luts[@intFromEnum(mode)][1][p2];
+                const id = context_luts[@backingInt(mode)][0][p1] | context_luts[@backingInt(mode)][1][p2];
                 try testing.expectEqual(context.literal_id(mode, @intCast(p1), @intCast(p2)), @as(u6, @intCast(id)));
             }
         }

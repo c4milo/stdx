@@ -143,12 +143,12 @@ inline fn find(comptime level: constants.Level, self: *Matcher(level), position:
 /// make dead. Level 9's search calls `best`, which always tests it. On x86-64 the test costs 5
 /// instructions a search. On aarch64 LLVM builds the loop without it with more instructions a
 /// position: x-ray 0.68 and ooffice 0.16 more an octet under callgrind.
-const searches_guarded = builtin.cpu.arch != .x86_64;
+const searches_guarded = builtin.target.cpu.arch != .x86_64;
 
 /// Whether `find` searches at one site and returns at one exit. On x86-64 LLVM writes each exit's
 /// match to a stack slot of its own. The loop then loads the match through a pointer to the slot.
 /// One exit lets LLVM keep the match in registers. aarch64 keeps the form with four exits.
-const finds_at_one_site = builtin.cpu.arch == .x86_64;
+const finds_at_one_site = builtin.target.cpu.arch == .x86_64;
 
 /// `find` with one search and one exit, for `finds_at_one_site`. A position searches after a
 /// match of 4 octets or more and shorter than `lazy_len`. After no match or a match of 3, it

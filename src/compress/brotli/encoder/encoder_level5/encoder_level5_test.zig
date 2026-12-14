@@ -78,7 +78,7 @@ fn fill_alphabets(generator: *codec.testing.split.Generator, octets: []u8) void 
 }
 
 fn input_of(case: Case) []const u8 {
-    var generator = codec.testing.split.Generator.init(@intFromEnum(case));
+    var generator = codec.testing.split.Generator.init(@backingInt(case));
     const len: usize = switch (case) {
         .empty => 0,
         .one => 1,

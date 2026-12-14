@@ -440,7 +440,7 @@ test "a distance the ring holds takes its short code, and code 0 moves no distan
     // goes first; 100 takes code 25, as 103 is 0b1100111, and goes first.
     var commands: Commands = undefined;
     commands.init();
-    const window = [_]u8{0} ** 64;
+    const window: [64]u8 = @splat(0);
     commands.add(true, &window, 0, 0, 4, 4);
     try std.testing.expectEqualSlices(u32, &constants.last_distances_initial, &commands.last_distances);
     commands.add(true, &window, 4, 8, 4, 15);

@@ -19,18 +19,18 @@ pub fn add(b: *std.Build, build_target: std.Build.ResolvedTarget, pepegrillo: *s
         .abi = build_target.result.abi,
         .cpu_model = .baseline,
     });
-    const graph = modules.add(b, .{ .target = target, .optimize = .ReleaseSafe, .visibility = .private });
+    const graph = modules.add(b, .{ .target = target, .optimize = .safe, .visibility = .private });
     const program_module = b.createModule(.{
         .root_source_file = b.path("bench/log/log_count.zig"),
         .target = target,
-        .optimize = .ReleaseSafe,
+        .optimize = .safe,
     });
     program_module.addImport("log", graph.log);
     const program = b.addExecutable(.{ .name = "log_count", .root_module = program_module });
     const tool = b.createModule(.{
         .root_source_file = b.path("tools/instructions.zig"),
         .target = target,
-        .optimize = .ReleaseSafe,
+        .optimize = .safe,
     });
     tool.addImport("pepegrillo", pepegrillo);
     tool.addAnonymousImport("instructions_baseline", .{ .root_source_file = b.path(baseline) });

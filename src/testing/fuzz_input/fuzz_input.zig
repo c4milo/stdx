@@ -20,6 +20,8 @@ const std = @import("std");
 pub const slice_len_len = @sizeOf(u32);
 /// The bytes of an integer in an entry (`std.testing.Smith.value`).
 const value_len = @sizeOf(u64);
+/// The comptime branches `repeat` may take beyond one for each byte it copies: Zig's default quota.
+const repeat_branch_quota_min = 1000;
 
 /// The entry that `smith.slice` reads as `bytes`.
 pub fn slice(comptime bytes: []const u8) *const [slice_len_len + bytes.len]u8 {
@@ -58,6 +60,19 @@ pub fn slices(comptime texts: []const []const u8) *const [texts.len][]const u8 {
         const written = entries;
         break :corpus &written;
     };
+}
+
+/// `text` written `count` times, end to end, as a string built at compile time: the text of a
+/// seed or a test that Zig 0.16 wrote with `**`, which Zig 0.17 removed (decision 96). It is inline,
+/// so that the caller gets a value known at compile time.
+pub inline fn repeat(comptime text: []const u8, comptime count: usize) *const [text.len * count:0]u8 {
+    const repeated = comptime build: {
+        @setEvalBranchQuota((text.len + 1) * count + repeat_branch_quota_min);
+        var out: [text.len * count:0]u8 = @splat(0);
+        for (0..count) |index| @memcpy(out[index * text.len ..][0..text.len], text);
+        break :build out;
+    };
+    return &repeated;
 }
 
 // Tests.
@@ -106,4 +121,11 @@ test "slices gives an entry for each text, in order" {
         var smith: testing.Smith = .{ .in = entry };
         try testing.expectEqualStrings(text, buffer[0..smith.slice(&buffer)]);
     }
+}
+
+test "repeat writes the text end to end, the count of times asked, and ends in a zero" {
+    try testing.expectEqualStrings("abab", repeat("ab", 2));
+    try testing.expectEqualStrings("", repeat("ab", 0));
+    try testing.expectEqual(0, repeat("x", 3)[3]);
+    try testing.expectEqual(3 * 501, repeat("//\n", 501).len);
 }

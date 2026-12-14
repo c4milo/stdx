@@ -59,7 +59,7 @@ fn groups(octets: *const [block_octets]u8) Words {
         var mask: [block_letters]i32 = undefined;
         for (0..lanes) |lane| {
             for (0..@sizeOf(u32)) |place| {
-                const significance = switch (builtin.cpu.arch.endian()) {
+                const significance = switch (builtin.target.cpu.arch.endian()) {
                     .little => place,
                     .big => @sizeOf(u32) - 1 - place,
                 };
@@ -84,7 +84,7 @@ pub fn encode_block(comptime alphabet: Alphabet, octets: *const [block_octets]u8
     var sextets: Words = @splat(0);
     inline for (0..constants.quantum_letters) |index| {
         const value = (bits >> @splat(@as(u5, (constants.quantum_letters - 1 - index) * constants.letter_bits))) & sextet_mask;
-        const place = switch (builtin.cpu.arch.endian()) {
+        const place = switch (builtin.target.cpu.arch.endian()) {
             .little => index,
             .big => constants.quantum_letters - 1 - index,
         };
@@ -120,7 +120,7 @@ pub fn decode_block(comptime alphabet: ?Alphabet, letters: *const [block_letters
     const byte_mask: Words = @splat(std.math.maxInt(u8));
     var bits: Words = @splat(0);
     inline for (0..constants.quantum_letters) |index| {
-        const place = switch (builtin.cpu.arch.endian()) {
+        const place = switch (builtin.target.cpu.arch.endian()) {
             .little => index,
             .big => constants.quantum_letters - 1 - index,
         };
@@ -135,7 +135,7 @@ pub fn decode_block(comptime alphabet: ?Alphabet, letters: *const [block_letters
             for (0..constants.group_octets) |index| {
                 // Octet `index` of a group is the lane's bits of significance 2 - index.
                 const significance = constants.group_octets - 1 - index;
-                const place = switch (builtin.cpu.arch.endian()) {
+                const place = switch (builtin.target.cpu.arch.endian()) {
                     .little => significance,
                     .big => @sizeOf(u32) - 1 - significance,
                 };
@@ -233,8 +233,8 @@ fn offset_table(comptime taken: []const u8, comptime marked: u8) [nibble_values]
 /// Whether this build decodes through the nibble tables: aarch64, whose NEON `tbl` is in its
 /// baseline, and x86-64 built with AVX2, whose `vpshufb` looks up 16 entries in each 16-octet lane.
 /// The x86-64 variant object of decision 21 is such a build (variants.zig).
-const has_avx2 = builtin.cpu.arch == .x86_64 and std.Target.x86.featureSetHas(builtin.cpu.features, .avx2);
-pub const nibble_path = builtin.cpu.arch == .aarch64 or has_avx2;
+const has_avx2 = builtin.target.cpu.arch == .x86_64 and std.Target.x86.featureSetHas(builtin.target.cpu.features, .avx2);
+pub const nibble_path = builtin.target.cpu.arch == .aarch64 or has_avx2;
 
 /// The entry of `table` that each octet of `index` names, each 16-octet lane looking up the same
 /// 16 entries (`vpshufb`, AVX2).
@@ -319,7 +319,7 @@ const half_order: Nibbles = blk: {
 /// letters join in each 16-bit lane and two pairs in each 32-bit lane, and one lookup a half puts
 /// each lane's three octets in order. The second half's store overwrites the first's spare four.
 fn decode_block_by_nibbles(comptime alphabet: ?Alphabet, letters: *const [block_letters]u8, room: *[block_letters]u8) bool {
-    comptime std.debug.assert(builtin.cpu.arch.endian() == .little);
+    comptime std.debug.assert(builtin.target.cpu.arch.endian() == .little);
     const values = values_by_nibbles(alphabet, letters.*) orelse return false;
     const Pairs = @Vector(block_letters / letters_per_pair, u16);
     const pairs: Pairs = @bitCast(values);

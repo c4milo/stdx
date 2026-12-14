@@ -9055,3 +9055,59 @@ last part lists what still waits on a ruling.
 
     The next step is a profile of the token loop on short strings: on the N2 it runs 2.30
     instructions a cycle on "messages: 11 string members", against simdjson's 3.64.
+
+96. **stdx builds with Zig 0.17.1.** **owner** Proposed on 2026-12-14, on the branch `zig-0.17`,
+    which waits on the owner's ruling.
+
+    **Why.** Zig 0.17.1 is the release that Zig publishes now. A dependent on it cannot build
+    stdx 0.10.0, because `src/log/logger.zig` compares `builtin.mode` with `.Debug`, which Zig
+    0.17 renamed `.debug`.
+
+    **What changed.**
+    - The language. Zig 0.17 removed `**`. An array of one value repeated is now `@splat`. A string
+      repeated is `fuzz_input.repeat`, built at compile time, in the tests of every module that has
+      one, and `pepegrillo.lint.harness.repeat` in the tests of `tools/`. `@typeInfo` gives its
+      fields as arrays: `field_names`, `field_types`, `field_attrs` and `field_values`, and
+      `std.meta.fields` is gone. A `@bitCast` of an extern struct, and a `@bitSizeOf` of a struct
+      of no layout, are refused: `brotli`'s `symbol_entry` gives its `Entry` with no cast, and
+      `regex` counts a key range's bits from `OctetRange`'s fields.
+    - The build API: the `Optimize` tags are `.debug`, `.safe`, `.fast` and `.small`, a `Run` step
+      takes `addPassthruArgs`, `pathFromRoot` and `b.args` are gone, `findProgram` takes options,
+      and `addFmt` takes `LazyPath`s.
+    - LLVM 22 has no `evex512`: AVX-512F gives the 512-bit registers. `build/variants.zig`,
+      `build/baselines.zig` and `build/oracle_json.zig` drop it, and the AVX-512 kernels and the
+      C baselines still build for the baseline CPU. Entries 38 and 75 name it for Zig 0.16.
+    - `std.zig.fmtString` writes UTF-8 as it is. `tools/brotli_tables.zig` writes every byte past
+      ASCII as an escape, so `rfc_tables.zig` keeps Appendix B's `\xc2\xa0`, byte for byte.
+    - The safety check sites of ten kernels moved (decision 51): `crc32_pclmul` 5 to 4,
+      `adler32_avx2` 5 to 4, `crc32_vpclmul` 6 to 7, `adler32_avx512` 5 to 4, `adler32_vnni` 11
+      to 10, `copy_rest_x86_64_avx2` 50 to 42, `copy_escaped_x86_64_avx2` 34 to 31,
+      `copy_escaped_unchecked_x86_64_avx2` 27 to 25, `crc32_pmull` 17 to 19 and `adler32_udot` 5
+      to 4. `tools/checkfree_sites.zig` holds the counts Zig 0.17.1 gives.
+    - Zig 0.17's compiler runtime fills `memset` with vector stores, as entry 41 expected, so
+      `platform.memset_applies` is false and no program exports stdx's `memset`.
+    - The packages. pepegrillo, chapulin and zig-regex do not build with Zig 0.17, and none of
+      them has a release that does. `build.zig.zon` pins a branch `zig-0.17` of a fork of each,
+      under github.com/sago2k8: pepegrillo at its pin with the port; chapulin at its main with
+      the port, whose commits past v0.15.0 change its CI and benchmarks alone; and zig-regex with
+      its one `**` as `@splat`. mvzr moves to 0.3.13, its first commit that builds with Zig 0.17.
+
+    **What stays.** Every encoder's output: `differential-encode`, `differential-zstd-encode`
+    and `differential-brotli-encode` give the hashes they pinned. Every decoder's verdict against
+    its oracles, and every checksum path against zlib, Wuffs and libzstd. Under the rules of
+    entry 65 the change is MINOR, as the minimum Zig version changes.
+
+    **What waits.**
+    - The owner's ruling on the forks: each pin goes back to the owner's repository once it holds
+      the port.
+    - The benchmarks, on the hosted runners with `base` (decision 20). Zig 0.17 keeps LLVM's
+      loop vectorizer off, as Zig 0.16 did, but LLVM 22 may move every row.
+    - `bench/instructions.zon`, which needs valgrind on aarch64 Linux.
+
+    The alternatives refused:
+    - A copy of `repeat` in each module that needs it: seven copies of one function. `fuzz_input`
+      already holds what the tests of those modules share for their seeds, and every one of them
+      imports it, so the graph does not change.
+    - `codec.testing`, as entry 90 refused for its writer: `utf8` does not reach `codec`.
+    - Staying on Zig 0.16 until the owner's packages move: a dependent on Zig 0.17 cannot build
+      stdx until then.

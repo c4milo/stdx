@@ -51,8 +51,8 @@ pub const Crc32Path = enum {
     pub fn built(path: Crc32Path) bool {
         return switch (path) {
             .table => true,
-            .pclmul, .vpclmul, .avx512 => builtin.cpu.arch == .x86_64,
-            .armv8, .pmull => builtin.cpu.arch == .aarch64,
+            .pclmul, .vpclmul, .avx512 => builtin.target.cpu.arch == .x86_64,
+            .armv8, .pmull => builtin.target.cpu.arch == .aarch64,
         };
     }
 };
@@ -85,27 +85,27 @@ pub fn update(path: Crc32Path, crc: u32, octets: []const u8) u32 {
 }
 
 fn pclmul(register: u32, octets: []const u8) u32 {
-    if (builtin.cpu.arch != .x86_64) unreachable;
+    if (builtin.target.cpu.arch != .x86_64) unreachable;
     return stdx_checksum_crc32_pclmul(register, octets.ptr, octets.len);
 }
 
 fn avx512(register: u32, octets: []const u8) u32 {
-    if (builtin.cpu.arch != .x86_64) unreachable;
+    if (builtin.target.cpu.arch != .x86_64) unreachable;
     return stdx_checksum_crc32_avx512(register, octets.ptr, octets.len);
 }
 
 fn vpclmul(register: u32, octets: []const u8) u32 {
-    if (builtin.cpu.arch != .x86_64) unreachable;
+    if (builtin.target.cpu.arch != .x86_64) unreachable;
     return stdx_checksum_crc32_vpclmul(register, octets.ptr, octets.len);
 }
 
 fn pmull(register: u32, octets: []const u8) u32 {
-    if (builtin.cpu.arch != .aarch64) unreachable;
+    if (builtin.target.cpu.arch != .aarch64) unreachable;
     return stdx_checksum_crc32_pmull(register, octets.ptr, octets.len);
 }
 
 fn armv8(register: u32, octets: []const u8) u32 {
-    if (builtin.cpu.arch != .aarch64) unreachable;
+    if (builtin.target.cpu.arch != .aarch64) unreachable;
     return stdx_checksum_crc32_armv8(register, octets.ptr, octets.len);
 }
 

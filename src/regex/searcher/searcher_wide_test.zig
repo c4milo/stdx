@@ -12,6 +12,7 @@ const has_kernels = @import("../literal.zig").has_kernels;
 const constants = @import("../constants.zig");
 const Matches = @import("searcher.zig").Matches;
 const Span = @import("../matcher.zig").Span;
+const fuzz_input = @import("fuzz_input");
 
 /// The texts a test draws for each pattern, and the seed it draws them from.
 const texts_per_pattern = 4;
@@ -132,7 +133,7 @@ fn expect_count(features: platform.CpuFeatures) !void {
         try testing.expectEqual(@as(?Span, null), matches.next());
     }
     // A text with no place counts none, and leaves `last_end` as it was.
-    const none = "x" ** places_moved_back;
+    const none = fuzz_input.repeat("x", places_moved_back);
     var matches: Matches = .{ .searcher = &fixture.searcher, .haystack = none };
     try testing.expectEqual(@as(u64, 0), matches.count());
     try testing.expectEqual(@as(?usize, null), matches.last_end);

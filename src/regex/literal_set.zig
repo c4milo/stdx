@@ -256,6 +256,7 @@ pub fn slot_of(head: u64) usize {
 pub const Place = struct { start: usize, end: usize };
 
 const testing = std.testing;
+const fuzz_input = @import("fuzz_input");
 const compiler = @import("compile.zig");
 const codec = @import("codec");
 const platform = @import("platform");
@@ -431,7 +432,7 @@ test "a short text gives no place whose literal would end past it, where the lit
         .ssse3 = literal_file.has_kernels and features.ssse3,
         .avx2 = literal_file.has_kernels and features.avx2,
     };
-    const texts = [_][]const u8{ "abx", "aaaaaaaaaaaaaaaaaaaay", "w\x00", "abw\x00x", "x\x00" ++ "a" ** 40 ++ "z" };
+    const texts = [_][]const u8{ "abx", "aaaaaaaaaaaaaaaaaaaay", "w\x00", "abw\x00x", "x\x00" ++ fuzz_input.repeat("a", 40) ++ "z" };
     for (texts) |text| {
         for (0..text.len + 1) |from| try expect_find(&set, kernels, text, from, find_plain(&set, text, from));
     }

@@ -49,8 +49,8 @@ const harness = lint.harness;
 /// One line of a fixture. A comment line so that the passing fixture is also a file that compiles.
 const fixture_line = "//\n";
 
-const passing_fixture: [:0]const u8 = fixture_line ** max_lines;
-const failing_fixture: [:0]const u8 = fixture_line ** (max_lines + 1);
+const passing_fixture: [:0]const u8 = harness.repeat(fixture_line, max_lines);
+const failing_fixture: [:0]const u8 = harness.repeat(fixture_line, max_lines + 1);
 
 test "file-length passes a file at the limit" {
     var arena_state = std.heap.ArenaAllocator.init(testing.allocator);

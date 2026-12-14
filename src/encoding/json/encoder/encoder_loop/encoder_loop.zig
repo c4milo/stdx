@@ -159,7 +159,7 @@ pub const Loop = struct {
     inline fn check_item(self: *const Loop, comptime claims: Claims, comptime kind: Kind, entry: ?*const Item) void {
         @setRuntimeSafety(claims.encoder_token_loop_runtime_safety or runtime_safety_kept);
         // Seven positions, so the shift of a mask of eight bits holds each.
-        const shift: u3 = @truncate(@intFromEnum(self.position));
+        const shift: u3 = @truncate(@backingInt(self.position));
         assert(encoder_file.positions_allowed(kind) >> shift & 1 != 0);
         if (entry) |taking_none| assert(taking_none.octets.len == 0);
     }
@@ -487,5 +487,5 @@ inline fn has_stop(comptime width: usize, block: @Vector(width, u8)) bool {
     const quotation_mark = block == @as(@Vector(width, u8), @splat(constants.quotation_mark));
     const reverse_solidus = block == @as(@Vector(width, u8), @splat(constants.reverse_solidus));
     const stops = @select(u8, outside | quotation_mark | reverse_solidus, @as(@Vector(width, u8), @splat(std.math.maxInt(u8))), @as(@Vector(width, u8), @splat(0)));
-    return @as(std.meta.Int(.unsigned, width * @bitSizeOf(u8)), @bitCast(stops)) != 0;
+    return @as(@Int(.unsigned, width * @bitSizeOf(u8)), @bitCast(stops)) != 0;
 }

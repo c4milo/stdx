@@ -90,7 +90,7 @@ const Reference = struct {
 
 pub fn main(init: std.process.Init) !void {
     const arena = init.arena.allocator();
-    const system = @tagName(builtin.cpu.arch) ++ "-" ++ @tagName(builtin.os.tag);
+    const system = @tagName(builtin.target.cpu.arch) ++ "-" ++ @tagName(builtin.target.os.tag);
     if (!std.meta.eql(CpuFeatures.target(), CpuFeatures.none())) {
         // Detection adds what the target guarantees, so a check built for such a CPU would pass a
         // detection that failed to read its source.
@@ -123,12 +123,12 @@ pub fn main(init: std.process.Init) !void {
 /// The host's report, or null on a host the check has no source for. On Linux the MIDR is the
 /// core whose lines match `detected`, or the first core's when none does.
 fn read_reference(arena: std.mem.Allocator, io: std.Io, detected: ?Midr) !?Reference {
-    switch (builtin.os.tag) {
+    switch (builtin.target.os.tag) {
         .linux => {
             const text = try read_cpuinfo(arena, io);
-            return from_cpuinfo(builtin.cpu.arch, text, detected) orelse error.NoFeaturesLine;
+            return from_cpuinfo(builtin.target.cpu.arch, text, detected) orelse error.NoFeaturesLine;
         },
-        .macos => return switch (builtin.cpu.arch) {
+        .macos => return switch (builtin.target.cpu.arch) {
             .aarch64 => from_sysctl_arm(try run_sysctl(arena, io, &.{ sysctl_path, "hw.optional" })),
             .x86_64 => from_machdep(try run_sysctl(arena, io, &.{
                 sysctl_path,
@@ -362,8 +362,9 @@ test "the flags line of x86-64's cpuinfo gives each feature from its own words" 
     }, zen4.features);
     // The words of `vmx flags` are no features, and the report covers every field.
     var every = CpuFeatures{};
-    inline for (std.meta.fields(CpuFeatures)) |field| {
-        if (field.type == bool) @field(every, field.name) = true;
+    const info = @typeInfo(CpuFeatures).@"struct";
+    inline for (info.field_names, info.field_types) |field_name, field_type| {
+        if (field_type == bool) @field(every, field_name) = true;
     }
     try testing.expectEqual(every, zen4.covered);
     try testing.expect(zen4.midr_covered and zen4.features.midr == null);

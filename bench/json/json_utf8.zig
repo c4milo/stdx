@@ -146,8 +146,8 @@ pub fn report(arena: std.mem.Allocator, io: std.Io, out: *std.Io.Writer, all: []
         const row = try time_row(arena, io, octets);
         try print_row(out, workload.name, octets.len, row);
         // Decision 20's noise floor: the larger of 5% and the two spreads.
-        const ratio = row.median[@intFromEnum(Candidate.stdx)] / row.median[@intFromEnum(Candidate.simdutf)];
-        if (ratio < 1 - @max(0.05, @max(row.spread[@intFromEnum(Candidate.stdx)], row.spread[@intFromEnum(Candidate.simdutf)]))) try losses.append(arena, try std.fmt.allocPrint(arena, "- {s}: stdx runs at {d:.3} of simdutf.\n", .{ workload.name, ratio }));
+        const ratio = row.median[@backingInt(Candidate.stdx)] / row.median[@backingInt(Candidate.simdutf)];
+        if (ratio < 1 - @max(0.05, @max(row.spread[@backingInt(Candidate.stdx)], row.spread[@backingInt(Candidate.simdutf)]))) try losses.append(arena, try std.fmt.allocPrint(arena, "- {s}: stdx runs at {d:.3} of simdutf.\n", .{ workload.name, ratio }));
         try out.flush();
     }
     try out.print("\n## Losses to simdutf\n\n", .{});
@@ -220,16 +220,16 @@ fn time_row(arena: std.mem.Allocator, io: std.Io, octets: []const u8) !Row {
     for (all, runs) |candidate, candidate_runs| {
         if (candidate == .stdx_avx2 and !with_avx512) continue;
         const summary = timing.summarize(candidate_runs);
-        row.median[@intFromEnum(candidate)] = timing.megabytes_per_second(octets.len, summary.median);
-        row.spread[@intFromEnum(candidate)] = summary.spread;
+        row.median[@backingInt(candidate)] = timing.megabytes_per_second(octets.len, summary.median);
+        row.spread[@backingInt(candidate)] = summary.spread;
     }
     return row;
 }
 
 fn print_row(out: *std.Io.Writer, name: []const u8, len: usize, row: Row) !void {
-    const stdx = @intFromEnum(Candidate.stdx);
-    const simdutf = @intFromEnum(Candidate.simdutf);
-    const avx2 = @intFromEnum(Candidate.stdx_avx2);
+    const stdx = @backingInt(Candidate.stdx);
+    const simdutf = @backingInt(Candidate.simdutf);
+    const avx2 = @backingInt(Candidate.stdx_avx2);
     if (len == 0) try out.print("| {s} |", .{name}) else try out.print("| {s} | {d} |", .{ name, len });
     try out.print(" {d:.1} ± {d:.1}% | {d:.1} ± {d:.1}% | {d:.3} |", .{ row.median[stdx], row.spread[stdx] * 100, row.median[simdutf], row.spread[simdutf] * 100, row.median[stdx] / row.median[simdutf] });
     if (row.median[avx2] == 0) return out.print(" — | — |\n", .{});

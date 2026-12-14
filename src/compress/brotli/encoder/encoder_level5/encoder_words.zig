@@ -120,7 +120,7 @@ fn slot_of(key: u32) Slot {
 pub const omit_last_transforms = ids: {
     var ids: [level5.word_omit_max + 1]u8 = undefined;
     for (&ids, 0..) |*id, omitted| {
-        const kind: transform.Kind = if (omitted == 0) .identity else @enumFromInt(@intFromEnum(transform.Kind.omit_last_1) + omitted - 1);
+        const kind: transform.Kind = if (omitted == 0) .identity else @fromBackingInt(@intCast(@backingInt(transform.Kind.omit_last_1) + omitted - 1));
         id.* = for (transform.table, 0..) |entry, candidate| {
             if (entry.kind == kind and entry.prefix.len == 0 and entry.suffix.len == 0) break candidate;
         } else unreachable;
@@ -202,7 +202,7 @@ test "the agreeing ways are the octets equal to the check, and no other" {
         var octets: [ways]u8 = undefined;
         var expected: Hits = 0;
         for (&octets, 0..) |*octet, way| {
-            const kind: OctetKind = @enumFromInt(generator.below(@typeInfo(OctetKind).@"enum".fields.len));
+            const kind: OctetKind = @fromBackingInt(@intCast(generator.below(@typeInfo(OctetKind).@"enum".field_names.len)));
             octet.* = switch (kind) {
                 .equal => check,
                 .top_bit => check ^ top_bit,

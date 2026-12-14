@@ -95,7 +95,7 @@ pub const Pipe = struct {
     }
 };
 
-pub const cookie_key = [_]u8{cookie_byte} ** tls.c.CH_SRV_COOKIE_KEY_LEN;
+pub const cookie_key: [tls.c.CH_SRV_COOKIE_KEY_LEN]u8 = @splat(cookie_byte);
 
 /// A TCP client and server, the handshake buffer each `init` takes, and a pipe each way. A
 /// connected session answers at the address its `init` got alone, so a test makes one `Pair`

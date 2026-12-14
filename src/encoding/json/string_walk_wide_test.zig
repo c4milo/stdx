@@ -16,6 +16,7 @@ const wide = @import("wide.zig");
 const wide_walk = @import("string_walk_wide.zig");
 const loop_string = @import("decoder/decoder_loop/decoder_loop_string.zig");
 const encoder_string = @import("encoder/encoder_loop/encoder_loop_string.zig");
+const fuzz_input = @import("fuzz_input");
 
 const narrow_len = constants.vector_len;
 const wide_len = wide_walk.block_len;
@@ -102,7 +103,7 @@ pub fn expect_same_walk(stretch: []const u8, room_len: usize) !void {
 
 test "short strings and rooms, cut at every octet, stop both walks at the same octet" {
     // Runs of 56 octets between escapes, so a wide block passes a character's edge before each.
-    const text = ("дж中😀 ab" ** 4 ++ "\\n") ** 4;
+    const text = fuzz_input.repeat((fuzz_input.repeat("дж中😀 ab", 4) ++ "\\n"), 4);
     for (0..3 * wide_len) |len| {
         for ([_]usize{ len, len / 2, len -| 1, len + 1 }) |room_len| {
             try expect_same_walk(text[0..len], @min(room_len, string_len_max));
@@ -209,7 +210,7 @@ test "the encoder judges a character across a wide block's edge alike at both wi
 
 test "the encoder writes short strings into short rooms, cut at every octet, alike at both widths" {
     // Runs of 56 octets between line feeds, so a wide block passes a character's edge before each.
-    const text = ("дж中😀 ab" ** 4 ++ "\n") ** 4;
+    const text = fuzz_input.repeat((fuzz_input.repeat("дж中😀 ab", 4) ++ "\n"), 4);
     for (0..3 * wide_len) |len| {
         for ([_]usize{ escaped_len_max, 2 * len, len + 1, len, len -| 1, len / 2 }) |room_len| {
             try expect_same_escape(text[0..len], room_len);

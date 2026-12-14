@@ -41,7 +41,7 @@ pub const Strategy = enum { no_call, level_off, capture, into_buffer, flush_each
 pub const strategy_names = [_][]const u8{ "no call", "level off", "capture", "into a buffer", "flush each record", "flush when full", "std.fmt", "std.log" };
 
 comptime {
-    std.debug.assert(strategy_names.len == @typeInfo(Strategy).@"enum".fields.len);
+    std.debug.assert(strategy_names.len == @typeInfo(Strategy).@"enum".field_names.len);
 }
 
 /// The pauses of the drain thread when the ring is empty: a timer of a millisecond, and one ten
@@ -451,7 +451,7 @@ pub const Cores = struct {
     drain: ?usize = null,
 
     pub fn of_process() Cores {
-        if (builtin.os.tag != .linux) return .{};
+        if (builtin.target.os.tag != .linux) return .{};
         var set: std.os.linux.cpu_set_t = @splat(0);
         if (std.os.linux.sched_getaffinity(0, @sizeOf(std.os.linux.cpu_set_t), &set) != 0) return .{};
         var cores: Cores = .{};
@@ -469,7 +469,7 @@ pub const Cores = struct {
 
     /// Pins the calling thread to `core`, when there is one.
     pub fn pin(core: ?usize) void {
-        if (builtin.os.tag != .linux) return;
+        if (builtin.target.os.tag != .linux) return;
         const cpu = core orelse return;
         var set: std.os.linux.cpu_set_t = @splat(0);
         set[cpu / @bitSizeOf(usize)] |= @as(usize, 1) << @intCast(cpu % @bitSizeOf(usize));

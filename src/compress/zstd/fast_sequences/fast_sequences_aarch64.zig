@@ -26,7 +26,7 @@ const loop_text = @import("fast_sequences_aarch64_template.zig");
 /// Whether the assembly takes the loop: an aarch64 target of little-endian octets, the claims all
 /// on, and literals from a slice.
 pub fn takes(comptime from_slice: bool, comptime claims: Claims) bool {
-    return builtin.cpu.arch == .aarch64 and from_slice and claims.chunk_copies and claims.window_once;
+    return builtin.target.cpu.arch == .aarch64 and from_slice and claims.chunk_copies and claims.window_once;
 }
 
 /// The loop's state, as the assembly reads and writes it: every field 8 octets, at the offsets

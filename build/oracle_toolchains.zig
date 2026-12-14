@@ -7,8 +7,7 @@ const std = @import("std");
 
 /// Whether `program` is on the host's path.
 pub fn has(b: *std.Build, program: []const u8) bool {
-    _ = b.findProgram(&.{program}, &.{}) catch return false;
-    return true;
+    return b.findProgram(.{ .names = &.{program} }) != null;
 }
 
 /// The static library `archive` of the crate in `directory`, built in release with its Cargo.lock

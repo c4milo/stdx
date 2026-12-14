@@ -46,38 +46,38 @@ test "valid judges a buffer as the machine does, with a sequence at every offset
 
 test "valid takes whole characters that blocks cut, and refuses a cut one at the end" {
     try testing.expect(valid(""));
-    try testing.expect(valid("a" ** 15 ++ "\xe2\x82\xac" ++ "b" ** 14));
-    try testing.expect(valid("\xf0\x9f\x98\x80" ** 5));
-    try testing.expect(!valid("a" ** 16 ++ "\xe2\x82"));
-    try testing.expect(!valid("a" ** 15 ++ "\xe2\x82"));
+    try testing.expect(valid(fuzz_input.repeat("a", 15) ++ "\xe2\x82\xac" ++ fuzz_input.repeat("b", 14)));
+    try testing.expect(valid(fuzz_input.repeat("\xf0\x9f\x98\x80", 5)));
+    try testing.expect(!valid(fuzz_input.repeat("a", 16) ++ "\xe2\x82"));
+    try testing.expect(!valid(fuzz_input.repeat("a", 15) ++ "\xe2\x82"));
     try testing.expect(!valid("\x80"));
-    try testing.expect(!valid("a" ** 17 ++ "\xc0\xaf"));
+    try testing.expect(!valid(fuzz_input.repeat("a", 17) ++ "\xc0\xaf"));
 }
 
 test "valid takes a group of ASCII in one test, and finds the character the block before it cut" {
-    const group = "a" ** constants.group_len;
-    try testing.expect(valid(group ** 3));
-    try testing.expect(valid(group ** 2 ++ "b"));
-    try testing.expect(valid("a" ** (constants.group_len - 3) ++ "\xe2\x82\xac" ++ group));
-    try testing.expect(valid("a" ** (constants.group_len - 1) ++ "\xc3\xa9" ++ group));
-    try testing.expect(!valid("a" ** (constants.group_len - 2) ++ "\xe2\x82" ++ group));
-    try testing.expect(!valid("a" ** (constants.group_len - 1) ++ "\xf0" ++ group));
-    try testing.expect(!valid("a" ** (constants.group_len - 1) ++ "\x80" ++ group));
+    const group = fuzz_input.repeat("a", constants.group_len);
+    try testing.expect(valid(fuzz_input.repeat(group, 3)));
+    try testing.expect(valid(fuzz_input.repeat(group, 2) ++ "b"));
+    try testing.expect(valid(fuzz_input.repeat("a", constants.group_len - 3) ++ "\xe2\x82\xac" ++ group));
+    try testing.expect(valid(fuzz_input.repeat("a", constants.group_len - 1) ++ "\xc3\xa9" ++ group));
+    try testing.expect(!valid(fuzz_input.repeat("a", constants.group_len - 2) ++ "\xe2\x82" ++ group));
+    try testing.expect(!valid(fuzz_input.repeat("a", constants.group_len - 1) ++ "\xf0" ++ group));
+    try testing.expect(!valid(fuzz_input.repeat("a", constants.group_len - 1) ++ "\x80" ++ group));
     try testing.expect(!valid(group ++ "\x80"));
-    try testing.expect(!valid(group ++ "a" ** (constants.vector_len - 1) ++ "\xc3"));
-    try testing.expect(!valid(group ** 2 ++ "\xed\xa0\x80" ++ group));
+    try testing.expect(!valid(group ++ fuzz_input.repeat("a", constants.vector_len - 1) ++ "\xc3"));
+    try testing.expect(!valid(fuzz_input.repeat(group, 2) ++ "\xed\xa0\x80" ++ group));
     // The one octet from 0x80 up in a group of NUL octets: the ORed group is exactly 0x80.
-    try testing.expect(!valid("\x00" ** (constants.group_len - 1) ++ "\x80" ++ group));
+    try testing.expect(!valid(fuzz_input.repeat("\x00", constants.group_len - 1) ++ "\x80" ++ group));
     // A continuation octet after an ASCII group, whose block before ended with a whole character:
     // judged against the ASCII group's last block, not the character's.
-    try testing.expect(!valid("a" ** (constants.group_len - 3) ++ "\xe2\x82\xac" ++ group ++ "\x80" ++ "a" ** (constants.group_len - 1)));
+    try testing.expect(!valid(fuzz_input.repeat("a", constants.group_len - 3) ++ "\xe2\x82\xac" ++ group ++ "\x80" ++ fuzz_input.repeat("a", constants.group_len - 1)));
 }
 
 /// The longest input the fuzzer gives the check: every boundary the widest copy crosses.
 const fuzz_input_len_max = placed_buffer_len(constants.avx512_vector_len);
 
 test "fuzz valid against the machine" {
-    try testing.fuzz({}, fuzz_valid, .{ .corpus = fuzz_input.slices(&.{ "", "a" ** constants.group_len, "\xe2\x82\xac", "a" ** (constants.group_len - 2) ++ "\xe2\x82" ++ "b" ** constants.group_len, "\x00" ** (constants.group_len - 1) ++ "\x80" }) });
+    try testing.fuzz({}, fuzz_valid, .{ .corpus = fuzz_input.slices(&.{ "", fuzz_input.repeat("a", constants.group_len), "\xe2\x82\xac", fuzz_input.repeat("a", constants.group_len - 2) ++ "\xe2\x82" ++ fuzz_input.repeat("b", constants.group_len), fuzz_input.repeat("\x00", constants.group_len - 1) ++ "\x80" }) });
 }
 
 fn fuzz_valid(_: void, smith: *testing.Smith) anyerror!void {
@@ -143,7 +143,7 @@ const AtLevel = struct {
 /// Every level of the check this CPU runs, the widest its features name and those below it.
 fn levels_run() []const valid_level.Level {
     const levels = comptime std.enums.values(valid_level.Level);
-    return levels[0 .. @intFromEnum(valid_level.Level.of(platform.CpuFeatures.detect())) + 1];
+    return levels[0 .. @backingInt(valid_level.Level.of(platform.CpuFeatures.detect())) + 1];
 }
 
 test "valid_by judges a sequence on every lane at 32 and 64 lanes as the machine does, by the compares" {
@@ -153,8 +153,8 @@ test "valid_by judges a sequence on every lane at 32 and 64 lanes as the machine
 
 test "valid_by's lookup at 32 and 64 lanes judges as the machine does, where LLVM builds it for this CPU" {
     // Zig's own x86-64 backend cannot place the wider lookup's operands (`block.Form`).
-    if (comptime builtin.cpu.arch == .x86_64 and builtin.zig_backend == .stage2_llvm) {
-        const features = builtin.cpu.features;
+    if (comptime builtin.target.cpu.arch == .x86_64 and builtin.zig_backend == .stage2_llvm) {
+        const features = builtin.target.cpu.features;
         if (comptime std.Target.x86.featureSetHas(features, .avx2)) try expect_placed(constants.avx2_vector_len, By(constants.avx2_vector_len, .lookup){});
         if (comptime std.Target.x86.featureSetHas(features, .avx512bw)) try expect_placed(constants.avx512_vector_len, By(constants.avx512_vector_len, .lookup){});
     } else return error.SkipZigTest;

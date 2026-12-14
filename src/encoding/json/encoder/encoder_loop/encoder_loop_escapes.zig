@@ -54,7 +54,7 @@ const letter_escape_len = 2;
 /// x86-64, where it compiles with AVX2 alone (`available`), so that a pass is one register. A
 /// pair of plain ASCII runs 17 instructions where two blocks ran 28, and a pair with a stop
 /// about 63 where two blocks with stops ran 110.
-const pairs = builtin.cpu.arch == .x86_64;
+const pairs = builtin.target.cpu.arch == .x86_64;
 
 /// A pass of `pairs`, its blocks, and its halves of 8 lanes.
 const pair_len = constants.avx2_vector_len;
@@ -75,7 +75,7 @@ comptime {
 /// block, and the N2 has two pipes for them: with every block that held a stop through it, a text
 /// with an escape a line encoded 10% slower there than through the walk, and on an EPYC 7763
 /// 6% to 120% faster (design §8 step 18).
-const few_stops = builtin.cpu.arch == .aarch64;
+const few_stops = builtin.target.cpu.arch == .aarch64;
 
 /// The most stops a block takes an octet at a time.
 const few_stops_max = 2;
@@ -112,7 +112,10 @@ fn splat(comptime lanes: usize, octet: u8) Lanes(lanes) {
 /// `table`'s 16 entries once for each 16 lanes, as VPSHUFB looks each 16 lanes up in their own
 /// 16 entries (lookup.zig's `lookup`).
 fn repeated(comptime lanes: usize, comptime table: [width]u8) [lanes]u8 {
-    return table ** (lanes / width);
+    comptime assert(lanes % width == 0);
+    var out: [lanes]u8 = undefined;
+    for (0..lanes / width) |copy| out[copy * width ..][0..width].* = table;
+    return out;
 }
 
 /// An octet's slot in the tables of 16 entries: the octet plus its high four bits, the sum's low
@@ -227,7 +230,7 @@ inline fn octets_of(comptime lanes: usize, holds: @Vector(lanes, bool)) Lanes(la
 /// One bit a lane, the first lane lowest, in a general register. The empty assembly statement
 /// hides the word from LLVM, as decoder_loop_escapes.zig's does.
 inline fn lane_bits(comptime lanes: usize, octets: Lanes(lanes)) usize {
-    const bits: std.meta.Int(.unsigned, lanes) = @bitCast(octets != splat(lanes, 0));
+    const bits: @Int(.unsigned, lanes) = @bitCast(octets != splat(lanes, 0));
     return asm (""
         : [ret] "=r" (-> usize),
         : [bits] "0" (@as(usize, bits)),

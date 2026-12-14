@@ -94,7 +94,7 @@ pub const CpuFeatures = struct {
 
     /// The features the build target guarantees, known at compile time.
     pub fn target() CpuFeatures {
-        return comptime from_target(builtin.cpu);
+        return comptime from_target(builtin.target.cpu);
     }
 
     /// The features of the CPU this runs on. Never fewer than `target()`, since a program built
@@ -106,9 +106,9 @@ pub const CpuFeatures = struct {
     /// The features both sets hold, and the core both name, or null where they name two.
     pub fn intersect(self: CpuFeatures, other: CpuFeatures) CpuFeatures {
         var result: CpuFeatures = .{};
-        inline for (std.meta.fields(CpuFeatures)) |field| {
-            if (field.type != bool) continue;
-            @field(result, field.name) = @field(self, field.name) and @field(other, field.name);
+        inline for (@typeInfo(CpuFeatures).@"struct".field_names, @typeInfo(CpuFeatures).@"struct".field_types) |field_name, field_type| {
+            if (field_type != bool) continue;
+            @field(result, field_name) = @field(self, field_name) and @field(other, field_name);
         }
         result.midr = if (std.meta.eql(self.midr, other.midr)) self.midr else null;
         return result;
@@ -117,9 +117,9 @@ pub const CpuFeatures = struct {
     /// The features either set holds, and the core `self` names, or else the one `other` names.
     pub fn with(self: CpuFeatures, other: CpuFeatures) CpuFeatures {
         var result: CpuFeatures = .{};
-        inline for (std.meta.fields(CpuFeatures)) |field| {
-            if (field.type != bool) continue;
-            @field(result, field.name) = @field(self, field.name) or @field(other, field.name);
+        inline for (@typeInfo(CpuFeatures).@"struct".field_names, @typeInfo(CpuFeatures).@"struct".field_types) |field_name, field_type| {
+            if (field_type != bool) continue;
+            @field(result, field_name) = @field(self, field_name) or @field(other, field_name);
         }
         result.midr = self.midr orelse other.midr;
         return result;
@@ -128,7 +128,7 @@ pub const CpuFeatures = struct {
 
 /// The features detection finds, before the target's are added.
 fn detect_cpu() CpuFeatures {
-    return switch (builtin.cpu.arch) {
+    return switch (builtin.target.cpu.arch) {
         .x86_64 => x86_file.detect(),
         .aarch64 => detect_aarch64(),
         else => CpuFeatures.target(),
@@ -203,8 +203,8 @@ const hwcap = struct {
 };
 
 fn detect_aarch64() CpuFeatures {
-    if (builtin.cpu.arch != .aarch64) unreachable;
-    return switch (builtin.os.tag) {
+    if (builtin.target.cpu.arch != .aarch64) unreachable;
+    return switch (builtin.target.os.tag) {
         .linux => from_linux(hwcap_word(std.elf.AT_HWCAP), hwcap_word(std.elf.AT_HWCAP2)),
         // Every aarch64 Mac is an Apple M-series part, which has these and whose MADD's addend
         // waits for its multiply. No M-series part has SVE2 outside SME's streaming mode.
@@ -352,20 +352,20 @@ test "the targets of an Apple M1 and a Neoverse N2 give the instructions of stdx
 test "the target's SSSE3 counts alone, and its BMI2 only with SSSE3" {
     var cpu = std.Target.x86.cpu.x86_64.toCpu(.x86_64);
     try testing.expect(!from_target(cpu).ssse3);
-    cpu.features.addFeature(@intFromEnum(std.Target.x86.Feature.bmi2));
+    cpu.features.addFeature(@backingInt(std.Target.x86.Feature.bmi2));
     try testing.expect(!from_target(cpu).bmi2);
-    cpu.features.addFeature(@intFromEnum(std.Target.x86.Feature.ssse3));
+    cpu.features.addFeature(@backingInt(std.Target.x86.Feature.ssse3));
     try testing.expect(from_target(cpu).bmi2);
     try testing.expect(from_target(cpu).ssse3);
     try testing.expect(!from_target(cpu).sse4_1);
-    cpu.features.addFeature(@intFromEnum(std.Target.x86.Feature.sse4_1));
+    cpu.features.addFeature(@backingInt(std.Target.x86.Feature.sse4_1));
     try testing.expect(from_target(cpu).sse4_1);
 }
 
 test "detection on this host finds what its architecture's feature set should" {
     const detected = CpuFeatures.detect();
-    switch (builtin.cpu.arch) {
-        .aarch64 => if (builtin.os.tag == .macos) {
+    switch (builtin.target.cpu.arch) {
+        .aarch64 => if (builtin.target.os.tag == .macos) {
             try testing.expect(detected.crc32 and detected.pmull and detected.dotprod and detected.madd_addend_slow);
             try testing.expect(detected.aes and detected.sha256 and detected.sha512 and detected.sha3 and detected.dit);
         },

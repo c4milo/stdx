@@ -18,7 +18,7 @@ pub fn add(b: *std.Build, target: std.Build.ResolvedTarget) Steps {
     const sanitize = target.result.os.tag == .linux;
     const tool = b.addExecutable(.{ .name = "log_ring_check", .root_module = tool_module(b, target, sanitize) });
     const run = b.addRunArtifact(tool);
-    if (b.args) |args| run.addArgs(args);
+    run.addPassthruArgs();
     check.dependOn(&run.step);
     const tests = b.addTest(.{ .name = "log_ring_check", .root_module = tool_module(b, target, false) });
     return .{ .check = check, .tests = &b.addRunArtifact(tests).step };
@@ -26,7 +26,7 @@ pub fn add(b: *std.Build, target: std.Build.ResolvedTarget) Steps {
 
 /// The check's root module, with `log` from a graph with no `crypto`, built for `target`.
 fn tool_module(b: *std.Build, target: std.Build.ResolvedTarget, sanitize: bool) *std.Build.Module {
-    const optimize: std.builtin.OptimizeMode = .ReleaseSafe;
+    const optimize: std.lang.Optimize = .safe;
     const graph = modules.add(b, .{ .target = target, .optimize = optimize, .visibility = .private });
     const libc: ?bool = if (sanitize) true else null;
     graph.log.sanitize_thread = sanitize;

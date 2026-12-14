@@ -11,7 +11,7 @@ const valid = @import("valid.zig").valid;
 const valid_short = @import("valid_short.zig").valid_short;
 
 /// Whether this target has the wider levels' kernels: x86-64 alone builds their objects.
-const has_kernels = builtin.cpu.arch == .x86_64;
+const has_kernels = builtin.target.cpu.arch == .x86_64;
 
 /// The widest copy of the check a caller's features allow. A CPU with AVX-512 takes its 64 lanes:
 /// json's loops keep AVX2's 32 on such a CPU, but the check alone over a buffer ran faster at 64
@@ -59,6 +59,7 @@ pub inline fn is_valid(octets: []const u8, features: platform.CpuFeatures) bool 
 // pins which level the features pick.
 
 const testing = std.testing;
+const fuzz_input = @import("fuzz_input");
 
 test "Level.of picks the widest level the features name, and on x86-64 alone" {
     try testing.expectEqual(Level.target, Level.of(.none()));
@@ -69,8 +70,8 @@ test "Level.of picks the widest level the features name, and on x86-64 alone" {
 test "is_valid takes UTF-8 and refuses a cut character, with no features and with this CPU's" {
     for ([_]platform.CpuFeatures{ .none(), .detect() }) |features| {
         try testing.expect(is_valid("", features));
-        try testing.expect(is_valid("caf\xc3\xa9 " ** 40, features));
-        try testing.expect(!is_valid("caf\xc3\xa9 " ** 40 ++ "\xc3", features));
+        try testing.expect(is_valid(fuzz_input.repeat("caf\xc3\xa9 ", 40), features));
+        try testing.expect(!is_valid(fuzz_input.repeat("caf\xc3\xa9 ", 40) ++ "\xc3", features));
         try testing.expect(!is_valid("\xed\xa0\x80", features));
     }
 }

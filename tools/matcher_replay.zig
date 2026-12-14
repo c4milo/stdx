@@ -120,7 +120,7 @@ fn instruction_of(kind: regex.Kind, tokens: *Tokens) !Instruction {
 /// Every claim of a searcher turned off: the DFAs and the matcher alone.
 pub fn no_claims() regex.SearcherClaims {
     var claims: regex.SearcherClaims = .{};
-    inline for (std.meta.fields(regex.SearcherClaims)) |field| @field(claims, field.name) = false;
+    inline for (@typeInfo(regex.SearcherClaims).@"struct".field_names) |field_name| @field(claims, field_name) = false;
     return claims;
 }
 

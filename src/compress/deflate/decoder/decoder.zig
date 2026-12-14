@@ -48,8 +48,8 @@ pub const Error = Corrupt || Unsupported;
 
 /// The class of every error `decode` returns (decision 11).
 pub fn refusal(err: Error) codec.Refusal {
-    inline for (@typeInfo(Unsupported).error_set orelse &.{}) |unsupported| {
-        if (err == @field(anyerror, unsupported.name)) return .unsupported;
+    inline for (@typeInfo(Unsupported).error_set.error_names orelse &.{}) |unsupported_name| {
+        if (err == @field(anyerror, unsupported_name)) return .unsupported;
     }
     return .corrupt;
 }
@@ -275,7 +275,7 @@ fn emit(decoder: *Decoder, writer: *codec.Writer, octet: u8) void {
 fn read_block_header(comptime claims: Claims, decoder: *Decoder, bits: *codec.BitReader) Error!?codec.Status {
     if (!bits.ensure(constants.final_bits + constants.type_bits)) return .needs_input;
     decoder.last_block = bits.read(constants.final_bits).? == 1;
-    const block_type: constants.BlockType = @enumFromInt(bits.read(constants.type_bits).?);
+    const block_type: constants.BlockType = @fromBackingInt(@intCast(bits.read(constants.type_bits).?));
     switch (block_type) {
         .stored => decoder.phase = .stored_header,
         .fixed => {

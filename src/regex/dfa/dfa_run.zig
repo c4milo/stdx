@@ -160,9 +160,9 @@ const test_table = [_]u32{
 const TestClass = enum(u8) { x, line_feed, other };
 
 fn test_classes() Classes {
-    var classes: Classes = @splat(@intFromEnum(TestClass.other));
-    classes['x'] = @intFromEnum(TestClass.x);
-    classes['\n'] = @intFromEnum(TestClass.line_feed);
+    var classes: Classes = @splat(@backingInt(TestClass.other));
+    classes['x'] = @backingInt(TestClass.x);
+    classes['\n'] = @backingInt(TestClass.line_feed);
     return classes;
 }
 

@@ -203,7 +203,7 @@ fn fit_word(generator: *Generator, text: *std.ArrayList(u8), word: []const u8, f
 pub fn draw(generator: *Generator, case: *regex_generate.Case, text_len_max: usize) void {
     case.* = .{};
     var pattern: std.ArrayList(u8) = .initBuffer(&case.pattern.octets);
-    const shape: Shape = @enumFromInt(generator.below(std.meta.fields(Shape).len));
+    const shape: Shape = @fromBackingInt(@intCast(generator.below(@typeInfo(Shape).@"enum".field_names.len)));
     if (shape == .trie) return draw_trie(generator, case, text_len_max);
     // The window's shape takes a run of a bounded count of bytes before its word.
     const run = if (shape == .window or shape == .window_set) pick(generator, &bounded_runs) else pick(generator, &runs);

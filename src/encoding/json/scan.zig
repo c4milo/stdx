@@ -119,13 +119,13 @@ pub fn load(comptime width: usize, octets: []const u8) Block(width) {
 
 /// Whether NEON's word of 4 bits a lane stands in for a bit a lane: on aarch64, at 16 octets.
 fn has_nibbles(comptime width: usize) bool {
-    return builtin.cpu.arch == .aarch64 and width == constants.vector_len;
+    return builtin.target.cpu.arch == .aarch64 and width == constants.vector_len;
 }
 
 /// NEON gathers no bit per lane into a register. Shifted right by 4 and narrowed as 16-bit lanes,
 /// octets of all ones or all zeros leave 4 bits each in one word, the lowest lane lowest: a SHRN,
 /// where x86-64 takes PMOVMSKB (docs/costs.md, the 32-octet vector compare).
-inline fn nibbles_of(comptime width: usize, lanes: Lanes(width)) std.meta.Int(.unsigned, width * constants.nibble_bits) {
+inline fn nibbles_of(comptime width: usize, lanes: Lanes(width)) @Int(.unsigned, width * constants.nibble_bits) {
     const octets = @select(u8, lanes, splat(width, std.math.maxInt(u8)), splat(width, 0));
     const halves: @Vector(width / @sizeOf(u16), u16) = @bitCast(octets);
     const narrowed: @Vector(width / @sizeOf(u16), u8) = @truncate(halves >> @splat(constants.nibble_bits));
@@ -142,9 +142,9 @@ pub inline fn any(comptime width: usize, lanes: Lanes(width)) bool {
 /// The first lane that holds, of lanes of which at least one does.
 pub inline fn first_lane(comptime width: usize, lanes: Lanes(width)) usize {
     assert(any(width, lanes));
-    if (builtin.cpu.arch == .aarch64) return @ctz(nibbles_of(width, lanes)) / constants.nibble_bits;
-    if (builtin.cpu.arch.endian() == .little) {
-        const bits: std.meta.Int(.unsigned, width) = @bitCast(lanes);
+    if (builtin.target.cpu.arch == .aarch64) return @ctz(nibbles_of(width, lanes)) / constants.nibble_bits;
+    if (builtin.target.cpu.arch.endian() == .little) {
+        const bits: @Int(.unsigned, width) = @bitCast(lanes);
         return @ctz(bits);
     }
     // Zig's own x86-64 backend indexes a vector at comptime-known lanes alone.
@@ -184,12 +184,12 @@ pub inline fn plain_stop(block: Block(constants.vector_len)) ?usize {
 pub inline fn is_quotation_mark(block: Block(constants.vector_len), lane: usize) bool {
     assert(lane < constants.vector_len);
     const quotation_marks = block == splat(constants.vector_len, constants.quotation_mark);
-    if (builtin.cpu.arch == .aarch64) {
+    if (builtin.target.cpu.arch == .aarch64) {
         const nibbles = nibbles_of(constants.vector_len, quotation_marks);
         return nibbles >> @intCast(lane * constants.nibble_bits) & 1 != 0;
     }
-    if (builtin.cpu.arch.endian() == .little) {
-        const bits: std.meta.Int(.unsigned, constants.vector_len) = @bitCast(quotation_marks);
+    if (builtin.target.cpu.arch.endian() == .little) {
+        const bits: @Int(.unsigned, constants.vector_len) = @bitCast(quotation_marks);
         return bits >> @intCast(lane) & 1 != 0;
     }
     // As in `first_lane`: Zig's own x86-64 backend indexes a vector at comptime-known lanes alone.
@@ -235,12 +235,12 @@ pub const ruled_out = constants.vector_len;
 
 /// The lanes of a block as a word a scalar scan consumes: on aarch64 the word `nibbles_of` gives,
 /// four bits a lane, and elsewhere one bit a lane. `word_first` reads it either way.
-pub const LaneWord = if (has_nibbles(constants.vector_len)) std.meta.Int(.unsigned, constants.vector_len * constants.nibble_bits) else std.meta.Int(.unsigned, constants.vector_len);
+pub const LaneWord = if (has_nibbles(constants.vector_len)) @Int(.unsigned, constants.vector_len * constants.nibble_bits) else @Int(.unsigned, constants.vector_len);
 const word_bits_per_lane = if (has_nibbles(constants.vector_len)) constants.nibble_bits else 1;
 
 inline fn lane_word(lanes: Lanes(constants.vector_len)) LaneWord {
     if (comptime has_nibbles(constants.vector_len)) return nibbles_of(constants.vector_len, lanes);
-    if (comptime builtin.cpu.arch.endian() == .little) return @bitCast(lanes);
+    if (comptime builtin.target.cpu.arch.endian() == .little) return @bitCast(lanes);
     var word: LaneWord = 0;
     inline for (0..constants.vector_len) |lane| word |= @as(LaneWord, @intFromBool(lanes[lane])) << lane;
     return word;
@@ -288,8 +288,8 @@ pub inline fn is_ascii(block: Block(constants.vector_len)) bool {
 pub inline fn lane_holds(comptime width: usize, lanes: Lanes(width), lane: usize) bool {
     assert(lane < width);
     if (comptime has_nibbles(width)) return nibbles_of(width, lanes) >> @intCast(lane * constants.nibble_bits) & 1 != 0;
-    if (builtin.cpu.arch.endian() == .little) {
-        const bits: std.meta.Int(.unsigned, width) = @bitCast(lanes);
+    if (builtin.target.cpu.arch.endian() == .little) {
+        const bits: @Int(.unsigned, width) = @bitCast(lanes);
         return bits >> @intCast(lane) & 1 != 0;
     }
     // As in `first_lane`: Zig's own x86-64 backend indexes a vector at comptime-known lanes alone.

@@ -8,6 +8,7 @@ const constants = @import("../constants.zig");
 const searcher_test = @import("searcher_test.zig");
 const Fixture = searcher_test.Fixture;
 const Matches = @import("searcher.zig").Matches;
+const fuzz_input = @import("fuzz_input");
 
 /// Patterns whose part before the literal may hold the literal's bytes, which claim R14's rules
 /// refuse, and takes a bounded count of bytes.
@@ -173,7 +174,7 @@ test "a searcher with a window reads no DFA between two places far apart" {
     var fixture: Fixture = .{ .encoding = .bytes };
     const far = 4 * constants.skip_lanes;
     // Letters that the part before the literal takes, far from each place of `ing`.
-    const haystack = " " ++ "x" ** far ++ " bring " ++ "y" ** far ++ " sing ";
+    const haystack = " " ++ fuzz_input.repeat("x", far) ++ " bring " ++ fuzz_input.repeat("y", far) ++ " sing ";
     try fixture.init("\\s[a-zA-Z]{0,12}ing\\s", 0);
     try fixture.expect_agree_everywhere(haystack);
     try fixture.init("\\s[a-zA-Z]{0,12}ing\\s", searcher_test.cache_words_max);

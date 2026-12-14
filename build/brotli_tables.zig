@@ -13,7 +13,9 @@ pub fn add(b: *std.Build, tool_module: *std.Build.Module) *std.Build.Step {
 
     const write = b.addRunArtifact(tool);
     write.addFileArg(b.path(rfc));
-    write.addArgs(&.{ b.pathFromRoot(dictionary), b.pathFromRoot(rfc_tables) });
+    const dictionary_path = b.root.joinString(b.allocator, dictionary) catch @panic("OOM");
+    const rfc_tables_path = b.root.joinString(b.allocator, rfc_tables) catch @panic("OOM");
+    write.addArgs(&.{ dictionary_path, rfc_tables_path });
     write.has_side_effects = true;
     b.step("brotli-tables", "Write brotli's dictionary and transformations from RFC 7932").dependOn(&write.step);
 
@@ -38,7 +40,7 @@ pub fn add_budget_check(b: *std.Build, brotli: *std.Build.Module) *std.Build.Ste
     const module = b.createModule(.{
         .root_source_file = b.path("tools/brotli_table_budget.zig"),
         .target = b.graph.host,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
     module.addImport("brotli", brotli);
     const tool = b.addExecutable(.{ .name = "brotli_table_budget", .root_module = module });

@@ -279,7 +279,7 @@ comptime {
     // The width is SSE2's and NEON's on every target, never the target's own (decision 27), and
     // every x86-64 and aarch64 CPU has one of the two.
     assert(vector_len * @bitSizeOf(u8) == 128);
-    if (builtin.cpu.arch == .x86_64 or builtin.cpu.arch == .aarch64) assert(vectors);
+    if (builtin.target.cpu.arch == .x86_64 or builtin.target.cpu.arch == .aarch64) assert(vectors);
     assert(escape_letters.len == escaped_characters.len);
     // A look comes no sooner than the shortest stretch and no later than the longest.
     assert(escape_look_len_first >= escape_look_len_min and escape_look_len_max >= escape_look_len_first);

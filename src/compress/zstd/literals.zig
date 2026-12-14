@@ -84,7 +84,7 @@ pub fn read_with(comptime paths: Paths, block: []const u8, literals_len_max: u32
     var reader = codec.Reader.init(block);
     // RFC 8878 §3.1.1.3.1.1: the header's first octet is always present.
     const first = reader.take_octet() catch return error.LiteralsTruncated;
-    const kind: Kind = @enumFromInt(first & constants.literals_type_mask);
+    const kind: Kind = @fromBackingInt(@intCast(first & constants.literals_type_mask));
     const format = (first >> constants.literals_size_format_shift) & constants.literals_size_format_mask;
     return switch (kind) {
         .raw, .repeated => read_uncompressed(&reader, first, format, kind, literals_len_max),

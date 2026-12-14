@@ -60,7 +60,7 @@ pub fn write(
 /// line in `profile` for each item or each line of the string.
 pub fn write_body(writer: *codec.Writer, profile: style.ColorProfile, field_value: anytype, value_len_max: u32) error{NoSpaceLeft}!void {
     assert(is_block(field_value, value_len_max));
-    try write_lines(writer, mark_texts[@intFromEnum(profile)], field_value, value_len_max);
+    try write_lines(writer, mark_texts[@backingInt(profile)], field_value, value_len_max);
 }
 
 /// Writes a line for each item of a list that the record keeps, or for each line of a string: the

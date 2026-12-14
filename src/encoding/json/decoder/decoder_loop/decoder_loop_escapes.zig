@@ -135,7 +135,7 @@ inline fn shifted(before: Block, block: Block) Block {
 /// hides the word from LLVM, which read the word's upper half back from the vector through the
 /// stack where it could trace the word to it: seven instructions a block (design §8 step 18).
 inline fn lane_bits(lanes: Block) usize {
-    const bits: std.meta.Int(.unsigned, width) = @bitCast(lanes != splat(0));
+    const bits: @Int(.unsigned, width) = @bitCast(lanes != splat(0));
     return asm (""
         : [ret] "=r" (-> usize),
         : [bits] "0" (@as(usize, bits)),

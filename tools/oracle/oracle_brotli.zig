@@ -46,7 +46,9 @@ pub fn brotli_decode_verdict(input: []const u8, output: []u8) Result {
 const testing = std.testing;
 
 test "Google's brotli decodes its own stream, reports a cut input and a full output, and refuses a large window" {
-    const input = "brotli brotli brotli, a stream of RFC 7932 " ** 8;
+    const phrase = "brotli brotli brotli, a stream of RFC 7932 ";
+    const repeated: [8 * phrase.len]u8 = @bitCast(@as([8][phrase.len]u8, @splat(phrase.*)));
+    const input: []const u8 = &repeated;
     var stream: [1024]u8 = undefined;
     const stream_len = brotli_encode(.{ .quality = 9, .window_bits = 16, .flush_every = 100 }, input, &stream).?;
     var output: [1024]u8 = undefined;
@@ -61,7 +63,9 @@ test "Google's brotli decodes its own stream, reports a cut input and a full out
 }
 
 test "Google's encoder takes NPOSTFIX and NDIRECT" {
-    const input = "0123456789abcdef" ** 64;
+    const block = "0123456789abcdef";
+    const repeated: [64 * block.len]u8 = @bitCast(@as([64][block.len]u8, @splat(block.*)));
+    const input: []const u8 = &repeated;
     var stream: [2048]u8 = undefined;
     const stream_len = brotli_encode(.{ .quality = 11, .window_bits = 18, .postfix_bits = 2, .direct_count = 12 }, input, &stream).?;
     var output: [2048]u8 = undefined;

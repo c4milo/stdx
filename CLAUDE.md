@@ -104,7 +104,7 @@ body or in the step's entry in design §8. A `NOT CAUGHT` means a test is missin
 
 ## Conventions
 
-- Zig 0.16. One library, no binary; the tools and the benchmarks are the only executables.
+- Zig 0.17. One library, no binary; the tools and the benchmarks are the only executables.
 - Names spell words out: `window_len`, not `wlen`. No vowel-dropping. Vocabulary the RFCs use
   stays as they spell it (`BTYPE`, `HLIT`, `FDICT`, `Window_Size`, `WBITS`), in doc comments and
   citations; Zig names are snake_case (`window_size`). One-letter names only for loop indices.
@@ -574,7 +574,7 @@ Change this section when a step adds or renames a command.
 - CI: `tools/ci.sh [report.md]` runs every check above that needs no fixed machine, builds every
   program with `zig build -Doracles`, and writes the report; `.github/workflows/main.yml` runs it
   on each push to main, on Linux on x86-64 and aarch64 and on macOS on arm64 (decisions 19 and
-  26). `tools/install_zig.sh` installs Zig 0.16.0 there, checked against a pinned SHA-256, and
+  26). `tools/install_zig.sh` installs Zig 0.17.1 there, checked against a pinned SHA-256, and
   `tools/install_lean.sh` Lean 4.34.0 on the x86-64 Linux runner, where the Lean proofs run.
 - Charts: each release draws them (decision 85 as amended on 2026-11-26). On each release tag,
   and when a person names a tag in its `release` input, the `bench` workflow runs every job that

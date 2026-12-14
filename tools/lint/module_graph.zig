@@ -152,7 +152,7 @@ pub fn check(context: *report.Context, file: *const report.File) !void {
             .{ check_path, check_list_name },
         );
     };
-    var check_tree = try Ast.parse(context.arena, check_source, .zig);
+    var check_tree = try Ast.parse(context.arena, check_source, .{});
     defer check_tree.deinit(context.arena);
     if (check_tree.errors.len != 0) {
         const message = "{s} does not parse";

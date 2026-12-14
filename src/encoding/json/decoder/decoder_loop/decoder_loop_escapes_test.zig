@@ -8,6 +8,7 @@ const codec = @import("codec");
 const constants = @import("../../constants.zig");
 const Walk = @import("../../string_walk.zig").Walk;
 const escapes = @import("decoder_loop_escapes.zig");
+const fuzz_input = @import("fuzz_input");
 
 const width = constants.vector_len;
 
@@ -95,7 +96,7 @@ fn expect_as_model(body: []const u8) !void {
 /// quotation mark after it.
 fn expect_at_every_lane(comptime middle: []const u8) !void {
     inline for (0..offsets) |offset| {
-        try expect_as_model("a" ** offset ++ middle ++ "\"");
+        try expect_as_model(fuzz_input.repeat("a", offset) ++ middle ++ "\"");
     }
 }
 
@@ -137,7 +138,7 @@ test "the blocks stop at a control character, a quotation mark and a non-ASCII o
 test "the blocks take two escapes at every lane and every gap between them" {
     if (comptime !escapes.available) return error.SkipZigTest;
     inline for (0..width + 1) |gap| {
-        try expect_at_every_lane("\\n" ++ "b" ** gap ++ "\\t");
+        try expect_at_every_lane("\\n" ++ fuzz_input.repeat("b", gap) ++ "\\t");
     }
 }
 
@@ -249,7 +250,7 @@ test "the blocks take seeded texts of plain ASCII, escapes and stops as the mode
 
 test "the blocks leave an escape that a block's last lane starts to the walk, where no block follows" {
     if (comptime !escapes.available) return error.SkipZigTest;
-    const input = "a" ** (width - 1) ++ "\\n\"";
+    const input = fuzz_input.repeat("a", width - 1) ++ "\\n\"";
     var output: [text_len_max]u8 = undefined;
     var left: escapes.Left = .{ .input = input, .output = &output };
     escapes.take(&left, input);
@@ -260,17 +261,17 @@ test "the blocks leave an escape that a block's last lane starts to the walk, wh
 
 test "the blocks stop at a quotation mark that is the input's last octet, after an escape" {
     if (comptime !escapes.available) return error.SkipZigTest;
-    const input = "\\n" ++ "a" ** (width - letter_escape_len - 1) ++ "\"";
+    const input = "\\n" ++ fuzz_input.repeat("a", width - letter_escape_len - 1) ++ "\"";
     var output: [text_len_max]u8 = undefined;
     var left: escapes.Left = .{ .input = input, .output = &output };
     escapes.take(&left, input);
     try testing.expectEqualStrings("\"", left.input);
-    try testing.expectEqualStrings("\n" ++ "a" ** (width - letter_escape_len - 1), output[0 .. output.len - left.output.len]);
+    try testing.expectEqualStrings("\n" ++ fuzz_input.repeat("a", width - letter_escape_len - 1), output[0 .. output.len - left.output.len]);
 }
 
 test "the blocks take nothing where the input or the room holds less than a block" {
     if (comptime !escapes.available) return error.SkipZigTest;
-    const input = "a\\nb" ** width;
+    const input = fuzz_input.repeat("a\\nb", width);
     var output: [text_len_max]u8 = undefined;
     const cases = [_]struct { input_len: usize, room_len: usize }{
         .{ .input_len = width - 1, .room_len = text_len_max },
@@ -289,13 +290,13 @@ test "the blocks hand a string back after the blocks with no reverse solidus the
     const quiet = constants.escape_quiet_blocks_max;
     // A block with an escape, then plain blocks: one fewer than the constant, an escape's block,
     // and then more than the constant.
-    const dense = "\\n" ++ "a" ** (width - letter_escape_len);
-    const input = dense ++ "b" ** (width * (quiet - 1)) ++ dense ++ "c" ** (width * (quiet + 1)) ++ "\"";
+    const dense = "\\n" ++ fuzz_input.repeat("a", width - letter_escape_len);
+    const input = dense ++ fuzz_input.repeat("b", width * (quiet - 1)) ++ dense ++ fuzz_input.repeat("c", width * (quiet + 1)) ++ "\"";
     var output: [text_len_max]u8 = undefined;
     var left: escapes.Left = .{ .input = input, .output = &output };
     escapes.take(&left, input);
     // It stops once `quiet` blocks of c went by, with one block of c and the quotation mark left.
-    try testing.expectEqualStrings("c" ** width ++ "\"", left.input);
+    try testing.expectEqualStrings(fuzz_input.repeat("c", width) ++ "\"", left.input);
     const written = output[0 .. output.len - left.output.len];
-    try testing.expectEqualStrings("\n" ++ "a" ** (width - letter_escape_len) ++ "b" ** (width * (quiet - 1)) ++ "\n" ++ "a" ** (width - letter_escape_len) ++ "c" ** (width * quiet), written);
+    try testing.expectEqualStrings("\n" ++ fuzz_input.repeat("a", width - letter_escape_len) ++ fuzz_input.repeat("b", width * (quiet - 1)) ++ "\n" ++ fuzz_input.repeat("a", width - letter_escape_len) ++ fuzz_input.repeat("c", width * quiet), written);
 }

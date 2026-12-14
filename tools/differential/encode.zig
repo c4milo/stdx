@@ -249,7 +249,7 @@ fn check_decoders(comptime container: oracle.Container, comptime level: u4, run:
 /// Seeded flush points in `input`, ascending and before its end, where the finish falls.
 fn draw_points(name: []const u8, container: oracle.Container, level: u4, input_len: usize, points: *[flush_points_max]usize) []const usize {
     if (input_len == 0) return points[0..0];
-    const seed = @as(u64, level) + @as(u64, @intCast(@intFromEnum(container))) * containers_seed_step;
+    const seed = @as(u64, level) + @as(u64, @intCast(@backingInt(container))) * containers_seed_step;
     var generator = codec.testing.split.Generator.init(std.hash.Wyhash.hash(seed, name));
     const count = generator.below(flush_points_max + 1);
     for (points[0..count]) |*point| point.* = generator.below(input_len);

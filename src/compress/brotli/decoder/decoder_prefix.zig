@@ -333,8 +333,8 @@ fn finish(state: *State, single: ?u16) void {
 /// Builds `code` into the place the reading's target names, and moves the header on.
 fn finish_code(state: *State, code: Code) align(constants.hot_function_alignment) void {
     const entries = switch (state.reading.target) {
-        .block_type => |category| build(&state.blocks[@intFromEnum(category)].type_code, code),
-        .block_count => |category| build(&state.blocks[@intFromEnum(category)].count_code, code),
+        .block_type => |category| build(&state.blocks[@backingInt(category)].type_code, code),
+        .block_count => |category| build(&state.blocks[@backingInt(category)].count_code, code),
         .map => build(&state.map_code, code),
         .literal => |index| build_literal(&state.literal_codes[index], code, literal_entry_mode(state)),
         .insert_copy => |index| build_valued(&state.insert_copy_codes[index], code, commands.insert_copy_entry_value),

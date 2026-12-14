@@ -61,13 +61,13 @@ inline fn stops(comptime class: Class, block: Block) Lanes {
 }
 
 /// Whether NEON stands in a word of 4 bits a lane for a bit a lane.
-const has_nibbles = builtin.cpu.arch == .aarch64;
+const has_nibbles = builtin.target.cpu.arch == .aarch64;
 
 /// The bits of each lane in `LaneWord`.
 const lane_bits = if (has_nibbles) json.constants.nibble_bits else 1;
 
 /// A word with the bits of each lane, the first lane lowest.
-const LaneWord = std.meta.Int(.unsigned, block_len * lane_bits);
+const LaneWord = @Int(.unsigned, block_len * lane_bits);
 
 /// The word of `lanes`. NEON gathers no bit a lane into a register. So on aarch64 the lanes, as
 /// bytes of all ones or none, shift right by 4 and narrow as 16-bit lanes: one SHRN, which leaves 4
@@ -85,7 +85,7 @@ inline fn word_of(lanes: Lanes) LaneWord {
 /// The bytes of `class` that `bytes` starts with: a block of 16 at a time, then a byte at a time
 /// for the last bytes, fewer than a block.
 pub fn run_len(comptime class: Class, bytes: []const u8) usize {
-    comptime assert(builtin.cpu.arch.endian() == .little);
+    comptime assert(builtin.target.cpu.arch.endian() == .little);
     var index: usize = 0;
     // Each pass takes a whole block or stops in it.
     for (0..bytes.len / block_len) |_| {

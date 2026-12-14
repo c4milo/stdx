@@ -9,6 +9,7 @@ const searcher_test = @import("searcher_test.zig");
 const Fixture = searcher_test.Fixture;
 const Matches = @import("searcher.zig").Matches;
 const Span = @import("../matcher.zig").Span;
+const fuzz_input = @import("fuzz_input");
 
 /// The octets of a test's haystack: some steps of `skip_lanes` octets, and a part of one.
 const haystack_steps = 6;
@@ -112,7 +113,7 @@ test "a searcher reads no DFA between two places of the literal of more than one
     var fixture: Fixture = .{};
     try fixture.init("(?m)^Ph a|Ph a$", 0);
     const far = 4 * constants.skip_lanes;
-    const haystack = "x" ** far ++ "\nPh a" ++ "x" ** far ++ "Ph a\n" ++ "x" ** far;
+    const haystack = fuzz_input.repeat("x", far) ++ "\nPh a" ++ fuzz_input.repeat("x", far) ++ "Ph a\n" ++ fuzz_input.repeat("x", far);
     try fixture.expect_agree_everywhere(haystack);
     try fixture.init("(?m)^Ph a|Ph a$", searcher_test.cache_sizes(&fixture.program).most);
     try testing.expectEqualStrings("Ph a", fixture.searcher.forward.literal.?.slice());
@@ -170,14 +171,14 @@ test "a searcher reads no DFA for a pattern that is its literal, and skips to th
     // With no assertion, R1's state that waits takes the skip, not claim R3's scan.
     try testing.expect(!fixture.searcher.forward.looks_for_literal());
     // The skip passed the octets before each place of `Ph`: a visit passed more than one octet.
-    const haystack = "xxxxxxxxxxxxxxxxxxxxPhoh" ++ "x" ** (2 * constants.skip_lanes) ++ "Phah";
+    const haystack = "xxxxxxxxxxxxxxxxxxxxPhoh" ++ fuzz_input.repeat("x", 2 * constants.skip_lanes) ++ "Phah";
     try fixture.expect_agree(haystack, 0);
     try fixture.expect_agree_everywhere(haystack);
     try testing.expect(fixture.searcher.forward.skip_octets >= 2 * constants.skip_lanes);
     // The skip goes from one place of `Ph` to the next, and stops at no `P` between them: one
     // visit for each of the two scans of `expect_agree`. R1's skip would stop at each `P`.
     const visits = fixture.searcher.forward.skip_visits;
-    try fixture.expect_agree("Px" ** (2 * constants.skip_lanes) ++ "Phoh", 0);
+    try fixture.expect_agree(fuzz_input.repeat("Px", 2 * constants.skip_lanes) ++ "Phoh", 0);
     try testing.expectEqual(visits + scans_of_expect_agree, fixture.searcher.forward.skip_visits);
     // Without a cache the matcher answers alone, and no literal stands in for it: `is_match`
     // readies the matcher to keep no slot, and the matcher reads the text.
@@ -218,7 +219,7 @@ test "a searcher goes on to the literal's next place where the assertion before 
     try fixture.init("\\bPh", searcher_test.cache_sizes(&fixture.program).most);
     // The first place of `Ph` stands after a word octet, so `\b` fails there. The scan waits
     // again, and passes the octets up to the next place.
-    const haystack = "xPh" ++ "x" ** (2 * constants.skip_lanes) ++ " Ph";
+    const haystack = "xPh" ++ fuzz_input.repeat("x", 2 * constants.skip_lanes) ++ " Ph";
     try fixture.expect_agree_everywhere(haystack);
     const skipped = fixture.searcher.forward.skip_octets;
     try fixture.expect_agree(haystack, 0);
@@ -260,7 +261,7 @@ test "a searcher goes from one place of a literal set to the next, and stops at 
     try fixture.init(pattern, words);
     try testing.expect(!fixture.searcher.exact_set);
     // R1's skip would stop at each `A` and `I`; the set's search makes one visit a scan.
-    const haystack = "AxIx" ** constants.skip_lanes ++ "Isx";
+    const haystack = fuzz_input.repeat("AxIx", constants.skip_lanes) ++ "Isx";
     try fixture.expect_agree(haystack, 0);
     const visits = fixture.searcher.forward.skip_visits;
     try fixture.expect_agree(haystack, 0);
@@ -278,7 +279,7 @@ test "a set of literals and nothing else gives its matches with no DFA, its firs
         .{ .pattern = "ab|abc", .haystack = "xabcx abc ab" },
         .{ .pattern = "abc|ab", .haystack = "xabcx abc ab" },
         .{ .pattern = "Abraham|Isaac|Jacob|Joseph", .haystack = "Isaac and Jacob, Josep, Joseph, Abrah Abraham" },
-        .{ .pattern = "(?:ab|cd)", .haystack = "acdab" ++ "x" ** constants.skip_lanes ++ "abcd" },
+        .{ .pattern = "(?:ab|cd)", .haystack = "acdab" ++ fuzz_input.repeat("x", constants.skip_lanes) ++ "abcd" },
         // At 0 the prefix `aa` stands and no literal does; the match `aab` starts one octet on.
         .{ .pattern = "aab|ab", .haystack = "aaab xaab" },
     };
