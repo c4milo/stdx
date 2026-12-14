@@ -13,6 +13,7 @@ const Logger = @import("logger.zig").Logger;
 const RecordWriter = @import("record_writer_test.zig").RecordWriter;
 const Ring = @import("ring.zig").Ring;
 const Hex = @import("value.zig").Hex;
+const fuzz_input = @import("fuzz_input");
 
 const Oracle = std.crypto.auth.hmac.sha2.HmacSha256;
 
@@ -84,7 +85,7 @@ test "each token is the first 16 bytes of std.crypto's HMAC-SHA-256 of the value
     try expect_token("false", false, default);
     try expect_token("2.050", json.Decimal{ .integer = 2, .fraction = 50, .fraction_digits = 3 }, default);
     try expect_token("pro", Plan.pro, default);
-    try expect_token("7", @as(Code, @enumFromInt(7)), default);
+    try expect_token("7", @as(Code, @fromBackingInt(@intCast(7))), default);
     try expect_token("Refused", error.Refused, default);
     const present: ?[]const u8 = "bob";
     try expect_token("bob", present, default);
@@ -192,8 +193,8 @@ test "each item hashes its bytes up to the cut, and the tokens take the cut of a
     const items = [_][]const u8{ "a", "b", "c" };
     var buffer: [list_buffer_len]u8 = undefined;
     // An item longer than value_len_max hashes its first bytes, as a string does.
-    const long = [_][]const u8{"a" ** 40 ++ "b"};
-    try testing.expectEqualStrings("[" ++ oracle_token(&test_key, "a" ** 40) ++ "]", try written(&keyed_hash, long, 40, &buffer));
+    const long = [_][]const u8{fuzz_input.repeat("a", 40) ++ "b"};
+    try testing.expectEqualStrings("[" ++ oracle_token(&test_key, fuzz_input.repeat("a", 40)) ++ "]", try written(&keyed_hash, long, 40, &buffer));
     // The second token needs 33 bytes and finds 8: it keeps 7 digits, then the cut mark, and no
     // token follows it.
     try testing.expectEqualStrings("[" ++ a ++ "," ++ b[0..7] ++ "...]", try written(&keyed_hash, items, 40, &buffer));
@@ -219,12 +220,12 @@ test "a drain hashes a captured field and the items of a captured list, as forma
     captured.init(.{ .ring = &ring }, &.{ .keyed_hash = test_keyed_hash(&state), .value_len_max = 40 });
     // Values of the run time, which a capture copies: an item whose cut at value_len_max falls
     // inside its last character, and a list whose second token the cut ends.
-    var long: [41]u8 = ("a" ** 39 ++ "é").*;
+    var long: [41]u8 = (fuzz_input.repeat("a", 39) ++ "é").*;
     var items = [_][]const u8{ &long, "b", "c" };
     _ = .{ &long, &items };
     const fields = .{ .email = @as([]const u8, &long), .emails = @as([]const []const u8, &items) };
     const expected = records.of(&direct, .info, &.{}, "refund", fields);
-    const a = oracle_token(&test_key, "a" ** 39);
+    const a = oracle_token(&test_key, fuzz_input.repeat("a", 39));
     const b = oracle_token(&test_key, "b");
     try testing.expectEqualStrings("level=info msg=refund email=" ++ a ++ " emails=[" ++ a ++ "," ++ b[0..7] ++ "...]\n", expected);
     captured.info(&.{}, "refund", fields);

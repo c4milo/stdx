@@ -48,11 +48,11 @@ pub const slide_positions = window_slide.slide_positions;
 /// A hash of `hash_bits` bits: every index of the heads and no other, so a head read by it needs no
 /// bounds check.
 fn Hash(comptime level: constants.Level) type {
-    return std.meta.Int(.unsigned, level.hash_bits);
+    return @Int(.unsigned, level.hash_bits);
 }
 
 /// A position's slot in the chain: its low bits, which name every slot and no other.
-const Slot = std.meta.Int(.unsigned, std.math.log2_int(usize, constants.window_len));
+const Slot = @Int(.unsigned, std.math.log2_int(usize, constants.window_len));
 
 comptime {
     assert(1 << @bitSizeOf(Slot) == constants.window_len);

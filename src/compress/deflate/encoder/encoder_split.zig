@@ -289,8 +289,8 @@ test "a check prices the block and its newest symbols as their counts price alon
 
 /// Requires `block`'s counts to be those of its symbols, end-of-block's included.
 fn expect_counts(block: *const Block) !void {
-    var literal_length = [_]u16{0} ** constants.literal_length_used;
-    var distance = [_]u16{0} ** constants.distance_used;
+    var literal_length: [constants.literal_length_used]u16 = @splat(0);
+    var distance: [constants.distance_used]u16 = @splat(0);
     literal_length[constants.end_of_block] = 1;
     for (block.symbols[0..block.symbol_count]) |symbol| {
         if (symbol.distance == 0) {

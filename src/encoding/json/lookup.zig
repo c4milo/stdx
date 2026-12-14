@@ -18,7 +18,7 @@ const nibbles = 1 << constants.nibble_bits;
 /// Whether this target looks 16 lanes up in a table of 16 in one instruction: NEON's TBL on
 /// aarch64, and VPSHUFB on x86-64 with AVX2, which the module's baseline target lacks and its AVX2
 /// variant object has (decision 37, string_walk.zig).
-pub const has_lookup = builtin.cpu.arch == .aarch64 or (builtin.cpu.arch == .x86_64 and std.Target.x86.featureSetHas(builtin.cpu.features, .avx2));
+pub const has_lookup = builtin.target.cpu.arch == .aarch64 or (builtin.target.cpu.arch == .x86_64 and std.Target.x86.featureSetHas(builtin.target.cpu.features, .avx2));
 
 /// `block` as one register. A loop's shuffles that read a block's low lanes alone made LLVM split
 /// each block's load into a load of 13 lanes and three loads of one lane, with a copy of the
@@ -28,7 +28,7 @@ pub const has_lookup = builtin.cpu.arch == .aarch64 or (builtin.cpu.arch == .x86
 /// each block of 16 lanes through it; a wider block passes as it is.
 pub inline fn loaded(comptime width: usize, block: Block(width)) Block(width) {
     if (comptime width != constants.vector_len) return block;
-    return switch (builtin.cpu.arch) {
+    return switch (builtin.target.cpu.arch) {
         .aarch64 => asm (""
             : [ret] "=w" (-> Block(width)),
             : [block] "0" (block),
@@ -46,7 +46,7 @@ pub inline fn loaded(comptime width: usize, block: Block(width)) Block(width) {
 /// entries, at 16 and at AVX2's 32. Register operands only, as decision 16 admits.
 pub inline fn lookup(comptime width: usize, table: Block(width), indices: Block(width)) Block(width) {
     comptime assert(width % nibbles == 0 and width <= constants.avx2_vector_len);
-    return switch (builtin.cpu.arch) {
+    return switch (builtin.target.cpu.arch) {
         .aarch64 => asm ("tbl %[result].16b, {%[table].16b}, %[indices].16b"
             : [result] "=w" (-> Block(width)),
             : [table] "w" (table),

@@ -31,6 +31,8 @@ A test gives the corpus to `std.testing.fuzz` as its `.corpus` option.
 - `slice` writes one entry, at compile time.
 - `slice_into` writes one entry into a buffer, for a seed that a test builds as it runs.
 - `value` writes the entry that `smith.value` reads as an unsigned integer.
+- `repeat` writes a text a number of times, end to end, at compile time: the text of a seed
+  that Zig 0.16 wrote with `**`, which Zig 0.17 removed ([decision 99](../../../docs/decisions.md)).
 
 Each example is an excerpt of [`tools/consumer/main.zig`](../../../tools/consumer/main.zig), a
 program that `zig build test` builds against this tree and runs.

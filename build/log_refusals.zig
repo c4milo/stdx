@@ -70,7 +70,7 @@ fn fixture_object(b: *std.Build, fixture: []const u8, log: *std.Build.Module, js
         .root_module = b.createModule(.{
             .root_source_file = b.path(b.fmt("{s}{s}", .{ fixtures_directory, fixture })),
             .target = b.graph.host,
-            .optimize = .Debug,
+            .optimize = .debug,
             .imports = &.{
                 .{ .name = "log", .module = log },
                 .{ .name = "json", .module = json },

@@ -142,6 +142,7 @@ fn place_of(instructions: []const Instruction, takers: *const Level) ?Place {
 }
 
 const testing = std.testing;
+const fuzz_input = @import("fuzz_input");
 const compiler = @import("compile.zig");
 
 /// The instructions a test's pattern takes at most, its forward and its reverse program.
@@ -204,7 +205,7 @@ test "of reads no literal past the ways that a level holds" {
 }
 
 test "of keeps the first bytes of a literal longer than a literal may be" {
-    const long = "a" ** (constants.literal_len_max + 4);
+    const long = fuzz_input.repeat("a", constants.literal_len_max + 4);
     const literal = (try common_of("\\b" ++ long ++ "|" ++ long ++ "\\b")).?;
     try testing.expectEqual(@as(usize, constants.literal_len_max), literal.len);
 }

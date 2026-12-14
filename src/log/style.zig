@@ -182,7 +182,7 @@ pub fn styled(comptime style: Style, comptime text: []const u8) [profile_count][
     return comptime table: {
         var texts: [profile_count][]const u8 = undefined;
         for (std.enums.values(ColorProfile)) |profile| {
-            texts[@intFromEnum(profile)] = start(profile, style) ++ text ++ end(profile, style);
+            texts[@backingInt(profile)] = start(profile, style) ++ text ++ end(profile, style);
         }
         break :table texts;
     };
@@ -201,7 +201,7 @@ pub fn around(comptime before: []const u8, comptime texts: [profile_count][]cons
 pub fn starts(comptime style: Style) [profile_count][]const u8 {
     return comptime table: {
         var texts: [profile_count][]const u8 = undefined;
-        for (std.enums.values(ColorProfile)) |profile| texts[@intFromEnum(profile)] = start(profile, style);
+        for (std.enums.values(ColorProfile)) |profile| texts[@backingInt(profile)] = start(profile, style);
         break :table texts;
     };
 }
@@ -210,7 +210,7 @@ pub fn starts(comptime style: Style) [profile_count][]const u8 {
 pub fn ends(comptime style: Style) [profile_count][]const u8 {
     return comptime table: {
         var texts: [profile_count][]const u8 = undefined;
-        for (std.enums.values(ColorProfile)) |profile| texts[@intFromEnum(profile)] = end(profile, style);
+        for (std.enums.values(ColorProfile)) |profile| texts[@backingInt(profile)] = end(profile, style);
         break :table texts;
     };
 }
@@ -250,15 +250,15 @@ test "the caller, the prefix, a name and its equals sign keep the table's styles
 
 test "a styled text ends with the default rendition, and a profile with no parameter writes none" {
     const texts = comptime styled(.{ .bold = true, .color = error_color }, "ERROR");
-    try testing.expectEqualStrings("ERROR", texts[@intFromEnum(ColorProfile.none)]);
-    try testing.expectEqualStrings("\x1b[1mERROR\x1b[m", texts[@intFromEnum(ColorProfile.ascii)]);
-    try testing.expectEqualStrings("\x1b[1;91mERROR\x1b[m", texts[@intFromEnum(ColorProfile.ansi)]);
-    try testing.expectEqualStrings("\x1b[1;38;5;204mERROR\x1b[m", texts[@intFromEnum(ColorProfile.true_color)]);
+    try testing.expectEqualStrings("ERROR", texts[@backingInt(ColorProfile.none)]);
+    try testing.expectEqualStrings("\x1b[1mERROR\x1b[m", texts[@backingInt(ColorProfile.ascii)]);
+    try testing.expectEqualStrings("\x1b[1;91mERROR\x1b[m", texts[@backingInt(ColorProfile.ansi)]);
+    try testing.expectEqualStrings("\x1b[1;38;5;204mERROR\x1b[m", texts[@backingInt(ColorProfile.true_color)]);
     // A color alone has no parameter in `.ascii`, and a style of nothing has none in any profile.
     const color_alone = comptime styled(.{ .color = warn_color }, "w");
-    try testing.expectEqualStrings("w", color_alone[@intFromEnum(ColorProfile.ascii)]);
-    try testing.expectEqualStrings("\x1b[92mw\x1b[m", color_alone[@intFromEnum(ColorProfile.ansi)]);
-    try testing.expectEqualStrings("\x1b[38;5;192mw\x1b[m", color_alone[@intFromEnum(ColorProfile.ansi256)]);
+    try testing.expectEqualStrings("w", color_alone[@backingInt(ColorProfile.ascii)]);
+    try testing.expectEqualStrings("\x1b[92mw\x1b[m", color_alone[@backingInt(ColorProfile.ansi)]);
+    try testing.expectEqualStrings("\x1b[38;5;192mw\x1b[m", color_alone[@backingInt(ColorProfile.ansi256)]);
     for (comptime styled(.{}, "n"), comptime ends(.{})) |text, end_text| {
         try testing.expectEqualStrings("n", text);
         try testing.expectEqualStrings("", end_text);

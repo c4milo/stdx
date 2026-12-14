@@ -27,7 +27,7 @@ const streams_len = constants.literal_streams;
 /// Whether the assembly takes the loops: an aarch64 target, whose octets are little-endian, four
 /// streams, and the claim of Z1 on.
 pub fn takes(comptime count: usize, comptime claims: Claims) bool {
-    return builtin.cpu.arch == .aarch64 and count == streams_len and claims.interleaved_streams;
+    return builtin.target.cpu.arch == .aarch64 and count == streams_len and claims.interleaved_streams;
 }
 
 /// The literals, or pairs, a pass decodes of each stream: as many codes of the table's longest as
@@ -144,7 +144,7 @@ fn streams_of(comptime bits_max: u4, streams: [streams_len][]const u8, outputs: 
 /// The registers the loops write: x1 the table; x2 to x5 the streams; x6 to x9 the outputs; x10 to
 /// x13 the words; x14 to x17 the positions; x20 the position a pass needs; x19 and x21, x26 and x27
 /// the passes and their count, or the pairs' limits; x22 to x25 each step's values.
-const clobbers: std.builtin.assembly.Clobbers = .{ .memory = true, .nzcv = true, .x1 = true, .x2 = true, .x3 = true, .x4 = true, .x5 = true, .x6 = true, .x7 = true, .x8 = true, .x9 = true, .x10 = true, .x11 = true, .x12 = true, .x13 = true, .x14 = true, .x15 = true, .x16 = true, .x17 = true, .x19 = true, .x20 = true, .x21 = true, .x22 = true, .x23 = true, .x24 = true, .x25 = true, .x26 = true, .x27 = true };
+const clobbers: std.lang.assembly.Clobbers = .{ .memory = true, .nzcv = true, .x1 = true, .x2 = true, .x3 = true, .x4 = true, .x5 = true, .x6 = true, .x7 = true, .x8 = true, .x9 = true, .x10 = true, .x11 = true, .x12 = true, .x13 = true, .x14 = true, .x15 = true, .x16 = true, .x17 = true, .x19 = true, .x20 = true, .x21 = true, .x22 = true, .x23 = true, .x24 = true, .x25 = true, .x26 = true, .x27 = true };
 
 /// Loads the state, and each stream's first word: the 8 octets whose last holds the bit below its
 /// position, shifted so that bit leads, 57 bits at least (RFC 8878 §4.1).

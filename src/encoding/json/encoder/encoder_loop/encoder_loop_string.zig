@@ -83,7 +83,7 @@ noinline fn copy_escaped_kernel_or_here(comptime checked: bool, level: wide.Leve
 /// The encoder's walk takes a run's ASCII blocks in a loop of their own everywhere but on x86-64,
 /// where the two loops spilled the walk's state and one loop encoded bible.txt at 1.56 times the
 /// speed (string_walk.zig, design §8 step 18).
-const two_loops = builtin.cpu.arch != .x86_64;
+const two_loops = builtin.target.cpu.arch != .x86_64;
 
 /// Whether a walk whose blocks past a run's ASCII are `block_len` octets takes the run's ASCII in
 /// a loop of its own: where `two_loops` says, and where those blocks are the wide ones, which run

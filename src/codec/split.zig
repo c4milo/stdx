@@ -95,7 +95,7 @@ pub const Schedule = struct {
     fn piece(self: *Schedule) Piece {
         var draw = self.generator.below(constants.piece_weight_total);
         for (constants.piece_weights, 0..) |weight, index| {
-            if (draw < weight) return @enumFromInt(index);
+            if (draw < weight) return @fromBackingInt(@intCast(index));
             draw -= weight;
         }
         unreachable;

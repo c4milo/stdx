@@ -21,13 +21,13 @@ pub const assembles = builtin.zig_backend == .stage2_llvm;
 
 /// Whether a CPU with `features` runs the assembly: an x86-64 CPU with BMI2 and SSSE3.
 pub fn runs(features: platform.CpuFeatures) bool {
-    return builtin.cpu.arch == .x86_64 and features.bmi2;
+    return builtin.target.cpu.arch == .x86_64 and features.bmi2;
 }
 
 /// Whether the assembly takes the common loop where the CPU runs it: an x86-64 target whose
 /// compiler assembles it, S1 and S4 on, and no count of lookups.
 pub fn takes(comptime options: DecodePaths) bool {
-    return assembles and builtin.cpu.arch == .x86_64 and options.claims.word_refill and options.claims.chunk_copies and !options.count_lookups;
+    return assembles and builtin.target.cpu.arch == .x86_64 and options.claims.word_refill and options.claims.chunk_copies and !options.count_lookups;
 }
 
 /// The loop's state, as the assembly reads and writes it: every field 8 octets, at the offsets
@@ -106,7 +106,7 @@ pub fn decode_common(loop: *fast.Loop, codes: fast.Codes) fast.Stop {
         .decoded = 0,
         .saved_frame = 0,
     };
-    const stop: fast.Stop = @enumFromInt(execute(&state));
+    const stop: fast.Stop = @fromBackingInt(@intCast(execute(&state)));
     const taken = @intFromPtr(state.input) - @intFromPtr(loop.rest.ptr);
     assert(taken < loop.rest.len);
     loop.rest = loop.rest[taken..];
@@ -156,7 +156,7 @@ comptime {
     // octets; entries of 4 octets; 0 and 1 for `fast.Stop`'s margin and rare.
     assert(std.math.log2_int(u64, @bitSizeOf(u8)) == 3 and @bitSizeOf(u64) - 1 == 63);
     assert(@sizeOf(lookup.Entry) == 4);
-    assert(@intFromEnum(fast.Stop.margin) == 0 and @intFromEnum(fast.Stop.rare) == 1);
+    assert(@backingInt(fast.Stop.margin) == 0 and @backingInt(fast.Stop.rare) == 1);
     assert(std.math.maxInt(@FieldType(lookup.Entry, "code_bits")) == 15);
     assert(@typeInfo(@TypeOf(lookup.Entry.combined_distance_symbol)).@"fn".return_type.? == u5);
     assert(@bitOffsetOf(fast.DistanceCode, "mask") == 16);
@@ -170,8 +170,8 @@ comptime {
     // A long code's entry: `other` in bits 6 and 7, whose low bit the block's end and an invalid
     // entry set and a long code's does not; codes of 15 bits at most; each length's codes in 8
     // octets, the first code's value, the count and the place 2 octets each, low to high.
-    assert(@bitOffsetOf(lookup.Entry, "other") == 6 and @intFromEnum(lookup.Other.long) == 2);
-    assert(@intFromEnum(lookup.Other.end_of_block) & 1 == 1 and @intFromEnum(lookup.Other.invalid) & 1 == 1);
+    assert(@bitOffsetOf(lookup.Entry, "other") == 6 and @backingInt(lookup.Other.long) == 2);
+    assert(@backingInt(lookup.Other.end_of_block) & 1 == 1 and @backingInt(lookup.Other.invalid) & 1 == 1);
     assert(constants.code_len_max == 15);
     assert(@sizeOf(lookup.LongCodes) == 8 and @bitOffsetOf(lookup.LongCodes, "count") == 16 and @bitOffsetOf(lookup.LongCodes, "index") == 32);
     // Symbols 257 to 285 are the lengths; 256 ends the block (RFC 1951 §3.2.5).
@@ -253,5 +253,5 @@ const template_arguments = .{
 
 test "the assembly runs only on an x86-64 CPU with BMI2 and SSSE3" {
     try std.testing.expect(!runs(.{}));
-    try std.testing.expectEqual(builtin.cpu.arch == .x86_64, runs(.{ .bmi2 = true }));
+    try std.testing.expectEqual(builtin.target.cpu.arch == .x86_64, runs(.{ .bmi2 = true }));
 }

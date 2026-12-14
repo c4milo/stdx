@@ -259,7 +259,7 @@ test "the loop takes a long string of close escapes, none left to the checked pa
     // Runs of one octet with a letter's escape after each, half as long again as the stretch the
     // walk takes before `copy_rest` looks: claim J13's blocks take the rest of it.
     const repeats = constants.escape_look_len_first / 4;
-    const text = "[\"" ++ "k\\\"v\\n" ** repeats ++ "\",1]" ++ " " ** constants.vector_len;
+    const text = "[\"" ++ fuzz_input.repeat("k\\\"v\\n", repeats) ++ "\",1]" ++ fuzz_input.repeat(" ", constants.vector_len);
     var decoder: Decoder = undefined;
     decoder.init(.text, platform.CpuFeatures.detect());
     var output: [text.len]u8 = undefined;
@@ -267,14 +267,14 @@ test "the loop takes a long string of close escapes, none left to the checked pa
     var cursor: token_loop.Cursor = .{ .consumed = 0, .written = 0 };
     // Four tokens: `[`, the string, the number, `]`.
     try testing.expectEqual(4, token_loop.take(&decoder, claims.vector, text, &output, .last, &cursor, &slots));
-    try testing.expectEqualStrings("k\"v\n" ** repeats, output[slots[1].start..][0..slots[1].len]);
+    try testing.expectEqualStrings(fuzz_input.repeat("k\"v\n", repeats), output[slots[1].start..][0..slots[1].len]);
     try testing.expect(decoder.is_done());
 }
 
 test "the loop takes a string whose blocks of 16 cut characters, none left to the checked path" {
     // Ten characters of three octets: the first block of 16 ends inside the sixth, and the octets
     // left are fewer than a block, which the walk then takes from that character's start.
-    const content = "\xe2\x82\xac" ** 10;
+    const content = fuzz_input.repeat("\xe2\x82\xac", 10);
     const text = "[\"" ++ content ++ "\"]";
     var decoder: Decoder = undefined;
     decoder.init(.text, platform.CpuFeatures.detect());
@@ -287,8 +287,8 @@ test "the loop takes a string whose blocks of 16 cut characters, none left to th
 }
 
 test "a long string that fills the output exactly is taken, and one octet more is not" {
-    const content = "0123456789abcdef" ** 6 ++ "0123";
-    const text = "[\"" ++ content ++ "\"," ++ " " ** 16 ++ "0]";
+    const content = fuzz_input.repeat("0123456789abcdef", 6) ++ "0123";
+    const text = "[\"" ++ content ++ "\"," ++ fuzz_input.repeat(" ", 16) ++ "0]";
     const cases = [_]struct { room: usize, taken: usize }{ .{ .room = content.len, .taken = 1 }, .{ .room = content.len - 1, .taken = 0 } };
     for (cases) |case| {
         var decoder: Decoder = undefined;

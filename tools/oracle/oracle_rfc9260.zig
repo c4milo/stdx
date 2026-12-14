@@ -33,7 +33,7 @@ test "RFC 9260's sample code gives CRC-32C's check value, and its table is the t
     try testing.expectEqual(0, rfc9260_crc32c(""));
     // RFC 7143 Appendix A.4: 32 bytes of zeros give the CRC bytes aa 36 91 8a, least significant
     // byte first.
-    try testing.expectEqual(0x8a9136aa, rfc9260_crc32c(&([_]u8{0} ** 32)));
+    try testing.expectEqual(0x8a9136aa, rfc9260_crc32c(&(@as([32]u8, @splat(0)))));
     for (0..256) |index| {
         const entry: u8 = @intCast(index);
         try testing.expectEqual(rfc9260_build_crc_table(entry), rfc9260_crc_c(entry));

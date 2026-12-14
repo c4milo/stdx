@@ -39,7 +39,7 @@ that `zig build test` builds against this tree and runs.
   checksum after the bytes, from the checksum before them. A program feeds a text in pieces this
   way.
 - `Crc32c`: the state of a CRC-32C that a program feeds in pieces, in the shape of std's
-  `std.hash.crc.Crc32Iscsi`: `init(path)`, `update(bytes)` and `final()`.
+  `std.hash.crc.@"CRC-32/ISCSI"`: `init(path)`, `update(bytes)` and `final()`.
 - `xxh64(path, seed, bytes)`: the hash of one buffer. `Xxh64` is the state of a hash that a
   program feeds in pieces.
 - `Crc32Path`, `Crc32cPath`, `Adler32Path` and `Xxh64Path`: the paths of each checksum. Each has

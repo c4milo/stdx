@@ -279,7 +279,7 @@ inline fn first_stands(comptime width: usize, literal: *const Literal, comptime 
     }
     if (comptime lane_places.narrows(width)) return first_stands_by_step(width, literal, form, steps, third, firsts, lasts, wanted, haystack, index, misses);
     const Step = lane_places.Places(width);
-    const BlockMask = std.meta.Int(.unsigned, steps * width);
+    const BlockMask = @Int(.unsigned, steps * width);
     var mask: BlockMask = 0;
     inline for (0..steps) |step| mask |= @as(BlockMask, Step.of(candidate_lanes(width, literal, form, steps, third, firsts, lasts, wanted, haystack, index, step))) << step * width;
     // Each set bit is one place to compare, at most `steps * width` of them.

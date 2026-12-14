@@ -20,7 +20,7 @@ const sequences_x86_64 = @import("fast_sequences/fast_sequences_x86_64.zig");
 /// Whether the assembly takes the loops: an x86-64 target whose compiler assembles them, four
 /// streams, and the claim of Z1 on. The CPU's BMI2 is checked when a section runs.
 pub fn takes(comptime count: usize, comptime claims: Claims) bool {
-    return sequences_x86_64.assembles and builtin.cpu.arch == .x86_64 and count == streams_len and claims.interleaved_streams;
+    return sequences_x86_64.assembles and builtin.target.cpu.arch == .x86_64 and count == streams_len and claims.interleaved_streams;
 }
 
 const streams_len = constants.literal_streams;
@@ -127,7 +127,7 @@ fn pairs(comptime bits_max: u4, loop: *Streams) void {
 
 /// The registers the loops write: rsi the table; r8 to r11 the words and r12 to r15 the positions;
 /// rbx the literals each stream took, or a pair's next load; rax, rcx and rdx each step's values.
-const clobbers: std.builtin.assembly.Clobbers = .{ .memory = true, .cc = true, .rax = true, .rbx = true, .rcx = true, .rdx = true, .rsi = true, .r8 = true, .r9 = true, .r10 = true, .r11 = true, .r12 = true, .r13 = true, .r14 = true, .r15 = true };
+const clobbers: std.lang.assembly.Clobbers = .{ .memory = true, .cc = true, .rax = true, .rbx = true, .rcx = true, .rdx = true, .rsi = true, .r8 = true, .r9 = true, .r10 = true, .r11 = true, .r12 = true, .r13 = true, .r14 = true, .r15 = true };
 
 /// The registers of each stream, stream 0's first.
 const first_word_register = 8;

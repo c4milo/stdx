@@ -122,7 +122,7 @@ fn separated_from(dfa: *Dfa, entry: u32, literal: *const Literal, skipped: usize
 /// The bytes that the reverse program takes first from `entry`. Null where it reaches `match`
 /// with no byte, so that a match may hold nothing there.
 fn first_bytes(dfa: *Dfa, entry: u32) ?ByteSet {
-    var set = ByteSet.initEmpty();
+    var set = ByteSet.empty;
     dfa.visited.clear();
     var stack_len = push(dfa, 0, entry);
     for (0..dfa.visited.dense.len) |_| {

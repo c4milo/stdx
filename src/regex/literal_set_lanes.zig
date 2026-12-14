@@ -53,7 +53,7 @@ pub fn Lanes(comptime width: usize, comptime count: usize) type {
 /// with a bit a place, as `literal_find.zig` takes it, or a word for each step of SHRN's nibbles.
 pub inline fn first_stands(comptime Search: type, set: *const LiteralSet, firsts: *const [block_len]u8, lasts: *const [block_len]u8, wanted: *const Search.Wanted, haystack: []const u8, index: usize) ?usize {
     if (comptime lane_places.narrows(Search.step_width)) return first_stands_by_step(Search, set, firsts, lasts, wanted, haystack, index);
-    const BlockMask = std.meta.Int(.unsigned, block_len);
+    const BlockMask = @Int(.unsigned, block_len);
     var mask: BlockMask = 0;
     inline for (0..Search.steps) |step| mask |= @as(BlockMask, Search.Step.of(Search.both_lanes(firsts, lasts, step * Search.step_width, wanted))) << step * Search.step_width;
     // Each set bit is one place to compare, at most `block_len` of them.

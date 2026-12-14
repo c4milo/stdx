@@ -16,6 +16,7 @@ const wide_walk = @import("string_walk_wide.zig");
 const loop_string = @import("decoder/decoder_loop/decoder_loop_string.zig");
 const encoder_string = @import("encoder/encoder_loop/encoder_loop_string.zig");
 const wide_test = @import("string_walk_wide_test.zig");
+const fuzz_input = @import("fuzz_input");
 
 const pass_len = constants.ascii_pass_len;
 
@@ -54,7 +55,7 @@ test "a stop at every lane of three passes stops both widths alike" {
 test "inputs and rooms of every length around a pass's edge stop both walks alike" {
     var storage: [string_len_max + 8]u8 = undefined;
     // Escapes 40 octets apart, so a pass holds one or none, and a run crosses a pass's edge.
-    const text = ("a" ** 38 ++ "\\n") ** 7;
+    const text = fuzz_input.repeat((fuzz_input.repeat("a", 38) ++ "\\n"), 7);
     @memcpy(storage[0..string_len_max], text[0..string_len_max]);
     for (0..string_len_max + 1) |len| {
         for (rooms(len)) |room_len| try wide_test.expect_same_walk(storage[0..len], @min(room_len, string_len_max));

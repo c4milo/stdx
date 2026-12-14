@@ -33,20 +33,21 @@ pub fn Value(comptime T: type) type {
 /// field of the comptime stays one, and a field that `.redact` masks becomes a `null` of the
 /// comptime, since the drain writes the mark for each value. Each other field is a `Value`.
 pub fn Captured(comptime Fields: type, comptime masks: []const mask.FieldMask) type {
-    const fields = @typeInfo(Fields).@"struct".fields;
-    var names: [fields.len][]const u8 = undefined;
-    var types: [fields.len]type = undefined;
-    var attributes: [fields.len]std.builtin.Type.StructField.Attributes = undefined;
-    for (fields, 0..) |field, index| {
-        names[index] = field.name;
-        if (mask.of(masks, field.name) == .redact) {
+    const info = @typeInfo(Fields).@"struct";
+    const count = info.field_names.len;
+    var names: [count][]const u8 = undefined;
+    var types: [count]type = undefined;
+    var attributes: [count]std.lang.Type.Struct.FieldAttributes = undefined;
+    for (info.field_names, info.field_types, info.field_attrs, 0..) |name, field_type, field_attributes, index| {
+        names[index] = name;
+        if (mask.of(masks, name) == .redact) {
             types[index] = @TypeOf(null);
             attributes[index] = .{ .@"comptime" = true, .default_value_ptr = &@as(@TypeOf(null), null) };
-        } else if (field.is_comptime) {
-            types[index] = field.type;
-            attributes[index] = .{ .@"comptime" = true, .default_value_ptr = field.default_value_ptr };
+        } else if (field_attributes.@"comptime") {
+            types[index] = field_type;
+            attributes[index] = .{ .@"comptime" = true, .default_value_ptr = field_attributes.default_value_ptr };
         } else {
-            types[index] = Value(field.type);
+            types[index] = Value(field_type);
             attributes[index] = .{};
         }
     }
@@ -164,11 +165,11 @@ pub fn write(
     fields: anytype,
 ) void {
     const Struct = Captured(@TypeOf(fields), masks);
-    const struct_fields = @typeInfo(Struct).@"struct".fields;
+    const info = @typeInfo(Struct).@"struct";
     var room: Room = .{};
-    inline for (struct_fields) |field| {
-        if (comptime field.is_comptime) continue;
-        room.add(@field(fields, field.name), comptime mask.of(masks, field.name), value_len_max);
+    inline for (info.field_names, info.field_attrs) |field_name, attributes| {
+        if (comptime attributes.@"comptime") continue;
+        room.add(@field(fields, field_name), comptime mask.of(masks, field_name), value_len_max);
     }
     const len = record_len(Struct, &room);
     const reserved = ring.reserve(target, len) orelse return ring.drop(target);
@@ -178,9 +179,9 @@ pub fn write(
     const slices: [*][]const u8 = @ptrCast(@alignCast(reserved.bytes[slices_offset..].ptr));
     var arena: Arena = .{ .slices = slices[0..room.slices], .bytes = reserved.bytes[bytes_offset..][0..room.bytes] };
     const captured: *Struct = @ptrCast(@alignCast(reserved.bytes[ring.header_len..].ptr));
-    inline for (struct_fields) |field| {
-        if (comptime field.is_comptime) continue;
-        @field(captured, field.name) = arena.copy(@field(fields, field.name), comptime mask.of(masks, field.name), value_len_max);
+    inline for (info.field_names, info.field_attrs) |field_name, attributes| {
+        if (comptime attributes.@"comptime") continue;
+        @field(captured, field_name) = arena.copy(@field(fields, field_name), comptime mask.of(masks, field_name), value_len_max);
     }
     assert(arena.slices.len == 0);
     assert(arena.bytes.len == 0);
@@ -190,6 +191,7 @@ pub fn write(
 // Tests. ring_test.zig holds those of a capture and its drain through a logger.
 
 const testing = std.testing;
+const fuzz_input = @import("fuzz_input");
 
 test "a capture keeps one byte past the cut of a string, a hex and a list" {
     try testing.expectEqual(3, string_len(3, 4));
@@ -203,7 +205,7 @@ test "a capture keeps one byte past the cut of a string, a hex and a list" {
     // A token counts 32 bytes, and a list of tokens in 40 bytes keeps one token and a part of the
     // next, so the capture keeps two items, each up to `value_len_max` and one more byte.
     var tokens: Room = .{};
-    tokens.add(&[_][]const u8{ "a" ** 50, "b", "c" }, .keyed_hash, 40);
+    tokens.add(&[_][]const u8{ fuzz_input.repeat("a", 50), "b", "c" }, .keyed_hash, 40);
     try testing.expectEqual(Room{ .slices = 2, .bytes = 42 }, tokens);
 }
 
@@ -212,9 +214,9 @@ test "a field that redact masks, and a field of the comptime, keep no byte" {
     _ = &number;
     const fields = .{ .card = number, .status = 200, .path = "/a", .count = number };
     const Struct = Captured(@TypeOf(fields), &.{.{ .name = "card", .mask = .redact }});
-    const struct_fields = @typeInfo(Struct).@"struct".fields;
-    try testing.expect(struct_fields[0].is_comptime and struct_fields[0].type == @TypeOf(null));
-    try testing.expect(struct_fields[1].is_comptime and struct_fields[2].is_comptime);
-    try testing.expect(!struct_fields[3].is_comptime and struct_fields[3].type == u32);
+    const info = @typeInfo(Struct).@"struct";
+    try testing.expect(info.field_attrs[0].@"comptime" and info.field_types[0] == @TypeOf(null));
+    try testing.expect(info.field_attrs[1].@"comptime" and info.field_attrs[2].@"comptime");
+    try testing.expect(!info.field_attrs[3].@"comptime" and info.field_types[3] == u32);
     try testing.expectEqual(@sizeOf(u32), @sizeOf(Struct));
 }

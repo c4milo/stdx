@@ -7,11 +7,11 @@ const modules = @import("modules.zig");
 
 /// The step that runs the program's own tests.
 pub fn add(b: *std.Build) *std.Build.Step {
-    const graph = modules.add(b, .{ .target = b.graph.host, .optimize = .Debug, .visibility = .private });
+    const graph = modules.add(b, .{ .target = b.graph.host, .optimize = .debug, .visibility = .private });
     const module = b.createModule(.{
         .root_source_file = b.path("tools/matcher_replay.zig"),
         .target = b.graph.host,
-        .optimize = .Debug,
+        .optimize = .debug,
     });
     module.addImport("regex", graph.regex);
     // The pattern generator's draws, and the CPU features a searcher takes.

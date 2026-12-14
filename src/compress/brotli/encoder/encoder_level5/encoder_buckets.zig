@@ -443,7 +443,7 @@ const CheckKind = enum { equal, low_bit, top_bit, seeded };
 
 /// A way's check, of a seeded kind.
 fn check_seeded(generator: *codec.testing.split.Generator) u8 {
-    const kind: CheckKind = @enumFromInt(generator.below(@typeInfo(CheckKind).@"enum".fields.len));
+    const kind: CheckKind = @fromBackingInt(@intCast(generator.below(@typeInfo(CheckKind).@"enum".field_names.len)));
     return switch (kind) {
         .equal => mask_check,
         .low_bit => mask_check ^ 1,

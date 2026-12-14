@@ -13,7 +13,7 @@ const context_mask = dfa_file.context_mask;
 /// `match`; under `Kind.first` the build ends there.
 pub fn close(dfa: *Dfa, state: u32, ahead: Context, may_start: bool) bool {
     const head = dfa.cache.head(state);
-    const behind: Context = @enumFromInt(head & context_mask);
+    const behind: Context = @fromBackingInt(@intCast(head & context_mask));
     dfa.visited.clear();
     dfa.threads_len = 0;
     dfa.reached = false;

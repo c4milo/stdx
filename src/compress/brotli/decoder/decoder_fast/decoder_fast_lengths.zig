@@ -201,7 +201,7 @@ const code_length_lengths = [_]u8{ 0, 0, 0, 0, 0, 0, repeat_code_len, len_code_l
 const wide_code_len = 5;
 const wide_codes = 16;
 const narrow_code_len = 1;
-const long_code_length_lengths = [_]u8{wide_code_len} ** wide_codes ++ [_]u8{narrow_code_len};
+const long_code_length_lengths = @as([wide_codes]u8, @splat(wide_code_len)) ++ [_]u8{narrow_code_len};
 const coded_len = 6;
 /// The repeat symbols among the code lengths: the leading zeros, the repeat and the middle zeros.
 const repeat_symbols = 3;

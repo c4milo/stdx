@@ -21,7 +21,7 @@ const assert = std.debug.assert;
 const octet_fill_zig_minor = 16;
 
 /// True where a program exports `memset`: Linux, under Zig 0.16.
-pub const applies = builtin.os.tag == .linux and
+pub const applies = builtin.target.os.tag == .linux and
     builtin.zig_version.major == 0 and builtin.zig_version.minor == octet_fill_zig_minor;
 
 /// The octets one store writes.

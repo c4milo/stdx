@@ -232,8 +232,8 @@ fn left_out_name(name: []const u8) bool {
 /// The first public declaration of `source` that `namespace` does not name, but those `left_out`
 /// holds, or an empty name when it names all of them.
 fn first_missing(comptime namespace: type, comptime source: type) []const u8 {
-    inline for (@typeInfo(source).@"struct".decls) |decl| {
-        if (!left_out_name(decl.name) and !@hasDecl(namespace, decl.name)) return decl.name;
+    inline for (@typeInfo(source).@"struct".decl_names) |decl_name| {
+        if (!left_out_name(decl_name) and !@hasDecl(namespace, decl_name)) return decl_name;
     }
     return "";
 }
@@ -279,9 +279,9 @@ test "each session names every call of chapulin's session" {
 /// `sessions` names, but `init_from_pem`, which is stdx's own, or an empty name when there is
 /// none.
 fn first_stale(comptime namespace: type, comptime object: type, comptime sessions: type) []const u8 {
-    inline for (@typeInfo(namespace).@"struct".decls) |decl| {
-        const own = std.mem.eql(u8, decl.name, "init_from_pem");
-        if (!own and !@hasDecl(object, decl.name) and !@hasDecl(sessions, decl.name)) return decl.name;
+    inline for (@typeInfo(namespace).@"struct".decl_names) |decl_name| {
+        const own = std.mem.eql(u8, decl_name, "init_from_pem");
+        if (!own and !@hasDecl(object, decl_name) and !@hasDecl(sessions, decl_name)) return decl_name;
     }
     return "";
 }

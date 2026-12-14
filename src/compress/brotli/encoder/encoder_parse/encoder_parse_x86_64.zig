@@ -19,7 +19,7 @@ const State = assembly.State;
 
 /// Whether the assembly takes the parse: an x86-64 target built by LLVM, and level 1's tables.
 pub fn takes(comptime level: finder.Level) bool {
-    return assembly.fits(level) and builtin.cpu.arch == .x86_64 and builtin.zig_backend == .stage2_llvm;
+    return assembly.fits(level) and builtin.target.cpu.arch == .x86_64 and builtin.zig_backend == .stage2_llvm;
 }
 
 /// `encoder_parse.parse` for a level that `takes`.

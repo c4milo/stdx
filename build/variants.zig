@@ -57,11 +57,11 @@ fn level_target(b: *std.Build, target: std.Build.ResolvedTarget, level: Level) s
         .x86_64_avx2 => query.cpu_features_add = std.Target.x86.featureSet(&.{ .avx2, .bmi2, .fma, .pclmul, .sse4_1 }),
         .x86_64_vpclmul => query.cpu_features_add = std.Target.x86.featureSet(&.{ .avx2, .pclmul, .sse4_1, .vpclmulqdq }),
         .x86_64_avx512 => query.cpu_features_add = std.Target.x86.featureSet(&.{
-            .avx2,    .avx512f, .avx512bw, .avx512dq,   .avx512vl,
-            .evex512, .bmi2,    .pclmul,   .vpclmulqdq, .sse4_1,
+            .avx2, .avx512f, .avx512bw,   .avx512dq, .avx512vl,
+            .bmi2, .pclmul,  .vpclmulqdq, .sse4_1,
         }),
         .x86_64_avx512_vnni => query.cpu_features_add = std.Target.x86.featureSet(&.{
-            .avx2, .avx512f, .avx512bw, .avx512dq, .avx512vl, .avx512vnni, .evex512, .bmi2,
+            .avx2, .avx512f, .avx512bw, .avx512dq, .avx512vl, .avx512vnni, .bmi2,
         }),
         .aarch64_crc_pmull => query.cpu_features_add = std.Target.aarch64.featureSet(&.{ .crc, .aes }),
         .aarch64_dotprod => query.cpu_features_add = std.Target.aarch64.featureSet(&.{.dotprod}),
@@ -77,7 +77,7 @@ pub fn add_levels(
     module: *std.Build.Module,
     comptime directory: []const u8,
     target: std.Build.ResolvedTarget,
-    optimize: std.builtin.OptimizeMode,
+    optimize: std.lang.Optimize,
     wanted: []const Level,
 ) void {
     for (levels_of(target.result.cpu.arch)) |level| {
@@ -95,7 +95,7 @@ fn add_imports(
     root: *std.Build.Module,
     comptime name: []const u8,
     target: std.Build.ResolvedTarget,
-    optimize: std.builtin.OptimizeMode,
+    optimize: std.lang.Optimize,
 ) void {
     if (!comptime (std.mem.endsWith(u8, name, "json") or std.mem.eql(u8, name, "regex"))) return;
     root.addImport("utf8", b.createModule(.{
@@ -110,7 +110,7 @@ pub fn object(
     b: *std.Build,
     comptime directory: []const u8,
     target: std.Build.ResolvedTarget,
-    optimize: std.builtin.OptimizeMode,
+    optimize: std.lang.Optimize,
     level: Level,
 ) *std.Build.Step.Compile {
     const options = b.addOptions();

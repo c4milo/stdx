@@ -34,7 +34,7 @@ pub const Features = struct {
 
     /// The instructions the build target guarantees, which a test may run without detection.
     pub fn target() Features {
-        return comptime from_target(builtin.cpu);
+        return comptime from_target(builtin.target.cpu);
     }
 
     /// The instructions that `cpu`, a target's CPU, guarantees.
@@ -62,8 +62,8 @@ pub const Features = struct {
     /// These fields of `features`: a `platform.CpuFeatures`, or any struct with the same names.
     pub fn from(features: anytype) Features {
         var result: Features = .{};
-        inline for (@typeInfo(Features).@"struct".fields) |field| {
-            @field(result, field.name) = @field(features, field.name);
+        inline for (@typeInfo(Features).@"struct".field_names) |field_name| {
+            @field(result, field_name) = @field(features, field_name);
         }
         return result;
     }
@@ -71,9 +71,9 @@ pub const Features = struct {
 
 test "the target's SSE4.2 counts alone, and not SSE4.1's" {
     var cpu = std.Target.x86.cpu.x86_64.toCpu(.x86_64);
-    cpu.features.addFeature(@intFromEnum(std.Target.x86.Feature.sse4_1));
+    cpu.features.addFeature(@backingInt(std.Target.x86.Feature.sse4_1));
     try std.testing.expect(!Features.from_target(cpu).sse4_2);
-    cpu.features.addFeature(@intFromEnum(std.Target.x86.Feature.sse4_2));
+    cpu.features.addFeature(@backingInt(std.Target.x86.Feature.sse4_2));
     try std.testing.expect(Features.from_target(cpu).sse4_2);
     try std.testing.expect(!Features.from_target(std.Target.aarch64.cpu.apple_m1.toCpu(.aarch64)).sse4_2);
 }

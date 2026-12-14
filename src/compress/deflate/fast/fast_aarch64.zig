@@ -27,7 +27,7 @@ const loop_text = @import("fast_aarch64_template.zig");
 /// Whether the assembly takes the common loop: an aarch64 target, S1 and S4 on, and no count of
 /// lookups.
 pub fn takes(comptime options: DecodePaths) bool {
-    return builtin.cpu.arch == .aarch64 and options.claims.word_refill and options.claims.chunk_copies and !options.count_lookups;
+    return builtin.target.cpu.arch == .aarch64 and options.claims.word_refill and options.claims.chunk_copies and !options.count_lookups;
 }
 
 /// The loop's state, as the assembly reads and writes it: every field 8 octets, at the offsets
@@ -87,7 +87,7 @@ pub fn decode_common(loop: *fast.Loop, codes: fast.Codes) fast.Stop {
         .length_entries = &lookup.length_entries,
         .decoded = 0,
     };
-    const stop: fast.Stop = @enumFromInt(execute(&state));
+    const stop: fast.Stop = @fromBackingInt(@intCast(execute(&state)));
     const taken = @intFromPtr(state.input) - @intFromPtr(loop.rest.ptr);
     assert(taken < loop.rest.len);
     loop.rest = loop.rest[taken..];
@@ -167,15 +167,15 @@ comptime {
     // A long code's entry: `other` in bits 6 and 7, whose low bit the block's end and an invalid
     // entry set and a long code's does not; codes of 15 bits at most; each length's codes in 8
     // octets, the first code's value, the count and the place 16 bits each, low to high.
-    assert(@bitOffsetOf(lookup.Entry, "other") == 6 and @intFromEnum(lookup.Other.long) == 2);
-    assert(@intFromEnum(lookup.Other.end_of_block) & 1 == 1 and @intFromEnum(lookup.Other.invalid) & 1 == 1);
+    assert(@bitOffsetOf(lookup.Entry, "other") == 6 and @backingInt(lookup.Other.long) == 2);
+    assert(@backingInt(lookup.Other.end_of_block) & 1 == 1 and @backingInt(lookup.Other.invalid) & 1 == 1);
     assert(constants.code_len_max == 15);
     assert(@sizeOf(lookup.LongCodes) == 8 and @bitOffsetOf(lookup.LongCodes, "count") == 16 and @bitOffsetOf(lookup.LongCodes, "index") == 32);
     // A count of 11 leaves the widest index in the buffer after a run's last literal.
     assert(constants.literal_length_table_bits == 11);
     // Symbols 257 to 285 are the lengths; 256 ends the block (RFC 1951 §3.2.5).
     assert(constants.first_length_symbol == 257 and constants.length_base.len == 29 and constants.end_of_block == 256);
-    assert(@intFromEnum(fast.Stop.margin) == 0 and @intFromEnum(fast.Stop.rare) == 1);
+    assert(@backingInt(fast.Stop.margin) == 0 and @backingInt(fast.Stop.rare) == 1);
     // A run of literals uses no more bits than a refill leaves, and a pair from two entries, the
     // literal after it and the next symbol's lookup read bits below 64, the stream's
     // (fast_aarch64_template.zig).

@@ -30,7 +30,7 @@ fn splat(comptime width: usize, octet: u8) Block(width) {
 /// Whether this target looks 16 lanes up in a table of 16 in one instruction: NEON's TBL on
 /// aarch64, and VPSHUFB on x86-64 with AVX2, which the module's baseline target lacks and its AVX2
 /// variant object has (decision 37).
-pub const has_lookup = builtin.cpu.arch == .aarch64 or (builtin.cpu.arch == .x86_64 and std.Target.x86.featureSetHas(builtin.cpu.features, .avx2));
+pub const has_lookup = builtin.target.cpu.arch == .aarch64 or (builtin.target.cpu.arch == .x86_64 and std.Target.x86.featureSetHas(builtin.target.cpu.features, .avx2));
 
 /// How a block is judged: by `error_lanes_compares`, the reference every target runs; or by
 /// `error_octets_lookup`, at 16 lanes where `has_lookup` holds, and at 32 and 64 lanes in the x86-64
@@ -116,7 +116,7 @@ pub fn cut_character_len(octets: []const u8) usize {
 /// through it, as json's `utf8_run` does through its own copy; a wider block passes as it is.
 pub inline fn loaded(comptime width: usize, block: Block(width)) Block(width) {
     if (comptime width != constants.vector_len) return block;
-    return switch (builtin.cpu.arch) {
+    return switch (builtin.target.cpu.arch) {
         .aarch64 => asm (""
             : [ret] "=w" (-> Block(width)),
             : [block] "0" (block),
@@ -240,7 +240,7 @@ fn pair_bits(before: u8, octet: u8) u8 {
 /// only, as decision 16 admits.
 pub inline fn lookup(comptime width: usize, table: Block(width), indices: Block(width)) Block(width) {
     comptime assert(width % nibbles == 0);
-    return switch (builtin.cpu.arch) {
+    return switch (builtin.target.cpu.arch) {
         .aarch64 => asm ("tbl %[result].16b, {%[table].16b}, %[indices].16b"
             : [result] "=w" (-> Block(width)),
             : [table] "w" (table),
@@ -274,7 +274,7 @@ fn repeated(comptime width: usize, table: [nibbles]u8) Block(width) {
 /// as the lookups set them, one for each rule the pair breaks. A lane is left nonzero exactly when
 /// its octet breaks a rule.
 inline fn error_octets_lookup(comptime width: usize, previous: Block(width), block: Block(width)) Block(width) {
-    comptime assert(width == constants.vector_len or builtin.cpu.arch == .x86_64);
+    comptime assert(width == constants.vector_len or builtin.target.cpu.arch == .x86_64);
     const before = shifted_in(width, 1, previous, block);
     const before_high = lookup(width, comptime repeated(width, before_high_table), before >> @splat(constants.nibble_bits));
     const before_low = lookup(width, comptime repeated(width, before_low_table), before & splat(width, constants.nibble_mask));

@@ -29,7 +29,7 @@ fn fill(input: []u8, kind: Kind, seed: u64) void {
     var index: usize = 0;
     for (0..input.len) |_| {
         if (index == input.len) break;
-        const part = if (kind == .mixed) @as(Kind, @enumFromInt(generator.below(mixed_kinds))) else kind;
+        const part = if (kind == .mixed) @as(Kind, @fromBackingInt(@intCast(generator.below(mixed_kinds)))) else kind;
         const run = input[index..][0..@min(input.len - index, 1 + generator.below(run_len_max))];
         switch (part) {
             .words => write_words(run, &generator),

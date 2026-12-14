@@ -108,7 +108,7 @@ const transitions: [state_count][class_count]u8 = table: {
     var table: [state_count][class_count]u8 = undefined;
     for (std.enums.values(State)) |state| {
         for (transition_rows.get(state), 0..) |next, class| {
-            table[@intFromEnum(state)][class] = if (next) |known| @intFromEnum(known) else no_state;
+            table[@backingInt(state)][class] = if (next) |known| @backingInt(known) else no_state;
         }
     }
     break :table table;
@@ -117,8 +117,8 @@ const no_state = std.math.maxInt(u8);
 
 /// The state after `octet`, or null when the number cannot take it there.
 inline fn next_state(state: State, octet: u8) ?State {
-    const next = transitions[@intFromEnum(state)][@intFromEnum(classes[octet])];
-    return if (next == no_state) null else @enumFromInt(next);
+    const next = transitions[@backingInt(state)][@backingInt(classes[octet])];
+    return if (next == no_state) null else @fromBackingInt(@intCast(next));
 }
 
 /// Each octet's class, one load where `class_of`'s compares took up to eight.

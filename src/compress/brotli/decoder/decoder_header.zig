@@ -83,7 +83,7 @@ fn read_count(bits: *codec.BitReader) ?u16 {
 /// switches when it has two block types or more.
 pub fn read_block_types_count(state: *State, bits: *codec.BitReader) ?codec.Status {
     const count = read_count(bits) orelse return .needs_input;
-    const blocks = &state.blocks[@intFromEnum(state.category)];
+    const blocks = &state.blocks[@backingInt(state.category)];
     blocks.types_count = count;
     // RFC 7932 §6: the previous and current block types start as 1 and 0.
     blocks.type_current = 0;
@@ -104,7 +104,7 @@ fn next_category(state: *State) void {
         state.phase = .distance_parameters;
         return;
     }
-    state.category = @enumFromInt(@intFromEnum(state.category) + 1);
+    state.category = @fromBackingInt(@intCast(@backingInt(state.category) + 1));
     state.phase = .block_types_count;
 }
 
@@ -114,7 +114,7 @@ pub fn read_block_count(state: *const State, category: Category, bits: *codec.Bi
     _ = bits.ensure(constants.code_len_max + constants.distance_extra_bits_max);
     const available = @min(bits.bits.count, codec.constants.ensure_bits_max);
     const buffer = bits.peek(available);
-    const decoded = switch (state.blocks[@intFromEnum(category)].count_code.decode(buffer, available)) {
+    const decoded = switch (state.blocks[@backingInt(category)].count_code.decode(buffer, available)) {
         .symbol => |symbol| symbol,
         .needs_bits => return null,
     };
@@ -135,7 +135,7 @@ fn block_count_code(symbol: u16) constants.LengthCode {
 pub fn read_first_block_count(state: *State, bits: *codec.BitReader) ?codec.Status {
     const count = read_block_count(state, state.category, bits) orelse return .needs_input;
     count_work(state, 1);
-    state.blocks[@intFromEnum(state.category)].count_left = count;
+    state.blocks[@backingInt(state.category)].count_left = count;
     next_category(state);
     return null;
 }
@@ -157,10 +157,10 @@ pub fn read_distance_parameters(state: *State, bits: *codec.BitReader) ?codec.St
 
 /// The context mode of each literal block type, 2 bits each (RFC 7932 §9.2).
 pub fn read_context_modes(state: *State, bits: *codec.BitReader) ?codec.Status {
-    const types_count = state.blocks[@intFromEnum(Category.literal)].types_count;
+    const types_count = state.blocks[@backingInt(Category.literal)].types_count;
     if (state.modes_read < types_count) {
         if (!bits.ensure(constants.context_mode_bits)) return .needs_input;
-        state.context_modes[state.modes_read] = @enumFromInt(bits.read(constants.context_mode_bits).?);
+        state.context_modes[state.modes_read] = @fromBackingInt(@intCast(bits.read(constants.context_mode_bits).?));
         state.modes_read += 1;
         if (state.modes_read < types_count) return null;
     }
@@ -173,8 +173,8 @@ pub fn read_context_modes(state: *State, bits: *codec.BitReader) ?codec.Status {
 /// §7.3).
 fn map_len(state: *const State, map: Map) u32 {
     return switch (map) {
-        .literal => constants.literal_contexts_count * @as(u32, state.blocks[@intFromEnum(Category.literal)].types_count),
-        .distance => constants.distance_contexts_count * @as(u32, state.blocks[@intFromEnum(Category.distance)].types_count),
+        .literal => constants.literal_contexts_count * @as(u32, state.blocks[@backingInt(Category.literal)].types_count),
+        .distance => constants.distance_contexts_count * @as(u32, state.blocks[@backingInt(Category.distance)].types_count),
     };
 }
 
@@ -191,7 +191,7 @@ fn map_entries(state: *State, map: Map) []u8 {
 pub fn read_trees_count(state: *State, bits: *codec.BitReader) ?codec.Status {
     const map = state.map_reading.map;
     const count = read_count(bits) orelse return .needs_input;
-    state.trees_counts[@intFromEnum(map)] = count;
+    state.trees_counts[@backingInt(map)] = count;
     if (count >= constants.context_map_trees_min) {
         state.phase = .map_run_length;
         return null;
@@ -216,7 +216,7 @@ pub fn read_map_run_length(state: *State, bits: *codec.BitReader) ?codec.Status 
     }
     state.map_reading.run_length_codes = run_length_codes;
     state.map_reading.index = 0;
-    const trees_count = state.trees_counts[@intFromEnum(state.map_reading.map)];
+    const trees_count = state.trees_counts[@backingInt(state.map_reading.map)];
     prefix_reader.start(state, .{ .map = state.map_reading.map }, trees_count + run_length_codes);
     return null;
 }
@@ -281,7 +281,7 @@ pub fn read_map_inverse_transform(state: *State, bits: *codec.BitReader) Error!?
     const map = state.map_reading.map;
     const entries = map_entries(state, map);
     if (bits.read(1).? == 1) count_work(state, inverse_move_to_front(entries));
-    const trees_count = state.trees_counts[@intFromEnum(map)];
+    const trees_count = state.trees_counts[@backingInt(map)];
     var seen: [constants.trees_max]bool = @splat(false);
     for (entries) |entry| {
         assert(entry < trees_count);
@@ -348,17 +348,17 @@ pub fn after_code(state: *State) void {
         .block_type => |category| prefix_reader.start(state, .{ .block_count = category }, constants.block_count_alphabet_len),
         .block_count => state.phase = .first_block_count,
         .map => state.phase = .map_values,
-        .literal => |index| if (index + 1 < state.trees_counts[@intFromEnum(Map.literal)]) {
+        .literal => |index| if (index + 1 < state.trees_counts[@backingInt(Map.literal)]) {
             prefix_reader.start(state, .{ .literal = index + 1 }, constants.literal_alphabet_len);
         } else {
             prefix_reader.start(state, .{ .insert_copy = 0 }, constants.insert_copy_alphabet_len);
         },
-        .insert_copy => |index| if (index + 1 < state.blocks[@intFromEnum(Category.insert_copy)].types_count) {
+        .insert_copy => |index| if (index + 1 < state.blocks[@backingInt(Category.insert_copy)].types_count) {
             prefix_reader.start(state, .{ .insert_copy = index + 1 }, constants.insert_copy_alphabet_len);
         } else {
             prefix_reader.start(state, .{ .distance = 0 }, state.distance_alphabet_len);
         },
-        .distance => |index| if (index + 1 < state.trees_counts[@intFromEnum(Map.distance)]) {
+        .distance => |index| if (index + 1 < state.trees_counts[@backingInt(Map.distance)]) {
             prefix_reader.start(state, .{ .distance = index + 1 }, state.distance_alphabet_len);
         } else {
             state.phase = .command;

@@ -42,8 +42,9 @@ test "the flags line of x86-64's cpuinfo gives each feature from its own words" 
     }, zen4.features);
     // The words of `vmx flags` are no features, and the report covers every field.
     var every = CpuFeatures{};
-    inline for (std.meta.fields(CpuFeatures)) |field| {
-        if (field.type == bool) @field(every, field.name) = true;
+    const info = @typeInfo(CpuFeatures).@"struct";
+    inline for (info.field_names, info.field_types) |field_name, field_type| {
+        if (field_type == bool) @field(every, field_name) = true;
     }
     try testing.expectEqual(every, zen4.covered);
     try testing.expect(zen4.midr_covered and zen4.features.midr == null);

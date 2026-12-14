@@ -103,7 +103,7 @@ pub fn read_block_header(comptime options: DecoderOptions, self: *Self(options),
     const header = held_int(u24, self.field.held());
     self.field.init();
     self.last_block = header & constants.block_last_mask != 0;
-    const block_type: decoder.BlockType = @enumFromInt((header >> constants.block_type_shift) & constants.block_type_mask);
+    const block_type: decoder.BlockType = @fromBackingInt(@intCast((header >> constants.block_type_shift) & constants.block_type_mask));
     self.block_len = header >> constants.block_size_shift;
     // RFC 8878 §3.1.1.2.3 and §3.1.1.2.4: Block_Size is at most Block_Maximum_Size, for a raw
     // block's content, a repeated block's length and a compressed block's content alike.

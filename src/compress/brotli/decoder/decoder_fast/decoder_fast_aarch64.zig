@@ -42,7 +42,7 @@ const Link = fast.Link;
 /// Whether the assembly takes the straight loop: an aarch64 target, the margin's room mode, and the
 /// unchecked loop, the word refill and the chunk copies on.
 pub fn takes(comptime claims: Claims, comptime room: fast.Room) bool {
-    return builtin.cpu.arch == .aarch64 and room == .margin and claims.unchecked_loop and claims.word_refill and claims.chunk_copies;
+    return builtin.target.cpu.arch == .aarch64 and room == .margin and claims.unchecked_loop and claims.word_refill and claims.chunk_copies;
 }
 
 /// The loop's state, as the assembly reads and writes it: every field 8 octets, at the offsets
@@ -132,7 +132,7 @@ pub inline fn straight_commands(loop: *Loop, literal_tables: *fast.LiteralTables
     if (literal_tables.block_type != lit_blocks.type_current) literal_runs.look_up_literal_tables(literal_tables, state, lit_blocks.type_current);
     const ring = &state.last_distances;
     const mode = state.context_modes[lit_blocks.type_current];
-    const luts = &packed_tables.context_luts[@intFromEnum(mode)];
+    const luts = &packed_tables.context_luts[@backingInt(mode)];
     var machine: Machine = .{
         .input = loop.input.ptr + loop.position,
         .input_limit = loop.input.ptr + (loop.input.len - fast.input_slack),
@@ -146,7 +146,7 @@ pub inline fn straight_commands(loop: *Loop, literal_tables: *fast.LiteralTables
         .dist_context_tables = packed_tables.distance_context_tables(state, dist_blocks.type_current),
         .lut_p1 = &luts[0],
         .lut_p2 = &luts[1],
-        .run_kind = @intFromEnum(literal_runs.run_kind(literal_tables.one_tree, mode, prefix_reader.literal_entry_mode(state))),
+        .run_kind = @backingInt(literal_runs.run_kind(literal_tables.one_tree, mode, prefix_reader.literal_entry_mode(state))),
         .meta_block_left = state.meta_block_left,
         .produced_offset = state_module.produced(state) -% @intFromPtr(loop.output.ptr + loop.written),
         .window_distance_max = state.window_distance_max,
@@ -175,7 +175,7 @@ pub inline fn straight_commands(loop: *Loop, literal_tables: *fast.LiteralTables
         .budget_delta = 0,
         .decoded = 0,
     };
-    const link: Link = @enumFromInt(execute(&machine));
+    const link: Link = @fromBackingInt(@intCast(execute(&machine)));
     loop.position = @intFromPtr(machine.input) - @intFromPtr(loop.input.ptr);
     loop.written = @intFromPtr(machine.output) - @intFromPtr(loop.output.ptr);
     assert(loop.position <= loop.input.len and loop.written <= loop.output.len);
@@ -194,7 +194,7 @@ pub inline fn straight_commands(loop: *Loop, literal_tables: *fast.LiteralTables
     state.command.last_distance = machine.last_distance != 0;
     state.command.insert_left = @intCast(machine.insert_left);
     state.command.copy_len = @intCast(machine.copy_len);
-    phase.* = @enumFromInt(machine.phase);
+    phase.* = @fromBackingInt(@intCast(machine.phase));
     return link;
 }
 
@@ -307,13 +307,13 @@ comptime {
     assert(constants.copy_chunk_len == @sizeOf(u128) and constants.copy_word_len == @sizeOf(u64));
     assert(constants.literal_contexts_count == 64 and constants.code_len_max == 15);
     // The run of one tree is the kind the text tests for zero.
-    assert(@intFromEnum(literal_runs.RunKind.one_tree) == 0);
+    assert(@backingInt(literal_runs.RunKind.one_tree) == 0);
     assert(constants.distance_extra_bits_max + constants.code_len_max <= fast.refill_bits);
     assert(std.math.maxInt(u8) >= fast.refill_bits);
     // A command's extra bits fit the packed octet, as do the two codes.
     assert(constants.insert_length_codes.len <= std.math.maxInt(u8) and constants.copy_length_codes.len <= std.math.maxInt(u8));
     // The chain's phases and links, as the text names them.
-    assert(@intFromEnum(Link.go_on) < std.math.maxInt(u8) and @intFromEnum(Phase.meta_block_end) < std.math.maxInt(u8));
+    assert(@backingInt(Link.go_on) < std.math.maxInt(u8) and @backingInt(Phase.meta_block_end) < std.math.maxInt(u8));
     // A distance's tree table, whose size the text multiplies by.
     assert(@sizeOf(@TypeOf(@as(State, undefined).distance_codes[0])) == constants.distance_table_len_max * @sizeOf(prefix.Entry));
     assert(constants.distance_context_copy_len_min == 2 and constants.distance_context_last_copy_len == 5);
@@ -357,7 +357,7 @@ const template = std.fmt.comptimePrint(loop_text.prologue, .{
     .batch = @offsetOf(Machine, "batch"),
     .lut_p1 = @offsetOf(Machine, "lut_p1"),
     .run_kind = @offsetOf(Machine, "run_kind"),
-    .kind_entry_parts = @intFromEnum(literal_runs.RunKind.entry_parts),
+    .kind_entry_parts = @backingInt(literal_runs.RunKind.entry_parts),
     .entry_p1_part_shift = entry_value_at + context.entry_p1_part_shift,
     .context_id_bits = std.math.log2_int(u64, constants.literal_contexts_count),
     .count_literal = counts.symbol,
@@ -407,16 +407,16 @@ const template = std.fmt.comptimePrint(loop_text.prologue, .{
 }) ++ "\n" ++ std.fmt.comptimePrint(rest_text.exits, .{
     .budget_delta = @offsetOf(Machine, "budget_delta"),
     .output_limit = @offsetOf(Machine, "output_limit"),
-    .link_go_on = @intFromEnum(Link.go_on),
-    .link_command = @intFromEnum(Link.command),
-    .link_literal = @intFromEnum(Link.literal),
-    .link_distance = @intFromEnum(Link.distance),
-    .link_stop = @intFromEnum(Link.stop),
-    .phase_command = @intFromEnum(Phase.command),
-    .phase_command_extra = @intFromEnum(Phase.command_extra),
-    .phase_literal = @intFromEnum(Phase.literal),
-    .phase_distance = @intFromEnum(Phase.distance),
-    .phase_meta_block_end = @intFromEnum(Phase.meta_block_end),
+    .link_go_on = @backingInt(Link.go_on),
+    .link_command = @backingInt(Link.command),
+    .link_literal = @backingInt(Link.literal),
+    .link_distance = @backingInt(Link.distance),
+    .link_stop = @backingInt(Link.stop),
+    .phase_command = @backingInt(Phase.command),
+    .phase_command_extra = @backingInt(Phase.command_extra),
+    .phase_literal = @backingInt(Phase.literal),
+    .phase_distance = @backingInt(Phase.distance),
+    .phase_meta_block_end = @backingInt(Phase.meta_block_end),
     .batch = @offsetOf(Machine, "batch"),
     .copy_len = @offsetOf(Machine, "copy_len"),
     .input = @offsetOf(Machine, "input"),

@@ -243,7 +243,7 @@ fn package_merge(comptime n: usize, order: []const Key, comptime len_max: u4, le
     var below: [package_arity * n]u32 = undefined;
     var above: [package_arity * n]u32 = undefined;
     for (order, 0..) |key, index| below[index] = weight_of(key);
-    packages[0] = .initEmpty();
+    packages[0] = .empty;
     level_len[0] = used;
     for (1..len_max) |level| {
         level_len[level] = merge(n, order, below[0..level_len[level - 1]], &above, &packages[level]);
@@ -369,7 +369,7 @@ inline fn bucket_of(key: Key, shift: u5) u8 {
 /// first, a leaf before a package of the same weight. Writes the weights into `above` and marks
 /// the packages. Returns the level's length.
 fn merge(comptime n: usize, order: []const Key, below: []const u32, above: *[package_arity * n]u32, packages: *std.StaticBitSet(package_arity * n)) usize {
-    packages.* = .initEmpty();
+    packages.* = .empty;
     const package_count = below.len / package_arity;
     var leaf: usize = 0;
     var package: usize = 0;
@@ -432,7 +432,7 @@ fn first_codes(counts: *const LengthCounts) LengthCounts {
 }
 
 /// Whether the target reverses a register's bits with one instruction, as aarch64 does.
-const reverses_by_instruction = builtin.cpu.arch.isAARCH64();
+const reverses_by_instruction = builtin.target.cpu.arch.isAARCH64();
 
 /// The low `len` bits of `code`, reversed: one instruction on aarch64, and elsewhere an octet
 /// table, as x86-64 has no instruction that reverses bits.

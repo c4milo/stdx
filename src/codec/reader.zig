@@ -43,7 +43,7 @@ pub const Reader = struct {
 
     /// The next `@sizeOf(T)` octets as an integer in the given byte order, or `error.Truncated`
     /// when fewer are left, in which case nothing is read.
-    pub fn take_int(self: *Reader, comptime T: type, endian: std.builtin.Endian) error{Truncated}!T {
+    pub fn take_int(self: *Reader, comptime T: type, endian: std.lang.Endian) error{Truncated}!T {
         comptime assert(@typeInfo(T).int.bits % @bitSizeOf(u8) == 0);
         const octets = try self.take(@sizeOf(T));
         return std.mem.readInt(T, octets[0..@sizeOf(T)], endian);

@@ -27,7 +27,7 @@ const block_len = constants.literal_steps * constants.skip_lanes;
 
 /// True where `lookup` writes zero in a lane whose index is `width` or more: NEON's TBL, which
 /// reads a table of one register. VPSHUFB and PSHUFB read each index's low four bits alone.
-const tbl_zeroes = builtin.cpu.arch == .aarch64;
+const tbl_zeroes = builtin.target.cpu.arch == .aarch64;
 
 /// An extern struct, as `LiteralSet` is, which holds it.
 pub const Tables = extern struct {
@@ -73,7 +73,7 @@ pub const Tables = extern struct {
 /// aarch64 at `skip_lanes`, VPSHUFB at `avx2_lanes` in the variant object built with AVX2, and
 /// PSHUFB at `skip_lanes` in one built with SSSE3.
 pub fn runs(comptime width: usize) bool {
-    return switch (builtin.cpu.arch) {
+    return switch (builtin.target.cpu.arch) {
         .aarch64 => width == constants.skip_lanes,
         .x86_64 => switch (width) {
             constants.avx2_lanes => x86_has(.avx2),
@@ -85,7 +85,7 @@ pub fn runs(comptime width: usize) bool {
 }
 
 fn x86_has(comptime feature: std.Target.x86.Feature) bool {
-    return std.Target.x86.featureSetHas(builtin.cpu.features, feature);
+    return std.Target.x86.featureSetHas(builtin.target.cpu.features, feature);
 }
 
 /// The first place of a literal of the set that starts at or after `from` and before `end`,
@@ -288,7 +288,7 @@ fn Steps(comptime width: usize) type {
 /// writes its result over the table's register. Register operands only, as decision 16 admits.
 inline fn lookup(comptime width: usize, table: @Vector(width, u8), indices: @Vector(width, u8)) @Vector(width, u8) {
     comptime assert(runs(width));
-    return switch (builtin.cpu.arch) {
+    return switch (builtin.target.cpu.arch) {
         .aarch64 => asm ("tbl %[result].16b, {%[table].16b}, %[indices].16b"
             : [result] "=w" (-> @Vector(width, u8)),
             : [table] "w" (table),

@@ -115,7 +115,7 @@ fn fill_seeded(buckets: *Buckets, window: []u8, slot: buckets_module.Slot, posit
     const all_first = generator.below(search_first_one_in) == 0;
     var first_stream: u16 = 0;
     for (0..ways) |way| {
-        const kind: WayKind = if (all_first) .first_stream else @enumFromInt(generator.below(@typeInfo(WayKind).@"enum".fields.len));
+        const kind: WayKind = if (all_first) .first_stream else @fromBackingInt(@intCast(generator.below(@typeInfo(WayKind).@"enum".field_names.len)));
         buckets.entries[slot.bucket][way] = way_entry(buckets, window, slot, position, low, kind, generator);
         if (kind == .first_stream) first_stream |= @as(u16, 1) << @intCast(way);
     }

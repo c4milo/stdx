@@ -11,7 +11,7 @@ pub fn add_bench_json(b: *std.Build, timing: *std.Build.Module, graph: modules.M
     const module = b.createModule(.{
         .root_source_file = b.path("bench/json/json.zig"),
         .target = baseline,
-        .optimize = .ReleaseSafe,
+        .optimize = .safe,
         .link_libcpp = builds_cpp(b),
     });
     module.addImport("timing", timing);
@@ -27,7 +27,7 @@ pub fn add_bench_json(b: *std.Build, timing: *std.Build.Module, graph: modules.M
     const std_json = b.createModule(.{
         .root_source_file = b.path("bench/json/baselines/baselines_std.zig"),
         .target = baseline,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     });
     std_json.addImport("abi", abi);
     module.addImport("abi", abi);
@@ -70,7 +70,7 @@ fn add_json_baselines(b: *std.Build, has_cargo: bool, has_go: bool) ?*std.Build.
         .linkage = .static,
         .root_module = b.createModule(.{
             .target = baseline_target(b),
-            .optimize = .ReleaseFast,
+            .optimize = .fast,
             .link_libc = true,
             .link_libcpp = builds_cpp(b),
         }),
@@ -110,12 +110,10 @@ fn builds_cpp(b: *std.Build) bool {
 
 /// The architecture's baseline CPU for the C and C++ baselines (decision 75), as build/baselines.zig
 /// builds libdeflate and zlib-ng. simdjson and simdutf pick their kernel at run time, so neither
-/// needs the host's CPU model. On x86-64 the target adds LLVM's `evex512`, which names no
-/// instruction: without it Clang does not compile their AVX-512 kernels.
+/// needs the host's CPU model. LLVM 22, under Zig 0.17, compiles their AVX-512 kernels for it with
+/// no feature added: it has no `evex512`, which Zig 0.16's LLVM needed.
 fn baseline_target(b: *std.Build) std.Build.ResolvedTarget {
-    var query: std.Target.Query = .{ .cpu_model = .baseline };
-    if (b.graph.host.result.cpu.arch == .x86_64) query.cpu_features_add.addFeatureSet(std.Target.x86.featureSet(&.{.evex512}));
-    return b.resolveTargetQuery(query);
+    return b.resolveTargetQuery(.{ .cpu_model = .baseline });
 }
 
 /// simdjson's flags: C++20, which its string builder's `view` needs; error codes in place of

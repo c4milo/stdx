@@ -277,9 +277,9 @@ pub fn write_section(writer: *codec.Writer, sequences: *const Sequences, codes: 
     state.offset.choose(&offset_counts, total);
     state.match_length.choose(&match_length_counts, total);
     // RFC 8878 §3.1.1.3.2.1, Table 14: the modes, the reserved bits 0.
-    const modes = @as(u8, @intFromEnum(state.literals_length.mode)) << constants.literals_length_mode_shift |
-        @as(u8, @intFromEnum(state.offset.mode)) << constants.offset_mode_shift |
-        @as(u8, @intFromEnum(state.match_length.mode)) << constants.match_length_mode_shift;
+    const modes = @as(u8, @backingInt(state.literals_length.mode)) << constants.literals_length_mode_shift |
+        @as(u8, @backingInt(state.offset.mode)) << constants.offset_mode_shift |
+        @as(u8, @backingInt(state.match_length.mode)) << constants.match_length_mode_shift;
     try writer.write_octet(modes);
     try state.literals_length.write_description(writer);
     try state.offset.write_description(writer);

@@ -50,7 +50,7 @@ const settled = [_]struct { pattern: []const u8, by_claim: bool }{
 
 /// The bytes of a text that no pattern above matches, searched whole while a claim waits.
 const chunk_len = 1024;
-const no_match = [_]u8{':'} ** chunk_len;
+const no_match: [chunk_len]u8 = @splat(':');
 
 /// The instructions of the fixture's reverse program.
 fn reverse_len(fixture: *const Fixture) usize {

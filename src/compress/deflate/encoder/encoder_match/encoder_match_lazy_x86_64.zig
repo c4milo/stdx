@@ -20,7 +20,7 @@ pub fn takes(comptime level: constants.Level, comptime cheap: bool) bool {
     var settings = level;
     settings.runtime_safety = true;
     const is_level = std.meta.eql(settings, constants.level(lazy_aarch64.level_number));
-    return is_level and !cheap and builtin.cpu.arch == .x86_64 and builtin.zig_backend == .stage2_llvm;
+    return is_level and !cheap and builtin.target.cpu.arch == .x86_64 and builtin.zig_backend == .stage2_llvm;
 }
 
 /// The loop's state, as the assembly reads and writes it: every field 8 octets, at the offsets
@@ -157,9 +157,9 @@ const fill_quota = 10_000_000;
 fn fill(comptime text: []const u8, comptime arguments: anytype) []const u8 {
     @setEvalBranchQuota(fill_quota);
     comptime var out: []const u8 = text;
-    inline for (@typeInfo(@TypeOf(arguments)).@"struct".fields) |field| {
-        const key = "{[" ++ field.name ++ "]}";
-        const value = std.fmt.comptimePrint("{d}", .{@field(arguments, field.name)});
+    inline for (@typeInfo(@TypeOf(arguments)).@"struct".field_names) |field_name| {
+        const key = "{[" ++ field_name ++ "]}";
+        const value = std.fmt.comptimePrint("{d}", .{@field(arguments, field_name)});
         comptime var replaced: []const u8 = "";
         comptime var at: usize = 0;
         inline while (std.mem.indexOfPos(u8, out, at, key)) |found| {

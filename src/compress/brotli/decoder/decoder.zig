@@ -31,8 +31,8 @@ pub const Error = state_module.Error;
 
 /// The class of every error `decode` returns (decision 11).
 pub fn refusal(err: Error) codec.Refusal {
-    inline for (@typeInfo(Unsupported).error_set orelse &.{}) |unsupported| {
-        if (err == @field(anyerror, unsupported.name)) return .unsupported;
+    inline for (@typeInfo(Unsupported).error_set.error_names orelse &.{}) |unsupported_name| {
+        if (err == @field(anyerror, unsupported_name)) return .unsupported;
     }
     return .corrupt;
 }

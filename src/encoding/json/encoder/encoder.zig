@@ -407,7 +407,7 @@ pub inline fn advance_with(position: *Position, depth: *u16, containers: *Contai
 
 /// True when a token of `kind` may come at `position` (RFC 8259 §2 to §5).
 pub fn allowed(position: Position, kind: Kind) bool {
-    return allowed_table[@intFromEnum(position)][@intFromEnum(kind)];
+    return allowed_table[@backingInt(position)][@backingInt(kind)];
 }
 
 /// `allowed_by_grammar` for each position and kind, read in one load: its switches took about 25
@@ -417,7 +417,7 @@ const allowed_table = table: {
     const kinds = std.enums.values(Kind);
     var table: [positions.len][kinds.len]bool = undefined;
     for (positions) |position| {
-        for (kinds) |kind| table[@intFromEnum(position)][@intFromEnum(kind)] = allowed_by_grammar(position, kind);
+        for (kinds) |kind| table[@backingInt(position)][@backingInt(kind)] = allowed_by_grammar(position, kind);
     }
     break :table table;
 };
@@ -428,7 +428,7 @@ pub fn positions_allowed(comptime kind: Kind) u8 {
     return comptime positions: {
         var mask: u8 = 0;
         for (std.enums.values(Position)) |position| {
-            if (allowed_by_grammar(position, kind)) mask |= 1 << @intFromEnum(position);
+            if (allowed_by_grammar(position, kind)) mask |= 1 << @backingInt(position);
         }
         break :positions mask;
     };

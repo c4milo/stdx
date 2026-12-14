@@ -281,7 +281,7 @@ test "write_scripts gives whole words of UTF-8 in four scripts, the same for a s
     try testing.expect(std.unicode.utf8ValidateSlice(first[0..len]));
     try testing.expect(first[len - 1] == ' ' or first[len - 1] == '\n');
     // A letter of each length that UTF-8 gives these scripts.
-    var lens = [_]usize{0} ** 5;
+    var lens: [5]usize = @splat(0);
     var view = std.unicode.Utf8View.initUnchecked(first[0..len]).iterator();
     while (view.nextCodepointSlice()) |letter| lens[letter.len] += 1;
     try testing.expect(lens[1] > 0 and lens[2] > 0 and lens[3] > 0 and lens[4] == 0);

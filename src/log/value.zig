@@ -121,10 +121,10 @@ pub fn check_fields(comptime Fields: type) void {
         .@"struct" => |info| info,
         else => @compileError("decision 91: fields are a struct, not a " ++ @typeName(Fields)),
     };
-    if (info.is_tuple and info.fields.len > 0) @compileError("decision 91: a field needs a name, which a tuple does not give");
-    for (info.fields) |field| {
-        check_name(field.name);
-        _ = kind_of(field.type);
+    if (info.is_tuple and info.field_names.len > 0) @compileError("decision 91: a field needs a name, which a tuple does not give");
+    for (info.field_names, info.field_types) |field_name, field_type| {
+        check_name(field_name);
+        _ = kind_of(field_type);
     }
 }
 
@@ -207,7 +207,7 @@ fn cut(bytes: []const u8, value_len_max: u32) []const u8 {
 /// The name of `value`'s tag up to its cut, or the digits of a tag with no name.
 fn enumeration_text(digits: *json.number_text.Buffer, value: anytype, value_len_max: u32) []const u8 {
     const name = std.enums.tagName(@TypeOf(value), value) orelse {
-        return plain_bytes(digits, @intFromEnum(value), value_len_max).?;
+        return plain_bytes(digits, @backingInt(value), value_len_max).?;
     };
     return cut(name, value_len_max);
 }
@@ -229,7 +229,7 @@ pub fn comptime_integer_text(comptime value: comptime_int) []const u8 {
 /// Writes the name of `value`'s tag, or its integer when a non-exhaustive enum's value has no name.
 fn write_enumeration(writer: *codec.Writer, comptime claims: Claims, value: anytype, value_len_max: u32) error{NoSpaceLeft}!void {
     const name = std.enums.tagName(@TypeOf(value), value) orelse {
-        return write_logfmt(writer, claims, @intFromEnum(value), value_len_max);
+        return write_logfmt(writer, claims, @backingInt(value), value_len_max);
     };
     try logfmt.write_string(writer, claims, name, value_len_max);
 }
@@ -289,7 +289,7 @@ test "an enum writes its tag's name, or its integer when the tag has no name" {
     try expect_logfmt("get", Method.get);
     try expect_logfmt("\"not bare\"", Method.@"not bare");
     try expect_logfmt("http", Port.http);
-    try expect_logfmt("8080", @as(Port, @enumFromInt(8080)));
+    try expect_logfmt("8080", @as(Port, @fromBackingInt(@intCast(8080))));
 }
 
 test "a string and an error name keep at most value_len_max bytes" {

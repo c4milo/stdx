@@ -29,7 +29,7 @@ pub const pass_blocks = 4;
 /// Whether a pass folds its blocks before it compares them, and finds a quotation mark and a
 /// reverse solidus by their distance from the octet between them: on aarch64, where the N2 has
 /// two pipes for vector instructions, and each one a block saves is time (design §8 step 18).
-const folds = builtin.cpu.arch == .aarch64;
+const folds = builtin.target.cpu.arch == .aarch64;
 
 /// How far the quotation mark and the reverse solidus each stand from the octet halfway between
 /// them, and that octet. No other octet stands that far from it, so one difference and one compare

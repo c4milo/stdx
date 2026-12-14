@@ -131,20 +131,20 @@ pub fn shake256(self: *const Hash, out: []u8, bytes: []const u8) error{Invalid}!
 pub fn hmac(self: *const Hash, out: []u8, options: *const HmacOptions) error{Invalid}!void {
     const key = options.key;
     const message = options.message;
-    return result(c.ch_hmac(self.bits(), @intFromEnum(options.algorithm), key.ptr, key.len, message.ptr, message.len, out.ptr, out.len));
+    return result(c.ch_hmac(self.bits(), @backingInt(options.algorithm), key.ptr, key.len, message.ptr, message.len, out.ptr, out.len));
 }
 
 /// HKDF's Extract and Expand (RFC 5869 §2.2 and §2.3).
 pub fn hkdf_extract(self: *const Hash, prk: []u8, options: *const HkdfExtractOptions) error{Invalid}!void {
     const salt = options.salt;
     const ikm = options.ikm;
-    return result(c.ch_hkdf_extract(self.bits(), @intFromEnum(options.algorithm), salt.ptr, salt.len, ikm.ptr, ikm.len, prk.ptr, prk.len));
+    return result(c.ch_hkdf_extract(self.bits(), @backingInt(options.algorithm), salt.ptr, salt.len, ikm.ptr, ikm.len, prk.ptr, prk.len));
 }
 
 pub fn hkdf_expand(self: *const Hash, out: []u8, options: *const HkdfExpandOptions) error{Invalid}!void {
     const prk = options.prk;
     const info = options.info;
-    return result(c.ch_hkdf_expand(self.bits(), @intFromEnum(options.algorithm), prk.ptr, prk.len, info.ptr, info.len, out.ptr, out.len));
+    return result(c.ch_hkdf_expand(self.bits(), @backingInt(options.algorithm), prk.ptr, prk.len, info.ptr, info.len, out.ptr, out.len));
 }
 
 /// The C value for the calling thread.
@@ -266,8 +266,8 @@ test "a call and a stream hand chapulin the value init computed for the thread" 
     // chapulin refuses a value that names a bit of the other architecture, so a call that hands
     // over the stated value fails where that value carries one.
     const builtin = @import("builtin");
-    if (builtin.cpu.arch != .x86_64 and builtin.cpu.arch != .aarch64) return error.SkipZigTest;
-    const other_architecture = if (builtin.cpu.arch == .x86_64) c.CH_CPU_SVE2 else c.CH_CPU_AVX2;
+    if (builtin.target.cpu.arch != .x86_64 and builtin.target.cpu.arch != .aarch64) return error.SkipZigTest;
+    const other_architecture = if (builtin.target.cpu.arch == .x86_64) c.CH_CPU_SVE2 else c.CH_CPU_AVX2;
     var state: u8 = 0;
     var context = init_file.init(platform.CpuFeatures.detect(), .{ .ptr = &state, .fillFn = zeros });
     context.hash.description.statement = .always;

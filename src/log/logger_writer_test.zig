@@ -9,6 +9,7 @@ const testing = std.testing;
 const constants = @import("constants.zig");
 const Logger = @import("logger.zig").Logger;
 const Ring = @import("logger.zig").Ring;
+const fuzz_input = @import("fuzz_input");
 const Writer = std.Io.Writer;
 
 const Plain = Logger(.{ .format = .logfmt, .level = .info });
@@ -214,7 +215,7 @@ test "a failed flush of each_record leaves the record in the writer, and counts 
     sink.fails = false;
     log_served(&logger);
     try testing.expectEqual(0, sink.interface.end);
-    try testing.expectEqualStrings(served ** 2, sink.drained_bytes());
+    try testing.expectEqualStrings(fuzz_input.repeat(served, 2), sink.drained_bytes());
 }
 
 test "a child takes its own writer, and starts with no dropped record" {

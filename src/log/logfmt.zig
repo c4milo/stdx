@@ -321,6 +321,7 @@ fn has_control(bytes: []const u8) bool {
 // Tests.
 
 const testing = std.testing;
+const fuzz_input = @import("fuzz_input");
 const claim_sets = @import("claims.zig").test_sets;
 
 /// The room of each value that a test writes.
@@ -364,7 +365,7 @@ test "a C1 control, U+FFFD and a byte outside a character go out as escapes" {
     try expect_value("\"a" ++ replacement_escape ++ "\"", "a\xef\xbf\xbd", 64);
     try expect_value("\"" ++ replacement_escape ++ replacement_escape ++ "\"", "\xff\xc3", 64);
     try expect_value("\"" ++ replacement_escape ++ replacement_escape ++ "\"", "\xe2\x82", 64);
-    try expect_value("\"" ++ replacement_escape ** 3 ++ "\"", "\xed\xa0\x80", 64);
+    try expect_value("\"" ++ fuzz_input.repeat(replacement_escape, 3) ++ "\"", "\xed\xa0\x80", 64);
 }
 
 test "a quoted value's text escapes each DQUOTE and each reverse solidus again" {

@@ -96,12 +96,8 @@ else
   rows+=("| matcher model | skipped: no lake | 0 s |")
 fi
 # Decision 97: sapo's proofs of the `utf8` module under CBMC, where cbmc is on the path. No
-# runner installs CBMC yet.
-if command -v cbmc >/dev/null 2>&1; then
-  run_check "model checks" zig build verify
-else
-  rows+=("| model checks | skipped: no cbmc | 0 s |")
-fi
+# runner installs CBMC yet. sapo has no build for Zig 0.17, so the check waits on it (decision 99).
+rows+=("| model checks | skipped: sapo has no build for Zig 0.17 | 0 s |")
 # Decision 91: each case of the log's hot path at the instructions of one call, under cachegrind,
 # where valgrind is on the path of an aarch64 Linux host. bench/instructions.zon names that target,
 # and the workflow installs valgrind on the aarch64 Linux runner alone. When a count moves, the

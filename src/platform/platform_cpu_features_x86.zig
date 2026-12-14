@@ -89,7 +89,7 @@ pub fn detect() CpuFeatures {
 
 /// The registers of this CPU that detection reads.
 fn read() X86Registers {
-    if (builtin.cpu.arch != .x86_64) unreachable;
+    if (builtin.target.cpu.arch != .x86_64) unreachable;
     const vendor = cpuid(x86.leaf_vendor, 0);
     const basic = cpuid(x86.leaf_features, 0);
     const saves_registers = all(basic.ecx, x86.ecx_osxsave | x86.ecx_avx);
@@ -258,7 +258,7 @@ test "AES and SSE4.1 alone, SHA-256 with SSSE3 and SSE4.1, SHA-512 with YMM, VAE
 
 test "detection reads leaf 1, leaf 7 and leaf 7's subleaf 1 as CPUID gives them" {
     // XCR0 is not compared: detection reads it only beside AVX.
-    if (builtin.cpu.arch != .x86_64) return error.SkipZigTest;
+    if (builtin.target.cpu.arch != .x86_64) return error.SkipZigTest;
     const by_detection = read();
     const extended = cpuid(x86.leaf_extended_features, 0);
     try testing.expectEqual(cpuid(x86.leaf_features, 0).ecx, by_detection.leaf_1_ecx);

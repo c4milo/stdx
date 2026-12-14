@@ -422,7 +422,7 @@ fn add_orbit(set: *ScalarSet, taken: *Taken, first: u32) Error!void {
 test "fold_from adds nothing to whole orbits, though they hold most of the set's room" {
     // Each orbit whose code points touch none taken before, whole: no fold adds a range to them.
     // A fold that added each range's images though the set held them would pass the limit.
-    var taken = Taken.initEmpty();
+    var taken = Taken.empty;
     var set_storage: [constants.class_ranges_max]ScalarRange = undefined;
     var set = ScalarSet.init(&set_storage);
     var code_point: u32 = 0;

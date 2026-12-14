@@ -14,7 +14,7 @@ const Sequences = encoder_sequences.Sequences;
 /// Sequences a seeded generator draws in one of four shapes: short lengths and near offsets, one
 /// code alone, long lengths and far offsets, and a mix.
 fn draw(generator: *codec.testing.split.Generator, drawn: *Sequences, count: usize) void {
-    const shape: Shape = @enumFromInt(generator.below(@typeInfo(Shape).@"enum".fields.len));
+    const shape: Shape = @fromBackingInt(@intCast(generator.below(@typeInfo(Shape).@"enum".field_names.len)));
     for (0..count) |index| {
         if (shape == .one_code) {
             drawn.literals_lens[index] = one_code.literals_len;

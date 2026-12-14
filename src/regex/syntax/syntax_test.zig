@@ -6,6 +6,7 @@ const constants = @import("../constants.zig");
 const compiler = @import("../compile.zig");
 const errors = @import("../errors.zig");
 const Instruction = @import("../program.zig").Instruction;
+const fuzz_input = @import("fuzz_input");
 
 const storage_len = 16384;
 
@@ -100,7 +101,7 @@ test "groups nest to depth_max and no deeper" {
     try compile(pattern[1 .. pattern.len - 1]);
     try testing.expectError(error.DepthTooLarge, compile(&pattern));
     // The depth is the groups open at once, whatever their kind and whatever came before.
-    try compile("()" ** (constants.depth_max + 1));
+    try compile(fuzz_input.repeat("()", constants.depth_max + 1));
     var mixed: [3 * (constants.depth_max + 1)]u8 = undefined;
     for (0..constants.depth_max + 1) |index| @memcpy(mixed[3 * index ..][0..3], "(?:");
     try testing.expectError(error.DepthTooLarge, compile(&mixed));

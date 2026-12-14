@@ -35,19 +35,19 @@ pub const assembles = builtin.zig_backend == .stage2_llvm;
 
 /// Whether a CPU with `features` runs the loop: an x86-64 CPU with BMI2 and SSSE3.
 pub fn runs(features: platform.CpuFeatures) bool {
-    return builtin.cpu.arch == .x86_64 and features.bmi2;
+    return builtin.target.cpu.arch == .x86_64 and features.bmi2;
 }
 
 /// `runs` as the state keeps it: a bool on an x86-64 target, and nothing on another.
 pub fn flag(features: platform.CpuFeatures) @FieldType(State, "assembly") {
-    return if (builtin.cpu.arch == .x86_64) runs(features) else {};
+    return if (builtin.target.cpu.arch == .x86_64) runs(features) else {};
 }
 
 /// Whether the loop takes the straight loop where the CPU runs it: an x86-64 target whose compiler
 /// assembles it, the margin's room mode, and the unchecked loop, the word refill and the chunk
 /// copies on.
 pub fn takes(comptime claims: Claims, comptime room: fast.Room) bool {
-    return assembles and builtin.cpu.arch == .x86_64 and room == .margin and claims.unchecked_loop and claims.word_refill and claims.chunk_copies;
+    return assembles and builtin.target.cpu.arch == .x86_64 and room == .margin and claims.unchecked_loop and claims.word_refill and claims.chunk_copies;
 }
 
 /// The loop's state, as the assembly reads and writes it: every field 8 octets, at the offsets
@@ -137,7 +137,7 @@ pub inline fn straight_commands(loop: *Loop, literal_tables: *fast.LiteralTables
     if (literal_tables.block_type != lit_blocks.type_current) literal_runs.look_up_literal_tables(literal_tables, state, lit_blocks.type_current);
     const ring = &state.last_distances;
     const mode = state.context_modes[lit_blocks.type_current];
-    const luts = &packed_tables.context_luts[@intFromEnum(mode)];
+    const luts = &packed_tables.context_luts[@backingInt(mode)];
     var machine: Machine = .{
         .input = loop.input.ptr + loop.position,
         .input_limit = loop.input.ptr + (loop.input.len - fast.input_slack),
@@ -153,7 +153,7 @@ pub inline fn straight_commands(loop: *Loop, literal_tables: *fast.LiteralTables
         .dist_context_tables = packed_tables.distance_context_tables(state, dist_blocks.type_current),
         .lut_p1 = &luts[0],
         .lut_p2 = &luts[1],
-        .run_kind = @intFromEnum(literal_runs.run_kind(literal_tables.one_tree, mode, prefix_reader.literal_entry_mode(state))),
+        .run_kind = @backingInt(literal_runs.run_kind(literal_tables.one_tree, mode, prefix_reader.literal_entry_mode(state))),
         .meta_block_left = state.meta_block_left,
         .produced_offset = state_module.produced(state) -% @intFromPtr(loop.output.ptr + loop.written),
         .window_distance_max = state.window_distance_max,
@@ -172,7 +172,7 @@ pub inline fn straight_commands(loop: *Loop, literal_tables: *fast.LiteralTables
         .write_word = &write_word,
         .word_limit = loop.output.ptr + (loop.output.len - transform.wide_output_len),
     };
-    const link: Link = @enumFromInt(execute(&machine));
+    const link: Link = @fromBackingInt(@intCast(execute(&machine)));
     loop.position = @intFromPtr(machine.input) - @intFromPtr(loop.input.ptr);
     loop.written = @intFromPtr(machine.output) - @intFromPtr(loop.output.ptr);
     assert(loop.position <= loop.input.len and loop.written <= loop.output.len);
@@ -191,7 +191,7 @@ pub inline fn straight_commands(loop: *Loop, literal_tables: *fast.LiteralTables
     state.command.last_distance = machine.last_distance != 0;
     state.command.insert_left = @intCast(machine.insert_left);
     state.command.copy_len = @intCast(machine.copy_len);
-    phase.* = @enumFromInt(machine.phase);
+    phase.* = @fromBackingInt(@intCast(machine.phase));
     return link;
 }
 
@@ -275,7 +275,7 @@ fn write_word(output: [*]u8, len: u64, word_id: u64, meta_block_left: u64) callc
 
 /// The convention the loop calls `write_word` by: System V's on every x86-64 OS, whose registers
 /// the text passes the arguments in; C's elsewhere, where the loop never runs.
-const word_convention: std.builtin.CallingConvention = if (builtin.cpu.arch == .x86_64) .{ .x86_64_sysv = .{} } else .c;
+const word_convention: std.lang.CallingConvention = if (builtin.target.cpu.arch == .x86_64) .{ .x86_64_sysv = .{} } else .c;
 
 /// What `write_word` returns for a word it leaves to the checked path, which the loop tests as -1.
 const word_refused = std.math.maxInt(u64);
@@ -297,12 +297,12 @@ comptime {
     assert(constants.copy_chunk_len == @sizeOf(u128) and constants.copy_word_len == @sizeOf(u64));
     assert(constants.literal_contexts_count == 64 and constants.code_len_max == 15);
     // The run of one tree is the kind the text tests for zero.
-    assert(@intFromEnum(literal_runs.RunKind.one_tree) == 0);
+    assert(@backingInt(literal_runs.RunKind.one_tree) == 0);
     assert(constants.distance_extra_bits_max + constants.code_len_max <= fast.refill_bits);
     // A command's extra bits fit the packed octet, as do the two codes.
     assert(constants.insert_length_codes.len <= std.math.maxInt(u8) and constants.copy_length_codes.len <= std.math.maxInt(u8));
     // The chain's phases and links, as the text names them.
-    assert(@intFromEnum(Link.go_on) < std.math.maxInt(u8) and @intFromEnum(Phase.meta_block_end) < std.math.maxInt(u8));
+    assert(@backingInt(Link.go_on) < std.math.maxInt(u8) and @backingInt(Phase.meta_block_end) < std.math.maxInt(u8));
     // A distance's tree table, whose size the text multiplies by.
     assert(@sizeOf(@TypeOf(@as(State, undefined).distance_codes[0])) == constants.distance_table_len_max * @sizeOf(prefix.Entry));
     assert(constants.distance_context_copy_len_min == 2 and constants.distance_context_last_copy_len == 5);
@@ -355,7 +355,7 @@ const template = std.fmt.comptimePrint(loop_text.prologue, .{
     .run_kind = @offsetOf(Machine, "run_kind"),
     .lut_p1 = @offsetOf(Machine, "lut_p1"),
     .lut_p2 = @offsetOf(Machine, "lut_p2"),
-    .kind_entry_parts = @intFromEnum(literal_runs.RunKind.entry_parts),
+    .kind_entry_parts = @backingInt(literal_runs.RunKind.entry_parts),
     .entry_p1_part_shift = context.entry_p1_part_shift,
     .count_literal = counts.symbol,
 }) ++ "\n" ++ std.fmt.comptimePrint(rest_text.distance, .{
@@ -411,16 +411,16 @@ const template = std.fmt.comptimePrint(loop_text.prologue, .{
 }) ++ "\n" ++ std.fmt.comptimePrint(rest_text.exits, .{
     .budget_delta = @offsetOf(Machine, "budget_delta"),
     .output_limit = @offsetOf(Machine, "output_limit"),
-    .link_go_on = @intFromEnum(Link.go_on),
-    .link_command = @intFromEnum(Link.command),
-    .link_literal = @intFromEnum(Link.literal),
-    .link_distance = @intFromEnum(Link.distance),
-    .link_stop = @intFromEnum(Link.stop),
-    .phase_command = @intFromEnum(Phase.command),
-    .phase_command_extra = @intFromEnum(Phase.command_extra),
-    .phase_literal = @intFromEnum(Phase.literal),
-    .phase_distance = @intFromEnum(Phase.distance),
-    .phase_meta_block_end = @intFromEnum(Phase.meta_block_end),
+    .link_go_on = @backingInt(Link.go_on),
+    .link_command = @backingInt(Link.command),
+    .link_literal = @backingInt(Link.literal),
+    .link_distance = @backingInt(Link.distance),
+    .link_stop = @backingInt(Link.stop),
+    .phase_command = @backingInt(Phase.command),
+    .phase_command_extra = @backingInt(Phase.command_extra),
+    .phase_literal = @backingInt(Phase.literal),
+    .phase_distance = @backingInt(Phase.distance),
+    .phase_meta_block_end = @backingInt(Phase.meta_block_end),
     .batch = @offsetOf(Machine, "batch"),
     .copy_len = @offsetOf(Machine, "copy_len"),
     .insert_left = @offsetOf(Machine, "insert_left"),
@@ -459,5 +459,5 @@ const chunks_unconditional = 2;
 
 test "the loop runs only on an x86-64 CPU with BMI2 and SSSE3" {
     try std.testing.expect(!runs(.{}));
-    try std.testing.expectEqual(builtin.cpu.arch == .x86_64, runs(.{ .bmi2 = true }));
+    try std.testing.expectEqual(builtin.target.cpu.arch == .x86_64, runs(.{ .bmi2 = true }));
 }

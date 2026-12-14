@@ -67,6 +67,7 @@ pub fn main(init: std.process.Init) !void {
 // Tests. pepegrillo tests the rules; these pin stdx's configuration of them.
 
 const testing = std.testing;
+const repeat = pepegrillo.lint.harness.repeat;
 const commit = pepegrillo.commit;
 
 /// The module scopes as the scope warning prints them, written out rather than built from
@@ -120,7 +121,7 @@ test "a scope with a digit is refused, because no scope stdx names holds one" {
 test "a body over 100 words or 3 paragraphs is refused, and one at both limits passes" {
     const subject = "feat(deflate): add the frame reader\n\n";
     // Ten lines of ten words: 100 words, each line under the 100-column limit.
-    const words = ("word " ** 9 ++ "word\n") ** 10;
+    const words = repeat(repeat("word ", 9) ++ "word\n", 10);
     try expect_findings(subject ++ words, &.{});
     try expect_findings(subject ++ words ++ "\nword\n", &.{
         "error: body-size: the body has 101 words, over the limit of 100",
@@ -132,7 +133,7 @@ test "a body over 100 words or 3 paragraphs is refused, and one at both limits p
 }
 
 test "a subject over 72 columns is refused" {
-    const subject = "feat(deflate): " ++ "a" ** 58;
+    const subject = "feat(deflate): " ++ repeat("a", 58);
     try expect_findings(subject ++ "\n", &.{
         "error: subject-length: the subject is 73 columns, over the 72-column limit",
     });

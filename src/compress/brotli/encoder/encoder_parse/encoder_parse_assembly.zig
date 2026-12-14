@@ -142,7 +142,7 @@ comptime {
     // A command's fields at bits 0, 16, 32 and 48, its symbol in the low `symbol_bits`.
     assert(@offsetOf(Command, "insert_len") == 0 and @offsetOf(Command, "copy_len") == 2);
     assert(@offsetOf(Command, "symbol_and_code") == 4 and @offsetOf(Command, "distance_extra") == 6);
-    assert(builtin.cpu.arch.endian() == .little or builtin.cpu.arch != .aarch64);
+    assert(builtin.target.cpu.arch.endian() == .little or builtin.target.cpu.arch != .aarch64);
     // The hashes: the short one of 5 octets, the long one of 8, both of 14 bits.
     assert(codec.constants.long_hash_len == @sizeOf(u64) and constants.encoder_level1_long_hash_log == constants.encoder_level1_hash_log);
     // The tables the symbol reads: small lengths by 16 and 32, codes of the lengths below 128.
@@ -165,12 +165,12 @@ comptime {
 const RingSlot = enum { last, second, third, fourth };
 
 comptime {
-    assert(@typeInfo(RingSlot).@"enum".fields.len == @as(usize, constants.last_distances_count));
+    assert(@typeInfo(RingSlot).@"enum".field_names.len == @as(usize, constants.last_distances_count));
 }
 
 /// The offset of one distance of the ring in the state.
 fn ring_at(comptime slot: RingSlot) usize {
-    return @offsetOf(State, "ring") + @sizeOf(u32) * @as(usize, @intFromEnum(slot));
+    return @offsetOf(State, "ring") + @sizeOf(u32) * @as(usize, @backingInt(slot));
 }
 
 /// The offsets and constants the texts name.
@@ -241,9 +241,9 @@ const fill_quota = 10_000_000;
 pub fn fill(comptime text: []const u8, comptime values: anytype) []const u8 {
     @setEvalBranchQuota(fill_quota);
     comptime var out: []const u8 = text;
-    inline for (@typeInfo(@TypeOf(values)).@"struct".fields) |field| {
-        const key = "{[" ++ field.name ++ "]}";
-        const value = std.fmt.comptimePrint("{d}", .{@field(values, field.name)});
+    inline for (@typeInfo(@TypeOf(values)).@"struct".field_names) |field_name| {
+        const key = "{[" ++ field_name ++ "]}";
+        const value = std.fmt.comptimePrint("{d}", .{@field(values, field_name)});
         comptime var replaced: []const u8 = "";
         comptime var at: usize = 0;
         inline while (std.mem.indexOfPos(u8, out, at, key)) |found| {

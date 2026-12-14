@@ -113,8 +113,8 @@ test "a text the input ends inside is truncated, not refused" {
 
 test "each refusal class covers every error: two unsupported, the rest corrupt" {
     var unsupported: usize = 0;
-    inline for (@typeInfo(decoder_file.Error).error_set.?) |err| {
-        if (decoder_file.refusal(@field(anyerror, err.name)) == .unsupported) unsupported += 1;
+    inline for (@typeInfo(decoder_file.Error).error_set.error_names.?) |err_name| {
+        if (decoder_file.refusal(@field(anyerror, err_name)) == .unsupported) unsupported += 1;
     }
     try testing.expectEqual(2, unsupported);
 }

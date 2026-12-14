@@ -124,6 +124,7 @@ const lead_mask: u8 = ~constants.continuation_mask;
 // Tests.
 
 const testing = std.testing;
+const fuzz_input = @import("fuzz_input");
 const Validator = @import("validator.zig").Validator;
 
 /// The octets at each edge of RFC 3629 §4's ranges, with one inside each, as block.zig lists them.
@@ -150,10 +151,10 @@ test "valid_short judges two edge octets at every place of every short length as
 
 test "valid_short finds a non-ASCII octet in the first word, the last, and a word between" {
     try testing.expect(valid_short(""));
-    try testing.expect(valid_short("a" ** (constants.short_len_max - 1)));
-    try testing.expect(!valid_short("\x80" ++ "a" ** 20));
-    try testing.expect(!valid_short("a" ** 20 ++ "\x80"));
-    try testing.expect(!valid_short("a" ** 11 ++ "\xff" ++ "a" ** 11));
+    try testing.expect(valid_short(fuzz_input.repeat("a", constants.short_len_max - 1)));
+    try testing.expect(!valid_short("\x80" ++ fuzz_input.repeat("a", 20)));
+    try testing.expect(!valid_short(fuzz_input.repeat("a", 20) ++ "\x80"));
+    try testing.expect(!valid_short(fuzz_input.repeat("a", 11) ++ "\xff" ++ fuzz_input.repeat("a", 11)));
     try testing.expect(!valid_short("abc\xc3"));
     try testing.expect(valid_short("abc\xc3\xa9"));
 }

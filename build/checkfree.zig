@@ -11,7 +11,7 @@ const architectures = [_]std.Target.Cpu.Arch{ .x86_64, .aarch64 };
 pub fn add(b: *std.Build, tool_module: *std.Build.Module) *std.Build.Step {
     const tool = b.addExecutable(.{ .name = "checkfree", .root_module = tool_module });
     const run = b.addRunArtifact(tool);
-    if (b.args) |args| run.addArgs(args);
+    run.addPassthruArgs();
     for (architectures) |arch| {
         const target = b.resolveTargetQuery(.{ .cpu_arch = arch, .os_tag = .linux });
         add_levels(b, run, "hash", target, &variants.checksum_levels);
@@ -37,6 +37,6 @@ fn add_levels(
 ) void {
     for (variants.levels_of(target.result.cpu.arch)) |level| {
         if (std.mem.indexOfScalar(variants.Level, wanted, level) == null) continue;
-        run.addFileArg(variants.object(b, directory, target, .ReleaseSafe, level).getEmittedAsm());
+        run.addFileArg(variants.object(b, directory, target, .safe, level).getEmittedAsm());
     }
 }

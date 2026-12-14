@@ -20,7 +20,7 @@ pub fn add(b: *std.Build, step: *std.Build.Step, inputs: Inputs) void {
     const module = b.createModule(.{
         .root_source_file = b.path("tools/differential/zstd_encode.zig"),
         .target = inputs.baseline,
-        .optimize = .ReleaseSafe,
+        .optimize = .safe,
     });
     module.addImport("oracle", inputs.oracle);
     module.addImport("corpus", inputs.corpus_names);
@@ -30,7 +30,7 @@ pub fn add(b: *std.Build, step: *std.Build.Step, inputs: Inputs) void {
     const check = b.addExecutable(.{ .name = "differential_zstd_encode", .root_module = module });
     const run = b.addRunArtifact(check);
     run.has_side_effects = true;
-    if (b.args) |args| run.addArgs(args);
+    run.addPassthruArgs();
     oracle_corpus.add_args(b, run, inputs.corpus);
     step.dependOn(&run.step);
 }

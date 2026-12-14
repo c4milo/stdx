@@ -80,11 +80,11 @@ test "enabled checks Config.level, then the level of the cell or of the logger" 
 test "a record at always passes each level of Config.level, of Options.level and of a cell" {
     var records: RecordWriter = undefined;
     records.init();
-    const levels = @typeInfo(Level).@"enum".fields;
-    inline for (levels) |config_field| {
-        const Each = Logger(.{ .level = @enumFromInt(config_field.value) });
-        inline for (levels) |options_field| {
-            const level: Level = @enumFromInt(options_field.value);
+    const levels = @typeInfo(Level).@"enum".field_values;
+    inline for (levels) |config_value| {
+        const Each = Logger(.{ .level = @fromBackingInt(@intCast(config_value)) });
+        inline for (levels) |options_value| {
+            const level: Level = @fromBackingInt(@intCast(options_value));
             var logger: Each = undefined;
             logger.init(records.destination(), &.{ .level = level });
             try testing.expectEqualStrings("msg=x a=1\n", records.of(&logger, .always, &.{}, "x", .{ .a = 1 }));

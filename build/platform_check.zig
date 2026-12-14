@@ -36,14 +36,14 @@ pub fn add(b: *std.Build) Steps {
 
 /// The check's root module, with `platform` from the library graph built for `target`.
 fn tool_module(b: *std.Build, target: std.Build.ResolvedTarget, link_libc: bool) *std.Build.Module {
-    const graph = modules.add(b, .{ .target = target, .optimize = .Debug, .visibility = .private });
+    const graph = modules.add(b, .{ .target = target, .optimize = .debug, .visibility = .private });
     // Unset rather than false: macOS links libc whatever a module asks.
     const libc: ?bool = if (link_libc) true else null;
     graph.platform.link_libc = libc;
     const module = b.createModule(.{
         .root_source_file = b.path("tools/platform_check.zig"),
         .target = target,
-        .optimize = .Debug,
+        .optimize = .debug,
         .link_libc = libc,
     });
     module.addImport("platform", graph.platform);

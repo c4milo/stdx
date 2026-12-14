@@ -13,7 +13,7 @@ fn decode_blocks(mode: u8, input: [*]const u8, input_len: usize, output: [*]u8, 
 }
 
 fn encode_blocks(letters: u8, input: [*]const u8, input_len: usize, output: [*]u8, output_len: usize) callconv(.c) usize {
-    return switch (@as(alphabet.Alphabet, @enumFromInt(letters))) {
+    return switch (@as(alphabet.Alphabet, @fromBackingInt(@intCast(letters)))) {
         inline else => |known| fast.encode_blocks(known, input[0..input_len], output[0..output_len]),
     };
 }

@@ -63,7 +63,7 @@ const medium_len = 5000;
 const long_len = 140_000;
 
 fn input_of(case: Case) []const u8 {
-    var generator = codec.testing.split.Generator.init(@intFromEnum(case));
+    var generator = codec.testing.split.Generator.init(@backingInt(case));
     const len: usize = switch (case) {
         .empty => 0,
         .one => 1,
@@ -111,7 +111,7 @@ fn expect_streams() !void {
         const written = try state.encode_all(plain, &coded);
         try testing.expect(written <= Encoder.encoded_len_max(plain.len));
         try expect_decodes(coded[0..written], plain);
-        const compresses = @intFromEnum(case) >= @intFromEnum(Case.medium) and case != .random and case != .mixed;
+        const compresses = @backingInt(case) >= @backingInt(Case.medium) and case != .random and case != .mixed;
         if (compresses) try testing.expect(written < plain.len / compressed_ratio_min);
     }
 }

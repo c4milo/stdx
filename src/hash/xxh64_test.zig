@@ -186,7 +186,7 @@ test "final leaves the state as it was, so the hash goes on" {
 }
 
 test "fuzz the state split in pieces against the specification's value" {
-    try testing.fuzz({}, fuzz_one, .{ .corpus = fuzz_input.slices(&.{ "", "a", "abcdefghijklmnopqrstuvwxyz0123456789", "\x00" ** 100 }) });
+    try testing.fuzz({}, fuzz_one, .{ .corpus = fuzz_input.slices(&.{ "", "a", "abcdefghijklmnopqrstuvwxyz0123456789", fuzz_input.repeat("\x00", 100) }) });
 }
 
 fn fuzz_one(_: void, smith: *testing.Smith) anyerror!void {

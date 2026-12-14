@@ -27,7 +27,7 @@ const Match = match.Match;
 const literal_count = constants.end_of_block;
 
 /// A hash of 3 octets: every index of the table and no other.
-const Hash = std.meta.Int(.unsigned, constants.three_hash_bits);
+const Hash = @Int(.unsigned, constants.three_hash_bits);
 
 /// Where the hash of a word's first 3 octets lies in the product of the whole word and
 /// `hash_multiplier`: above the product's low bits, as many as the word shifted by an octet

@@ -1,5 +1,5 @@
 //! Tests for CRC-32C. The property: every path this CPU can run gives the CRC-32C that std's
-//! `std.hash.crc.Crc32Iscsi` gives, at every length up to two short blocks and a tail, at every
+//! `std.hash.crc.@"CRC-32/ISCSI"` gives, at every length up to two short blocks and a tail, at every
 //! start within a word, split in two anywhere, and across the blocks of the chains. The values of
 //! RFC 7143 Appendix A.4 and the check value of "123456789" hold too. The fuzz test checks it over
 //! inputs Zig's fuzzer draws. On a CPU whose target lacks a path's instructions, the differential
@@ -55,9 +55,21 @@ fn sample_bytes() [long_blocks_sampled * long_block_len + word_len]u8 {
     return bytes;
 }
 
+/// std's CRC-32C in its generic form, whose state holds the register: Zig 0.16's
+/// `std.hash.crc.Crc32Iscsi` on every target. Zig 0.17's `std.hash.crc.@"CRC-32/ISCSI"` is that form
+/// on most targets, but on x86-64 with SSE4.2 it is std's CRC32 path, whose state holds the CRC
+/// itself (decision 99). The oracle stays one form on every target.
+const StdCrc32c = std.hash.crc.Generic(u32, .{
+    .polynomial = constants.crc32c_polynomial,
+    .initial = constants.crc32c_conditioning,
+    .reflect_input = true,
+    .reflect_output = true,
+    .xor_output = constants.crc32c_conditioning,
+});
+
 /// std's CRC-32C of the bytes after `crc`, the oracle the owner named (decision 96).
 fn reference(crc: u32, bytes: []const u8) u32 {
-    var state: std.hash.crc.Crc32Iscsi = .{ .crc = crc ^ constants.crc32c_conditioning };
+    var state: StdCrc32c = .{ .crc = crc ^ constants.crc32c_conditioning };
     state.update(bytes);
     return state.final();
 }
@@ -103,8 +115,8 @@ test "every path gives RFC 7143 Appendix A.4's digests, and section 13.1's remai
         0x28, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     };
     const examples = [_]Example{
-        .{ .segment = &[_]u8{0x00} ** 32, .digest = .{ 0xaa, 0x36, 0x91, 0x8a } },
-        .{ .segment = &[_]u8{0xff} ** 32, .digest = .{ 0x43, 0xab, 0xa8, 0x62 } },
+        .{ .segment = &@as([32]u8, @splat(0x00)), .digest = .{ 0xaa, 0x36, 0x91, 0x8a } },
+        .{ .segment = &@as([32]u8, @splat(0xff)), .digest = .{ 0x43, 0xab, 0xa8, 0x62 } },
         .{ .segment = &Counted.bytes(false), .digest = .{ 0x4e, 0x79, 0xdd, 0x46 } },
         .{ .segment = &Counted.bytes(true), .digest = .{ 0x5c, 0xdb, 0x3f, 0x11 } },
         .{ .segment = &read_10_command, .digest = .{ 0x56, 0x3a, 0x96, 0xd9 } },
@@ -188,7 +200,7 @@ test "the state gives the value of one call, and final leaves it as it was" {
 }
 
 test "fastest picks the path the features allow on this architecture" {
-    const arch = @import("builtin").cpu.arch;
+    const arch = @import("builtin").target.cpu.arch;
     try testing.expectEqual(.table, Crc32cPath.fastest(.{}));
     try testing.expectEqual(.table, Crc32cPath.fastest(.{ .pclmul = true, .avx2 = true, .pmull = true }));
     const sse4_2: Crc32cPath = if (arch == .x86_64) .sse4_2 else .table;
@@ -209,7 +221,7 @@ test "fastest picks the path the features allow on this architecture" {
 
 test "the tests run every path the target's CPU model has" {
     // A path the target has but these tests skip would pass untested.
-    const cpu = @import("builtin").cpu;
+    const cpu = @import("builtin").target.cpu;
     switch (cpu.arch) {
         .x86_64 => if (std.Target.x86.featureSetHas(cpu.features, .sse4_2)) try testing.expect(runs_here(.sse4_2)),
         .aarch64 => if (std.Target.aarch64.featureSetHas(cpu.features, .crc)) try testing.expect(runs_here(.armv8)),

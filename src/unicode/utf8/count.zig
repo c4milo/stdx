@@ -44,6 +44,7 @@ fn first_octets(octets: []const u8) usize {
 // Tests.
 
 const testing = std.testing;
+const fuzz_input = @import("fuzz_input");
 const character_len = @import("validator.zig").character_len;
 
 /// The characters of a whole text, one `character_len` step each: the reference.
@@ -65,14 +66,14 @@ test "character_count counts the code points of UTF-8, and refuses what is not U
         try testing.expectEqual(1, character_count("\xf0\x9f\x98\x80", features));
         try testing.expectEqual(null, character_count("caf\xc3", features));
         try testing.expectEqual(null, character_count("\xed\xa0\x80", features));
-        const text = "na\xc3\xafve \xe2\x82\xac \xf0\x9f\x98\x80 " ** 9;
+        const text = fuzz_input.repeat("na\xc3\xafve \xe2\x82\xac \xf0\x9f\x98\x80 ", 9);
         try testing.expectEqual(count_by_characters(text), character_count(text, features));
         try testing.expectEqual(null, character_count(text ++ "\x80", features));
     }
 }
 
 test "character_count counts across every split of a block and its tail" {
-    const text = "\xc3\xa9a\xe2\x82\xac\xf0\x9f\x98\x80" ** 8;
+    const text = fuzz_input.repeat("\xc3\xa9a\xe2\x82\xac\xf0\x9f\x98\x80", 8);
     var start: usize = 0;
     for (0..text.len) |_| {
         if (start == text.len) break;

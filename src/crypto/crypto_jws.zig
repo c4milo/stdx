@@ -61,7 +61,7 @@ test "a signature draws its noise from the context's random source" {
     var counter: Counter = .{};
     const context = init_file.init(platform.CpuFeatures.detect(), .{ .ptr = &counter, .fillFn = Counter.fill });
     // A P-256 scalar of 1, which every key check takes.
-    var scalar = [_]u8{0} ** 32;
+    var scalar: [32]u8 = @splat(0);
     scalar[31] = 1;
     var signature: [64]u8 = undefined;
     const written = try context.jws.sign(&signature, .{ .es256 = &scalar }, "e30.e30");

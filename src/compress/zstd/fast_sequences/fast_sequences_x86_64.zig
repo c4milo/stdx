@@ -30,13 +30,13 @@ pub const assembles = builtin.zig_backend == .stage2_llvm;
 
 /// Whether a CPU with `features` runs the x86-64 assembly: an x86-64 CPU with BMI2 and SSSE3.
 pub fn runs(features: platform.CpuFeatures) bool {
-    return builtin.cpu.arch == .x86_64 and features.bmi2;
+    return builtin.target.cpu.arch == .x86_64 and features.bmi2;
 }
 
 /// Whether the assembly takes the loop: an x86-64 target whose compiler assembles it, the claims all
 /// on, and literals from a slice. The CPU's BMI2 is checked when a block runs, as `runs` gives it.
 pub fn takes(comptime from_slice: bool, comptime claims: Claims) bool {
-    return assembles and builtin.cpu.arch == .x86_64 and from_slice and claims.chunk_copies and claims.window_once;
+    return assembles and builtin.target.cpu.arch == .x86_64 and from_slice and claims.chunk_copies and claims.window_once;
 }
 
 /// The loop's state, as the assembly reads and writes it: every field 8 octets, at the offsets the
@@ -251,7 +251,7 @@ test "a block's offsets go by selects once enough of its offset cells name a rep
 
 test "the assembly runs only on an x86-64 CPU with BMI2" {
     try std.testing.expect(!runs(.{}));
-    try std.testing.expectEqual(builtin.cpu.arch == .x86_64, runs(.{ .bmi2 = true }));
+    try std.testing.expectEqual(builtin.target.cpu.arch == .x86_64, runs(.{ .bmi2 = true }));
 }
 
 test "a distance past the call's octets leaves the loop, wherever the output lies" {

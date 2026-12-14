@@ -15496,6 +15496,28 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
   - `bench/instructions.zon` holds the four counts that the run's `instructions-rewrite`
     printed. The other 17 lines stay as they were.
 
+- **Step 64: stdx builds with Zig 0.17.1 (decision 99, proposed).** The branch `zig-0.17` moves
+  the tree, the pins of pepegrillo, chapulin, zig-regex and mvzr, and `tools/install_zig.sh` to
+  Zig 0.17.1. Decision 99 lists what changed. On 2026-12-21 the branch moved onto v0.13.0's
+  main: the CRC-32C oracle names std's generic form, chapulin's pin is v0.15.0 with the port, and
+  `zig build verify` waits on sapo.
+  **Check passed, 2026-12-14, and again on 2026-12-22 after the move.** Zig 0.17.1 on x86-64 Linux 7.2, by hand: `tools/ci.sh` passed
+  every check but `instructions`, which needs valgrind on aarch64 Linux. `test-self-hosted`,
+  `test-avx512` and `test -Drelease` passed too. The encoders gave the hashes they pinned.
+  - Mutations, each against the named module's test step:
+    - `CAUGHT`: `fuzz_input.repeat` copies one time fewer; it writes every copy over the first;
+      `write_escaped` writes a byte past ASCII as it is, leaves a reverse solidus bare, or leaves
+      a newline bare; `json`'s `repeated` fills its first copy alone; a level's padding keeps
+      every space; zlib's and `json`'s `refusal` read no unsupported name; a missing field takes
+      no default; an enum's tag maps to its first value; a member writes the first field's name;
+      a brotli symbol's entry links a second level; a key range takes one octet's bits; stdx's
+      options copy no field to chapulin's; a field's name or type is not checked, by
+      `log-refusals-check`.
+    - A capture that keeps a comptime field as a value fails to compile in `log`'s tests.
+    - gzip's `refusal` reading no unsupported name changes nothing: gzip's `Unsupported` is empty.
+    - `CAUGHT`, against `test-hash`: the CRC-32C oracle leaves out its final complement; it takes
+      its start as its register.
+
 ## 9. Performance
 
 Decision 10 fixes the method before the first measurement, so the numbers cannot be shaped

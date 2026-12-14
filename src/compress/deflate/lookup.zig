@@ -172,7 +172,7 @@ pub fn Table(comptime bits_max: u4, comptime entry_of: fn (u16, u4) Entry) type 
 
         /// An index into `entries`: its type holds every index and no other, so indexing by it
         /// needs no bounds check.
-        pub const Index = std.meta.Int(.unsigned, bits_max);
+        pub const Index = @Int(.unsigned, bits_max);
 
         /// Builds the table of the canonical code huffman.zig built from a block's lengths, which
         /// the decoder accepts: its `counts` of each length and its `symbols` in code order (RFC

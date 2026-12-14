@@ -21,7 +21,7 @@ pub const Claim = enum { all_on, comptime_names, init_with, digit_pairs, string_
 /// The name of each column.
 const claim_names = [_][]const u8{ "all on", "L1 off", "L2 off", "L3 off", "L4 off", "all off" };
 
-const claim_count = @typeInfo(Claim).@"enum".fields.len;
+const claim_count = @typeInfo(Claim).@"enum".field_names.len;
 
 comptime {
     std.debug.assert(claim_names.len == claim_count);

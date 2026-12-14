@@ -74,7 +74,7 @@ test "a TCP server that asks for no certificate reports no client" {
 
 /// The CRYPTO bytes that `outgoing` holds at `level`.
 fn sent(buffers: *[quic.level_count][crypto_len]u8, outgoing: *const quic.Outgoing, level: quic.Level) []const u8 {
-    const index = @intFromEnum(level);
+    const index = @backingInt(level);
     return buffers[index][0..outgoing.written[index]];
 }
 
@@ -123,7 +123,7 @@ test "a QUIC server that asks for a certificate reads the client's through stdx'
     // crypto_out returns, goes after it.
     try client.crypto_in_flight(.initial, sent(&server_buffers, &server_out, .initial), &client_out);
     try client.crypto_in_flight(.handshake, sent(&server_buffers, &server_out, .handshake), &client_out);
-    const level = @intFromEnum(quic.Level.handshake);
+    const level = @backingInt(quic.Level.handshake);
     try testing.expect(client_out.written[level] > 0);
     client_out.written[level] += try client.crypto_out(.handshake, client_buffers[level][client_out.written[level]..]);
     try server.crypto_in(.handshake, sent(&client_buffers, &client_out, .handshake), &server_out);

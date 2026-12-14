@@ -77,7 +77,7 @@ const Shape = packed struct(u8) {
 
     /// The color profile of the logger of the record. Only `.text` writes its styles.
     pub fn profile(shape: Shape) style.ColorProfile {
-        return @enumFromInt(shape.profile_bits % style.profile_count);
+        return @fromBackingInt(@intCast(shape.profile_bits % style.profile_count));
     }
 };
 
@@ -279,7 +279,7 @@ pub fn format_drawn(comptime format: Format, comptime claims: Claims, draw: *con
     try child.init_with(&root, destination, .{ .context = draw.string });
     const optional: ?[]const u8 = if (draw.number & 1 == 0) null else draw.string;
     var items: [list_items_max][]const u8 = undefined;
-    const caller: std.builtin.SourceLocation = .{ .module = "m", .file = draw.string, .fn_name = "f", .line = draw.line(), .column = 1 };
+    const caller: std.lang.SourceLocation = .{ .module = "m", .file = draw.string, .fn_name = "f", .line = draw.line(), .column = 1 };
     const stamp: Stamp = .{
         .time = if (draw.shape.no_time) null else .{ .unix_milliseconds = draw.milliseconds },
         .caller = if (draw.shape.no_caller) null else caller,

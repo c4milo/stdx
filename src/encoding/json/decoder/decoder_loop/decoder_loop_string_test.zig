@@ -8,6 +8,7 @@ const platform = @import("platform");
 const constants = @import("../../constants.zig");
 const wide = @import("../../wide.zig");
 const loop_string = @import("decoder_loop_string.zig");
+const fuzz_input = @import("fuzz_input");
 const Copied = loop_string.Copied;
 
 const letter_escape_len = loop_string.letter_escape_len;
@@ -150,6 +151,6 @@ test "copy_rest takes every plain ASCII octet in its blocks, from the space to U
     comptime for (constants.unescaped_min..constants.non_ascii_min) |octet| {
         if (octet != constants.quotation_mark and octet != constants.reverse_solidus) plain = plain ++ [_]u8{octet};
     };
-    const rest = "\\n" ++ plain ++ "\"" ++ " " ** constants.vector_len;
+    const rest = "\\n" ++ plain ++ "\"" ++ fuzz_input.repeat(" ", constants.vector_len);
     try testing.expectEqual(Copied{ .input_len = 2 + plain.len, .output_len = 1 + plain.len }, copied_of(rest, room_len_max));
 }

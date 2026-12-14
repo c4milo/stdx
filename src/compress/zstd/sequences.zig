@@ -19,7 +19,7 @@ const codes = std.enums.values(Code);
 
 /// A code's place in the arrays of three the section keeps.
 pub fn slot(code: Code) usize {
-    return @intFromEnum(code);
+    return @backingInt(code);
 }
 
 /// A sequence table's cell: the code's value before its extra bits, from RFC 8878 §3.1.1.3.2.1.1's
@@ -208,7 +208,7 @@ pub fn read_header(section: []const u8, tables: *Tables) Error!Header {
     if (modes & constants.modes_reserved_mask != 0) return error.SequencesModesReserved;
     const shifts = [codes.len]u3{ constants.literals_length_mode_shift, constants.offset_mode_shift, constants.match_length_mode_shift };
     for (codes, shifts) |code, shift| {
-        const mode: Mode = @enumFromInt((modes >> shift) & constants.mode_mask);
+        const mode: Mode = @fromBackingInt(@intCast((modes >> shift) & constants.mode_mask));
         const rest = reader.take_partial(reader.remaining_len());
         const used = try read_table(rest, code, mode, tables);
         reader.unread(rest.len - used);

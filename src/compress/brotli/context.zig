@@ -110,8 +110,8 @@ test "each mode's context ID, as RFC 7932 §7.1 computes it" {
 test "every mode's ID is p1's part OR p2's part" {
     for (0..constants.lut_len) |p1| {
         for (0..constants.lut_len) |p2| {
-            inline for (@typeInfo(Mode).@"enum".fields) |field| {
-                const mode = @field(Mode, field.name);
+            inline for (@typeInfo(Mode).@"enum".field_names) |field_name| {
+                const mode = @field(Mode, field_name);
                 const parts = p1_part(mode, @intCast(p1)) | p2_part(mode, @intCast(p2));
                 try testing.expectEqual(literal_id(mode, @intCast(p1), @intCast(p2)), parts);
             }
@@ -120,8 +120,8 @@ test "every mode's ID is p1's part OR p2's part" {
 }
 
 test "a literal table's entry value holds the literal, and its part of the next ID above it" {
-    inline for (@typeInfo(Mode).@"enum".fields) |field| {
-        const mode = @field(Mode, field.name);
+    inline for (@typeInfo(Mode).@"enum".field_names) |field_name| {
+        const mode = @field(Mode, field_name);
         for (0..constants.lut_len) |literal| {
             const value = literal_entry_value(mode)(@intCast(literal));
             try testing.expectEqual(literal, value & 0xff);
@@ -133,8 +133,8 @@ test "a literal table's entry value holds the literal, and its part of the next 
 test "every pair of octets gives every mode an ID below 64" {
     for (0..constants.lut_len) |p1| {
         for (0..constants.lut_len) |p2| {
-            inline for (@typeInfo(Mode).@"enum".fields) |field| {
-                const id = literal_id(@field(Mode, field.name), @intCast(p1), @intCast(p2));
+            inline for (@typeInfo(Mode).@"enum".field_names) |field_name| {
+                const id = literal_id(@field(Mode, field_name), @intCast(p1), @intCast(p2));
                 try testing.expect(id < constants.literal_contexts_count);
             }
         }

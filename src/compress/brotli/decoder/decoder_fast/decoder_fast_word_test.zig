@@ -45,7 +45,7 @@ fn short_word_stream(stream: *Stream) void {
     stream.count(1);
     stream.put(0, constants.postfix_field_bits);
     stream.put(0, constants.direct_field_bits);
-    stream.put(@intFromEnum(context.Mode.utf8), constants.context_mode_bits);
+    stream.put(@backingInt(context.Mode.utf8), constants.context_mode_bits);
     // NTREESL 2 and the literal context map: no run-length codes, a code of the values 0 and 1, 1
     // bit each, and no inverse move-to-front transform; NTREESD 1.
     stream.count(constants.context_map_trees_min);
@@ -104,7 +104,7 @@ fn empty_word_stream(stream: *Stream) void {
     stream.count(1);
     stream.put(0, constants.postfix_field_bits);
     stream.put(0, constants.direct_field_bits);
-    stream.put(@intFromEnum(context.Mode.utf8), constants.context_mode_bits);
+    stream.put(@backingInt(context.Mode.utf8), constants.context_mode_bits);
     // NTREESL 2 and the literal context map, as `short_word_stream` writes them; NTREESD 1.
     stream.count(constants.context_map_trees_min);
     stream.put(0, 1);

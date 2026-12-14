@@ -134,7 +134,7 @@ pub const Walk = struct {
     }
 
     /// The lanes of a pass of `take_ascii_passes`, one bit a lane.
-    const PassWord = std.meta.Int(.unsigned, constants.ascii_pass_len);
+    const PassWord = @Int(.unsigned, constants.ascii_pass_len);
 
     inline fn advance(self: *Walk, len: usize) void {
         self.input = self.input[len..];

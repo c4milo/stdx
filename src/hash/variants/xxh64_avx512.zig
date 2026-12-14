@@ -12,7 +12,7 @@ const Lanes = @Vector(constants.xxh64_lanes, u64);
 comptime {
     // A stripe's lanes load as the vector's elements, which reads each least significant octet
     // first (Step 2) only on a little-endian target, as x86-64 is.
-    std.debug.assert(builtin.cpu.arch.endian() == .little);
+    std.debug.assert(builtin.target.cpu.arch.endian() == .little);
 }
 
 /// Step 2 over `stripes` whole stripes at `octets`, from and into `accumulators`.

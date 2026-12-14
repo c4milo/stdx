@@ -90,7 +90,7 @@ pub const Reference = struct {
 
 pub fn main(init: std.process.Init) !void {
     const arena = init.arena.allocator();
-    const system = @tagName(builtin.cpu.arch) ++ "-" ++ @tagName(builtin.os.tag);
+    const system = @tagName(builtin.target.cpu.arch) ++ "-" ++ @tagName(builtin.target.os.tag);
     if (!std.meta.eql(CpuFeatures.target(), CpuFeatures.none())) {
         // Detection adds what the target guarantees, so a check built for such a CPU would pass a
         // detection that failed to read its source.
@@ -123,12 +123,12 @@ pub fn main(init: std.process.Init) !void {
 /// The host's report, or null on a host the check has no source for. On Linux the MIDR is the
 /// core whose lines match `detected`, or the first core's when none does.
 fn read_reference(arena: std.mem.Allocator, io: std.Io, detected: ?Midr) !?Reference {
-    switch (builtin.os.tag) {
+    switch (builtin.target.os.tag) {
         .linux => {
             const text = try read_cpuinfo(arena, io);
-            return from_cpuinfo(builtin.cpu.arch, text, detected) orelse error.NoFeaturesLine;
+            return from_cpuinfo(builtin.target.cpu.arch, text, detected) orelse error.NoFeaturesLine;
         },
-        .macos => return switch (builtin.cpu.arch) {
+        .macos => return switch (builtin.target.cpu.arch) {
             .aarch64 => from_sysctl_arm(try run_sysctl(arena, io, &.{ sysctl_path, "hw.optional" })),
             .x86_64 => from_machdep(try run_sysctl(arena, io, &.{
                 sysctl_path,

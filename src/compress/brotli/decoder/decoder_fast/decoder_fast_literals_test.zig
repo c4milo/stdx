@@ -59,8 +59,8 @@ fn mixed_modes_stream(stream: *Stream) void {
     stream.count(1);
     stream.put(0, constants.postfix_field_bits);
     stream.put(0, constants.direct_field_bits);
-    stream.put(@intFromEnum(context.Mode.lsb6), constants.context_mode_bits);
-    stream.put(@intFromEnum(context.Mode.msb6), constants.context_mode_bits);
+    stream.put(@backingInt(context.Mode.lsb6), constants.context_mode_bits);
+    stream.put(@backingInt(context.Mode.msb6), constants.context_mode_bits);
     mixed_literal_map(stream);
     stream.count(1);
     stream.simple_code(constants.literal_alphabet_len, &.{first_tree_literal}, false);
@@ -112,8 +112,8 @@ fn one_tree_then_utf8_stream(stream: *Stream) void {
     stream.count(1);
     stream.put(0, constants.postfix_field_bits);
     stream.put(0, constants.direct_field_bits);
-    stream.put(@intFromEnum(context.Mode.lsb6), constants.context_mode_bits);
-    stream.put(@intFromEnum(context.Mode.utf8), constants.context_mode_bits);
+    stream.put(@backingInt(context.Mode.lsb6), constants.context_mode_bits);
+    stream.put(@backingInt(context.Mode.utf8), constants.context_mode_bits);
     stream.count(constants.context_map_trees_min);
     stream.put(0, 1);
     stream.simple_code(constants.context_map_trees_min, &.{ 0, 1 }, false);
@@ -201,8 +201,8 @@ fn own_mode_stream(stream: *Stream) void {
     stream.count(1);
     stream.put(0, constants.postfix_field_bits);
     stream.put(one_direct, constants.direct_field_bits);
-    stream.put(@intFromEnum(context.Mode.lsb6), constants.context_mode_bits);
-    stream.put(@intFromEnum(context.Mode.utf8), constants.context_mode_bits);
+    stream.put(@backingInt(context.Mode.lsb6), constants.context_mode_bits);
+    stream.put(@backingInt(context.Mode.utf8), constants.context_mode_bits);
     stream.count(own_mode_tree_literals.len);
     stream.put(0, 1);
     stream.simple_code(own_mode_tree_literals.len, &.{ 0, dot_tree, space_tree }, false);

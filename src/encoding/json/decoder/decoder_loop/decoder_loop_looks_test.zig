@@ -12,6 +12,7 @@ const loop_string = @import("decoder_loop_string.zig");
 const looking = @import("decoder_loop_looks.zig");
 const escapes = @import("decoder_loop_escapes.zig");
 const seeded = @import("decoder_loop_escapes_test.zig");
+const fuzz_input = @import("fuzz_input");
 
 const width = constants.vector_len;
 const text_len_max = seeded.text_len_max;
@@ -33,7 +34,7 @@ test "a stretch is dense where its escapes dropped an octet in every count the c
 
 test "the walk's stretches grow twice as long after a look that hands nothing useful over" {
     var output: [text_len_max]u8 = undefined;
-    const plain = "a" ** constants.escape_look_len_max;
+    const plain = fuzz_input.repeat("a", constants.escape_look_len_max);
     var looks: looking.Looks = .{};
     try testing.expectEqual(first_len, looks.len);
     // A stretch with no escape: sparse, so the next is twice as long, up to the limit.
@@ -55,7 +56,7 @@ test "the walk's next stretch is the shortest after blocks that took the constan
     var output: [text_len_max]u8 = undefined;
     // A dense stretch behind, and ahead a text the blocks take whole blocks of: past the
     // constant, and then short of it.
-    const long = close_with_gap ** (constants.escape_useful_len_min / close_with_gap.len + 1) ++ "\"";
+    const long = fuzz_input.repeat(close_with_gap, constants.escape_useful_len_min / close_with_gap.len + 1) ++ "\"";
     var looks: looking.Looks = .{ .len = constants.escape_look_len_max };
     var left: escapes.Left = .{ .input = long, .output = &output };
     looks.look(&left, constants.escape_dense_octets_max, constants.escape_dense_octets_max - 1);
@@ -94,7 +95,7 @@ fn expect_same_copies(rest: []const u8) !bool {
 }
 
 /// What follows a string in a text: its closing quotation mark, a comma and a number.
-const tail = "\",1]" ++ " " ** padding_len;
+const tail = "\",1]" ++ fuzz_input.repeat(" ", padding_len);
 
 test "a string's rest is copied alike with the blocks and with the walk that stops at each escape" {
     var text: [text_len_max]u8 = undefined;
@@ -155,15 +156,15 @@ test "a string the walk refuses far from a stretch's end is left to the checked 
     // A control character past the first stretch, and after it more input than the longest
     // stretch holds: no stretch that starts at it is the input's last, so only the distance from
     // the stretch's end tells this stop from one a cut made.
-    const far = "a" ** (first_len + width) ++ "\x01" ++ "a" ** (constants.escape_look_len_max + first_len);
+    const far = fuzz_input.repeat("a", first_len + width) ++ "\x01" ++ fuzz_input.repeat("a", constants.escape_look_len_max + first_len);
     var blocks_room: [room_len_max]u8 = undefined;
     try testing.expectEqual(null, loop_string.copy_rest_at(.{}, level_here(), far, &blocks_room));
     try testing.expectEqual(null, loop_string.copy_rest_at(.{ .decoder_escape_blocks = false }, level_here(), far, &blocks_room));
 }
 
 test "a string the input ends inside, at a stretch's end and beside it, is left to the checked path" {
-    const plain = "a" ** (first_len + first_len);
-    const dense = close ** (first_len / close.len + first_len / close.len);
+    const plain = fuzz_input.repeat("a", first_len + first_len);
+    const dense = fuzz_input.repeat(close, first_len / close.len + first_len / close.len);
     inline for (.{ plain, dense }) |text| {
         for (first_len - width..first_len + width + 1) |len| try testing.expect(!try expect_same_copies(text[0..len]));
         try testing.expect(!try expect_same_copies(text));
@@ -191,14 +192,14 @@ test "a long string of close escapes goes to the blocks, and one of far escapes 
     if (comptime !escapes.available) return error.SkipZigTest;
     // Close: the first look hands the string over, and the blocks take it to its end, so the
     // next stretch, which holds the closing quotation mark alone, is the shortest.
-    const near = close ** (first_len / close.len + first_len / close.len) ++ tail;
+    const near = fuzz_input.repeat(close, first_len / close.len + first_len / close.len) ++ tail;
     try testing.expectEqual(min_len, (try looks_after(near)).len);
     // Far: a line of 64 octets at a time. The first look leaves the string to the walk, whose
     // second stretch, twice as long, reaches its end.
-    const far = ("a" ** (constants.kernel_alignment - 2) ++ "\\n") ** (first_len / constants.kernel_alignment + 1) ++ tail;
+    const far = fuzz_input.repeat((fuzz_input.repeat("a", constants.kernel_alignment - 2) ++ "\\n"), (first_len / constants.kernel_alignment + 1)) ++ tail;
     try testing.expectEqual(first_len + first_len, (try looks_after(far)).len);
     // Shorter than the first stretch, however close its escapes: no look, and no looks set.
-    const brief = close ** (first_len / close.len - 1) ++ tail;
+    const brief = fuzz_input.repeat(close, first_len / close.len - 1) ++ tail;
     try testing.expectEqual(unset_len, (try looks_after(brief)).len);
 }
 
@@ -207,7 +208,7 @@ test "a stretch after the blocks that ends inside an escape or a character goes 
     // Close escapes past the first stretch, which the blocks take up to a character they do not
     // take. The walk's next stretch, the shortest, ends inside `unit`; the look after it finds
     // its escapes far apart, and the stretch after that, twice as long, reaches the string's end.
-    const dense = close ** (first_len / close.len + first_len / close.len / 2) ++ "\xc3\xa9";
+    const dense = fuzz_input.repeat(close, first_len / close.len + first_len / close.len / 2) ++ "\xc3\xa9";
     var text: [text_len_max]u8 = @splat('a');
     @memcpy(text[0..dense.len], dense);
     for (units) |unit| {
