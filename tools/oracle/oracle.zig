@@ -1,7 +1,7 @@
 //! The oracles of decision 8, zlib and Wuffs, as Zig calls over `tools/oracle/oracle.c`, libzstd over
 //! `tools/oracle/oracle_zstd.c`, and Google's brotli over `tools/oracle/oracle_brotli.c`, whose
-//! binding is oracle_brotli.zig; and the sample code of RFC 1952 §8 and RFC 1950 §9, over
-//! `tools/oracle/rfc_samples.c`.
+//! binding is oracle_brotli.zig; and the sample code of RFC 1952 §8, RFC 1950 §9 and RFC 9260
+//! Appendix A, over `tools/oracle/rfc_samples.c`, whose binding for RFC 9260 is oracle_rfc9260.zig.
 //!
 //! Each decode and encode takes a whole input and a whole output and returns what the oracle did: a
 //! verdict, the octets it consumed and the octets it wrote. Each checksum returns its value. The C file calls each oracle through its public API
@@ -12,14 +12,19 @@
 
 const std = @import("std");
 const oracle_brotli = @import("oracle_brotli.zig");
+const oracle_rfc9260 = @import("oracle_rfc9260.zig");
 
 pub const BrotliEncoding = oracle_brotli.BrotliEncoding;
 pub const brotli_bound = oracle_brotli.brotli_bound;
 pub const brotli_encode = oracle_brotli.brotli_encode;
 pub const brotli_decode_verdict = oracle_brotli.brotli_decode_verdict;
+pub const rfc9260_crc32c = oracle_rfc9260.rfc9260_crc32c;
+pub const rfc9260_crc_c = oracle_rfc9260.rfc9260_crc_c;
+pub const rfc9260_build_crc_table = oracle_rfc9260.rfc9260_build_crc_table;
 
 test {
     _ = oracle_brotli;
+    _ = oracle_rfc9260;
 }
 
 /// What a table that times zlib or Wuffs says beneath its heading: both are built for the

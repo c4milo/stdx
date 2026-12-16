@@ -22,6 +22,7 @@ noinline fn panic_trap(message: []const u8, first_trace_address: ?usize) noretur
 
 comptime {
     switch (level) {
+        .x86_64_sse4_2 => _ = @import("variants/crc32c_sse4_2.zig"),
         .x86_64_pclmul => _ = @import("variants/crc32_pclmul.zig"),
         .x86_64_vpclmul => _ = @import("variants/crc32_vpclmul.zig"),
         .x86_64_avx512 => {
@@ -31,7 +32,10 @@ comptime {
         },
         .x86_64_avx2 => _ = @import("variants/adler32_avx2.zig"),
         .x86_64_avx512_vnni => _ = @import("variants/adler32_vnni.zig"),
-        .aarch64_crc_pmull => _ = @import("variants/crc32_armv8.zig"),
+        .aarch64_crc_pmull => {
+            _ = @import("variants/crc32_armv8.zig");
+            _ = @import("variants/crc32c_armv8.zig");
+        },
         .aarch64_dotprod => _ = @import("variants/adler32_udot.zig"),
         // No checksum kernel takes SSSE3 alone, and `levels_of` builds no such object.
         .x86_64_ssse3 => {},

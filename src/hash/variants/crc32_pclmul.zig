@@ -5,7 +5,7 @@
 
 const pclmul = @import("pclmul.zig");
 
-/// The CRC register after `len` octets from `register`, as crc32_table.update_register gives it.
+/// The CRC register after `len` octets from `register`, as crc32_table.crc32.update_register gives it.
 export fn stdx_checksum_crc32_pclmul(register: u32, octets_pointer: [*]const u8, len: usize) callconv(.c) u32 {
     return pclmul.Folding.update(register, octets_pointer[0..len]);
 }

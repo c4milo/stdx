@@ -8,7 +8,7 @@
 const std = @import("std");
 
 /// The feature levels, as `src/<module>/variants.zig` names them.
-pub const Level = enum { x86_64_ssse3, x86_64_pclmul, x86_64_avx2, x86_64_vpclmul, x86_64_avx512, x86_64_avx512_vnni, aarch64_crc_pmull, aarch64_dotprod };
+pub const Level = enum { x86_64_ssse3, x86_64_sse4_2, x86_64_pclmul, x86_64_avx2, x86_64_vpclmul, x86_64_avx512, x86_64_avx512_vnni, aarch64_crc_pmull, aarch64_dotprod };
 
 /// The levels the json module builds: claim J7's AVX2.
 pub const json_levels = [_]Level{.x86_64_avx2};
@@ -25,16 +25,16 @@ pub const base64_levels = [_]Level{.x86_64_avx2};
 pub const regex_levels = [_]Level{ .x86_64_ssse3, .x86_64_avx2 };
 
 /// The levels of the checksum module's variant objects: every level but SSSE3's, which no
-/// checksum kernel takes alone.
+/// checksum kernel takes alone. CRC-32C's x86-64 kernel takes SSE4.2 alone (decision 96).
 pub const checksum_levels = [_]Level{
-    .x86_64_pclmul,      .x86_64_avx2,       .x86_64_vpclmul,  .x86_64_avx512,
+    .x86_64_sse4_2,      .x86_64_pclmul,     .x86_64_avx2,     .x86_64_vpclmul, .x86_64_avx512,
     .x86_64_avx512_vnni, .aarch64_crc_pmull, .aarch64_dotprod,
 };
 
 /// The levels of this architecture, which `add_levels` builds where a module wants them.
 pub fn levels_of(arch: std.Target.Cpu.Arch) []const Level {
     return switch (arch) {
-        .x86_64 => &.{ .x86_64_ssse3, .x86_64_pclmul, .x86_64_avx2, .x86_64_vpclmul, .x86_64_avx512, .x86_64_avx512_vnni },
+        .x86_64 => &.{ .x86_64_ssse3, .x86_64_sse4_2, .x86_64_pclmul, .x86_64_avx2, .x86_64_vpclmul, .x86_64_avx512, .x86_64_avx512_vnni },
         .aarch64 => &.{ .aarch64_crc_pmull, .aarch64_dotprod },
         else => &.{},
     };
@@ -51,6 +51,8 @@ fn level_target(b: *std.Build, target: std.Build.ResolvedTarget, level: Level) s
             query.cpu_features_add = std.Target.x86.featureSet(&.{.ssse3});
             query.cpu_features_sub = .empty;
         },
+        // SSE4.2's CRC32 instruction alone: Zig adds the SSE levels below it.
+        .x86_64_sse4_2 => query.cpu_features_add = std.Target.x86.featureSet(&.{.sse4_2}),
         .x86_64_pclmul => query.cpu_features_add = std.Target.x86.featureSet(&.{ .pclmul, .sse4_1 }),
         .x86_64_avx2 => query.cpu_features_add = std.Target.x86.featureSet(&.{ .avx2, .bmi2, .fma, .pclmul, .sse4_1 }),
         .x86_64_vpclmul => query.cpu_features_add = std.Target.x86.featureSet(&.{ .avx2, .pclmul, .sse4_1, .vpclmulqdq }),

@@ -112,6 +112,13 @@ fn crc32_of(features: stdx.platform.CpuFeatures, bytes: []const u8) u32 {
     return stdx.hash.crc32(path, 0, bytes);
 }
 
+/// The CRC-32C of a record that arrives in pieces, by the fastest path that the CPU runs.
+fn crc32c_of(features: stdx.platform.CpuFeatures, pieces: []const []const u8) u32 {
+    var crc: stdx.hash.Crc32c = .init(stdx.hash.Crc32cPath.fastest(stdx.hash.Features.from(features)));
+    for (pieces) |piece| crc.update(piece);
+    return crc.final();
+}
+
 /// Writes `bytes` as base 64 into `output`, and returns the text.
 fn base64_text(features: stdx.platform.CpuFeatures, bytes: []const u8, output: []u8) ![]u8 {
     var encoder: stdx.encoding.base64.Encoder = undefined;
@@ -222,6 +229,9 @@ fn first_slice(entry: []const u8, buffer: []u8) []const u8 {
 /// The CRC-32 of "123456789", the check value of the CRC-32 that RFC 1952 §8 gives.
 const crc32_of_digits = 0xCBF43926;
 
+/// The CRC-32C of "123456789", the check value of CRC-32C.
+const crc32c_of_digits = 0xE3069283;
+
 /// A code point of the Greek script, one of the Latin script before it, and one of the Han script
 /// after it.
 const greek_alpha = 0x3B1;
@@ -287,6 +297,7 @@ fn check_zstd_and_brotli(gpa: std.mem.Allocator, features: stdx.platform.CpuFeat
 
 fn check_data(features: stdx.platform.CpuFeatures) !void {
     if (crc32_of(features, "123456789") != crc32_of_digits) return error.Crc32Differs;
+    if (crc32c_of(features, &.{ "1234", "56789" }) != crc32c_of_digits) return error.Crc32cDiffers;
     var letters: [small_room_len]u8 = undefined;
     var bytes: [small_room_len]u8 = undefined;
     const encoded = try base64_text(features, text, &letters);

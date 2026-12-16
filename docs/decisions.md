@@ -557,7 +557,8 @@ last part lists what still waits on a ruling.
     - Zstandard's long-distance matching, negative levels, and brotli qualities above 5.
     - Formats that are not the four HTTP codings: Deflate64, LZW (`compress`), LZ4, Snappy, xz.
 
-    Nothing else is argued in. Entry 27 argues JSON in, at the owner's request.
+    Nothing else is argued in. Entry 27 argues JSON in, at the owner's request, and entry 96
+    argues CRC-32C in, at the owner's request.
 
 14. **Where the speed comes from.** Proposed on 2026-09-25, the fourth decision record the owner
     asked for. Ruled by the owner on 2026-09-25, after a review of the proposal. The owner chose
@@ -1435,6 +1436,9 @@ last part lists what still waits on a ruling.
       Teddy (entry 86), which `codec.Features.ssse3` names. It serves a CPU with SSSE3 and no
       AVX2. Its object builds from x86-64's baseline and SSSE3, whatever the module's CPU, so it
       holds no instruction of AVX, and the tests on a host with AVX2 run its PSHUFB too.
+    - Amended by the owner on 2026-12-16: a level of x86-64 with SSE4.2, for CRC-32C's CRC32
+      instruction (entry 96), which `Features.sse4_2` names. Its object builds from the module's
+      CPU and SSE4.2. A CPU with SSE4.2 and no PCLMULQDQ runs it.
     - Amended on 2026-11-22: each variant object's root sets its panic handler to
       `std.debug.FullPanic` over a function that traps. Each object is a compilation of its own,
       and with std's default handler each carried its own copy of std's stack-trace code, some
@@ -3090,6 +3094,16 @@ last part lists what still waits on a ruling.
       each file under 500 lines.
     - The alternative refused: one field for BMI2 with ADX, as chapulin's bit pairs them.
       The DEFLATE, Zstandard and brotli decoders read `bmi2`, and it must not need ADX.
+
+    **Amended a ninth time by the owner on 2026-12-16: SSE4.2.** The owner asked for CRC-32C with
+    SSE4.2's CRC32 instruction (entry 96), and `CpuFeatures` held no field for it.
+    - `CpuFeatures` gains `sse4_2`, false by default. `hash` reads it.
+    - x86-64: CPUID leaf 1, ECX bit 20. SSE4.2 adds no register, so the field needs no check of
+      XCR0.
+    - aarch64, on every system: false.
+    - `target()` gives it from the build target's `sse4_2`.
+    - The check compares it with /proc/cpuinfo's `sse4_2`, and with `machdep.cpu.features`'
+      `SSE4.2` on an Intel Mac.
 
 41. **Fills go through `@memset`, and the program that links stdx owns `memset`.** Ruled by the
     owner on 2026-09-30, after 97e42ca gave every benchmark program a vector `memset` of its own.
@@ -9114,3 +9128,57 @@ last part lists what still waits on a ruling.
 
     The next step is a profile of the token loop on short strings: on the N2 it runs 2.30
     instructions a cycle on "messages: 11 string members", against simdjson's 3.64.
+
+96. **CRC-32C in `hash`, by the CRC instructions of aarch64 and of SSE4.2.** Ruled by the owner on
+    2026-12-16, who asked for it and chose two points through the question prompt. It argues
+    CRC-32C into version one, which entry 13 left out. It amends entry 21 with a level of x86-64
+    with SSE4.2, and entry 40 with the field `sse4_2`.
+
+    **Why.**
+    - CRC-32C is the check of an iSCSI digest (RFC 7143 §13.1), of an SCTP packet (RFC 9260 §6.8)
+      and of a record of Postgres's write-ahead log.
+    - A dependent checks each record of that log with std's `std.hash.crc.Crc32Iscsi`. In a
+      profile of a read-only load, one thread spent about 90% of its time there.
+    - On the M1 Pro, std's CRC ran at 350 to 372 MB/s over 64 MiB, and one chain of CRC32CX at
+      7,248 to 8,050 MB/s.
+
+    **What it is.**
+    - `hash.crc32c(path, crc, bytes)` gives the CRC-32C after the bytes, from the CRC-32C of the
+      bytes before them, as `crc32` does. `hash.Crc32c` is the state of a CRC-32C fed in pieces,
+      in the shape of std's `Crc32Iscsi`: `init(path)`, `update(bytes)` and `final()`.
+    - `Crc32cPath` has three paths:
+      - `table`: slice-by-8 tables, on every target;
+      - `armv8`: CRC32CX and CRC32CB, from the aarch64 object with CRC32 and PMULL;
+      - `sse4_2`: CRC32 on 8 bytes and on 1 byte, from the object of SSE4.2's level.
+    - `fastest` takes `sse4_2`, then `armv8`, then `table`, from the features that the caller
+      passes (entry 21).
+    - The two paths of instructions run three chains at once. An input takes blocks of three
+      regions of 1 KiB, then blocks of three regions of 64 bytes, then one chain for the rest.
+    - The registers of a block's chains combine by a multiplication by x^(8n) mod P, from
+      comptime tables, as step 4's CRC-32 path combines its chains.
+    - An input shorter than one block of 64-byte regions goes to one chain before the blocks
+      load the addresses of their tables.
+    - `crc32_table.zig` builds the slice-by-8 tables of each polynomial, CRC-32's and CRC-32C's,
+      with one function.
+    - RFC 9260 and RFC 7143 join `docs/rfcs/`. RFC 9260 Appendix A's sample code joins
+      `tools/oracle/rfc_samples.c`. differential-checksum holds every path to it from 0, and to
+      std's CRC from a seeded start.
+
+    **What the owner chose, 2026-12-16, through the question prompt.**
+    - The path at run time, as entry 21 rules. The request first asked for a choice at comptime
+      from the target's features.
+    - RFC 9260 and RFC 7143 as the specification. stdx then held no RFC that defines CRC-32C.
+
+    The alternatives refused:
+    - A choice at comptime from the target's features alone. Entry 21 refused it: a generic
+      x86-64 binary would get the table path.
+    - One chain. On the M1 Pro, three chains ran 1.9 to 2.8 times as fast from 1 KiB (design §8
+      step 62).
+    - Regions of 2 KiB or 8 KiB in the long blocks, and of 128 or 256 bytes in the short blocks.
+      Each ran slower on the M1 Pro.
+    - SSE4.2 added to the level of PCLMULQDQ. A CPU with SSE4.2 and no PCLMULQDQ would get the
+      table path.
+
+    **What it leaves out.** Folding by carry-less multiplication beside the chains, as CRC-32's
+    `pmull` path does. On the M1 Pro, from 16 KiB, that path ran CRC-32 at 41 to 44 GB/s, and the
+    `armv8` path ran CRC-32C at 20 to 22 GB/s. It is open work.

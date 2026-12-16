@@ -72,7 +72,7 @@ pub fn update(path: Crc32Path, crc: u32, octets: []const u8) u32 {
     // RFC 1952 §8, update_crc: the register is the one's complement of the CRC on entry and exit.
     const register = crc ^ constants.crc32_conditioning;
     const result = switch (path) {
-        .table => crc32_table.update_register(register, octets),
+        .table => crc32_table.crc32.update_register(register, octets),
         .pclmul => pclmul(register, octets),
         .vpclmul => vpclmul(register, octets),
         // Below one step of the AVX-512 path, the 256-bit object runs the same 128-bit folding

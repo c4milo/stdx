@@ -22,7 +22,7 @@ Each module's folder holds a README with its examples, its options, its limits a
 | [`stdx.compress.gzip`](src/compress/gzip/README.md) | The gzip container ([RFC 1952](https://www.rfc-editor.org/rfc/rfc1952)): HTTP's `gzip` coding |
 | [`stdx.compress.zstd`](src/compress/zstd/README.md) | Zstandard ([RFC 8878](https://www.rfc-editor.org/rfc/rfc8878), with [RFC 9659](https://www.rfc-editor.org/rfc/rfc9659)'s limits for HTTP): HTTP's `zstd` coding |
 | [`stdx.compress.brotli`](src/compress/brotli/README.md) | brotli ([RFC 7932](https://www.rfc-editor.org/rfc/rfc7932)): HTTP's `br` coding |
-| [`stdx.hash`](src/hash/README.md) | CRC-32, Adler-32 and XXH64, with SIMD paths that the CPU selects at run time |
+| [`stdx.hash`](src/hash/README.md) | CRC-32, Adler-32, XXH64 and CRC-32C, with SIMD and CRC instruction paths that the CPU selects at run time |
 | [`stdx.encoding.json`](src/encoding/json/README.md) | JSON ([RFC 8259](https://www.rfc-editor.org/rfc/rfc8259)) with JSON text sequences ([RFC 7464](https://www.rfc-editor.org/rfc/rfc7464)): an encoder and a pull decoder |
 | [`stdx.encoding.base64`](src/encoding/base64/README.md) | Base 64 ([RFC 4648](https://www.rfc-editor.org/rfc/rfc4648)): an encoder and a decoder |
 | [`stdx.regex`](src/regex/README.md) | Regular expressions in [RFC 9485](https://www.rfc-editor.org/rfc/rfc9485)'s grammar with RE2's syntax, matched in time linear in the text |

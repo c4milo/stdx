@@ -10,7 +10,7 @@ const Midr = platform.Midr;
 
 const x86_64_cpuinfo = "processor\t: 0\n" ++
     "vendor_id\t: AuthenticAMD\n" ++
-    "flags\t\t: fpu vme sse sse2 pni pclmulqdq ssse3 sse4_1 aes xsave avx avx2 bmi1 bmi2 adx vaes " ++
+    "flags\t\t: fpu vme sse sse2 pni pclmulqdq ssse3 sse4_1 sse4_2 aes xsave avx avx2 bmi1 bmi2 adx vaes " ++
     "vpclmulqdq avx512f avx512dq avx512ifma avx512bw avx512vl avx512_vnni sha_ni\n" ++
     "vmx flags\t: vnmi preemption_timer sha512\n" ++
     "bugs\t\t: sysret_ss_attrs\n";
@@ -25,6 +25,7 @@ test "the flags line of x86-64's cpuinfo gives each feature from its own words" 
     try testing.expectEqual(CpuFeatures{
         .ssse3 = true,
         .sse4_1 = true,
+        .sse4_2 = true,
         .pclmul = true,
         .avx2 = true,
         .avx512 = true,
@@ -59,6 +60,7 @@ test "a field that needs more than one word is false where one is missing" {
     try testing.expect(!at.flags("ssse3 sha_ni").sha256 and !at.flags("sse4_1 sha_ni").sha256);
     try testing.expect(!at.flags("pclmulqdq").pclmul and at.flags("pclmulqdq sse4_1").pclmul);
     try testing.expect(at.flags("sse4_1").sse4_1 and !at.flags("sse4_2").sse4_1);
+    try testing.expect(at.flags("sse4_2").sse4_2 and !at.flags("sse4_1").sse4_2);
     try testing.expect(at.flags("avx2 vaes vpclmulqdq").vaes and !at.flags("avx2 vaes").vaes);
     try testing.expect(!at.flags("vaes vpclmulqdq").vaes);
     try testing.expect(!at.flags("vpclmulqdq").vpclmul and at.flags("avx vpclmulqdq").vpclmul);
@@ -112,10 +114,11 @@ test "sysctl's values give 1 as present and 0 as absent, and a missing name leav
 }
 
 test "machdep's words give each x86-64 feature, and no Intel Mac has SHA-512 or AMD's path" {
-    const ice_lake = platform_check.from_machdep("GenuineIntel\nFPU SSE AES PCLMULQDQ SSSE3 SSE4.1 AVX1.0\nAVX2 BMI1 BMI2 ADX SHA VAES VPCLMULQDQ AVX512F AVX512IFMA\n");
+    const ice_lake = platform_check.from_machdep("GenuineIntel\nFPU SSE AES PCLMULQDQ SSSE3 SSE4.1 SSE4.2 AVX1.0\nAVX2 BMI1 BMI2 ADX SHA VAES VPCLMULQDQ AVX512F AVX512IFMA\n");
     try testing.expectEqual(CpuFeatures{
         .ssse3 = true,
         .sse4_1 = true,
+        .sse4_2 = true,
         .pclmul = true,
         .avx2 = true,
         .vpclmul = true,
@@ -138,6 +141,10 @@ test "machdep's words give each x86-64 feature, and no Intel Mac has SHA-512 or 
     try testing.expect(adx_alone.adx and !adx_alone.bmi1 and !adx_alone.bmi2);
     const without_sse4_1 = platform_check.from_machdep("GenuineIntel\nFPU SSE AES PCLMULQDQ SSSE3\nAVX2 SHA VAES\n").features;
     try testing.expect(!without_sse4_1.pclmul and !without_sse4_1.sha256 and !without_sse4_1.sse4_1);
+    try testing.expect(!without_sse4_1.sse4_2);
+    // A Penryn's words hold SSE4.1 and not SSE4.2.
+    const penryn = platform_check.from_machdep("GenuineIntel\nFPU SSE SSSE3 SSE4.1\n").features;
+    try testing.expect(penryn.sse4_1 and !penryn.sse4_2);
 }
 
 test "a report compares the fields it covers, and no other" {

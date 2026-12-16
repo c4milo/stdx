@@ -1,5 +1,5 @@
 //! bench-checksum: CRC-32 and Adler-32 throughput, for design §8 step 4 and decision 14's claim
-//! S9, and XXH64's, for step 10. The timing is bench/timing/timing.zig's: every candidate of a row
+//! S9, XXH64's, for step 10, and CRC-32C's, for step 62. The timing is bench/timing/timing.zig's: every candidate of a row
 //! interleaved in one run, the median of five runs with the spread, and the losses shown.
 //!
 //! The candidates:
@@ -11,6 +11,7 @@
 //! - XXH64 against libzstd's copy of xxHash's XXH64, which libzstd's library exports, and beside
 //!   stdx's fastest CRC-32 path, the check a gzip decoder pays, so the two checks' costs compare
 //!   within one run.
+//! - CRC-32C against std's `std.hash.crc.Crc32Iscsi`, which this program builds as it builds stdx.
 //!
 //! The sizes run from 64 octets to 1 MiB: a decoder hands its checksum each call's output, which
 //! is as small or as large as the caller's buffer. No candidate's speed depends on the octets'
@@ -39,7 +40,12 @@ const baseline_count = 4;
 const candidates_max: usize = @as(usize, @max(
     std.enums.values(checksum.Crc32Path).len,
     std.enums.values(checksum.Adler32Path).len,
+    std.enums.values(checksum.Crc32cPath).len,
 )) + baseline_count;
+
+/// What the CRC-32C table says beneath its heading.
+const crc32c_note = "std's `std.hash.crc.Crc32Iscsi` is built into this program as stdx is, ReleaseSafe for the " ++
+    "architecture's baseline CPU (decision 75).";
 
 /// One implementation of a check, as a function of the start and the octets.
 const Candidate = struct {
@@ -52,6 +58,8 @@ const Candidate = struct {
 /// One check and its candidates on this CPU.
 const Check = struct {
     name: []const u8,
+    /// What the table says beneath its heading about how its baselines were built.
+    note: []const u8,
     initial: u32,
     /// The stdx path `fastest` picks on this CPU, by its name among the candidates.
     fastest: []const u8,
@@ -98,6 +106,23 @@ fn adler32_path(comptime path: checksum.Adler32Path) Candidate {
     return .{ .name = "stdx " ++ @tagName(path), .update = Update.update, .stdx = true };
 }
 
+fn crc32c_path(comptime path: checksum.Crc32cPath) Candidate {
+    const Update = struct {
+        fn update(crc: u32, bytes: []const u8) u32 {
+            return checksum.crc32c(path, crc, bytes);
+        }
+    };
+    return .{ .name = "stdx " ++ @tagName(path), .update = Update.update, .stdx = true };
+}
+
+/// std's CRC-32C of `bytes` from `crc`. std's state holds the register, the one's complement of
+/// the CRC (RFC 7143 §13.1).
+fn std_crc32c(crc: u32, bytes: []const u8) u32 {
+    var state: std.hash.crc.Crc32Iscsi = .{ .crc = crc ^ checksum.constants.crc32c_conditioning };
+    state.update(bytes);
+    return state.final();
+}
+
 fn wuffs_crc32(_: u32, octets: []const u8) u32 {
     return oracle.wuffs_crc32(octets);
 }
@@ -106,8 +131,8 @@ fn wuffs_adler32(_: u32, octets: []const u8) u32 {
     return oracle.wuffs_adler32(octets);
 }
 
-fn build_checks(features: checksum.Features) [2]Check {
-    var crc32: Check = .{ .name = "CRC-32", .initial = 0, .fastest = "" };
+fn build_checks(features: checksum.Features) [3]Check {
+    var crc32: Check = .{ .name = "CRC-32", .note = oracle.build_note, .initial = 0, .fastest = "" };
     inline for (comptime std.enums.values(checksum.Crc32Path)) |path| {
         if (path.runs_on(features)) crc32.add(crc32_path(path));
         if (path == checksum.Crc32Path.fastest(features)) crc32.fastest = crc32_path(path).name;
@@ -117,7 +142,7 @@ fn build_checks(features: checksum.Features) [2]Check {
     crc32.add(.{ .name = "libdeflate", .update = baselines.libdeflate_crc32, .stdx = false });
     crc32.add(.{ .name = "zlib-ng", .update = baselines.zlib_ng_crc32, .stdx = false });
 
-    var adler32: Check = .{ .name = "Adler-32", .initial = checksum.constants.adler32_initial, .fastest = "" };
+    var adler32: Check = .{ .name = "Adler-32", .note = oracle.build_note, .initial = checksum.constants.adler32_initial, .fastest = "" };
     inline for (comptime std.enums.values(checksum.Adler32Path)) |path| {
         if (path.runs_on(features)) adler32.add(adler32_path(path));
         if (path == checksum.Adler32Path.fastest(features)) adler32.fastest = adler32_path(path).name;
@@ -126,7 +151,14 @@ fn build_checks(features: checksum.Features) [2]Check {
     adler32.add(.{ .name = "Wuffs", .update = wuffs_adler32, .stdx = false });
     adler32.add(.{ .name = "libdeflate", .update = baselines.libdeflate_adler32, .stdx = false });
     adler32.add(.{ .name = "zlib-ng", .update = baselines.zlib_ng_adler32, .stdx = false });
-    return .{ crc32, adler32 };
+
+    var crc32c: Check = .{ .name = "CRC-32C", .note = crc32c_note, .initial = 0, .fastest = "" };
+    inline for (comptime std.enums.values(checksum.Crc32cPath)) |path| {
+        if (path.runs_on(features)) crc32c.add(crc32c_path(path));
+        if (path == checksum.Crc32cPath.fastest(features)) crc32c.fastest = crc32c_path(path).name;
+    }
+    crc32c.add(.{ .name = "std", .update = std_crc32c, .stdx = false });
+    return .{ crc32, adler32, crc32c };
 }
 
 pub fn main(init: std.process.Init) !void {
@@ -239,7 +271,7 @@ fn check_agrees(check: Check, input: []const u8) !void {
 }
 
 fn report_check(io: std.Io, out: *std.Io.Writer, check: Check, input: []const u8) !void {
-    try out.print("## {s}, GB/s\n\n{s}\n\n| Octets |", .{ check.name, oracle.build_note });
+    try out.print("## {s}, GB/s\n\n{s}\n\n| Octets |", .{ check.name, check.note });
     for (check.candidates()) |candidate| try out.print(" {s} |", .{candidate.name});
     try out.print(" {s} / fastest baseline |\n|---|", .{check.fastest});
     for (check.candidates()) |_| try out.print("---|", .{});

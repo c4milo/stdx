@@ -3,7 +3,7 @@
 //! folding path.
 //!
 //! Arm's CRC32 instructions use gzip's polynomial, in the reflected order of RFC 1952 §8, so each
-//! advances the register as crc32_table.update_register does, eight octets or one at a time. The
+//! advances the register as crc32_table.crc32.update_register does, eight octets or one at a time. The
 //! folding path is crc32_fold.zig's over PMULL, with the CRC32 instructions for the last lane and
 //! the tail.
 

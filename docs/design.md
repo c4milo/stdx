@@ -69,7 +69,7 @@ threads, and formats that are not the four HTTP codings, but for JSON (decision 
 | Module | Holds | Imports | RFCs |
 |---|---|---|---|
 | `codec` | The status, counts and flush modes of every call; the checked reader, writer and bit readers (decision 11) | `platform`, `fuzz_input` | none |
-| `checksum` | CRC-32, Adler-32, XXH64 | `fuzz_input` | 1952 §8, 1950 §9, 8878 §3.1.1 |
+| `checksum` | CRC-32, Adler-32, XXH64, CRC-32C (decision 96) | `fuzz_input` | 1952 §8, 1950 §9, 8878 §3.1.1, 7143 §13.1, 9260 Appendix A |
 | `deflate` | Raw DEFLATE, decoder and encoder | `codec`, `platform`, `fuzz_input` | 1951 |
 | `zlib` | The zlib container | `codec`, `checksum`, `deflate`, `platform`, `fuzz_input` | 1950 |
 | `gzip` | The gzip container | `codec`, `checksum`, `deflate`, `platform`, `fuzz_input` | 1952 |
@@ -15269,6 +15269,100 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
   - `zig build test` passed on x86-64 Linux, with Zig 0.16.0. The host's Xeon holds AVX-512 F,
     BW, DQ, VL and IFMA, VAES, VPCLMULQDQ, BMI1, BMI2 and ADX. So each test of `crypto` that
     detects the CPU ran chapulin's code under all four bits.
+- **Step 62: CRC-32C (decision 96).** From RFC 7143 §13.1 and RFC 9260 Appendix A. The owner
+  asked for it on 2026-12-16, and chose the path at run time and the two RFCs through the
+  question prompt. New public names: `hash.crc32c`, `hash.Crc32c`, `hash.Crc32cPath`,
+  `hash.Features.sse4_2` and `platform.CpuFeatures.sse4_2`.
+  - The paths: `table`, slice-by-8 tables; `armv8`, CRC32CX and CRC32CB; `sse4_2`, CRC32 on 8
+    bytes and on 1 byte. The two paths of instructions share `variants/crc32c_chains.zig`. Each
+    object gives it its two instructions.
+  - Three chains run at once, over blocks of three regions of 1 KiB, then of 64 bytes, and one
+    chain takes the rest. Step 4 found the same lever for CRC-32 on the N2 runner: three CRC32
+    chains beside the folding reached 1.68 times the best baseline. The logs held no measurement
+    of CRC-32C before this step.
+  - The chains' registers combine as shift(shift(a) ^ b) ^ c. shift(r) is r·x^(8n) mod P for a
+    region of n bytes, four lookups in comptime tables that the file derives from the polynomial.
+  - `build/variants.zig` gains the level `x86_64_sse4_2`, and the `hash` module links its object
+    on x86-64.
+  **Check:**
+  - `zig build test-hash` on the M1 Pro, 49 tests. Every path this CPU runs gives std's
+    `std.hash.crc.Crc32Iscsi` at every length from 0 to 399, at each start from 0 to 7 bytes past
+    an 8-byte boundary. An update and the `Crc32c` state, split at every cut of a short input,
+    give the value of one call. The tests also check CRC-32C's check value 0xe3069283, four
+    entries of RFC 9260's table, RFC 7143 Appendix A.4's five digests and §13.1's remainder.
+  - `crc32c_chains_test.zig` runs the chains with the table path in place of the instructions,
+    so any CPU checks them: x^32 is the polynomial, each shift equals the table over zero bytes,
+    and the chains equal the table at every length and start across the blocks.
+  - The same 49 tests under Rosetta, built with `-Dtarget=x86_64-macos -Dcpu=x86_64_v2`, where
+    detection finds SSE4.2 and the `sse4_2` path runs.
+  - `zig build test-platform`: CPUID leaf 1's ECX bit 20 alone gives `sse4_2`, and the bits of
+    SSE4.1 do not. `zig build test-tools`: /proc/cpuinfo's `sse4_2` and a Mac's `SSE4.2` give it.
+  - `zig build test-oracle -Doracles`: RFC 9260's printed table equals the table its
+    `build_crc_table` builds at each of the 256 entries, and its `generate_crc32c` gives the check
+    value.
+  - `zig build differential-checksum -Doracles` on the M1 Pro: 39 files, 4,120,374 values
+    compared, 0 failed. The CRC-32C part compares 16,394 of each file's values, by `table` and
+    `armv8`.
+  - `zig build checkfree-check`: `stdx_checksum_crc32c_sse4_2` reaches 4 check sites, and
+    `stdx_checksum_crc32c_armv8` 5.
+  - `tools/ci.sh` on the M1 Pro: each check passed, but the instruction count, which it skips
+    there. `platform.CpuFeatures` grew by 2 bytes, and `log` copies it. So the count ran in an
+    Ubuntu 26.04 container with valgrind 3.26.0: each of the 21 cases of `log_count` counted as at
+    v0.11.0, within 2% of `bench/instructions.zon`.
+  - Mutations, 24, each `CAUGHT`. A shift over one more word did not compile, since its tables
+    passed the comptime branch quota, and does not count.
+    - Against `zig build test-hash`, 15:
+      - the chains combine as a ^ shift(b) in place of shift(a) ^ b;
+      - the long blocks shift by the short region's distance;
+      - the second chain starts from the register, and the first from 0;
+      - the words read most significant byte first;
+      - `x_power` squares by x^0 in place of the square;
+      - `times_x` reduces by CRC-32's polynomial;
+      - aarch64's tail takes CRC32B, and its words CRC32X, gzip's polynomial, each alone;
+      - `crc32c` returns the register, not its complement;
+      - `Crc32c.init` starts the register at 0;
+      - `Crc32c.final` returns the register;
+      - `armv8` runs on every aarch64 CPU;
+      - `fastest` never takes `armv8`;
+      - the table takes CRC-32's polynomial;
+      - the target's `sse4_2` reads SSE4.1.
+    - Against `zig build test-hash` under Rosetta, 4:
+      - SSE4.2's words take the word shifted by one byte;
+      - SSE4.2's tail takes the byte plus one;
+      - `sse4_2` runs where PCLMULQDQ is;
+      - `fastest` never takes `sse4_2`.
+    - Against `zig build test-platform`, 3: CPUID's SSE4.2 bit read as bit 19, `sse4_2` read
+      from SSE4.1's bit, and the target's `sse4_2` read from SSE4.1.
+    - Against `zig build test-tools`, 2: /proc/cpuinfo's `sse4_2` read from `sse4_1`, and a
+      Mac's `SSE4.2` read from `SSE4.1`. The second was NOT CAUGHT at first, since the Ice Lake
+      fixture holds both words. A Penryn's words, with SSE4.1 alone, now catch it.
+  **The screen on the M1 Pro, 2026-12-16.** macOS publishes no number (decision 10), so these
+  rows choose the design and are no record. The host's load average ran from 90 to 114 with other
+  work, and the wall clock gave spreads of 68% to 10,500%. So a local change, which this step
+  does not commit, timed each run of `bench-checksum` by the thread's CPU time. A temporary
+  column timed one chain alone, from the same object. The ranges of two runs, the median of five
+  each, in GB/s:
+
+  | Bytes | `table` | `armv8` | One chain | std |
+  |---|---|---|---|---|
+  | 64 | 3.30 to 3.37 | 7.65 to 7.78 | 7.69 to 8.36 | 0.62 to 0.63 |
+  | 1,024 | 2.05 to 2.06 | 16.64 to 16.88 | 8.09 to 8.73 | 0.38 |
+  | 16,384 | 1.98 to 2.00 | 21.32 to 22.01 | 7.90 to 7.93 | 0.37 |
+  | 1,048,576 | 1.95 | 20.55 to 20.88 | 7.67 to 7.98 | 0.37 |
+
+  - Three chains ran 1.9 to 2.8 times as fast as one chain from 1 KiB, in these runs and in two
+    before them. At 64 bytes the two were level, inside the spread.
+  - `armv8` ran 12.1 to 12.7 times as fast as std at 64 bytes, and 44 to 59 times from 1 KiB.
+    `table` ran 5.2 to 5.4 times as fast as std.
+  - The two runs before them gave `armv8` 5.89 to 6.02 GB/s at 64 bytes, against 7.70 to 7.73 for
+    one chain. Below one block of 64-byte regions, the kernel loaded the addresses of four shift
+    tables and made two compares before it reached the one chain. It now takes the one chain
+    first.
+  - A scratch program timed the region lengths by the thread's CPU time, before the kernels
+    existed. Of 1, 2 and 8 KiB long regions, 1 KiB was fastest from 4 KiB to 64 MiB. Of 64, 128
+    and 256-byte short regions, 64 was fastest from 256 bytes to 1 KiB.
+  - Rosetta gives no number for `sse4_2`. The hosted runners' numbers wait on a push, which the
+    owner rules on.
 
 ## 9. Performance
 

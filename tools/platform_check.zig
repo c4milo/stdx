@@ -51,7 +51,7 @@ const sysctl_path = "/usr/sbin/sysctl";
 const aarch64_fields = [_][]const u8{ "crc32", "pmull", "dotprod", "madd_addend_slow", "sha3", "sve2", "dit" };
 
 /// The fields of x86-64's features, which detection never sets on aarch64.
-const x86_fields = [_][]const u8{ "ssse3", "sse4_1", "pclmul", "avx2", "avx512", "avx512_ifma", "vpclmul", "vnni", "bmi2", "bmi1", "adx", "vpmullq_fast", "lazy_loop_fast", "vaes" };
+const x86_fields = [_][]const u8{ "ssse3", "sse4_1", "sse4_2", "pclmul", "avx2", "avx512", "avx512_ifma", "vpclmul", "vnni", "bmi2", "bmi1", "adx", "vpmullq_fast", "lazy_loop_fast", "vaes" };
 
 /// A report of the host's features, where it came from, and the fields it covers.
 pub const Reference = struct {
@@ -229,6 +229,7 @@ fn from_x86_flags(words: []const u8, vendor: []const u8) Reference {
     var reference: Reference = .{ .source = "/proc/cpuinfo" };
     reference.give("ssse3", has(words, &.{"ssse3"}));
     reference.give("sse4_1", has(words, &.{"sse4_1"}));
+    reference.give("sse4_2", has(words, &.{"sse4_2"}));
     reference.give("pclmul", has(words, &.{ "pclmulqdq", "sse4_1" }));
     reference.give("avx2", has(words, &.{"avx2"}));
     reference.give("avx512", avx512);
@@ -298,6 +299,7 @@ pub fn from_machdep(text: []const u8) Reference {
     var reference: Reference = .{ .source = "sysctl machdep.cpu" };
     reference.give("ssse3", has_word(text, "SSSE3"));
     reference.give("sse4_1", has_word(text, "SSE4.1"));
+    reference.give("sse4_2", has_word(text, "SSE4.2"));
     reference.give("pclmul", has_word(text, "PCLMULQDQ") and has_word(text, "SSE4.1"));
     reference.give("avx2", has_word(text, "AVX2"));
     reference.give("vpclmul", has_word(text, "AVX1.0") and has_word(text, "VPCLMULQDQ"));

@@ -31,7 +31,8 @@
 //! - `zig build differential-brotli -Doracles` requires the brotli decoder to agree with Google's
 //!   brotli over the corpora, and on seeded corruptions (`tools/differential/brotli.zig`).
 //! - `zig build differential-checksum -Doracles` requires stdx's CRC-32 and Adler-32 to equal the
-//!   RFCs' sample code, zlib and Wuffs over the corpora (`tools/differential/checksum.zig`).
+//!   RFCs' sample code, zlib and Wuffs over the corpora, its XXH64 libzstd's, and its CRC-32C RFC
+//!   9260's sample code and std's (`tools/differential/checksum.zig`).
 //!
 //! The oracles and the corpora are lazy packages (decisions 8 and 15), fetched only when a build
 //! passes `-Doracles`, so `zig build test` on a fresh clone downloads none of their 260 MB. A step
@@ -67,7 +68,7 @@ pub fn add(b: *std.Build, options: Options) void {
     const corpus_step = b.step("corpus", "Cut the HTTP payloads, shuffle dickens and install every corpus file (-Doracles)");
     const test_step = b.step("test-oracle", "Run the tests of the oracle bindings and the self-test (-Doracles)");
     const bench_step = b.step("bench-deflate", "Time DEFLATE decoding and encoding over the corpora (-Doracles)");
-    const checksum_step = b.step("differential-checksum", "Require CRC-32 and Adler-32 to equal the oracles (-Doracles)");
+    const checksum_step = b.step("differential-checksum", "Require CRC-32, Adler-32, XXH64 and CRC-32C to equal the oracles (-Doracles)");
     const deflate_step = b.step("differential-deflate", "Require the DEFLATE decoder to agree with the oracles (-Doracles)");
     const encode_step = b.step("differential-encode", "Require the encoders' output to decode through the oracles (-Doracles)");
     const zstd_step = b.step("differential-zstd", "Require the Zstandard decoder to agree with libzstd (-Doracles)");
@@ -415,6 +416,7 @@ fn host_features(b: *std.Build) *std.Build.Step.Options {
     const is_aarch64 = cpu.arch == .aarch64;
     const options = b.addOptions();
     options.addOption(bool, "pclmul", is_x86_64 and x86.featureSetHasAll(cpu.features, .{ .pclmul, .sse4_1 }));
+    options.addOption(bool, "sse4_2", is_x86_64 and x86.featureSetHas(cpu.features, .sse4_2));
     options.addOption(bool, "avx2", is_x86_64 and x86.featureSetHas(cpu.features, .avx2));
     options.addOption(bool, "vpclmul", is_x86_64 and x86.featureSetHasAll(cpu.features, .{ .vpclmulqdq, .avx2 }));
     options.addOption(bool, "avx512", is_x86_64 and x86.featureSetHasAll(cpu.features, .{ .avx512f, .avx512bw, .avx512dq, .avx512vl }));

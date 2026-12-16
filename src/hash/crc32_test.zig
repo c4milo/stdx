@@ -71,10 +71,10 @@ test "the check value of every path: 0xcbf43926 for \"123456789\", 0 for nothing
 }
 
 test "the first table is RFC 1952 section 8's crc_table" {
-    try testing.expectEqual(0, crc32_table.tables[0][0]);
-    try testing.expectEqual(0x77073096, crc32_table.tables[0][1]);
-    try testing.expectEqual(constants.crc32_polynomial_reflected, crc32_table.tables[0][128]);
-    try testing.expectEqual(0x2d02ef8d, crc32_table.tables[0][255]);
+    try testing.expectEqual(0, crc32_table.crc32.tables[0][0]);
+    try testing.expectEqual(0x77073096, crc32_table.crc32.tables[0][1]);
+    try testing.expectEqual(constants.crc32_polynomial_reflected, crc32_table.crc32.tables[0][128]);
+    try testing.expectEqual(0x2d02ef8d, crc32_table.crc32.tables[0][255]);
 }
 
 test "every path equals the reference at every length and alignment" {

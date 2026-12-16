@@ -113,7 +113,8 @@ runner's features pick, beside simdutf's `validate_utf8`
 ## Checksums
 
 `zig build bench-checksum -Doracles` times each CRC-32 and Adler-32 path the CPU runs beside zlib,
-Wuffs, libdeflate and zlib-ng, and XXH64, from 64 octets to 1 MiB.
+Wuffs, libdeflate and zlib-ng, XXH64, and CRC-32C beside std's `std.hash.crc.Crc32Iscsi`, from 64
+octets to 1 MiB. The chart shows CRC-32, Adler-32 and XXH64.
 
 ![stdx's checksums against its baselines, at the latest release, on GitHub's Arm runner](https://raw.githubusercontent.com/c4milo/stdx/charts/checksum-aarch64.svg)
 

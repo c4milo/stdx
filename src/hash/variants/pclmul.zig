@@ -47,7 +47,7 @@ pub const MultiplyVex = struct {
 };
 
 /// Folding over `crc32_lanes_pclmul` lanes, with the table path for the last lane and the tail.
-pub const Folding = crc32_fold.Folding(Multiply, constants.crc32_lanes_pclmul, crc32_table.update_register);
+pub const Folding = crc32_fold.Folding(Multiply, constants.crc32_lanes_pclmul, crc32_table.crc32.update_register);
 
 /// The same folding in the VEX encoding.
-pub const FoldingVex = crc32_fold.Folding(MultiplyVex, constants.crc32_lanes_pclmul, crc32_table.update_register);
+pub const FoldingVex = crc32_fold.Folding(MultiplyVex, constants.crc32_lanes_pclmul, crc32_table.crc32.update_register);

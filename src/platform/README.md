@@ -18,7 +18,7 @@ keeps no copy of it, and no codec probes the CPU.
 - `CpuFeatures.detect()`: the features that the fast paths of the codecs read
   ([decision 21](../../docs/decisions.md)), and the instructions that `stdx.crypto` runs: `aes`,
   `sha256`, `sha512`, `sha3`, `sve2`, `dit`, `vaes`, `avx512_ifma`, `bmi1` and `adx`, beside
-  `pclmul`, `pmull`, `ssse3`, `sse4_1`, `avx2`, `avx512` and `bmi2`. Each of these fields is true
+  `pclmul`, `pmull`, `ssse3`, `sse4_1`, `sse4_2`, `avx2`, `avx512` and `bmi2`. Each of these fields is true
   where the CPU has the feature and false where it lacks it or nothing says. Detection makes no
   system call.
 - `CpuFeatures.midr`: a `Midr`, the fields of MIDR_EL1 of the aarch64 core that detection ran

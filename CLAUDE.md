@@ -397,8 +397,11 @@ Change this section when a step adds or renames a command.
   file, at every length from 0 to 4096 at seeded offsets and starts, and whole under a seeded
   split. It then requires the low 32 bits of every XXH64 path this CPU runs to equal libzstd's
   Content_Checksum at every length from 0 to 4096 and over every file, and each path's state under
-  a seeded split to give all 64 bits of one call. It builds stdx for the architecture's baseline
-  CPU, so each SIMD path runs because detection found its instructions.
+  a seeded split to give all 64 bits of one call. Last, it requires every CRC-32C path this CPU
+  runs to equal RFC 9260 Appendix A's sample code from 0, and std's `std.hash.crc.Crc32Iscsi`
+  from a seeded start, at every length from 0 to 4096 and over every file, and each path's
+  `Crc32c` under a seeded split to equal the RFC's code. It builds stdx for the architecture's
+  baseline CPU, so each SIMD path runs because detection found its instructions.
   `zig build differential-deflate -Doracles` requires stdx, zlib and Wuffs to decode the same
   bytes from the raw DEFLATE, zlib and gzip streams zlib encodes from every corpus file: every
   level and strategy, with seeded window bits, memory levels and flush points, stdx under a seeded
@@ -550,8 +553,9 @@ Change this section when a step adds or renames a command.
   and their chart is `regex-rebar-others` (decision 86). `-- --held-out` times both sets alone.
   It needs cargo and go on the path. The `bench` workflow offers it.
 - Checksum benchmark: `zig build bench-checksum -Doracles` times every CRC-32 and Adler-32 path
-  this CPU runs against zlib, Wuffs, libdeflate and zlib-ng, and every XXH64 path beside the
-  fastest CRC-32 path, from 64 bytes to 1 MiB, with the timing of `bench/timing/timing.zig`. `bench/run.sh <report.md> bench-checksum -Doracles` pins
+  this CPU runs against zlib, Wuffs, libdeflate and zlib-ng, every CRC-32C path against std's
+  `std.hash.crc.Crc32Iscsi`, and every XXH64 path beside the fastest CRC-32 path, from 64 bytes
+  to 1 MiB, with the timing of `bench/timing/timing.zig`. `bench/run.sh <report.md> bench-checksum -Doracles` pins
   and records it, and the `bench` workflow offers it.
 - base64 benchmark: `zig build bench-base64 -Doracles` times base 64 encoding and decoding by
   stdx, with its fast paths and without, Rust's `base64` crate 0.23.1, Go's encoding/base64 and

@@ -65,11 +65,11 @@ fn Software(comptime Vector: type) type {
     };
 }
 
-const Short = crc32_fold.Folding(Software(Lane), constants.crc32_lanes_pclmul, crc32_table.update_register);
-const Eight = crc32_fold.Folding(Software(Lane), constants.crc32_lanes_vpclmul, crc32_table.update_register);
-const Sixteen = crc32_fold.Folding(Software(Lane), constants.crc32_lanes_avx512, crc32_table.update_register);
-const Two = crc32_fold.Folding(Software(Lane), width_256, crc32_table.update_register);
-const Four = crc32_fold.Folding(Software(Lane), width_512, crc32_table.update_register);
+const Short = crc32_fold.Folding(Software(Lane), constants.crc32_lanes_pclmul, crc32_table.crc32.update_register);
+const Eight = crc32_fold.Folding(Software(Lane), constants.crc32_lanes_vpclmul, crc32_table.crc32.update_register);
+const Sixteen = crc32_fold.Folding(Software(Lane), constants.crc32_lanes_avx512, crc32_table.crc32.update_register);
+const Two = crc32_fold.Folding(Software(Lane), width_256, crc32_table.crc32.update_register);
+const Four = crc32_fold.Folding(Software(Lane), width_512, crc32_table.crc32.update_register);
 const Wide256 = crc32_fold.WideFolding(Software(@Vector(width_256 * halves, u64)), width_256, registers_per_step, Two, Short);
 const Wide512 = crc32_fold.WideFolding(Software(@Vector(width_512 * halves, u64)), width_512, registers_per_step, Four, Short);
 
@@ -92,7 +92,7 @@ test "folding over 4, 8 and 16 lanes, and over 256-bit and 512-bit registers, eq
         while (len <= len_max) : (len += if (len < every_len_max) 1 else len_stride) {
             const input = octets[offset..][0..len];
             const register: u32 = @truncate(len *% 0x9e3779b9);
-            const wanted = crc32_table.update_register(register, input);
+            const wanted = crc32_table.crc32.update_register(register, input);
             inline for (updates) |update| try testing.expectEqual(wanted, update(register, input));
         }
     }

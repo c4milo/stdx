@@ -29,6 +29,9 @@ pub const CpuFeatures = struct {
     /// x86-64: SSE4.1, which the x86-64 baseline does not hold. Code for the SHA extensions and
     /// for PCLMULQDQ uses it beside them.
     sse4_1: bool = false,
+    /// x86-64: SSE4.2, whose CRC32 instruction takes CRC-32C's polynomial (decision 96). It needs
+    /// no register the operating system saves beyond SSE2's.
+    sse4_2: bool = false,
     /// x86-64: PCLMULQDQ, with SSE4.1.
     pclmul: bool = false,
     /// x86-64: AVX2, with the operating system saving the YMM registers.
@@ -149,6 +152,7 @@ fn from_target(cpu: std.Target.Cpu) CpuFeatures {
         .x86_64 => .{
             .ssse3 = has_x86(cpu, .ssse3),
             .sse4_1 = has_x86(cpu, .sse4_1),
+            .sse4_2 = has_x86(cpu, .sse4_2),
             .pclmul = has_x86(cpu, .pclmul) and has_x86(cpu, .sse4_1),
             .avx2 = has_x86(cpu, .avx2),
             .bmi2 = has_x86(cpu, .bmi2) and has_x86(cpu, .ssse3),
@@ -372,6 +376,9 @@ test "the target's SSSE3 counts alone, and its BMI2 only with SSSE3" {
     try testing.expect(!from_target(cpu).sse4_1);
     cpu.features.addFeature(@intFromEnum(std.Target.x86.Feature.sse4_1));
     try testing.expect(from_target(cpu).sse4_1);
+    try testing.expect(!from_target(cpu).sse4_2);
+    cpu.features.addFeature(@intFromEnum(std.Target.x86.Feature.sse4_2));
+    try testing.expect(from_target(cpu).sse4_2);
 }
 
 test "the target's BMI1 and ADX each count alone, and its IFMA only with AVX-512 F" {

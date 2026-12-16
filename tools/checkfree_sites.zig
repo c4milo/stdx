@@ -7,6 +7,7 @@ const pepegrillo = @import("pepegrillo");
 
 pub const pins = [_]pepegrillo.checkfree.Pin{
     // x86-64.
+    .{ .symbol = "stdx_checksum_crc32c_sse4_2", .sites = 4 },
     .{ .symbol = "stdx_checksum_crc32_pclmul", .sites = 5 },
     .{ .symbol = "stdx_checksum_adler32_avx2", .sites = 5 },
     .{ .symbol = "stdx_checksum_crc32_vpclmul", .sites = 6 },
@@ -24,6 +25,7 @@ pub const pins = [_]pepegrillo.checkfree.Pin{
     .{ .symbol = "stdx_utf8_is_valid_x86_64_avx512", .sites = 8 },
     // aarch64.
     .{ .symbol = "stdx_checksum_crc32_armv8", .sites = 3 },
+    .{ .symbol = "stdx_checksum_crc32c_armv8", .sites = 5 },
     .{ .symbol = "stdx_checksum_crc32_pmull", .sites = 17 },
     .{ .symbol = "stdx_checksum_adler32_udot", .sites = 5 },
 };

@@ -20,11 +20,12 @@ const x86 = struct {
     const vendor_intel_ecx = 0x6c65_746e;
     const leaf_features = 1;
     const leaf_extended_features = 7;
-    // Leaf 1, ECX: bits 1, 9, 19, 27 and 28, and AES-NI's bit 25.
+    // Leaf 1, ECX: bits 1, 9, 19, 20, 27 and 28, and AES-NI's bit 25.
     const ecx_aes = constants.ecx_aes;
     const ecx_pclmulqdq = 0x0000_0002;
     const ecx_ssse3 = 0x0000_0200;
     const ecx_sse4_1 = 0x0008_0000;
+    const ecx_sse4_2 = 0x0010_0000;
     const ecx_osxsave = 0x0800_0000;
     const ecx_avx = 0x1000_0000;
     // Leaf 7, EBX: bits 3, 5, 8, 16, 17, 19, 21, 30 and 31; ECX: bits 10 and 11.
@@ -123,6 +124,7 @@ fn from_x86(registers: X86Registers) CpuFeatures {
     return .{
         .ssse3 = all(registers.leaf_1_ecx, x86.ecx_ssse3),
         .sse4_1 = all(registers.leaf_1_ecx, x86.ecx_sse4_1),
+        .sse4_2 = all(registers.leaf_1_ecx, x86.ecx_sse4_2),
         .pclmul = all(registers.leaf_1_ecx, x86.ecx_pclmulqdq | x86.ecx_sse4_1),
         .avx2 = avx2,
         .bmi2 = all(registers.leaf_1_ecx, x86.ecx_ssse3) and all(registers.leaf_7_ebx, x86.ebx_bmi2),
@@ -232,7 +234,10 @@ test "AES and SSE4.1 alone, SHA-256 with SSSE3 and SSE4.1, SHA-512 with YMM, VAE
     const found = from_x86(every);
     try testing.expect(found.aes and found.sha256 and found.sha512 and found.vaes);
     try testing.expectEqual(CpuFeatures{ .aes = true }, from_x86(.{ .vendor_amd = false, .vendor_intel = false, .leaf_1_ecx = x86.ecx_aes, .leaf_7_ebx = 0, .leaf_7_ecx = 0, .leaf_7_1_eax = 0, .xcr0 = 0 }));
-    try testing.expect(found.sse4_1);
+    try testing.expect(found.sse4_1 and !found.sse4_2);
+    // SSE4.2 is bit 20 alone, the bit after SSE4.1's.
+    const with_sse4_2: X86Registers = .{ .vendor_amd = false, .vendor_intel = false, .leaf_1_ecx = 0x0010_0000, .leaf_7_ebx = 0, .leaf_7_ecx = 0, .leaf_7_1_eax = 0, .xcr0 = 0 };
+    try testing.expectEqual(CpuFeatures{ .sse4_2 = true }, from_x86(with_sse4_2));
     var no_sse4_1 = every;
     no_sse4_1.leaf_1_ecx = x86.ecx_aes | x86.ecx_ssse3;
     try testing.expect(!from_x86(no_sse4_1).sha256 and !from_x86(no_sse4_1).sse4_1);

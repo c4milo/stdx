@@ -1,6 +1,7 @@
 //! `zig build differential-checksum -Doracles`: design §8 step 4's check that stdx's CRC-32 and
-//! Adler-32 give the values of the RFCs' own sample code, zlib and Wuffs, and step 10's check that
-//! the low 32 bits of stdx's XXH64 equal libzstd's Content_Checksum (checksum_xxh64.zig).
+//! Adler-32 give the values of the RFCs' own sample code, zlib and Wuffs; step 10's check that
+//! the low 32 bits of stdx's XXH64 equal libzstd's Content_Checksum (checksum_xxh64.zig); and step
+//! 62's check that stdx's CRC-32C equals RFC 9260's sample code and std's (checksum_crc32c.zig).
 //!
 //! The implementations compared:
 //! - every path of stdx's checksum module that `platform.CpuFeatures.detect()` finds on this CPU;
@@ -31,6 +32,7 @@ const platform = @import("platform");
 const checksum = @import("hash");
 const host_features = @import("host_features");
 const checksum_xxh64 = @import("checksum_xxh64.zig");
+const checksum_crc32c = @import("checksum_crc32c.zig");
 
 /// The longest piece checked at every length (design §8 step 4).
 pub const len_max = 4096;
@@ -111,6 +113,11 @@ fn adler32_path(comptime path: checksum.Adler32Path) Path {
 const Tally = struct {
     compared: usize = 0,
     failures: usize = 0,
+
+    fn add(self: *Tally, counts: checksum_xxh64.Counts) void {
+        self.compared += counts.compared;
+        self.failures += counts.failures;
+    }
 };
 
 /// One comparison: the value stdx or an oracle gave against the value RFC sample code gave.
@@ -215,22 +222,16 @@ pub fn main(init: std.process.Init) !void {
     }
     const wanted = checksum.Features.from(features);
     const checks = build_checks(wanted);
-    std.debug.print("differential-checksum: CRC-32 paths {s}; Adler-32 paths {s}; XXH64 paths {s}\n", .{
-        path_names(arena, checks[0].paths()), path_names(arena, checks[1].paths()), xxh64_path_names(arena, wanted),
+    std.debug.print("differential-checksum: CRC-32 paths {s}; Adler-32 paths {s}; XXH64 paths {s}; CRC-32C paths {s}\n", .{
+        path_names(arena, checks[0].paths()),                  path_names(arena, checks[1].paths()),
+        running_path_names(checksum.Xxh64Path, arena, wanted), running_path_names(checksum.Crc32cPath, arena, wanted),
     });
     var total: Tally = .{};
     for (args[1..], names.items) |argument, name| {
         const input = try std.Io.Dir.cwd().readFileAlloc(init.io, argument[name.len + 1 ..], arena, .unlimited);
         var tally = check_file(&checks, name, input);
         const frame = try arena.alloc(u8, oracle.zstd_bound(input.len));
-        const limits: checksum_xxh64.Limits = .{ .len_max = len_max, .split_calls_max = split_calls_max };
-        inline for (comptime std.enums.values(checksum.Xxh64Path)) |path| {
-            if (path.runs_on(wanted)) {
-                const xxh64 = checksum_xxh64.check_file(checksum_xxh64.candidate(path), frame, name, input, limits, std.hash.Wyhash.hash(0, name));
-                tally.compared += xxh64.compared;
-                tally.failures += xxh64.failures;
-            }
-        }
+        tally.add(check_parts(wanted, frame, name, input));
         arena.free(frame);
         std.debug.print("differential-checksum: {s}: {d} octets, {d} values compared, {d} failed\n", .{
             name, input.len, tally.compared, tally.failures,
@@ -245,9 +246,24 @@ pub fn main(init: std.process.Init) !void {
     if (total.failures != 0) std.process.exit(1);
 }
 
+/// The XXH64 and CRC-32C parts over one file, by every path a CPU with `features` runs. `frame`
+/// holds at least `oracle.zstd_bound(input.len)` bytes.
+fn check_parts(features: checksum.Features, frame: []u8, name: []const u8, input: []const u8) checksum_xxh64.Counts {
+    var tally: Tally = .{};
+    const seed = std.hash.Wyhash.hash(0, name);
+    const limits: checksum_xxh64.Limits = .{ .len_max = len_max, .split_calls_max = split_calls_max };
+    inline for (comptime std.enums.values(checksum.Xxh64Path)) |path| {
+        if (path.runs_on(features)) tally.add(checksum_xxh64.check_file(checksum_xxh64.candidate(path), frame, name, input, limits, seed));
+    }
+    inline for (comptime std.enums.values(checksum.Crc32cPath)) |path| {
+        if (path.runs_on(features)) tally.add(checksum_crc32c.check_file(checksum_crc32c.candidate(path), name, input, limits, seed));
+    }
+    return .{ .compared = tally.compared, .failures = tally.failures };
+}
+
 /// The first feature the build host has and `detected` lacks, or null.
 fn missed_feature(detected: platform.CpuFeatures) ?[]const u8 {
-    inline for (.{ "pclmul", "avx2", "vpclmul", "avx512", "vnni", "vpmullq_fast", "crc32", "pmull", "dotprod" }) |name| {
+    inline for (.{ "pclmul", "sse4_2", "avx2", "vpclmul", "avx512", "vnni", "vpmullq_fast", "crc32", "pmull", "dotprod" }) |name| {
         if (@field(host_features, name) and !@field(detected, name)) return name;
     }
     return null;
@@ -280,9 +296,10 @@ fn build_checks(features: checksum.Features) [2]Check {
     return .{ crc32, adler32 };
 }
 
-fn xxh64_path_names(arena: std.mem.Allocator, features: checksum.Features) []const u8 {
+/// The names of the paths of `PathEnum` that a CPU with `features` runs.
+fn running_path_names(comptime PathEnum: type, arena: std.mem.Allocator, features: checksum.Features) []const u8 {
     var names: std.ArrayList(u8) = .empty;
-    inline for (comptime std.enums.values(checksum.Xxh64Path)) |path| {
+    inline for (comptime std.enums.values(PathEnum)) |path| {
         if (path.runs_on(features)) {
             if (names.items.len > 0) names.appendSlice(arena, ", ") catch return "?";
             names.appendSlice(arena, @tagName(path)) catch return "?";
@@ -340,7 +357,7 @@ test "each check holds every path its module has" {
 test "detection on this host finds what the build host's CPU has" {
     try testing.expectEqual(null, missed_feature(platform.CpuFeatures.detect()));
     // With nothing detected, every feature the host has is missed.
-    const host_has_any = host_features.pclmul or host_features.avx2 or host_features.vpclmul or
+    const host_has_any = host_features.pclmul or host_features.sse4_2 or host_features.avx2 or host_features.vpclmul or
         host_features.avx512 or host_features.vnni or host_features.vpmullq_fast or host_features.crc32 or
         host_features.pmull or host_features.dotprod;
     try testing.expectEqual(host_has_any, missed_feature(.{}) != null);
@@ -379,4 +396,5 @@ test "a path that is wrong at one length fails the check" {
 
 test {
     _ = checksum_xxh64;
+    _ = checksum_crc32c;
 }

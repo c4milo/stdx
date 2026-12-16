@@ -1,6 +1,6 @@
-//! The constants of the three checks: CRC-32 (RFC 1952 §8), Adler-32 (RFC 1950 §2.2, §8.2, §9),
-//! XXH64 (docs/specs/xxhash_spec.md, "XXH64 Algorithm Description", decision 18) and the sizes of
-//! their paths.
+//! The constants of the four checks: CRC-32 (RFC 1952 §8), CRC-32C (RFC 7143 §13.1, RFC 9260
+//! Appendix A, decision 96), Adler-32 (RFC 1950 §2.2, §8.2, §9), XXH64 (docs/specs/xxhash_spec.md,
+//! "XXH64 Algorithm Description", decision 18) and the sizes of their paths.
 const std = @import("std");
 
 /// CRC-32's generator polynomial, bit-reversed as RFC 1952 §8's make_crc_table writes it:
@@ -13,7 +13,30 @@ pub const crc32_polynomial: u32 = 0x04c11db7;
 /// The one's complement RFC 1952 §8's update_crc applies on entry and on exit.
 pub const crc32_conditioning: u32 = 0xffff_ffff;
 
-/// The octets the slice-by-8 table path takes per step, and so the number of 256-entry tables.
+/// CRC-32C's generator polynomial, Castagnoli's: RFC 7143 §13.1's 0x11edc6f41 and RFC 9260
+/// Appendix A's CRC32C_POLY, with the x^32 term dropped. Bit d is the coefficient of x^d.
+pub const crc32c_polynomial: u32 = 0x1edc6f41;
+
+/// The same polynomial bit-reversed, the order of RFC 9260 Appendix A's reflected table.
+pub const crc32c_polynomial_reflected: u32 = 0x82f63b78;
+
+/// The register's start and the complement of its result: RFC 7143 §13.1 complements the first 32
+/// bits and the remainder, and RFC 9260 Appendix A starts the register at all ones.
+pub const crc32c_conditioning: u32 = 0xffff_ffff;
+
+/// The chains of CRC32C instructions the aarch64 and SSE4.2 paths run at once. One chain waits
+/// three cycles for each instruction, and the core starts one each cycle.
+pub const crc32c_streams = 3;
+
+/// The bytes each chain takes in a long block. Of 1, 2 and 8 KiB, 1 KiB was fastest on the M1 Pro
+/// from 4 KiB to 64 MiB (docs/design.md §8 step 62).
+pub const crc32c_long_stream_len = 1024;
+
+/// The bytes each chain takes in a short block. Of 64, 128 and 256 bytes, 64 was fastest on the
+/// M1 Pro from 256 bytes to 1 KiB (docs/design.md §8 step 62).
+pub const crc32c_short_stream_len = 64;
+
+/// The bytes the slice-by-8 table path takes per step, and so the number of 256-entry tables.
 pub const crc32_slice_len = 8;
 
 /// The octets of one 128-bit lane of the folding paths.
@@ -139,5 +162,9 @@ comptime {
     std.debug.assert(adler32_deferral_holds(adler32_deferral_len));
     std.debug.assert(!adler32_deferral_holds(adler32_deferral_len + 1));
     std.debug.assert(@bitReverse(crc32_polynomial) == crc32_polynomial_reflected);
+    std.debug.assert(@bitReverse(crc32c_polynomial) == crc32c_polynomial_reflected);
+    // A chain takes whole 8-byte words, so every block ends on a word.
+    std.debug.assert(crc32c_short_stream_len % @sizeOf(u64) == 0);
+    std.debug.assert(crc32c_long_stream_len % crc32c_short_stream_len == 0);
     std.debug.assert(crc32_lanes_pclmul <= crc32_lanes_max and crc32_lanes_pmull <= crc32_lanes_max);
 }

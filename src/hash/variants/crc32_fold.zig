@@ -120,7 +120,7 @@ pub fn Folding(
             return finish(finish(0, &lane_octets), tail);
         }
 
-        /// The CRC register after the octets, from `register`, as crc32_table.update_register
+        /// The CRC register after the octets, from `register`, as crc32_table.crc32.update_register
         /// gives it.
         pub fn update(register: u32, octets: []const u8) u32 {
             if (octets.len < step_len) return finish(register, octets);
@@ -166,7 +166,7 @@ pub fn WideFolding(
             return @bitCast(octets[at..][0..register_len].*);
         }
 
-        /// The CRC register after the octets, from `register`, as crc32_table.update_register
+        /// The CRC register after the octets, from `register`, as crc32_table.crc32.update_register
         /// gives it.
         pub fn update(register: u32, octets: []const u8) u32 {
             if (octets.len < step_len) return Short.update(register, octets);

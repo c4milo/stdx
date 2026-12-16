@@ -33,10 +33,10 @@ const MultiplyWide = struct {
 };
 
 const register_count = constants.crc32_lanes_vpclmul / width;
-const Narrow = crc32_fold.Folding(pclmul.MultiplyVex, width, crc32_table.update_register);
+const Narrow = crc32_fold.Folding(pclmul.MultiplyVex, width, crc32_table.crc32.update_register);
 const Folding = crc32_fold.WideFolding(MultiplyWide, width, register_count, Narrow, pclmul.FoldingVex);
 
-/// The CRC register after `len` octets from `register`, as crc32_table.update_register gives it.
+/// The CRC register after `len` octets from `register`, as crc32_table.crc32.update_register gives it.
 export fn stdx_checksum_crc32_vpclmul(register: u32, octets_pointer: [*]const u8, len: usize) callconv(.c) u32 {
     return Folding.update(register, octets_pointer[0..len]);
 }
