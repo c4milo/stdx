@@ -23,6 +23,8 @@ cd docs/rfcs && shasum -a 256 -c SHA256SUMS
   the `base64` module (decision 68).
 - RFC 9485 was downloaded on 2026-11-21 from `https://www.rfc-editor.org/rfc/rfc9485.txt`, for
   the `regex` module (decision 86).
+- RFC 9260 and 7143 were downloaded on 2026-12-16 from `https://www.rfc-editor.org/rfc/rfcNNNN.txt`,
+  for CRC-32C in the `hash` module (decision 96).
 
 ## Later revisions
 
@@ -38,6 +40,10 @@ updates RFC 4648. RFC 4648 obsoletes RFC 3548, which stdx never reads or cites.
 
 On 2026-11-21, `https://www.rfc-editor.org/rfc/rfc9485.json` named no RFC that obsoletes or
 updates RFC 9485, and RFC 9485 obsoletes none.
+
+On 2026-12-16, `https://www.rfc-editor.org/rfc/rfcNNNN.json` named no RFC that obsoletes or
+updates RFC 9260 or 7143. RFC 9260 obsoletes RFC 4960, and RFC 7143 obsoletes RFC 3720. stdx
+never reads or cites either.
 
 RFC 8259 obsoletes RFC 7159, which RFC 7464 cites for its JSON-text. stdx reads that JSON-text as
 RFC 8259 defines it.
@@ -85,6 +91,10 @@ RFC 9485's errata change nothing the `regex` module does, as the RFC Editor's pa
 for multi-character escapes. §5 is not normative, and the module's `\s`, `\d` and `\w` are RE2's
 ASCII classes (decision 86), which that table does not define.
 
+RFC 9260's errata change nothing the `hash` module does, as the RFC Editor's page showed them on
+2026-12-16. None of its nine errata is against §6.8 or Appendix A, and none names the CRC32c
+checksum. RFC 7143 has no errata.
+
 ## Compression
 
 | RFC | Title | What stdx uses it for |
@@ -113,6 +123,13 @@ RFC 9110 §8.4 defines the HTTP content codings these formats serve. stdx makes 
 | RFC | Title | What stdx uses it for |
 |---|---|---|
 | [4648](rfc4648.txt) | The Base16, Base32, and Base64 Data Encodings | `base64`: base 64 (§4), its URL and filename safe alphabet (§5), padding (§3.2), the octets a decoder refuses (§3.3) and the canonical text (§3.5) |
+
+## Checksums
+
+| RFC | Title | What stdx uses it for |
+|---|---|---|
+| [9260](rfc9260.txt) | Stream Control Transmission Protocol | CRC-32C in `hash`: the CRC32c checksum (§6.8), and the sample code and table of Appendix A, which the oracle compiles |
+| [7143](rfc7143.txt) | Internet Small Computer System Interface (iSCSI) Protocol (Consolidated) | CRC-32C in `hash`: the generator polynomial and the remainder (§13.1), and the digests of Appendix A.4 |
 
 ## Regular expressions
 
