@@ -9181,4 +9181,6 @@ last part lists what still waits on a ruling.
 
     **What it leaves out.** Folding by carry-less multiplication beside the chains, as CRC-32's
     `pmull` path does. On the M1 Pro, from 16 KiB, that path ran CRC-32 at 41 to 44 GB/s, and the
-    `armv8` path ran CRC-32C at 20 to 22 GB/s. It is open work.
+    `armv8` path ran CRC-32C at 20 to 22 GB/s. v0.12.0's runners gave the same room: CRC-32's
+    folding ran 2.1 to 2.2 times as fast as `sse4_2` on the EPYC 9V74, and 1.5 to 1.7 times as
+    fast as `armv8` on the Neoverse-N2 (design §8 step 62). It is open work.

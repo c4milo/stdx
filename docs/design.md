@@ -15361,8 +15361,25 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
   - A scratch program timed the region lengths by the thread's CPU time, before the kernels
     existed. Of 1, 2 and 8 KiB long regions, 1 KiB was fastest from 4 KiB to 64 MiB. Of 64, 128
     and 256-byte short regions, 64 was fastest from 256 bytes to 1 KiB.
-  - Rosetta gives no number for `sse4_2`. The hosted runners' numbers wait on a push, which the
-    owner rules on.
+  - Rosetta gives no number for `sse4_2`.
+
+  **The record, v0.12.0's release, 2026-12-16.** The `bench` workflow's run 49892012034 measured
+  7afb4cd on the hosted runners: `ubuntu-26.04` on an AMD EPYC 9V74, and `ubuntu-26.04-arm` on a
+  Neoverse-N2. The release holds the reports, `checksum-x86_64-1.md` and `checksum-aarch64-1.md`.
+  The median of five runs with the spread, in GB/s:
+
+  | Bytes | EPYC `sse4_2` | EPYC std | N2 `armv8` | N2 std |
+  |---|---|---|---|---|
+  | 64 | 8.22 ± 0.7% | 0.56 ± 0.8% | 8.69 ± 0.2% | 0.60 ± 0.1% |
+  | 1,024 | 16.64 ± 0.9% | 0.46 ± 0.4% | 21.00 ± 0.2% | 0.49 ± 0.1% |
+  | 16,384 | 26.45 ± 3.7% | 0.46 ± 10.3% | 26.25 ± 0.1% | 0.48 ± 0.1% |
+  | 1,048,576 | 25.70 ± 0.4% | 0.46 ± 0.2% | 24.25 ± 0.8% | 0.48 ± 0.0% |
+
+  - `sse4_2` ran 14.7 to 57.9 times as fast as std, and `armv8` 14.4 to 54.2 times. `table` ran
+    4.2 to 5.3 times as fast as std on the two runners.
+  - In the same run, CRC-32's folding paths ran faster from 16 KiB: `avx512` at 55.78 and 57.24
+    GB/s on the EPYC, and `pmull` at 45.23 and 36.88 GB/s on the N2. That is 2.1 to 2.2 times
+    `sse4_2`, and 1.5 to 1.7 times `armv8`: the room that decision 96 leaves for folding.
 
 ## 9. Performance
 
