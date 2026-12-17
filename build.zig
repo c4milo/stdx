@@ -26,6 +26,7 @@ const avx512 = @import("build/avx512.zig");
 const brotli_tables = @import("build/brotli_tables.zig");
 const unicode_tables = @import("build/unicode_tables.zig");
 const lean = @import("build/lean.zig");
+const proofs = @import("build/proofs.zig");
 const platform_check = @import("build/platform_check.zig");
 const matcher_replay = @import("build/matcher_replay.zig");
 const checkfree = @import("build/checkfree.zig");
@@ -200,6 +201,7 @@ pub fn build(b: *std.Build) void {
     _ = checkfree.add(b, tool_module(b, pepegrillo, "tools/checkfree.zig"));
     add_commit_lint_step(b, pepegrillo, install_step);
     lean.add(b, tool_module(b, pepegrillo, "tools/lean.zig"));
+    proofs.add(b, @This());
     _ = coverage.add(b, tool_module(b, pepegrillo, "tools/coverage.zig"));
     add_hooks_step(b);
 

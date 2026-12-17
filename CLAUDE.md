@@ -255,6 +255,8 @@ stdx's appendix to it.
   - pepegrillo, the tooling `tools/` builds on (decision 7), and the Lean release
     `spec/lean/lean-toolchain` pins, which the proofs of decision 28 build with and which they
     import no package into;
+  - sapo, the model checker that proves `tools/proofs/` under CBMC (decision 97), a lazy package
+    that only stdx's own build requests;
   - the oracles and baselines of `tools/` and `bench/` (decision 8): zlib and Wuffs, added at
     design §8 step 2, and libzstd, Google's brotli, zlib-ng and libdeflate, each added in the
     commit that first uses it; simdjson and yyjson, bench-json's baselines beside Zig's std.json
@@ -318,6 +320,9 @@ Change this section when a step adds or renames a command.
   build unicode-tables-check` fails when the committed file differs from what it writes (decision 86
   as amended). The file-length and magic-numbers rules leave the file out by its basename, and
   the file-length rule leaves out `bench/regex/regex_rebar.zig` the same way.
+- Model checks: `zig build verify` proves `tools/proofs/utf8_proofs.zig` with sapo under CBMC
+  (decision 97). It needs cbmc on the path, and `tools/ci.sh` runs it where cbmc is on the path.
+  It is not part of `zig build test`.
 - Lean proofs: `zig build lean` builds `spec/lean/` with lake through pepegrillo's `lean` engine,
   then checks `src/unicode/utf8/utf8_vectors.txt`, `src/encoding/json/number_vectors.txt`,
   `src/regex/utf8_split_vectors.txt` and `src/regex/matcher_vectors.txt` are what the proved

@@ -9184,3 +9184,41 @@ last part lists what still waits on a ruling.
     `armv8` path ran CRC-32C at 20 to 22 GB/s. v0.12.0's runners gave the same room: CRC-32's
     folding ran 2.1 to 2.2 times as fast as `sse4_2` on the EPYC 9V74, and 1.5 to 1.7 times as
     fast as `armv8` on the Neoverse-N2 (design §8 step 62). It is open work.
+
+97. **The `utf8` module's checks, proved against `Validator` by sapo under CBMC.** Ruled by the
+    owner on 2026-12-17, who asked for a model checker for Zig, as Kani is for Rust, with proofs
+    of one stdx module as its acceptance. The owner chose through the question prompt to publish
+    sapo and to add it here as a lazy package, as pepegrillo is (entry 7).
+
+    **Why.** Entry 28 proves `Validator` against RFC 3629 §4 in Lean, and the vector files tie the
+    Lean machine to the Zig one. No proof ties `is_valid`'s faster paths to `Validator`: the fuzz
+    test and the unit tests take samples. A model checker takes each input up to a bound.
+
+    **What it is.**
+    - `tools/proofs/utf8_proofs.zig` holds six proofs. sapo compiles them to C with Zig's C
+      backend, and CBMC checks each one for every value of its inputs.
+    - `encode` then `decode` gives each code point back, and `decode` then `encode` gives each
+      character back. So UTF-8 has one form for each code point that it can hold.
+    - `is_valid` with no CPU features judges each slice as `Validator` does: each slice of any
+      length up to 12 bytes, and each slice of 16 bytes, through `valid_short`; each slice of 32
+      and of 35 bytes, through `valid` at 16 lanes and its tail.
+    - Each safety check that a proof reaches is a property too: an index out of bounds, an
+      overflow, and each assertion of the module.
+    - `zig build verify` runs them. On the M1 Pro, the six took 1 min 55 s.
+    - Each of six mutations of the module failed a proof: a rule of the block check, the reach of
+      a first byte, the surrogate rule of `valid_short` and of `Validator`, the mask of `encode`,
+      and the tail's step back over a cut character.
+
+    **What it leaves out.**
+    - Longer slices. The solver's time grows about eight times for each 8 bytes. `valid_short` at
+      31 bytes, and `valid` at 64 bytes, a whole group, gave no result in 10 minutes.
+    - The 32 and 64 lanes of the x86-64 variant objects, and the lookup on aarch64. Their VPSHUFB
+      and TBL are inline assembly, which sapo does not model.
+    - CI. `tools/ci.sh` runs the step where cbmc is on the path, and no runner installs CBMC yet.
+
+    The alternatives refused:
+    - The proofs in `src/unicode/utf8/`, where they could reach `valid_by`. A file in `src/` that
+      imports sapo breaks the module graph, and the paths `valid_by` adds are the assembly above.
+    - A Lean model of the vector code. It costs a transcription of each lane operation, and the
+      transcription is not the code that runs.
+    - Every input up to N bytes as a test. There are 2^(8N) of them.
