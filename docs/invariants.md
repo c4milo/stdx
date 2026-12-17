@@ -232,7 +232,9 @@ check lands with its step.
   2026-11-24).
 - **Mechanism.** A module can import only what `build/modules.zig` gives it. `platform` imports
   nothing, so a module that imports it reaches no other module through it. The graph gives the
-  codecs `platform`, and with it the detection, so a lint rule refuses the call.
+  codecs `platform`, and with it the detection, so a lint rule refuses the call. `zig build verify`
+  roots a module of its own at `utf8.zig` and gives it sapo (decision 97 as amended). That module
+  is no library module: `build/modules.zig` gives the library's `utf8` no package.
 - **Check.** Lint rule `tools/lint/module_graph.zig` pins the graph; `zig build graph-check`
   compiles fixtures that import a wrapper, another codec, `json`, `base64`, `regex`, `utf8`,
   `unicode`, a package and the oracle bindings from inside `src/compress/deflate/`, and requires each

@@ -11,6 +11,8 @@
 //! - `character_len` gives the octets of the one character that starts a slice.
 //! - `encoded_len`, `encode` and `encoded` write a code point as octets, and `decode` reads the
 //!   code point of one checked character (RFC 3629 §3).
+//! - `proofs` holds sapo's proofs of the checks, which only `zig build verify` compiles (decision
+//!   97 as amended on 2026-12-17).
 //!
 //! The module imports `platform` alone, for the type `CpuFeatures` that `is_valid` takes (decision
 //! 86 as amended on 2026-12-01). The wider copies of the check run in its variant objects
@@ -74,6 +76,11 @@ pub const block = struct {
 /// The octets at the end of a slice that start a character it cuts, when all before them is whole
 /// UTF-8.
 pub const cut_character_len = block_file.cut_character_len;
+
+/// sapo's proofs of the module's checks (decision 97 as amended on 2026-12-17). sapo's proof build
+/// alone uses a proof, and gives the module `sapo`. Code in another build that uses a proof fails
+/// to compile, since that build has no module `sapo`.
+pub const proofs = @import("utf8_proofs.zig");
 
 test {
     _ = constants;

@@ -9222,3 +9222,23 @@ last part lists what still waits on a ruling.
     - A Lean model of the vector code. It costs a transcription of each lane operation, and the
       transcription is not the code that runs.
     - Every input up to N bytes as a test. There are 2^(8N) of them.
+
+    **Amended on 2026-12-17: the proofs move into `utf8`, and the proof at 32 lanes is dropped.**
+    The owner chose both through the question prompt. sapo's decision 18 lets a file hold proofs
+    of its private functions in `pub const proofs`.
+    - `src/unicode/utf8/utf8_proofs.zig` holds the six proofs, and `utf8.zig` names it as
+      `pub const proofs`. The proofs call `valid_short` and `valid`, the two paths that `is_valid`
+      takes with no CPU features. The tests of `valid_level.zig` pin which path it takes.
+    - The first refusal above was wrong. The module-graph lint reads `build/modules.zig`, not the
+      imports of each file. The move adds no edge to the graph, and invariant 14 holds.
+    - `build/proofs.zig` roots a module of its own at `utf8.zig`, and gives `platform` and `sapo`
+      to it alone. The library's `utf8` gets no package.
+    - Zig analyzes a declaration of the file only where code uses it. Code in another build that
+      uses a proof fails to compile, since that build has no module `sapo`.
+    - A seventh proof held `valid_by` at 32 lanes, by the compares, to `Validator` at 35 bytes. On
+      the M1 Pro it gave no result in 18 minutes, and CBMC held more than 2.8 GB. The owner ruled
+      to drop it.
+    - sapo now stops a run of CBMC that holds more than 4096 MiB. The runs of all its drivers at
+      once hold at most half of the machine's memory (sapo's decisions 19 and 20).
+    - On the M1 Pro, under a load average of about 7, `zig build verify` took about 1 minute. The
+      longest proof took 38 s, and the largest peak was 1,188 MiB, for `valid_short` at 16 bytes.
