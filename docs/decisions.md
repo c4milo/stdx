@@ -1957,6 +1957,11 @@ last part lists what still waits on a ruling.
     - Each target's own width. It needs a measurement of its own, and entry 21's objects to choose
       it at run time.
 
+    **Amended on 2026-12-20 by entry 98.** The encoder writes insignificant whitespace where its
+    caller asks for an indented text: `Encoder.init` takes a `Whitespace`. Its output then
+    depends on the tokens, the framing, the escapes and the whitespace. No split of the input
+    or the output changes it (invariant 5). With `.minified` it writes the bytes it wrote before.
+
 28. **The `json` module's state machines, proved in Lean.** Ruled by the owner on 2026-09-28, who
     asked for the proofs design §10 had left open after entry 27. The UTF-8 machine of
     `src/encoding/json/utf8.zig` and the number machine of `src/encoding/json/number.zig` each have a twin in
@@ -4714,6 +4719,10 @@ last part lists what still waits on a ruling.
     - Whole-buffer calls alone: a response larger than its buffer would need a larger buffer.
     - Skipping a member the type does not name: a server would accept a text it does not read.
     - Decoding through `std.json`: it takes an allocator, which entry 2 refuses.
+
+    **Amended on 2026-12-20 by entry 98.** `ValueEncoder(T).init(options, features)` and
+    `encode_value` take a `ValueEncoderOptions`: the framing, the whitespace, and whether a
+    member with a null optional is written. `ValueDecoder(T).init(framing, features)` stays.
 
 62. **The brotli encoder: levels 1 and 5, against Google's qualities 1 and 5.** Ruled by the owner
     on 2026-11-05, starting design §8 step 14 (https://github.com/c4milo/stdx/issues/8), who asked
@@ -9242,3 +9251,108 @@ last part lists what still waits on a ruling.
       once hold at most half of the machine's memory (sapo's decisions 19 and 20).
     - On the M1 Pro, under a load average of about 7, `zig build verify` took about 1 minute. The
       longest proof took 38 s, and the largest peak was 1,188 MiB, for `valid_short` at 16 bytes.
+
+98. **Two options of the `json` encoder: an indented text, and no member for a null optional.**
+    Ruled by the owner on 2026-12-20. The owner asked for an option that writes an indented
+    text, and then for one that leaves out a member that is null. The owner chose three points
+    through the question prompt. It amends entry 27, whose encoder wrote no insignificant
+    whitespace, and entry 61, whose `init` took a framing alone.
+
+    **Why.**
+    - A program stores a JSON text that a person reads, or that a later run compares byte for
+      byte. Such a text wants one member on each line.
+    - A dependent writes such texts with `std.json.fmt(value, .{ .whitespace = .indent_2 })` and
+      keeps their bytes. It can write them with stdx only if stdx writes the same bytes.
+    - The token encoder writes each value separator itself (entry 27). So no caller can put a
+      line feed between a separator and the next token. The encoder must write it.
+
+    **What it is.**
+    - `json.Whitespace` has two tags. `.minified` writes no whitespace. `.indent_2` writes the
+      bytes that Zig 0.16.0's `std.json` writes for `.whitespace = .indent_2`:
+      - a line feed after the beginning of an object or an array that holds something;
+      - each member and each element on a line of its own, after two spaces for each object or
+        array open there;
+      - one space after each name separator;
+      - the end of an object or an array on a line of its own, at the level of its beginning;
+      - `{}` and `[]` for an object and an array with nothing in them;
+      - no line feed after the text. A sequence's text keeps the line feed of RFC 7464 §2.2.
+    - RFC 8259 §2 allows this whitespace around each structural character, so each indented text
+      is a JSON text. RFC 7464 §2.2 takes any JSON text.
+    - `Encoder.init(framing, escapes, whitespace, features)` takes the option.
+    - `json.NullMembers` has two tags. `.written` writes `null` for a member whose field is an
+      optional with no value. `.omitted` writes no such member, as `std.json` does with
+      `emit_null_optional_fields = false`.
+    - `.omitted` leaves out a member alone. These stay `null`: an element of an array, the
+      value at the top of a text, and the optional inside a member's optional. An object whose
+      members are all left out is `{}`.
+    - `decode_value` reads a member that is not there as null (entry 61). So a text written with
+      `.omitted` decodes to the value it came from.
+    - `json.ValueEncoderOptions` holds `framing`, `whitespace` and `null_members`, and gives no
+      field a default (pepegrillo's `api.md` §3.6). `ValueEncoder(T).init(options, features)`
+      and `encode_value(T, value, output, options, features)` take it.
+    - With `.minified` and `.written`, each encoder writes the bytes it wrote before this entry.
+
+    **How the encoder writes it.**
+    - A token that starts a line holds its line feed in `pending` and counts its spaces in
+      `indent_len`. A part of the token, `indent`, writes them before the token's opening.
+    - The layout reads the encoder's position before the grammar moves past the token. It keeps
+      no state but the count.
+    - A line holds up to `indent_len_max` spaces, 2,048 at `depth_max`, more than `pending`
+      holds. The encoder copies them from `indent_piece_len` constant spaces, 64 a copy. A call
+      that runs out of room stops, and the next call goes on from the count (invariant 5).
+    - The fast paths of claims J9, J11 and J15 write no whitespace. One byte, `plain`, is true
+      when the escapes are `.required` and the whitespace is `.minified`. Each of the three
+      gates reads it where it read `escapes` before, so a text with no whitespace pays the
+      same compare.
+    - An indented text takes the checked path for each token. No run measured its speed.
+    - The value layer moves its cursor past each member in a row whose optional is null, after
+      the token before it. The token encoder never sees the member, so it writes no separator
+      for it.
+
+    **What the owner chose, 2026-12-20, through the question prompt.**
+    - An options struct for the value layer.
+    - Two spaces a level, and no other width.
+    - No whitespace option in `TextWriter`.
+
+    **The check against `std.json`.**
+    - `zig build test-differential-json` compares the two encoders byte for byte, and `zig build
+      test` runs it. It needs no `-Doracles`: `std.json` is part of Zig's standard library.
+    - The check is `tools/differential/json_value.zig`. `std.json` writes to a `std.Io.Writer`,
+      and no test under `src/` may make one (entry 56).
+    - For each of the four pairs of options, it compares:
+      - a value of every shape;
+      - values at the top of a text;
+      - 400 values that a seed draws;
+      - a value of 40 arrays inside each other;
+      - a text of more than 8 pieces of 4 KiB.
+    - stdx writes each text whole, in pieces of 4 KiB, and under four seeded splits.
+    - The tests under `src/` hold each text as a literal. The seeded and the fuzzed round trips
+      compare each indented text with `indent_by_rule`, an indenter that reads bytes and shares
+      no code with the encoder.
+
+    **Where the two differ, as before this entry.**
+    - `[N]u8` and `[:0]const u8`: stdx writes an array of numbers, and `std.json` a string.
+    - A tuple: stdx writes an object with the names `"0"`, `"1"` and so on, and `std.json` an
+      array.
+    - A string that is not UTF-8: stdx returns `error.InvalidUtf8`, and `std.json` writes an
+      array of numbers.
+    - A type with a `jsonStringify` function: `std.json` calls it, and stdx does not.
+    - A float, a union and `void`: stdx refuses the type when it compiles (entry 61).
+
+    The alternatives refused:
+    - The whitespace written by the value layer. The token encoder writes the separator with
+      the next token, so the layer has no place to put a line feed after it.
+    - A function that indents a finished text. It reads each byte a second time, and a text
+      that arrives in pieces needs a state of its own for it.
+    - Two more arguments of `init` for the value layer. A call would read `init(.text,
+      .indent_2, .omitted, features)`, and a later option would change each caller again.
+    - Defaults in `ValueEncoderOptions`. A caller that names no field could not tell which
+      bytes its text holds. A new default would change stored texts with no compile error.
+    - A count of spaces, or a tab, chosen by the caller. Each needs tests of its own against
+      `std.json`, and no caller asked for one.
+    - Whitespace in `TextWriter`. Its fast step writes whole tokens with no whitespace (entry
+      69), and its callers write response bodies and log records.
+    - A bool for each option. pepegrillo's `api.md` §4.6 asks for an enum where a call site
+      would read `true`.
+    - Every null left out, elements included. An array would then change its length, and
+      `std.json` keeps them.

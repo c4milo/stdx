@@ -15380,6 +15380,96 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
   - In the same run, CRC-32's folding paths ran faster from 16 KiB: `avx512` at 55.78 and 57.24
     GB/s on the EPYC, and `pmull` at 45.23 and 36.88 GB/s on the N2. That is 2.1 to 2.2 times
     `sse4_2`, and 1.5 to 1.7 times `armv8`: the room that decision 96 leaves for folding.
+- **Step 63: an indented JSON text, and no member for a null optional (decision 98).** The owner
+  asked for both on 2026-12-20, and chose an options struct, two spaces alone and no option in
+  `TextWriter` through the question prompt. New public names: `json.Whitespace`,
+  `json.NullMembers` and `json.ValueEncoderOptions`. `Encoder.init`, `ValueEncoder(T).init` and
+  `encode_value` take new parameters, so each caller of them changes.
+  - `encoder/encoder_whitespace.zig` holds the layout. `begin_line` reads the encoder's position
+    before the grammar moves past a token. It holds the line feed and counts the line's spaces.
+    `write_indent` writes the spaces from 64 constant spaces a copy, and the next call goes on
+    from the count.
+  - `Encoder` gains the part `indent` and the fields `whitespace`, `plain` and `indent_len`.
+    `run` writes the start of a line before its loop, so `token_parts` stays 3.
+  - The gates of claims J9, J11 and J15 read `plain` where they read `escapes`. `plain` is true
+    for `.required` escapes with `.minified` whitespace.
+  - `value/value_encoder.zig`: after each step of a struct's cursor, `skip_null_members` moves
+    the cursor past each member in a row whose optional is null.
+  - `tools/differential/json_value.zig` holds the value encoder to `std.json`, and
+    `build/differential_json.zig` adds its step, `test-differential-json`, to `zig build test`.
+  - `tools/consumer/main.zig` writes a report in pieces of 4 KiB with `.indent_2` and
+    `.omitted`, and requires the text of `std.json.fmt`. The README of `json` shows it.
+  **Check:** on the M1 Pro, 2026-12-20, with Zig 0.16.0.
+  - `zig build test-json`: 273 tests passed, and 1 skipped.
+    - `encoder_whitespace_test.zig` holds a record of each kind of token as a literal text. It
+      holds a scalar, `{}` and `[]` at the top, a sequence's text, and the escapes of
+      `.controls_and_separators`. 40 arrays inside each other give a line longer than one copy
+      of spaces.
+    - Each of those texts is written under four sets of claims: all on, J15's entry off, the
+      scalar paths and the vector paths. Then 300 seeded splits write it, with the state moved
+      between calls.
+    - A text at `depth_max` goes into 48 bytes of room a call. Its longest run of spaces is
+      `indent_len_max`, 2,048.
+    - `encode_batch` writes the record's indented text at each room from 1 byte.
+    - `round_trip_test.zig` writes each seeded and each fuzzed list indented. The text equals
+      `indent_by_rule` of the list's text without whitespace, under splits too. The reference
+      parser and the decoder read the list's tokens from it.
+    - `value_encoder_test.zig` holds each shape as a literal, on one line and indented. Members
+      are left out first, in a row, and last. A room one byte short is `error.NoSpaceLeft`. Each
+      text is written with one byte of room a call, and under 200 seeded splits.
+    - `value_fuzz_test.zig` writes each record under the other three pairs of options. Each
+      text decodes to a value whose text without whitespace is the record's.
+  - `zig build test-differential-json`: 6 tests passed. For each of the four pairs of options,
+    stdx's text equals `std.json`'s for each of these values:
+    - a value of every shape;
+    - 13 values at the top of a text;
+    - 400 values that a seed draws;
+    - 40 arrays inside each other;
+    - a slice of 1,200 structs, whose indented text passes 8 pieces of 4 KiB.
+
+    stdx writes each text whole, in pieces of 4 KiB, and under four seeded splits of at most 40
+    bytes a call.
+  - `zig build readme-check` passed: the consumer's report equals its literal text and the text
+    of `std.json.fmt`.
+  - `zig build test` passed.
+  - Mutations, 22, each `CAUGHT` by `zig build test-json`. One was NOT CAUGHT at first.
+    - The layout, 7:
+      - three spaces a level;
+      - no space after a name separator;
+      - an end at the level of its members;
+      - an object or an array with nothing in it takes a line;
+      - a member's value on a line of its own;
+      - spaces that a call wrote in part are written again;
+      - one copy of spaces a line at the most, which `write_indent`'s assertion stops.
+    - The gates and the text's end, 6:
+      - `plain` true for an indented text;
+      - `plain` true for a text with more escapes;
+      - J15's entry reads `escapes` alone, which the assertion of J11's step stops;
+      - J9's fast path reads `escapes` alone. It was NOT CAUGHT at first: with J15's entry on,
+        no token reaches J9's gate. `encoder_whitespace_test.zig` now writes each text with
+        J15's entry off too;
+      - J11's token loop reads `escapes` alone, which the same assertion stops;
+      - a line feed after an indented text.
+    - The members, 9:
+      - a member with a value is left out, and one with none is written;
+      - the last member is never left out;
+      - the first member is never left out;
+      - one member in a row is left out;
+      - `.written` and `.omitted` the other way round;
+      - `init` drops the whitespace, the null members, and the framing, each alone;
+      - a null element of an array is left out.
+  - The same 22 against `zig build test-differential-json`: 18 `CAUGHT`. The check writes
+    through the value layer with every claim on, `.required` escapes and no sequence. So it
+    reaches none of these four: `plain` for more escapes, J9's gate, J11's gate, and the dropped
+    framing. One copy of spaces a line was NOT CAUGHT there at first. The value of 40 arrays
+    now catches it.
+  - Not measured: no benchmark ran, since macOS publishes no number (decision 10). The count of
+    `zig build instructions` did not run either: it needs valgrind on aarch64 Linux, and `log`
+    writes its JSON records through an `Encoder`.
+  - Sizes on aarch64: `Encoder` takes 200 bytes, 8 more than at 6dd8bb7. `TextWriter` takes 224
+    and a `ValueEncoder` of a small struct 232, each 8 more, since each holds an `Encoder`.
+  - Not built here: the programs of `-Doracles`. `bench/json/json_calls.zig` and
+    `bench/json/json_workloads.zig` pass `.minified` to `Encoder.init`.
 
 ## 9. Performance
 

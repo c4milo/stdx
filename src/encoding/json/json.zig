@@ -7,6 +7,7 @@
 //!   unescaped, and each number's text into the caller's output. `TextReader` is its whole-buffer
 //!   helper.
 //! - `Framing` chooses one text or a text of a sequence (RFC 7464).
+//! - `Whitespace` chooses the shortest text or an indented one (decision 98).
 //! - `claims` switches the vector paths of decision 27 for the tests and the benchmark.
 
 pub const constants = @import("constants.zig");
@@ -34,6 +35,7 @@ const encoder = @import("encoder/encoder.zig");
 pub const Encoder = encoder.Encoder;
 pub const Token = encoder.Token;
 pub const Escapes = encoder.Escapes;
+pub const Whitespace = encoder.Whitespace;
 pub const Piece = encoder.Piece;
 pub const EncodeError = encoder.Error;
 pub const TextWriter = @import("encoder/text_writer.zig").TextWriter;
@@ -52,6 +54,8 @@ pub const TextReader = text_reader.TextReader;
 
 const value_encoder = @import("value/value_encoder.zig");
 pub const ValueEncoder = value_encoder.ValueEncoder;
+pub const ValueEncoderOptions = value_encoder.ValueEncoderOptions;
+pub const NullMembers = value_encoder.NullMembers;
 pub const encode_value = value_encoder.encode_value;
 const value_decoder = @import("value/value_decoder.zig");
 pub const ValueDecoder = value_decoder.ValueDecoder;

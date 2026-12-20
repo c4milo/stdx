@@ -11,6 +11,10 @@ const Piece = @import("../framing.zig").Piece;
 const value_decoder = @import("value_decoder.zig");
 const value_encoder = @import("value_encoder.zig");
 
+/// The options every text took before decision 98: no whitespace, and `null` for a member with
+/// no value.
+const compact: value_encoder.ValueEncoderOptions = .{ .framing = .text, .whitespace = .minified, .null_members = .written };
+
 test "a text decodes into a value of every shape, whole and under any split of the input" {
     const Color = enum { red, green };
     const Point = struct { x: i32, y: i32 };
@@ -139,10 +143,10 @@ test "seeded values encode and decode back" {
             .corners = .{ .{ .x = -1, .y = 1 }, .{ .x = @bitCast(@as(u32, @truncate(generator.next()))), .y = 2 } },
         };
         var output: [256]u8 = undefined;
-        const encoded = try value_encoder.encode_value(Record, &record, &output, .text, platform.CpuFeatures.none());
+        const encoded = try value_encoder.encode_value(Record, &record, &output, compact, platform.CpuFeatures.none());
         var storage: [64]u8 = undefined;
         const decoded = try value_decoder.decode_value(Record, encoded, &storage, .text, platform.CpuFeatures.none());
         var again: [256]u8 = undefined;
-        try testing.expectEqualStrings(encoded, try value_encoder.encode_value(Record, &decoded, &again, .text, platform.CpuFeatures.none()));
+        try testing.expectEqualStrings(encoded, try value_encoder.encode_value(Record, &decoded, &again, compact, platform.CpuFeatures.none()));
     }
 }

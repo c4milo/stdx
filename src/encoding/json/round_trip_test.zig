@@ -4,7 +4,9 @@
 //! same octets under every split (invariant 5), be a text the reference parser accepts, and decode
 //! to the same tokens, whole and under every split (decision 15). With the escapes of decision 94,
 //! it must encode to one text under every split, with no DEL, C1 control, U+2028 or U+2029 in it,
-//! and decode to the same tokens.
+//! and decode to the same tokens. With the whitespace of decision 98, it must encode under every
+//! split to the text that `indent_by_rule` makes of its shortest text, and decode to the same
+//! tokens.
 
 const std = @import("std");
 const testing = std.testing;
@@ -17,6 +19,7 @@ const scan = @import("scan.zig");
 const Framing = @import("framing.zig").Framing;
 const Kind = @import("decoder/decoder.zig").Kind;
 const encoder_test = @import("encoder/encoder_test.zig");
+const whitespace_test = @import("encoder/encoder_whitespace_test.zig");
 const Item = encoder_test.Item;
 const decoder_test = @import("decoder/decoder_test.zig");
 const reference = @import("decoder/decoder_reference_test.zig");
@@ -25,6 +28,9 @@ const reference = @import("decoder/decoder_reference_test.zig");
 pub const items_max = 96;
 pub const storage_len_max = 2048;
 const text_len_max = 8192;
+/// The longest indented text. A list holds `items_max` tokens at the most, so the line feeds and
+/// the spaces of its lines take fewer bytes than `text_len_max`.
+const indented_len_max = text_len_max + text_len_max;
 
 /// The seeded lists each normal test run takes, and the splits each is encoded and decoded under.
 const seeded_cases = 400;
@@ -105,6 +111,29 @@ fn check(framing: Framing, program: *const Program, seed: u64) !void {
     try testing.expectEqual(decoder_test.Verdict.done, try decoder_test.expect_consistent(framing, text[0..text_len], case_seeds));
     for (feature_sets) |features_of| try expect_alike_under(features_of(), framing, program, text[0..text_len]);
     try expect_escaped_round_trip(framing, program, seed);
+    try expect_indented_round_trip(framing, program, text[0..text_len], seed);
+}
+
+/// Requires `program` to encode with `indent_2` to the indented form of `minified`, its shortest
+/// text, whole and under every split, and that text to decode to the program's tokens.
+fn expect_indented_round_trip(framing: Framing, program: *const Program, minified: []const u8, seed: u64) !void {
+    const items = program.items[0..program.count];
+    var expected: [indented_len_max]u8 = undefined;
+    const expected_len = try whitespace_test.indent_by_rule(minified, &expected);
+    var text: [indented_len_max]u8 = undefined;
+    const text_len = try encoder_test.encode_whole_spaced(.{}, platform.CpuFeatures.detect(), framing, .required, .indent_2, items, &text);
+    try testing.expectEqualStrings(expected[0..expected_len], text[0..text_len]);
+    for (0..case_seeds) |index| {
+        var split_text: [indented_len_max]u8 = undefined;
+        const split_len = try encoder_test.encode_split_spaced(framing, .required, .indent_2, items, split_text[0..text_len], seed +% index);
+        try testing.expectEqualStrings(text[0..text_len], split_text[0..split_len]);
+    }
+    var judged: decoder_test.Transcript = .{};
+    try testing.expectEqual(decoder_test.Verdict.done, reference.judge(framing, text[0..text_len], &judged));
+    try testing.expectEqualStrings(program.expected.slice(), judged.slice());
+    var transcript: decoder_test.Transcript = .{};
+    try testing.expectEqual(decoder_test.Verdict.done, decoder_test.decode_whole(.{}, framing, text[0..text_len], &transcript));
+    try testing.expectEqualStrings(program.expected.slice(), transcript.slice());
 }
 
 /// Requires `program` to encode with `controls_and_separators` to one text under every split, with

@@ -262,6 +262,20 @@ pub const base64_piece_letters: usize = 60;
 /// The parts of one token the encoder writes in turn: its opening, its content and its closing.
 pub const token_parts = 3;
 
+/// The spaces of one level of an indented text (decision 98): two, for each object or array that
+/// is open where a line starts.
+pub const indent_2_len: u16 = 2;
+
+/// The most spaces that start one line of an indented text: a line at the deepest level.
+pub const indent_len_max: u16 = depth_max * indent_2_len;
+
+/// The spaces of an indent that the encoder writes in one copy: 32 levels. A deeper line takes
+/// more copies, so the encoder holds 64 spaces and not `indent_len_max` of them.
+pub const indent_piece_len: usize = 64;
+
+/// The copies that write the longest indent.
+pub const indent_pieces_max: usize = indent_len_max / indent_piece_len;
+
 /// The most steps one decoder call takes before it returns: a sequence's record separators, the
 /// check for a byte order mark, one name separator or value separator, and the next token, each
 /// with the whitespace before it.
@@ -287,6 +301,8 @@ comptime {
     assert(hex_digits_lower.len == 1 << nibble_bits);
     assert(literal_true.len <= literal_len_max and literal_null.len <= literal_len_max);
     assert(escape_len_max <= pending_len_max);
+    // The copies of `indent_piece_len` spaces reach the longest indent, with none left over.
+    assert(indent_pieces_max * indent_piece_len == indent_len_max);
     // A character of `Encoder.character` goes into `pending` whole, as one of its escapes does.
     assert(utf8_len_max <= pending_len_max);
     assert(c1_second_max - non_ascii_min + 1 == 32);

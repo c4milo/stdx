@@ -47,7 +47,7 @@ fn encode_batch(comptime claims_used: claims.Claims, items: []const Item, output
     var batch_items: [items_max]Encoder.Item = undefined;
     for (items, 0..) |item, index| batch_items[index] = .{ .token = item.token, .octets = item.octets };
     var encoder: Encoder = undefined;
-    encoder.init(.text, .controls_and_separators, platform.CpuFeatures.detect());
+    encoder.init(.text, .controls_and_separators, .minified, platform.CpuFeatures.detect());
     const batch = try encoder.encode_batch_with(claims_used, batch_items[0..items.len], output);
     try testing.expectEqual(.done, batch.status);
     try testing.expectEqual(items.len, batch.items);
@@ -164,10 +164,10 @@ test "a string that is not UTF-8 is refused with the escapes of decision 94 (RFC
 test "an encoder that init starts again after a refusal holds no octet of the refused character" {
     var encoder: Encoder = undefined;
     var output: [encoder_test.text_len_max]u8 = undefined;
-    encoder.init(.text, .controls_and_separators, platform.CpuFeatures.detect());
+    encoder.init(.text, .controls_and_separators, .minified, platform.CpuFeatures.detect());
     _ = try encoder.encode(.{ .string = .more }, "\xe2\x80", &output);
     try testing.expectError(error.InvalidUtf8, encoder.encode(.{ .string = .last }, "A", &output));
-    encoder.init(.text, .controls_and_separators, platform.CpuFeatures.detect());
+    encoder.init(.text, .controls_and_separators, .minified, platform.CpuFeatures.detect());
     const progress = try encoder.encode(.{ .string = .last }, "\u{85}", &output);
     try testing.expectEqualStrings("\"\\u0085\"", output[0..progress.written]);
 }

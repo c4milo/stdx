@@ -21,6 +21,7 @@ const modules = @import("build/modules.zig");
 const lint = @import("build/lint.zig");
 const oracle = @import("build/oracle.zig");
 const oracle_regex = @import("build/oracle_regex.zig");
+const differential_json = @import("build/differential_json.zig");
 const self_hosted = @import("build/self_hosted.zig");
 const avx512 = @import("build/avx512.zig");
 const brotli_tables = @import("build/brotli_tables.zig");
@@ -161,6 +162,10 @@ pub fn build(b: *std.Build) void {
     const regex_check_tests = oracle_regex.add_tests(b);
     test_step.dependOn(regex_check_tests);
     tool_test_step.dependOn(regex_check_tests);
+    // The value encoder's text against std.json's, which needs no oracle (decision 98).
+    const json_check_tests = differential_json.add(b);
+    test_step.dependOn(json_check_tests);
+    tool_test_step.dependOn(json_check_tests);
     // The replay of the Lean model's vectors against the matcher (decision 86).
     const matcher_replay_tests = matcher_replay.add(b);
     test_step.dependOn(matcher_replay_tests);

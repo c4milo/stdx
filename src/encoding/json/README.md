@@ -43,6 +43,46 @@ fn string_member(features: stdx.platform.CpuFeatures, json: []const u8, name: []
 - The bytes of a name, a string or a number stay in the input. Where the text escapes them, they
   go into `storage`, and they stay there until the next call.
 
+A value of a Zig type becomes a text with `ValueEncoder`, in as many calls as the text needs:
+
+```zig
+/// Writes `report` to `writer` as an indented JSON text, `report_chunk_len` bytes at a time. It
+/// leaves out a member whose value is null.
+fn write_report(features: stdx.platform.CpuFeatures, report: *const Report, writer: *std.Io.Writer) !void {
+    var encoder: stdx.encoding.json.ValueEncoder(Report) = undefined;
+    encoder.init(.{ .framing = .text, .whitespace = .indent_2, .null_members = .omitted }, features);
+    var chunk: [report_chunk_len]u8 = undefined;
+    while (true) {
+        const progress = try encoder.encode(report, &chunk);
+        try writer.writeAll(chunk[0..progress.written]);
+        if (progress.status == .done) return;
+    }
+}
+```
+
+For a job of two steps, the first with no note, it writes this text:
+
+```text
+{
+  "job": "nightly",
+  "steps": [
+    {
+      "name": "build",
+      "seconds": 12
+    },
+    {
+      "name": "test",
+      "seconds": 40,
+      "note": "2 skipped"
+    }
+  ]
+}
+```
+
+- `encode` returns `needs_room` until the text ends, and then `done`. Each call takes the same
+  value, at the same address.
+- The text is the same bytes for each size of `chunk`.
+
 Each example is an excerpt of [`tools/consumer/main.zig`](../../../tools/consumer/main.zig), a program
 that `zig build test` builds against this tree and runs.
 
@@ -59,8 +99,38 @@ that `zig build test` builds against this tree and runs.
   8259 §7 requires. `.controls_and_separators` also escapes DEL, the C1 controls, U+2028 and
   U+2029, so a terminal that shows the text gets no control character from it
   ([decision 94](../../../docs/decisions.md)). `TextWriter` and `encode_value` use `.required`.
+- `Whitespace`: the whitespace that the `Encoder` writes between tokens
+  ([decision 98](../../../docs/decisions.md)). `.minified` writes none. `.indent_2` writes each
+  member and each element on a line of its own, with two spaces for each level and a space after
+  each `:`. `TextWriter` writes `.minified`.
 - `encode_value` and `decode_value`: a text from a Zig value, and a Zig value from a text
-  ([decision 61](../../../docs/decisions.md)).
+  ([decision 61](../../../docs/decisions.md)). `ValueEncoder` and `ValueDecoder` are their
+  streaming calls.
+- `ValueEncoderOptions`: the `framing`, the `whitespace` and the `null_members` of a value's
+  text. A caller names all three, and none has a default.
+- `NullMembers`: what a text holds for a field that is an optional with no value. `.written`
+  writes the member with `null`. `.omitted` leaves the member out, and `decode_value` reads a
+  member that is not there as null.
+
+## Texts that a program stores
+
+With `.minified` and `.written`, each encoder writes the bytes that it wrote before these options
+existed. With `.indent_2`, `ValueEncoder` writes the bytes that Zig's `std.json` writes with
+`.whitespace = .indent_2`. With `.omitted`, it leaves out the members that `std.json` leaves out
+with `.emit_null_optional_fields = false`. `zig build test-differential-json` compares the two
+for each shape of value, whole and under seeded splits of the output.
+
+stdx and `std.json` differ on these shapes:
+
+- `[N]u8` and `[:0]const u8`: stdx writes an array of numbers, and `std.json` writes a string.
+  stdx takes `[]const u8` alone as a string.
+- A tuple: stdx writes an object whose names are `"0"`, `"1"` and so on, and `std.json` writes an
+  array.
+- A string that is not UTF-8: stdx returns `error.InvalidUtf8`, and `std.json` writes an array of
+  numbers.
+- A type with a `jsonStringify` function: `std.json` calls it, and stdx does not.
+- A float, a union and a `void` field: stdx refuses the type when it compiles. `Decimal` holds a
+  fraction.
 
 A text may hold 1,024 objects and arrays open at once. A deeper text is `error.DepthTooLarge`.
 

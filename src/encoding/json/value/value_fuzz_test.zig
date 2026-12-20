@@ -12,6 +12,10 @@ const Piece = @import("../framing.zig").Piece;
 const value_decoder = @import("value_decoder.zig");
 const value_encoder = @import("value_encoder.zig");
 
+/// The options every text took before decision 98: no whitespace, and `null` for a member with
+/// no value.
+const compact: value_encoder.ValueEncoderOptions = .{ .framing = .text, .whitespace = .minified, .null_members = .written };
+
 const Color = enum { red, green };
 const Point = struct { x: i32, y: i64 };
 const Record = struct {
@@ -31,6 +35,9 @@ const default_depth = 1;
 const input_len_max = 256;
 const storage_len = 256;
 const output_len = 512;
+/// The room of a record's indented text: a line feed and the spaces of two levels for each of its
+/// tokens, beside the text itself.
+const laid_out_len = output_len + output_len;
 
 /// The seeded cases each normal test run takes, the octets each flips at most, and the most
 /// octets a split gives one call.
@@ -81,13 +88,27 @@ fn check(input: []const u8, seed: u64) !void {
     };
     try testing.expect(try split);
     var output: [output_len]u8 = undefined;
-    const text = try value_encoder.encode_value(Record, &record, &output, .text, platform.CpuFeatures.none());
+    const text = try value_encoder.encode_value(Record, &record, &output, compact, platform.CpuFeatures.none());
     var split_output: [output_len]u8 = undefined;
-    try testing.expectEqualStrings(text, try value_encoder.encode_value(Record, &split_record, &split_output, .text, platform.CpuFeatures.none()));
+    try testing.expectEqualStrings(text, try value_encoder.encode_value(Record, &split_record, &split_output, compact, platform.CpuFeatures.none()));
     var again_storage: [storage_len]u8 = undefined;
     const again = try value_decoder.decode_value(Record, text, &again_storage, .text, platform.CpuFeatures.none());
     var again_output: [output_len]u8 = undefined;
-    try testing.expectEqualStrings(text, try value_encoder.encode_value(Record, &again, &again_output, .text, platform.CpuFeatures.none()));
+    try testing.expectEqualStrings(text, try value_encoder.encode_value(Record, &again, &again_output, compact, platform.CpuFeatures.none()));
+    try expect_same_value(&record, text, .{ .framing = .text, .whitespace = .indent_2, .null_members = .written });
+    try expect_same_value(&record, text, .{ .framing = .text, .whitespace = .indent_2, .null_members = .omitted });
+    try expect_same_value(&record, text, .{ .framing = .text, .whitespace = .minified, .null_members = .omitted });
+}
+
+/// Requires the text of `record` under `options` to decode to a value whose compact text is
+/// `text`: the whitespace and the members left out change no value (decision 98).
+fn expect_same_value(record: *const Record, text: []const u8, options: value_encoder.ValueEncoderOptions) !void {
+    var laid_out: [laid_out_len]u8 = undefined;
+    const other = try value_encoder.encode_value(Record, record, &laid_out, options, platform.CpuFeatures.none());
+    var storage: [storage_len]u8 = undefined;
+    const decoded = try value_decoder.decode_value(Record, other, &storage, .text, platform.CpuFeatures.none());
+    var output: [output_len]u8 = undefined;
+    try testing.expectEqualStrings(text, try value_encoder.encode_value(Record, &decoded, &output, compact, platform.CpuFeatures.none()));
 }
 
 test "every seeded corruption of a valid text decodes alike whole and split" {

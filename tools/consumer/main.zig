@@ -161,6 +161,26 @@ fn string_member(features: stdx.platform.CpuFeatures, json: []const u8, name: []
     return null;
 }
 
+/// One step of a job, and the report of the job that the next example writes.
+const Step = struct { name: []const u8, seconds: u32, note: ?[]const u8 };
+const Report = struct { job: []const u8, steps: []const Step };
+
+/// The room that `write_report` gives the encoder for each call.
+const report_chunk_len = 4096;
+
+/// Writes `report` to `writer` as an indented JSON text, `report_chunk_len` bytes at a time. It
+/// leaves out a member whose value is null.
+fn write_report(features: stdx.platform.CpuFeatures, report: *const Report, writer: *std.Io.Writer) !void {
+    var encoder: stdx.encoding.json.ValueEncoder(Report) = undefined;
+    encoder.init(.{ .framing = .text, .whitespace = .indent_2, .null_members = .omitted }, features);
+    var chunk: [report_chunk_len]u8 = undefined;
+    while (true) {
+        const progress = try encoder.encode(report, &chunk);
+        try writer.writeAll(chunk[0..progress.written]);
+        if (progress.status == .done) return;
+    }
+}
+
 /// True when `bytes` is UTF-8 whole, checked at the widest vector `features` allow.
 fn is_utf8(features: stdx.platform.CpuFeatures, bytes: []const u8) bool {
     return stdx.unicode.utf8.is_valid(bytes, features);
@@ -256,6 +276,31 @@ const piece_split = 7;
 /// The room each JSON and base 64 example writes into.
 const small_room_len = 128;
 
+/// The report that the JSON value example writes, and its text.
+const nightly_report: Report = .{
+    .job = "nightly",
+    .steps = &.{
+        .{ .name = "build", .seconds = 12, .note = null },
+        .{ .name = "test", .seconds = 40, .note = "2 skipped" },
+    },
+};
+const report_text =
+    \\{
+    \\  "job": "nightly",
+    \\  "steps": [
+    \\    {
+    \\      "name": "build",
+    \\      "seconds": 12
+    \\    },
+    \\    {
+    \\      "name": "test",
+    \\      "seconds": 40,
+    \\      "note": "2 skipped"
+    \\    }
+    \\  ]
+    \\}
+;
+
 fn check_deflate(gpa: std.mem.Allocator, features: stdx.platform.CpuFeatures) !void {
     const Gzip = stdx.compress.gzip.Encoder(.{});
     const gzip = try gpa.create(Gzip);
@@ -310,6 +355,18 @@ fn check_data(features: stdx.platform.CpuFeatures) !void {
     if (try string_member(features, event_with_array, "message", &bytes) != null) return error.JsonGaveAnArraysString;
 }
 
+/// The report's text must be `report_text`, and the bytes that `std.json` prints for it.
+fn check_report(features: stdx.platform.CpuFeatures) !void {
+    var room: [2 * small_room_len]u8 = undefined;
+    var writer: std.Io.Writer = .fixed(&room);
+    try write_report(features, &nightly_report, &writer);
+    if (!std.mem.eql(u8, writer.buffered(), report_text)) return error.JsonReportDiffers;
+    var std_room: [2 * small_room_len]u8 = undefined;
+    var std_writer: std.Io.Writer = .fixed(&std_room);
+    try std_writer.print("{f}", .{std.json.fmt(nightly_report, .{ .whitespace = .indent_2, .emit_null_optional_fields = false })});
+    if (!std.mem.eql(u8, writer.buffered(), std_writer.buffered())) return error.JsonReportDiffersFromStd;
+}
+
 fn check_text(gpa: std.mem.Allocator, features: stdx.platform.CpuFeatures) !void {
     if (!is_utf8(features, text) or is_utf8(features, &not_utf8) or is_utf8(features, &cut_character)) return error.Utf8VerdictDiffers;
     if (!pieces_are_utf8(&accented_pieces) or pieces_are_utf8(&.{&cut_character})) return error.Utf8VerdictDiffers;
@@ -335,6 +392,7 @@ pub fn main(init: std.process.Init) !void {
     try check_deflate(init.gpa, features);
     try check_zstd_and_brotli(init.gpa, features);
     try check_data(features);
+    try check_report(features);
     try check_text(init.gpa, features);
     try check_fuzz_corpus();
 }

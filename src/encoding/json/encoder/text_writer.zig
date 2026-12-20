@@ -40,7 +40,7 @@ pub const TextWriter = struct {
     /// features (`Encoder.init`).
     pub fn init(output: []u8, framing: Framing, features: platform.CpuFeatures) TextWriter {
         var text: TextWriter = .{ .encoder = undefined, .output = output, .len = 0 };
-        text.encoder.init(framing, .required, features);
+        text.encoder.init(framing, .required, .minified, features);
         return text;
     }
 

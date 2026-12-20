@@ -195,7 +195,7 @@ pub fn write_string(writer: *codec.Writer, comptime claims: Claims, features: *c
 /// is UTF-8.
 fn write_text(writer: *codec.Writer, comptime claims: Claims, features: *const platform.CpuFeatures, bytes: []const u8, tail: []const u8) error{NoSpaceLeft}!void {
     var encoder: json.Encoder = undefined;
-    encoder.init(.text, .controls_and_separators, features.*);
+    encoder.init(.text, .controls_and_separators, .minified, features.*);
     var rest = bytes;
     // Each pass takes a run of whole characters and the byte after it, so `bytes.len + 1` passes
     // take all of them.
