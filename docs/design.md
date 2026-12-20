@@ -15463,13 +15463,38 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     reaches none of these four: `plain` for more escapes, J9's gate, J11's gate, and the dropped
     framing. One copy of spaces a line was NOT CAUGHT there at first. The value of 40 arrays
     now catches it.
-  - Not measured: no benchmark ran, since macOS publishes no number (decision 10). The count of
-    `zig build instructions` did not run either: it needs valgrind on aarch64 Linux, and `log`
-    writes its JSON records through an `Encoder`.
+  - Not measured: no benchmark ran, since macOS publishes no number (decision 10).
   - Sizes on aarch64: `Encoder` takes 200 bytes, 8 more than at 6dd8bb7. `TextWriter` takes 224
     and a `ValueEncoder` of a small struct 232, each 8 more, since each holds an `Encoder`.
-  - Not built here: the programs of `-Doracles`. `bench/json/json_calls.zig` and
-    `bench/json/json_workloads.zig` pass `.minified` to `Encoder.init`.
+
+  **CI run 50652769212, 2026-12-20, on 19bff42.** `tools/ci.sh` passed on `ubuntu-26.04` and on
+  `macos-26`, with each program of `-Doracles` built. On `ubuntu-26.04-arm` one check failed,
+  `zig build instructions`. Each other check passed there.
+  - The four JSON cases of `log` counted fewer instructions for each record, past the window of
+    2%:
+
+    | Case | `bench/instructions.zon` | 19bff42 | Change |
+    |---|---|---|---|
+    | `json-8` | 6,385 | 6,205 | -2.8% |
+    | `json-8-l1-off` | 7,772 | 7,593 | -2.3% |
+    | `json-long` | 6,746 | 6,566 | -2.7% |
+    | `json-long-l4-off` | 57,124 | 55,137 | -3.5% |
+
+  - Each of the other 17 cases counted within one instruction of the file.
+  - `log` writes each JSON string through an `Encoder`. This step added two compares for each
+    token to that path, and removed none of its work. The count fell because LLVM inlines two
+    functions the other way round:
+    - `write_indent` is a second caller of `Writer.write_partial_short`. In `log_count`, that
+      function had one caller before, `write_pending`.
+    - At 6dd8bb7, `log_count` for aarch64 Linux holds `write_pending` out of line, with
+      `write_partial_short` inside it, and calls it from 11 places.
+    - At 19bff42, each caller holds the code of `write_pending`. `write_partial_short` is out
+      of line, and 5 places call it.
+    - `Encoder.open` no longer holds `hold_opening`, which `start_line` calls too.
+  - `nm` and `objdump` over the two builds of `log_count` gave those facts. No profile split
+    the gain by function.
+  - `bench/instructions.zon` holds the four counts that the run's `instructions-rewrite`
+    printed. The other 17 lines stay as they were.
 
 ## 9. Performance
 
