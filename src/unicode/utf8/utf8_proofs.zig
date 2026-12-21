@@ -1,4 +1,4 @@
-//! sapo's proofs of the module `utf8` (decision 97 as amended on 2026-12-17). `utf8.zig` names this
+//! sapo's proofs of the module `utf8` (decision 97 as amended on 2026-12-21). `utf8.zig` names this
 //! file as `pub const proofs`. So the proofs call the module's own files, `valid_short` and
 //! `valid`, which the module does not export.
 //!
@@ -43,6 +43,16 @@ const unwind_margin = 2;
 /// Two blocks and three bytes past them, so the last character can start in the blocks and end
 /// in the tail.
 const two_blocks_and_tail_len = two_blocks_len + constants.utf8_len_max - 1;
+
+/// The blocks of 16 bytes in the proof at three blocks.
+const three_blocks = 3;
+
+/// Three blocks of 16 bytes.
+const three_blocks_len = three_blocks * constants.vector_len;
+
+/// One group of `group_blocks` blocks, which `valid` takes through the test for ASCII and the
+/// lookups of each block.
+const one_group_len = constants.group_len;
 
 /// Any code point UTF-8 can hold: at most U+10FFFF and no surrogate (RFC 3629 §3).
 fn any_scalar_value() u21 {
@@ -125,10 +135,24 @@ pub fn proof_valid_two_blocks() void {
 
 pub const proof_valid_two_blocks_options = loops_over(two_blocks_len);
 
-/// `valid` at two blocks of 16 lanes and a tail of three bytes, which `Validator` judges with the
-/// character the last block cuts.
+/// `valid` at two blocks of 16 lanes and a tail of three bytes, which the last block takes with
+/// the 13 bytes before them.
 pub fn proof_valid_two_blocks_and_tail() void {
     matches_validator(two_blocks_and_tail_len, valid_file.valid, "valid and Validator agree");
 }
 
 pub const proof_valid_two_blocks_and_tail_options = loops_over(two_blocks_and_tail_len);
+
+/// `valid` at three blocks of 16 lanes.
+pub fn proof_valid_three_blocks() void {
+    matches_validator(three_blocks_len, valid_file.valid, "valid and Validator agree");
+}
+
+pub const proof_valid_three_blocks_options = loops_over(three_blocks_len);
+
+/// `valid` at one whole group.
+pub fn proof_valid_one_group() void {
+    matches_validator(one_group_len, valid_file.valid, "valid and Validator agree");
+}
+
+pub const proof_valid_one_group_options = loops_over(one_group_len);

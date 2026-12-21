@@ -1,7 +1,8 @@
 //! The UTF-8 check over a whole buffer (RFC 3629 §4), beside block.zig: `valid` at 16 lanes, the
 //! module's `is_valid` on a target with no wider copy (decision 38), and `valid_by` at any width,
 //! which the x86-64 variant object runs at 32 and 64 lanes (decision 39). Each judges a block with
-//! block.zig's `error_octets`, and the octets past the last block with `Validator`.
+//! block.zig's `error_octets`, and ends with one block over the buffer's last octets (decision 39
+//! as amended on 2026-12-21).
 
 const std = @import("std");
 const builtin = @import("builtin");
@@ -11,7 +12,6 @@ const Validator = @import("validator.zig").Validator;
 const block_file = @import("block.zig");
 const Form = block_file.Form;
 const error_octets = block_file.error_octets;
-const cut_character_len = block_file.cut_character_len;
 
 fn Block(comptime width: usize) type {
     return @Vector(width, u8);
@@ -32,15 +32,25 @@ pub fn valid(octets: []const u8) bool {
 }
 
 /// `valid` at `width` lanes a block, by `form`: groups of `group_blocks` blocks, then blocks of
-/// `width`, then, past a wider width, blocks of 16, and the last octets through `Validator`.
-/// The x86-64 variant object runs it at 32 and 64 lanes by the lookup (decision 39).
+/// `width`, then one block over the last `width` octets. A buffer shorter than `width` goes at 16
+/// lanes, and one shorter than 16 octets through `Validator`. The x86-64 variant object runs it at
+/// 32 and 64 lanes by the lookup (decision 39).
 pub fn valid_by(comptime width: usize, comptime form: Form, octets: []const u8) bool {
+    if (octets.len >= width) return blocks_and_last_valid(width, form, octets);
+    if (octets.len >= constants.vector_len) return blocks_and_last_valid(constants.vector_len, form_16, octets);
+    return machine_valid(octets);
+}
+
+/// `valid_by` over a buffer of `width` octets or more. The last block may overlap the blocks
+/// before it, so the count of a buffer does not depend on where the blocks end (decision 39 as
+/// amended on 2026-12-21).
+fn blocks_and_last_valid(comptime width: usize, comptime form: Form, octets: []const u8) bool {
+    assert(octets.len >= width);
     const start = if (width == constants.vector_len) 0 else aligned_start(width, octets);
     // The octets before `start` go through one block from the buffer's first octet, unaligned.
     if (start > 0 and @reduce(.Max, error_octets(width, form, @splat(0), loaded_by(width, form, octets[0..width].*))) != 0) return false;
-    const index = blocks_valid(width, form, octets, start) orelse return false;
-    if (width == constants.vector_len) return tail_valid(octets, index);
-    return tail_valid(octets, blocks_valid(constants.vector_len, form_16, octets, index) orelse return false);
+    if (!blocks_valid(width, form, octets, start)) return false;
+    return last_block_valid(width, form, octets);
 }
 
 /// Where a wider copy's loads start: the buffer's first octet on a line of `width` octets, where it
@@ -73,9 +83,9 @@ fn last_lanes(comptime width: usize) @Vector(width, i32) {
 }
 
 /// Judges `octets` from `start`, groups of blocks and then a block at a time, with the octets
-/// before `start` as the block before the first. Returns where the blocks end, or null where one
-/// breaks RFC 3629 §4.
-fn blocks_valid(comptime width: usize, comptime form: Form, octets: []const u8, start: usize) ?usize {
+/// before `start` as the block before the first. Returns false where a block breaks RFC 3629 §4.
+/// The octets after the last block wait for `last_block_valid`.
+fn blocks_valid(comptime width: usize, comptime form: Form, octets: []const u8, start: usize) bool {
     const group_len = constants.group_blocks * width;
     const groups_end = start + (octets.len - start) / group_len * group_len;
     var previous = block_before(width, octets, start);
@@ -89,17 +99,27 @@ fn blocks_valid(comptime width: usize, comptime form: Form, octets: []const u8, 
         previous = block;
         index += width;
     }
-    if (@reduce(.Max, errors) != 0) return null;
-    return index;
+    assert(octets.len - index < width);
+    return @reduce(.Max, errors) == 0;
 }
 
-/// The octets after the last block: the blocks judged every octet but a character the last one
-/// cuts, so the machine takes that character's first octets again with the rest, and must end
-/// between characters.
-fn tail_valid(octets: []const u8, index: usize) bool {
-    const cut_len = cut_character_len(octets[0..index]);
+/// Whether the last `width` octets of `octets` break no rule and end between characters. They go
+/// as one block, with the octets before them as the block before, so the block may overlap the
+/// blocks before it. The check of an octet reads at most the three octets before it, so an octet
+/// that two blocks judge gets the same verdict from each.
+fn last_block_valid(comptime width: usize, comptime form: Form, octets: []const u8) bool {
+    assert(octets.len >= width);
+    const last = octets.len - width;
+    const block = loaded_by(width, form, octets[last..][0..width].*);
+    const errors = error_octets(width, form, block_before(width, octets, last), block) | incomplete_octets(width, block);
+    return @reduce(.Max, errors) == 0;
+}
+
+/// Whether `octets`, shorter than a block of 16, is UTF-8 whole: `Validator` an octet at a time.
+fn machine_valid(octets: []const u8) bool {
+    assert(octets.len < constants.vector_len);
     var machine: Validator = .{};
-    for (octets[index - cut_len ..]) |octet| {
+    for (octets) |octet| {
         if (!machine.accept(octet)) return false;
     }
     return machine.between_characters();
