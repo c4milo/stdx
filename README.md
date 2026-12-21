@@ -6,7 +6,7 @@
 [![zig](https://img.shields.io/badge/zig-0.16.0-f7a41d.svg)](https://ziglang.org/download/)
 [![release](https://img.shields.io/github/v/release/c4milo/stdx)](https://github.com/c4milo/stdx/releases/latest)
 
-stdx extends Zig's standard library with compression, checksums, JSON, base 64, regular
+stdx extends Zig's standard library with compression, checksums, JSON, base64, regular
 expressions and Unicode. It groups its modules as `std` groups its own, and each is written from
 its RFC or from the specification that it names. Nothing in stdx allocates, opens a file, starts a
 thread or reads a clock, so it fits the hot path of a server.
