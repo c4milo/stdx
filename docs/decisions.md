@@ -2727,6 +2727,54 @@ last part lists what still waits on a ruling.
     - The walk at the wider widths too. Refused by step 17's measurement above, and reopened by
       entry 47 for the decoder's walk and the encoder's at 32 in the AVX2 variant object.
 
+    **Amended on 2026-12-21: one block over the last octets, in place of `Validator`.** The owner
+    ruled it through the question prompt, from a proposal that measured two ends.
+    - Why. The octets after the last block went through `Validator`, 9 instructions for each octet
+      of ASCII. With the aligned start, they are `(len - start) % 16` octets, so the address of a
+      buffer set their count. On `x86_64_v3`, a call over 1 KiB of ASCII took 255 to 549
+      instructions by its address alone. In connect-zig, a change that moved a 1 KiB text added 72
+      instructions to an echo of 3,305, past that project's gate of 2%.
+    - What. `valid_by` ends with one block of its own width over the last octets
+      (`last_block_valid`). `block_before` gives it the octets before its start, and
+      `incomplete_octets` refuses a character that the end cuts. The block may overlap the blocks
+      before it. The check of an octet reads at most the three octets before it, so an octet that
+      two blocks judge gets the same verdict from each.
+    - The 32- and 64-lane copies take no blocks of 16 now. A buffer shorter than the width goes at
+      16 lanes, and a buffer under 16 octets goes through `Validator`. simdutf 9.5.1 ends its check
+      the same way: it checks its last 64 bytes in place.
+
+    **Measured, 2026-12-21.** connect-zig's run
+    [50821226924](https://github.com/c4milo/connect-zig/actions/runs/50821226924) counted `is_valid`
+    under callgrind on an AMD EPYC 9V74, built with `-Dcpu=x86_64_v3`, so the 32-lane copy ran. Each
+    cell is the least, the median and the most instructions of one call over 32 offsets from a line.
+
+    | text | octets | the tail | the last block |
+    | --- | ---: | ---: | ---: |
+    | ASCII | 1,020 | 481 / 481 / 481 | 329 / 329 / 329 |
+    | ASCII | 1,024 | 255 / 466 / 549 | 253 / 372 / 372 |
+    | ASCII | 1,104 | 353 / 439 / 511 | 316 / 344 / 359 |
+    | French | 1,026 | 1,057 / 1,184 / 1,310 | 1,013 / 1,035 / 1,055 |
+
+    - One step stays. An aligned buffer of 1 KiB takes 253 instructions, and each other offset 370
+      to 372: the others judge the unaligned first block, and blocks of 32 after the groups.
+    - Before each count, the probe held each verdict to `std.unicode.utf8ValidateSlice`, for the
+      text and for a fault at each of its first and last 40 octets.
+    - Mutations of the tests, 4 CAUGHT: no `incomplete_octets` in the last block, zeros as its block
+      before, no last block, and the verdict of the blocks ignored.
+    - Timed by bench-json against main: pending.
+
+    What it costs: one block where a buffer that ends on a block had no octets for the machine, and
+    an aligned buffer of 1 KiB took 255 instructions with the tail and takes 253.
+
+    The alternatives:
+    - One block of 16 at the end, with the blocks of 16 kept. Measured in the same run: the median at
+      1 KiB fell to 407, and two steps stayed, at 272, 391 and 426.
+    - The tail as it was, with the cause recorded.
+    - The last octets copied into a block of zeros, as simdutf does for a short input. It adds a copy
+      that an overlapping block does not need.
+    - A higher `aligned_len_min`. The spread starts at the new minimum, and a buffer under it loses
+      the aligned start.
+
 40. **`platform`: what the CPU offers, probed once when a program starts, and the one module that
     may make a syscall.** Ruled by the owner on 2026-09-29, in colibri's session, as [issue
     15](https://github.com/c4milo/stdx/issues/15) records. The owner confirmed each point below on
@@ -9251,6 +9299,17 @@ last part lists what still waits on a ruling.
       once hold at most half of the machine's memory (sapo's decisions 19 and 20).
     - On the M1 Pro, under a load average of about 7, `zig build verify` took about 1 minute. The
       longest proof took 38 s, and the largest peak was 1,188 MiB, for `valid_short` at 16 bytes.
+
+    **Amended on 2026-12-21: two proofs more, at 48 and 64 bytes.** The owner chose them through
+    the question prompt, with decision 39's amendment of the same day.
+    - `valid` now ends with one block over its last 16 bytes, in place of `Validator` over the
+      bytes after the last block. On the M1 Pro, the two proofs of `valid` took 3.4 s and 3.9 s, from
+      27 s and 37 s on the same day, and held at most 157 MiB, from 395 MiB.
+    - The eight proofs took 54 s under a load average of about 4.5. The six took 65 s before.
+    - `proof_valid_three_blocks` holds `valid` at 48 bytes, and `proof_valid_one_group` at 64 bytes,
+      one whole group. Before the amendment, 64 bytes gave no result in 10 minutes.
+    - The tail's step back over a cut character has no code now. In its place: the last block with
+      no `incomplete_octets` failed both proofs of `valid` at 32 and 35 bytes, and the two new ones.
 
 98. **Two options of the `json` encoder: an indented text, and no member for a null optional.**
     Ruled by the owner on 2026-12-20. The owner asked for an option that writes an indented

@@ -107,8 +107,9 @@ const placed_sequences = [_][]const u8{
 /// The groups a placed buffer holds at its width.
 const placed_groups = 2;
 
-/// Groups at `width`, a block of it, a block of 16 and a character's octets: every boundary the
-/// check crosses at that width, from a group to a group, to a block, to 16 lanes and to the machine.
+/// Groups at `width`, a block of it, and 20 octets more: every boundary the check crosses at that
+/// width, from a group to a group, to a block, and to the last block, which overlaps the block
+/// before it.
 fn placed_buffer_len(comptime width: usize) usize {
     return placed_groups * constants.group_blocks * width + width + constants.vector_len + constants.utf8_len_max;
 }
