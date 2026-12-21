@@ -18,7 +18,9 @@ const workloads = @import("json_workloads.zig");
 const Workload = workloads.Workload;
 
 /// The candidates, in the order the table shows them; the third runs only on a host with AVX-512.
-const Candidate = enum { stdx, simdutf, stdx_avx2 };
+/// The A/B probe: `before` is stdx main's copy of the check (ca70f688), timed in turns with the
+/// branch's copy over the same buffers, in one program.
+const Candidate = enum { before, stdx, simdutf, before_avx2, stdx_avx2 };
 const candidate_count = std.enums.values(Candidate).len;
 
 /// One candidate's validation of one buffer, as a `timing.Operation`.
@@ -36,6 +38,7 @@ const Validate = struct {
         return switch (self.candidate) {
             .simdutf => baselines.simdutf_validate_utf8(octets),
             .stdx, .stdx_avx2 => utf8.is_valid(octets, self.features),
+            .before, .before_avx2 => utf8.is_valid_before(octets, self.features),
         };
     }
 };
@@ -43,14 +46,14 @@ const Validate = struct {
 /// The host's features, and the same with AVX-512 off: `is_valid`'s copy at AVX2's width.
 fn features_of(candidate: Candidate) platform.CpuFeatures {
     var features = platform.CpuFeatures.detect();
-    if (candidate == .stdx_avx2) features.avx512 = false;
+    if (candidate == .stdx_avx2 or candidate == .before_avx2) features.avx512 = false;
     return features;
 }
 
 /// The candidates this host runs: the third where the host has AVX-512.
 fn candidates_run() []const Candidate {
     const all = comptime std.enums.values(Candidate);
-    return if (platform.CpuFeatures.detect().avx512) all else all[0 .. candidate_count - 1];
+    return if (platform.CpuFeatures.detect().avx512) all else all[0 .. candidate_count - 2];
 }
 
 /// Seeded buffers the cross-check judges: their count and longest length, past the widest copy's
@@ -136,7 +139,7 @@ pub fn report(arena: std.mem.Allocator, io: std.Io, out: *std.Io.Writer, all: []
     }
     const strings = try strings_of(arena, all);
     try cross_check(arena, strings);
-    try out.print("| Workload | Octets | stdx, MB/s | simdutf, MB/s | stdx / simdutf | stdx with AVX2 alone, MB/s | stdx / stdx with AVX2 alone |\n|---|---|---|---|---|---|---|\n", .{});
+    try out.print("| Workload | Octets | main, MB/s | branch, MB/s | branch / main | simdutf, MB/s | AVX2 main, MB/s | AVX2 branch, MB/s | AVX2 branch / main |\n|---|---|---|---|---|---|---|---|---|\n", .{});
     var losses: std.ArrayList([]const u8) = .empty;
     var string_index: usize = 0;
     for (all) |*workload| {
@@ -176,7 +179,7 @@ fn whole_prefix(octets: []const u8) []const u8 {
 /// each candidate. The workloads' own buffers sit wherever the arena put each file.
 fn report_offsets(arena: std.mem.Allocator, io: std.Io, out: *std.Io.Writer, all: []const Workload, strings: []const []const u8) !void {
     try out.print("\n## UTF-8 validation by the buffer's offset from a 64-octet line\n\n", .{});
-    try out.print("| Buffer | Octets | Offset | stdx, MB/s | simdutf, MB/s | stdx / simdutf | stdx with AVX2 alone, MB/s | stdx / stdx with AVX2 alone |\n|---|---|---|---|---|---|---|---|\n", .{});
+    try out.print("| Buffer | Octets | Offset | main, MB/s | branch, MB/s | branch / main | simdutf, MB/s | AVX2 main, MB/s | AVX2 branch, MB/s | AVX2 branch / main |\n|---|---|---|---|---|---|---|---|---|---|\n", .{});
     var string_index: usize = 0;
     for (all) |*workload| {
         if (workload.decode_only or workload.items.len != 1 or workload.items[0].len != 1 or workload.items[0][0].token != .string) continue;
@@ -218,7 +221,7 @@ fn time_row(arena: std.mem.Allocator, io: std.Io, octets: []const u8) !Row {
     var row: Row = .{};
     const with_avx512 = platform.CpuFeatures.detect().avx512;
     for (all, runs) |candidate, candidate_runs| {
-        if (candidate == .stdx_avx2 and !with_avx512) continue;
+        if ((candidate == .stdx_avx2 or candidate == .before_avx2) and !with_avx512) continue;
         const summary = timing.summarize(candidate_runs);
         row.median[@intFromEnum(candidate)] = timing.megabytes_per_second(octets.len, summary.median);
         row.spread[@intFromEnum(candidate)] = summary.spread;
@@ -227,11 +230,13 @@ fn time_row(arena: std.mem.Allocator, io: std.Io, octets: []const u8) !Row {
 }
 
 fn print_row(out: *std.Io.Writer, name: []const u8, len: usize, row: Row) !void {
+    const before = @intFromEnum(Candidate.before);
     const stdx = @intFromEnum(Candidate.stdx);
     const simdutf = @intFromEnum(Candidate.simdutf);
+    const before_avx2 = @intFromEnum(Candidate.before_avx2);
     const avx2 = @intFromEnum(Candidate.stdx_avx2);
     if (len == 0) try out.print("| {s} |", .{name}) else try out.print("| {s} | {d} |", .{ name, len });
-    try out.print(" {d:.1} ± {d:.1}% | {d:.1} ± {d:.1}% | {d:.3} |", .{ row.median[stdx], row.spread[stdx] * 100, row.median[simdutf], row.spread[simdutf] * 100, row.median[stdx] / row.median[simdutf] });
-    if (row.median[avx2] == 0) return out.print(" — | — |\n", .{});
-    try out.print(" {d:.1} ± {d:.1}% | {d:.3} |\n", .{ row.median[avx2], row.spread[avx2] * 100, row.median[stdx] / row.median[avx2] });
+    try out.print(" {d:.1} ± {d:.1}% | {d:.1} ± {d:.1}% | {d:.4} | {d:.1} ± {d:.1}% |", .{ row.median[before], row.spread[before] * 100, row.median[stdx], row.spread[stdx] * 100, row.median[stdx] / row.median[before], row.median[simdutf], row.spread[simdutf] * 100 });
+    if (row.median[avx2] == 0) return out.print(" — | — | — |\n", .{});
+    try out.print(" {d:.1} ± {d:.1}% | {d:.1} ± {d:.1}% | {d:.4} |\n", .{ row.median[before_avx2], row.spread[before_avx2] * 100, row.median[avx2], row.spread[avx2] * 100, row.median[avx2] / row.median[before_avx2] });
 }

@@ -36,3 +36,13 @@ fn is_valid(octets: [*]const u8, len: usize) align(constants.kernel_alignment) c
 comptime {
     @export(&is_valid, .{ .name = "stdx_utf8_is_valid_" ++ @tagName(level) });
 }
+
+/// The A/B probe: main's copy of the check, built with the same flags in the same object.
+const valid_before = @import("valid_before.zig");
+fn is_valid_before(octets: [*]const u8, len: usize) align(constants.kernel_alignment) callconv(.c) bool {
+    return @call(.always_inline, valid_before.valid_by, .{ width, .lookup, octets[0..len] });
+}
+
+comptime {
+    @export(&is_valid_before, .{ .name = "stdx_utf8_is_valid_before_" ++ @tagName(level) });
+}

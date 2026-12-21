@@ -35,6 +35,8 @@ const valid_level = @import("valid_level.zig");
 /// Whether a slice is UTF-8 whole (RFC 3629 §4), at the widest vector the caller's
 /// `platform.CpuFeatures` allow (decisions 38 and 39).
 pub const is_valid = valid_level.is_valid;
+/// The A/B probe: `is_valid` through main's copy of the check.
+pub const is_valid_before = valid_level.is_valid_before;
 
 const count = @import("count.zig");
 /// The characters of a slice, its code points, when it is UTF-8 whole; null when it is not.

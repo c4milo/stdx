@@ -271,6 +271,11 @@ pub fn main(init: std.process.Init) !void {
         try profile(arena, out, all);
         return out.flush();
     }
+    // The A/B probe: the UTF-8 section alone.
+    if (all.len != 0) {
+        try json_utf8.report(arena, io, out, all);
+        return out.flush();
+    }
     var losses: std.ArrayList(Loss) = .empty;
     const encoded = try encoded_of(arena, all);
     const decoding_rows = try arena.alloc(baselines.Row, all.len);

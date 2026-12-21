@@ -50,6 +50,21 @@ pub fn valid_at(level: Level, octets: []const u8) bool {
 /// and then a character at a time, and a longer one at the widest level `features` allow. Inline,
 /// so the test of the length compiles into the caller, and a caller that holds its features behind
 /// a pointer copies none of them for a short slice (design §8 step 38).
+extern fn stdx_utf8_is_valid_before_x86_64_avx2(octets: [*]const u8, len: usize) callconv(.c) bool;
+extern fn stdx_utf8_is_valid_before_x86_64_avx512(octets: [*]const u8, len: usize) callconv(.c) bool;
+const valid_before = @import("valid_before.zig").valid;
+
+/// The A/B probe: `is_valid` through main's copy of the check.
+pub fn is_valid_before(octets: []const u8, features: platform.CpuFeatures) bool {
+    if (octets.len < constants.short_len_max) return valid_short(octets);
+    if (comptime !has_kernels) return valid_before(octets);
+    return switch (Level.of(features)) {
+        .target => valid_before(octets),
+        .avx2 => stdx_utf8_is_valid_before_x86_64_avx2(octets.ptr, octets.len),
+        .avx512 => stdx_utf8_is_valid_before_x86_64_avx512(octets.ptr, octets.len),
+    };
+}
+
 pub inline fn is_valid(octets: []const u8, features: platform.CpuFeatures) bool {
     if (octets.len < constants.short_len_max) return valid_short(octets);
     return valid_at(Level.of(features), octets);
