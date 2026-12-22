@@ -209,10 +209,10 @@ fn report_alone(arena: std.mem.Allocator, io: std.Io, out: *std.Io.Writer, logge
     }
     try out.print("## One record alone, ns\n\n{d} records a run with nothing between them. The captures go into a ring that each run starts anew, so no record drops and no drain runs.\n\n", .{strategies.alone_records});
     try out.print("| Strategy | ns a record | / capture |\n|---|---|---|\n", .{});
-    const capture = timing.summarize(runs[@intFromEnum(strategies.Strategy.capture) - 1]).median;
+    const capture = timing.summarize(runs[@backingInt(strategies.Strategy.capture) - 1]).median;
     for (alone_strategies, runs) |strategy, strategy_runs| {
         const summary = timing.summarize(strategy_runs);
-        try out.print("| {s} | {d:.1} ± {d:.1}% | {d:.2} |\n", .{ strategies.strategy_names[@intFromEnum(strategy)], summary.median / strategies.alone_records, summary.spread * 100, summary.median / capture });
+        try out.print("| {s} | {d:.1} ± {d:.1}% | {d:.2} |\n", .{ strategies.strategy_names[@backingInt(strategy)], summary.median / strategies.alone_records, summary.spread * 100, summary.median / capture });
     }
     try out.print("\n", .{});
     try out.flush();

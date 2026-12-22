@@ -157,7 +157,7 @@ test "the blocks take a block of sixteen escapes, and of every one, two and thre
     for (0..width) |first| {
         for (first..width) |second| {
             for (second..width) |third| {
-                var input: [input_len]u8 = ("0123456789abcdef" ** (input_len / width)).*;
+                var input: [input_len]u8 = fuzz_input.repeat("0123456789abcdef", input_len / width).*;
                 input[first] = '"';
                 input[second] = '\n';
                 input[third] = '\\';
@@ -176,7 +176,7 @@ test "the blocks take a block of sixteen escapes, and of every one, two and thre
 test "the blocks take nothing short of the input or the room a block reaches into, and write nothing past the room" {
     if (comptime !escapes.available) return error.SkipZigTest;
     const guard = 0xa5;
-    const input = "\"line\n" ** 8;
+    const input = fuzz_input.repeat("\"line\n", 8);
     for (0..input.len + 1) |len| {
         for ([_]usize{ 0, 1, room_len - 1, room_len, room_len + 1, 2 * room_len - 1, 2 * room_len, 3 * room_len }) |room_given| {
             var storage: [5 * room_len]u8 = @splat(guard);
@@ -200,7 +200,7 @@ const blocks_tested = 4;
 const four_blocks = blocks_tested * width;
 const four_blocks_input = four_blocks + input_len - width;
 const four_blocks_room = letter_escape_len * four_blocks + room_len;
-const plain_four_blocks = ("0123456789abcdef" ** (four_blocks_input / width)).*;
+const plain_four_blocks = fuzz_input.repeat("0123456789abcdef", four_blocks_input / width).*;
 
 /// The letters' characters in turn, for a test that escapes many lanes.
 fn nth_character(index: usize) u8 {
@@ -301,9 +301,10 @@ test "seeded strings of plain ASCII, escapes and octets the blocks leave, in see
 const dense_line = "\"line\n";
 const dense_stretches = 4;
 const dense_len = dense_stretches * constants.escape_look_len_min;
-const dense = (dense_line ** (dense_len / dense_line.len + 1))[0..dense_len];
+const dense = fuzz_input.repeat(dense_line, dense_len / dense_line.len + 1)[0..dense_len];
 
 const Walk = @import("../../string_walk.zig").Walk;
+const fuzz_input = @import("fuzz_input");
 
 /// What the hand-off took of `input` with `room` for it: the octets the walk moved past, and the
 /// octets it wrote for them.

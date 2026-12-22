@@ -56,7 +56,7 @@ test "x^0 is the unit, and x^32 reduces to the polynomial" {
 }
 
 test "a shift equals the table path over that many zero bytes" {
-    const zeros = [_]u8{0} ** constants.crc32c_long_stream_len;
+    const zeros: [constants.crc32c_long_stream_len]u8 = @splat(0);
     const registers = [_]u32{ 0, 1, 0x8000_0000, 0xffff_ffff, 0x1234_5678, 0xe306_9283 };
     for (registers) |register| {
         const short_zeros = zeros[0..constants.crc32c_short_stream_len];

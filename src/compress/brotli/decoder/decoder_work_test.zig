@@ -404,8 +404,8 @@ test "a category of one block type never switches, however many commands write n
     var output: [1]u8 = undefined;
     const first = try decoder.decode(stream.written()[0..header_len], &output);
     try testing.expectEqual(.needs_input, first.status);
-    for ([_]state_module.Category{ .insert_copy, .distance }) |category| decoder.state.blocks[@intFromEnum(category)].count_left = 1;
+    for ([_]state_module.Category{ .insert_copy, .distance }) |category| decoder.state.blocks[@backingInt(category)].count_left = 1;
     const whole = try decoder.decode_all(stream.written()[first.consumed..], &output);
     try testing.expectEqualStrings("a", output[0..whole.written]);
-    try testing.expectEqual(1, decoder.state.blocks[@intFromEnum(state_module.Category.insert_copy)].count_left);
+    try testing.expectEqual(1, decoder.state.blocks[@backingInt(state_module.Category.insert_copy)].count_left);
 }

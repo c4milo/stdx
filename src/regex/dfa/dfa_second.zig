@@ -20,11 +20,11 @@ const dfa_run = @import("dfa_run.zig");
 /// context. Null when the DFA gives up.
 pub fn start(dfa: *Dfa, behind: Context) ?u32 {
     const context: Context = if (dfa.has_looks) behind else .other;
-    const slot = constants.context_count + @as(usize, @intFromEnum(context));
+    const slot = constants.context_count + @as(usize, @backingInt(context));
     var row = dfa.cache.starts[slot];
     if (row == constants.dfa_unknown) {
         dfa.next.clear();
-        const head = @intFromEnum(context) | dfa_file.restart_bit | dfa_file.second_bit;
+        const head = @backingInt(context) | dfa_file.restart_bit | dfa_file.second_bit;
         const clears = dfa.cache.clears;
         const interned = dfa.cache.intern(head, dfa.next.slice());
         // A cache that cleared holds no state under its old row, as in `Dfa.build`.

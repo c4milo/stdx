@@ -256,7 +256,7 @@ fn key_less(_: void, left: Key, right: Key) bool {
 
 /// The bits of one octet, and of one range, its first octet and its last, in a key.
 const octet_bits = @bitSizeOf(u8);
-const key_range_bits = @bitSizeOf(OctetRange);
+const key_range_bits = octet_bits * @typeInfo(OctetRange).@"struct".field_names.len;
 
 fn reversed_key(sequence: Sequence) Key {
     assert(sequence.len > 0 and sequence.len <= constants.utf8_len_max);

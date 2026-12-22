@@ -109,8 +109,9 @@ pub fn ServerOptions(comptime Object: type) type {
 
 /// The default of `Options`' field `name`, which stdx's options take as their own.
 fn default_of(comptime Options: type, comptime name: []const u8) @FieldType(Options, name) {
-    inline for (@typeInfo(Options).@"struct".fields) |field| {
-        if (comptime std.mem.eql(u8, field.name, name)) return comptime field.defaultValue().?;
+    const info = @typeInfo(Options).@"struct";
+    inline for (info.field_names, info.field_types, info.field_attrs) |field_name, field_type, attributes| {
+        if (comptime std.mem.eql(u8, field_name, name)) return comptime attributes.defaultValue(field_type).?;
     }
     @compileError("chapulin's options have no field " ++ name);
 }
@@ -118,10 +119,11 @@ fn default_of(comptime Options: type, comptime name: []const u8) @FieldType(Opti
 /// chapulin's options of `Object`: each field of `options`, and `cpu` and `random` from `context`.
 pub fn chapulin_of(comptime Object: type, comptime Chapulin: type, options: anytype, context: Context) Chapulin {
     const Ours = @TypeOf(options.*);
-    comptime std.debug.assert(std.meta.fields(Ours).len + filled_fields.len == std.meta.fields(Chapulin).len);
+    const ours_names = @typeInfo(Ours).@"struct".field_names;
+    comptime std.debug.assert(ours_names.len + filled_fields.len == @typeInfo(Chapulin).@"struct".field_names.len);
     var values: Chapulin = undefined;
-    inline for (std.meta.fields(Ours)) |field| {
-        @field(values, field.name) = @field(options.*, field.name);
+    inline for (ours_names) |field_name| {
+        @field(values, field_name) = @field(options.*, field_name);
     }
     // A device object holds neither field: chapulin makes each `void` there.
     values.cpu = if (@FieldType(Chapulin, "cpu") == void) {} else cpu_of(Object, context);
@@ -149,16 +151,18 @@ fn is_filled(name: []const u8) bool {
 /// Each field of `Chapulin` but the filled two is a field of `Ours`, in chapulin's order, with
 /// chapulin's type and default, and `Ours` has no other field.
 fn expect_mirrors(comptime Ours: type, comptime Chapulin: type) !void {
+    const ours = @typeInfo(Ours).@"struct";
+    const theirs = @typeInfo(Chapulin).@"struct";
     comptime var index = 0;
-    inline for (std.meta.fields(Chapulin)) |field| {
-        if (comptime is_filled(field.name)) continue;
-        const ours = std.meta.fields(Ours)[index];
-        try testing.expectEqualStrings(field.name, ours.name);
-        try testing.expect(ours.type == field.type);
-        try testing.expect(std.meta.eql(field.defaultValue(), ours.defaultValue()));
+    inline for (theirs.field_names, theirs.field_types, theirs.field_attrs) |name, field_type, attributes| {
+        if (comptime is_filled(name)) continue;
+        try testing.expectEqualStrings(name, ours.field_names[index]);
+        try testing.expect(ours.field_types[index] == field_type);
+        const our_default = ours.field_attrs[index].defaultValue(ours.field_types[index]);
+        try testing.expect(std.meta.eql(attributes.defaultValue(field_type), our_default));
         index += 1;
     }
-    try testing.expectEqual(std.meta.fields(Ours).len, index);
+    try testing.expectEqual(ours.field_names.len, index);
 }
 
 test "stdx's options hold every field of chapulin's but cpu and random, as chapulin types them" {
@@ -184,7 +188,7 @@ test "chapulin's options carry stdx's fields, the context's description and its 
     try testing.expectEqual(context.random.ptr, values.random.?.ptr);
     try testing.expectEqual(@as(u64, 7), values.ticket_age_ms);
     try testing.expect(values.require_pq and values.alpn.ptr == &alpn);
-    const cookie_key = [_]u8{0} ** chapulin.quic.c.CH_SRV_COOKIE_KEY_LEN;
+    const cookie_key: [chapulin.quic.c.CH_SRV_COOKIE_KEY_LEN]u8 = @splat(0);
     const server: ServerOptions(chapulin.quic) = .{ .cookie_key = &cookie_key };
     const quic_values = chapulin_of(chapulin.quic, chapulin.quic.ServerOptions, &server, context);
     try testing.expectEqual(init_file.quic_cpu(context), quic_values.cpu.?);

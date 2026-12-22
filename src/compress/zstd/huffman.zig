@@ -343,7 +343,7 @@ fn place_by_weight(weights: *const Weights, sorted: *[sorted_len]u8) void {
     // At most 256 literals take places, each below `sorted_len`, and a literal is below 256.
     for (weights.values[0 .. weights.written + 1], 0..) |weight, literal| {
         const index: u4 = @truncate(weight);
-        sorted[@as(std.meta.Int(.unsigned, sorted_index_bits), @truncate(places[index]))] = @truncate(literal);
+        sorted[@as(@Int(.unsigned, sorted_index_bits), @truncate(places[index]))] = @truncate(literal);
         places[index] +%= @intFromBool(weight != 0);
     }
 }

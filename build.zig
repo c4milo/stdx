@@ -80,8 +80,8 @@ pub fn build(b: *std.Build) void {
     // Assertions stay on in production (CLAUDE.md, Non-negotiables), so the build offers Debug and
     // ReleaseSafe only: `-Drelease` selects ReleaseSafe, and the `-Doptimize` option that would
     // admit ReleaseFast or ReleaseSmall is never declared.
-    const optimize = b.standardOptimizeOption(.{ .preferred_optimize_mode = .ReleaseSafe });
-    assert(optimize == .Debug or optimize == .ReleaseSafe);
+    const optimize = b.standardOptimizeOption(.{ .preferred_optimize_mode = .safe });
+    assert(optimize == .debug or optimize == .safe);
 
     const chapulin = crypto.chapulin(b, target, crypto.options(b));
     const graph = modules.add(b, .{ .target = target, .optimize = optimize, .visibility = .exported, .chapulin = chapulin });
@@ -181,7 +181,7 @@ pub fn build(b: *std.Build) void {
     add_costs_step(b);
     oracle.add(b, .{
         .enabled = b.option(bool, "oracles", "Fetch the oracles and the corpora (decisions 8, 15)") orelse false,
-        .encode_optimize = b.option(std.builtin.OptimizeMode, "encode-optimize", "The mode differential-encode builds stdx in (invariant 5)") orelse .ReleaseSafe,
+        .encode_optimize = b.option(std.lang.Optimize, "encode-optimize", "The mode differential-encode builds stdx in (invariant 5)") orelse .safe,
     });
 
     test_step.dependOn(add_graph_check_step(b));
@@ -192,7 +192,7 @@ pub fn build(b: *std.Build) void {
     tool_test_step.dependOn(platform_steps.tests);
     test_step.dependOn(brotli_tables.add(b, host_module(b, "tools/brotli_tables.zig")));
     test_step.dependOn(unicode_tables.add(b, host_module(b, "tools/unicode/unicode_tables.zig")));
-    const host_graph = modules.add(b, .{ .target = b.graph.host, .optimize = .ReleaseFast, .visibility = .private });
+    const host_graph = modules.add(b, .{ .target = b.graph.host, .optimize = .fast, .visibility = .private });
     test_step.dependOn(brotli_tables.add_budget_check(b, host_graph.brotli));
     test_step.dependOn(log_refusals.add(b, host_graph.log, host_graph.json));
     const log_ring_steps = log_ring_check.add(b, target);
@@ -206,13 +206,13 @@ pub fn build(b: *std.Build) void {
     _ = checkfree.add(b, tool_module(b, pepegrillo, "tools/checkfree.zig"));
     add_commit_lint_step(b, pepegrillo, install_step);
     lean.add(b, tool_module(b, pepegrillo, "tools/lean.zig"));
-    proofs.add(b, @This());
+    proofs.add(b);
     _ = coverage.add(b, tool_module(b, pepegrillo, "tools/coverage.zig"));
     add_hooks_step(b);
 
     const fmt_step = b.step("fmt", "Check formatting of every Zig source");
     fmt_step.dependOn(&b.addFmt(.{
-        .paths = &(.{"build.zig"} ++ source_directories),
+        .paths = b.pathList(&(.{"build.zig"} ++ source_directories)),
         .check = true,
     }).step);
 }
@@ -261,7 +261,7 @@ fn host_module(b: *std.Build, root_source_file: []const u8) *std.Build.Module {
     return b.createModule(.{
         .root_source_file = b.path(root_source_file),
         .target = b.graph.host,
-        .optimize = .Debug,
+        .optimize = .debug,
     });
 }
 
@@ -346,7 +346,7 @@ fn add_costs_step(b: *std.Build) void {
         .root_module = b.createModule(.{
             .root_source_file = b.path("bench/costs/costs.zig"),
             .target = b.graph.host,
-            .optimize = .ReleaseFast,
+            .optimize = .fast,
         }),
     });
     b.installArtifact(costs);

@@ -294,11 +294,11 @@ pub const Dfa = struct {
     /// The state a scan starts in, behind which stands an octet of `behind`'s context.
     pub inline fn start(dfa: *Dfa, behind: Context) ?u32 {
         const context: Context = if (dfa.has_looks) behind else .other;
-        var row = dfa.cache.starts[@intFromEnum(context)];
+        var row = dfa.cache.starts[@backingInt(context)];
         if (row == constants.dfa_unknown) {
             dfa.next.clear();
-            row = dfa.cache.intern(@intFromEnum(context) | restart_bit, dfa.next.slice()) orelse return null;
-            dfa.cache.starts[@intFromEnum(context)] = row;
+            row = dfa.cache.intern(@backingInt(context) | restart_bit, dfa.next.slice()) orelse return null;
+            dfa.cache.starts[@backingInt(context)] = row;
             // Where the DFA knows the state that waits, it is this state, which the cache held
             // before the call: `build` forgets the state's row when the cache clears.
             assert(dfa.idle == constants.dfa_unknown or dfa.idle == row);
@@ -330,7 +330,7 @@ pub const Dfa = struct {
             assert(!matched);
             flags |= constants.dfa_skip_flag;
         }
-        const next_head = @intFromEnum(dfa.context_of(octet)) | (if (restart) @as(u32, restart_bit) else 0);
+        const next_head = @backingInt(dfa.context_of(octet)) | (if (restart) @as(u32, restart_bit) else 0);
         const clears = dfa.cache.clears;
         const interned = dfa.cache.intern(next_head, dfa.next.slice());
         // A cache that cleared holds no state under its old row, also where it then gave up.
@@ -368,7 +368,7 @@ pub const Dfa = struct {
     /// Inline: each scan that reaches the text's end reads it, and a text of a line makes a scan
     /// of each line. Its entry is built out of line.
     pub inline fn matches_at_end(dfa: *Dfa, state: u32, ahead: Context) bool {
-        const column = state + dfa.class_count + @intFromEnum(ahead);
+        const column = state + dfa.class_count + @backingInt(ahead);
         const known = dfa.cache.table[column];
         if (known != constants.dfa_unknown) return known & constants.dfa_match_flag != 0;
         return dfa.build_end(state, ahead, column);

@@ -159,7 +159,7 @@ const short_chain_len = 2;
 /// which the N2 takes from its level 2 cache. On x86-64, which has half the registers, LLVM
 /// builds it as two branches and a rotation of seven registers, and the read retires as many
 /// instructions as the walks it saves.
-const tests_nearest_first = builtin.cpu.arch.isAARCH64();
+const tests_nearest_first = builtin.target.cpu.arch.isAARCH64();
 
 /// Whether the chain at `position` holds at most `count` candidates in reach and none of them
 /// starts with the position's 4 octets: a walk there finds no match. `lowest_passed` is

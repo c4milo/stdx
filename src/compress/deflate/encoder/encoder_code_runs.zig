@@ -62,7 +62,7 @@ pub fn run_lengths(first: []const u8, second: []const u8, items: *[items_max]Ite
         const here: Lengths = lengths[base..][0..scan_vector_len].*;
         const after: Lengths = lengths[base + 1 ..][0..scan_vector_len].*;
         // A bit for each length that the next one differs from: a run's last.
-        var ends: std.meta.Int(.unsigned, scan_vector_len) = @bitCast(here != after);
+        var ends: @Int(.unsigned, scan_vector_len) = @bitCast(here != after);
         for (0..scan_vector_len) |_| {
             if (ends == 0) break;
             const end = base + @ctz(ends);

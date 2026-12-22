@@ -74,15 +74,15 @@ pub const End = enum(u2) {
 /// What a step says: go on, or why the loop stops, numbered as `End` numbers it. A step returns
 /// this rather than an optional `End`, which the compiler builds in memory.
 pub const Next = enum(u2) {
-    margin = @intFromEnum(End.margin),
-    end_of_block = @intFromEnum(End.end_of_block),
-    checked = @intFromEnum(End.checked),
+    margin = @backingInt(End.margin),
+    end_of_block = @backingInt(End.end_of_block),
+    checked = @backingInt(End.checked),
     go_on,
 
     /// The end a step other than `go_on` says.
     pub fn end(next: Next) End {
         assert(next != .go_on);
-        return @enumFromInt(@intFromEnum(next));
+        return @fromBackingInt(@intCast(@backingInt(next)));
     }
 };
 

@@ -4,7 +4,7 @@
 //! `update` is the update of CRC-32's `update`, for Castagnoli's polynomial: it takes the CRC-32C
 //! of the bytes before, 0 before the first, and gives the CRC-32C with the new bytes added.
 //! `Crc32c` is the state of a CRC-32C fed in pieces, in the shape of std's
-//! `std.hash.crc.Crc32Iscsi`, with a path. Every path gives the same value; the table path is the
+//! `std.hash.crc.@"CRC-32/ISCSI"`, with a path. Every path gives the same value; the table path is the
 //! oracle the others are tested against (decision 21).
 
 const std = @import("std");
@@ -44,8 +44,8 @@ pub const Crc32cPath = enum {
     pub fn built(path: Crc32cPath) bool {
         return switch (path) {
             .table => true,
-            .armv8 => builtin.cpu.arch == .aarch64,
-            .sse4_2 => builtin.cpu.arch == .x86_64,
+            .armv8 => builtin.target.cpu.arch == .aarch64,
+            .sse4_2 => builtin.target.cpu.arch == .x86_64,
         };
     }
 };
@@ -74,12 +74,12 @@ fn update_register(path: Crc32cPath, register: u32, bytes: []const u8) u32 {
 }
 
 fn armv8(register: u32, bytes: []const u8) u32 {
-    if (builtin.cpu.arch != .aarch64) unreachable;
+    if (builtin.target.cpu.arch != .aarch64) unreachable;
     return stdx_checksum_crc32c_armv8(register, bytes.ptr, bytes.len);
 }
 
 fn sse4_2(register: u32, bytes: []const u8) u32 {
-    if (builtin.cpu.arch != .x86_64) unreachable;
+    if (builtin.target.cpu.arch != .x86_64) unreachable;
     return stdx_checksum_crc32c_sse4_2(register, bytes.ptr, bytes.len);
 }
 

@@ -69,7 +69,7 @@ fn offsets_of(set: *const LiteralSet) literal_rank.Offsets {
 
 fn worst_rank(set: *const LiteralSet, offset: usize, past_ascii: bool) u8 {
     var worst: u8 = 0;
-    for (set.octets[0..set.count]) |*octets| worst = @max(worst, @intFromEnum(literal_rank.rank(octets[offset], past_ascii)));
+    for (set.octets[0..set.count]) |*octets| worst = @max(worst, @backingInt(literal_rank.rank(octets[offset], past_ascii)));
     return worst;
 }
 

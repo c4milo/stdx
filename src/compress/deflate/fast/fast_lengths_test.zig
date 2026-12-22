@@ -188,7 +188,7 @@ pub fn read_header(comptime options: deflate.DecodePaths, input: []const u8, cut
     var read: Read = .{ .result = undefined, .read_len = 0, .lengths = undefined, .codes = undefined, .output = undefined };
     read.result = decode_cut(options, &decoder, input, cut, &read.output);
     // A decode that passed the header read every length; one refused inside it stopped at one.
-    read.read_len = if (@intFromEnum(decoder.phase) == code_lengths_phase or read.result == error.RepeatPastEnd or read.result == error.RepeatWithoutLength) decoder.header_index else decoder.literal_length_count + decoder.distance_count;
+    read.read_len = if (@backingInt(decoder.phase) == code_lengths_phase or read.result == error.RepeatPastEnd or read.result == error.RepeatWithoutLength) decoder.header_index else decoder.literal_length_count + decoder.distance_count;
     read.lengths = decoder.lengths;
     read.codes = .{ .literal_length = decoder.literal_length_code, .distance = decoder.distance_code };
     return read;

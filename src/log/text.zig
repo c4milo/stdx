@@ -230,7 +230,7 @@ pub fn write_value(writer: *codec.Writer, comptime claims: Claims, field_value: 
 /// no name.
 fn write_enumeration(writer: *codec.Writer, comptime claims: Claims, field_value: anytype, value_len_max: u32) error{NoSpaceLeft}!void {
     const name = std.enums.tagName(@TypeOf(field_value), field_value) orelse {
-        return value.write_logfmt(writer, claims, @intFromEnum(field_value), value_len_max);
+        return value.write_logfmt(writer, claims, @backingInt(field_value), value_len_max);
     };
     try write_string(writer, name, value_len_max);
 }
@@ -326,7 +326,7 @@ test "each kind of value goes out in a form for people" {
     try expect_value("get", Method.get);
     try expect_value("\"not bare\"", Method.@"not bare");
     try expect_value("http", Port.http);
-    try expect_value("8080", @as(Port, @enumFromInt(8080)));
+    try expect_value("8080", @as(Port, @fromBackingInt(@intCast(8080))));
     try expect_value("OutOfMemory", error.OutOfMemory);
     try expect_value("\"a b\"", error.@"a b");
     try expect_value("null", null);

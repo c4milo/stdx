@@ -368,19 +368,19 @@ pub fn main(init: std.process.Init) !void {
     for (cut_log(exhaustive_log, &parts)) |part| try tasks.append(arena, .{ .phase = .exhaustive, .work = .{ .log = part } });
     try run(arena, tasks.items);
 
-    var totals: [std.meta.fields(Phase).len]Tally = @splat(.{});
-    for (tasks.items) |task| totals[@intFromEnum(task.phase)].add(task.tally);
+    var totals: [@typeInfo(Phase).@"enum".field_names.len]Tally = @splat(.{});
+    for (tasks.items) |task| totals[@backingInt(task.phase)].add(task.tally);
     var cases: usize = 0;
     for (totals, 0..) |tally, phase| {
-        report(@enumFromInt(phase), tally);
+        report(@fromBackingInt(@intCast(phase)), tally);
         cases += tally.cases;
     }
-    const generated = totals[@intFromEnum(Phase.generated)];
+    const generated = totals[@backingInt(Phase.generated)];
     if (generated.too_large > programs_too_large_max) {
         std.debug.print("differential-regex FAILED: {d} programs too large, and {d} may be\n", .{ generated.too_large, programs_too_large_max });
     }
-    const search = totals[@intFromEnum(Phase.search)];
-    const exhaustive = totals[@intFromEnum(Phase.exhaustive)];
+    const search = totals[@backingInt(Phase.search)];
+    const exhaustive = totals[@backingInt(Phase.exhaustive)];
     const failures = generated_failures(generated) +
         log_failures(.search, search, expected_equal.search) + log_failures(.exhaustive, exhaustive, expected_equal.exhaustive);
     std.debug.print("differential-regex: {d} cases, {d} failed\n", .{ cases, failures });

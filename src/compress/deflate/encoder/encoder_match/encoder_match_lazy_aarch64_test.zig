@@ -11,7 +11,7 @@ const Block = @import("../encoder_block.zig").Block;
 const match = @import("encoder_match.zig");
 const builtin = @import("builtin");
 /// The assembly of this build's architecture.
-const lazy = if (builtin.cpu.arch == .x86_64) @import("encoder_match_lazy_x86_64.zig") else @import("encoder_match_lazy_aarch64.zig");
+const lazy = if (builtin.target.cpu.arch == .x86_64) @import("encoder_match_lazy_x86_64.zig") else @import("encoder_match_lazy_aarch64.zig");
 const level_number = @import("encoder_match_lazy_aarch64.zig").level_number;
 
 const level = constants.level(level_number);
@@ -170,7 +170,7 @@ test "the assembly stops at a full block as the Zig loop does" {
 }
 
 test "fuzz the assembly against the Zig loop" {
-    try testing.fuzz({}, fuzz_one, .{ .corpus = fuzz_input.slices(&.{ "", "abcabcabcabcabcabcabc", "\x00" ** 600 }) });
+    try testing.fuzz({}, fuzz_one, .{ .corpus = fuzz_input.slices(&.{ "", "abcabcabcabcabcabcabc", fuzz_input.repeat("\x00", 600) }) });
 }
 
 /// The octets of a fuzzed input at most: a window's, so the loop reaches its end.

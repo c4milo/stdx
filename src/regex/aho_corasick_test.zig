@@ -109,7 +109,7 @@ test "the automaton gives the matcher's match from every offset, for literals th
     var generator = Generator.init(0xAC15);
     var text: [text_len]u8 = undefined;
     for (0..48) |round| {
-        const order: Order = @enumFromInt(round % 3);
+        const order: Order = @fromBackingInt(@intCast(round % 3));
         const count = literals_min + generator.below(literals_max - literals_min);
         const pattern = shared.literals(&generator, "abc", count, 2 + round % 6, order);
         const built = try shared.init(pattern, .bytes, memory_words);

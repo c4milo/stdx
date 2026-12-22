@@ -11,7 +11,7 @@
 //! - XXH64 against libzstd's copy of xxHash's XXH64, which libzstd's library exports, and beside
 //!   stdx's fastest CRC-32 path, the check a gzip decoder pays, so the two checks' costs compare
 //!   within one run.
-//! - CRC-32C against std's `std.hash.crc.Crc32Iscsi`, which this program builds as it builds stdx.
+//! - CRC-32C against std's generic CRC-32C, Zig 0.16's `std.hash.crc.Crc32Iscsi`, which this program builds as it builds stdx.
 //!
 //! The sizes run from 64 octets to 1 MiB: a decoder hands its checksum each call's output, which
 //! is as small or as large as the caller's buffer. No candidate's speed depends on the octets'
@@ -44,7 +44,7 @@ const candidates_max: usize = @as(usize, @max(
 )) + baseline_count;
 
 /// What the CRC-32C table says beneath its heading.
-const crc32c_note = "std's `std.hash.crc.Crc32Iscsi` is built into this program as stdx is, ReleaseSafe for the " ++
+const crc32c_note = "std's generic CRC-32C, Zig 0.16's `std.hash.crc.Crc32Iscsi`, is built into this program as stdx is, ReleaseSafe for the " ++
     "architecture's baseline CPU (decision 75).";
 
 /// One implementation of a check, as a function of the start and the octets.
@@ -115,10 +115,21 @@ fn crc32c_path(comptime path: checksum.Crc32cPath) Candidate {
     return .{ .name = "stdx " ++ @tagName(path), .update = Update.update, .stdx = true };
 }
 
+/// std's CRC-32C in its generic form, Zig 0.16's `std.hash.crc.Crc32Iscsi` on every target. Zig
+/// 0.17's `@"CRC-32/ISCSI"` on x86-64 with SSE4.2 is std's CRC32 path instead, whose state holds the
+/// CRC itself (decision 99).
+const StdCrc32c = std.hash.crc.Generic(u32, .{
+    .polynomial = checksum.constants.crc32c_polynomial,
+    .initial = checksum.constants.crc32c_conditioning,
+    .reflect_input = true,
+    .reflect_output = true,
+    .xor_output = checksum.constants.crc32c_conditioning,
+});
+
 /// std's CRC-32C of `bytes` from `crc`. std's state holds the register, the one's complement of
 /// the CRC (RFC 7143 §13.1).
 fn std_crc32c(crc: u32, bytes: []const u8) u32 {
-    var state: std.hash.crc.Crc32Iscsi = .{ .crc = crc ^ checksum.constants.crc32c_conditioning };
+    var state: StdCrc32c = .{ .crc = crc ^ checksum.constants.crc32c_conditioning };
     state.update(bytes);
     return state.final();
 }

@@ -94,7 +94,7 @@ pub fn check(context: *lint.report.Context, file: *const lint.report.File) !void
     if (!config.scope.applies(file.path)) return;
     const tree = file.tree orelse return;
     const source = try without_tests(context.arena, file.source, tree);
-    var library_tree = try Ast.parse(context.arena, source, .zig);
+    var library_tree = try Ast.parse(context.arena, source, .{});
     defer library_tree.deinit(context.arena);
     if (library_tree.errors.len != 0) {
         const message = "the file does not parse with its tests left out";
@@ -140,7 +140,7 @@ fn is_named_declaration(tree: *const Ast, token: Ast.TokenIndex) bool {
 /// A copy of `source` with every top-level `test` declaration blanked. Zig takes no doc comment
 /// on a test, so the declaration starts at its `test` keyword.
 pub fn without_tests(arena: Allocator, source: [:0]const u8, tree: *const Ast) ![:0]const u8 {
-    const blanked = try arena.dupeZ(u8, source);
+    const blanked = try arena.dupeSentinel(u8, source, 0);
     for (tree.rootDecls()) |declaration| {
         if (tree.nodeTag(declaration) != .test_decl) continue;
         const last = tree.lastToken(declaration);
@@ -272,7 +272,7 @@ test "cpu-probe blanks a test byte for byte, and nothing else" {
     var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    var tree = try Ast.parse(arena, test_block_fixture, .zig);
+    var tree = try Ast.parse(arena, test_block_fixture, .{});
     const blanked = try without_tests(arena, test_block_fixture, &tree);
     try testing.expectEqual(test_block_fixture.len, blanked.len);
     try testing.expectEqual(std.mem.count(u8, test_block_fixture, "\n"), std.mem.count(u8, blanked, "\n"));

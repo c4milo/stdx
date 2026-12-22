@@ -68,10 +68,10 @@ pub fn expect_same_state(fast: *const Encoder, checked: *const Encoder) !void {
     try testing.expect(fast.containers.eql(&checked.containers));
     try testing.expectEqual(checked.part, fast.part);
     const between = checked.part == .between_tokens or checked.part == .done;
-    inline for (@typeInfo(Encoder).@"struct".fields) |field| {
-        const skipped = comptime std.mem.eql(u8, field.name, "containers") or std.mem.eql(u8, field.name, "pending") or std.mem.eql(u8, field.name, "character");
-        const token_state = comptime std.mem.eql(u8, field.name, "kind") or std.mem.eql(u8, field.name, "ends_text") or std.mem.eql(u8, field.name, "number");
-        if (!skipped and !(token_state and between)) try testing.expectEqual(@field(checked, field.name), @field(fast, field.name));
+    inline for (@typeInfo(Encoder).@"struct".field_names) |field_name| {
+        const skipped = comptime std.mem.eql(u8, field_name, "containers") or std.mem.eql(u8, field_name, "pending") or std.mem.eql(u8, field_name, "character");
+        const token_state = comptime std.mem.eql(u8, field_name, "kind") or std.mem.eql(u8, field_name, "ends_text") or std.mem.eql(u8, field_name, "number");
+        if (!skipped and !(token_state and between)) try testing.expectEqual(@field(checked, field_name), @field(fast, field_name));
     }
     try testing.expectEqualSlices(u8, checked.pending[0..checked.pending_len], fast.pending[0..fast.pending_len]);
     try testing.expectEqualSlices(u8, checked.character[0..checked.character_len], fast.character[0..fast.character_len]);

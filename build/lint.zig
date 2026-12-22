@@ -60,7 +60,12 @@ const canary_source =
     \\    _ = buffer[0..try reader.take_octet()];
     \\}
     \\
-++ "//\n" ** file_length_max_lines;
+++ comment_lines;
+
+/// `file_length_max_lines` lines of `//`, which puts the canary over the file-length limit.
+const comment_line = "//\n";
+const comment_lines: [file_length_max_lines * comment_line.len]u8 =
+    @bitCast(@as([file_length_max_lines][comment_line.len]u8, @splat(comment_line.*)));
 
 /// A fence with no language, which the markdown rule refuses.
 const canary_markdown =

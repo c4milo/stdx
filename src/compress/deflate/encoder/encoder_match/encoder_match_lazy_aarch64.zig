@@ -32,7 +32,7 @@ pub fn takes(comptime level: constants.Level, comptime cheap: bool) bool {
     var settings = level;
     settings.runtime_safety = true;
     const is_level = std.meta.eql(settings, constants.level(level_number));
-    return is_level and !cheap and builtin.cpu.arch == .aarch64 and builtin.zig_backend == .stage2_llvm;
+    return is_level and !cheap and builtin.target.cpu.arch == .aarch64 and builtin.zig_backend == .stage2_llvm;
 }
 
 /// The loop's state, as the assembly reads and writes it: every field 8 octets, at the offsets

@@ -37,7 +37,7 @@ pub const Crc32cPath = crc32c_module.Crc32cPath;
 /// The CRC-32C after the bytes, by a path, from the CRC-32C before them: 0 before the first.
 pub const crc32c = crc32c_module.update;
 /// CRC-32C's state for a CRC fed in pieces: `init`, `update` and `final`, as std's
-/// `std.hash.crc.Crc32Iscsi` has, with a path.
+/// `std.hash.crc.@"CRC-32/ISCSI"` has, with a path.
 pub const Crc32c = crc32c_module.Crc32c;
 
 pub const Adler32Path = adler32_module.Adler32Path;

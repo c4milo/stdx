@@ -147,7 +147,7 @@ pub fn rust_compile(pattern: []const u8, bench: rebar.Bench) bool {
 }
 
 pub fn rust_run(handle: *const anyopaque, model: Model, haystack: []const u8) u64 {
-    return rust_rebar_run(handle, @intFromEnum(model), haystack.ptr, haystack.len);
+    return rust_rebar_run(handle, @backingInt(model), haystack.ptr, haystack.len);
 }
 
 /// Go's regexp, or null where it refuses the pattern.
@@ -161,7 +161,7 @@ pub fn go_compile(pattern: []const u8) bool {
 }
 
 pub fn go_run(handle: usize, model: Model, haystack: []const u8) u64 {
-    return go_rebar_run(handle, @intFromEnum(model), haystack.ptr, haystack.len);
+    return go_rebar_run(handle, @backingInt(model), haystack.ptr, haystack.len);
 }
 
 const testing = std.testing;

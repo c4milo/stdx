@@ -19,13 +19,14 @@ pub fn add(b: *std.Build) *std.Build.Step {
         .os_tag = .linux,
         .cpu_model = .{ .explicit = &std.Target.x86.cpu.x86_64_v4 },
     });
-    const graph = modules.add(b, .{ .target = target, .optimize = .Debug, .visibility = .private });
-    inline for (@typeInfo(modules.Modules).@"struct".fields) |field| {
+    const graph = modules.add(b, .{ .target = target, .optimize = .debug, .visibility = .private });
+    const modules_info = @typeInfo(modules.Modules).@"struct";
+    inline for (modules_info.field_names, modules_info.field_types) |field_name, field_type| {
         // `crypto` is optional, and this graph asks for no chapulin (decision 87).
-        if (comptime field.type != *std.Build.Module) continue;
+        if (comptime field_type != *std.Build.Module) continue;
         const tests = b.addTest(.{
-            .name = field.name ++ "-avx512",
-            .root_module = @field(graph, field.name),
+            .name = field_name ++ "-avx512",
+            .root_module = @field(graph, field_name),
             .use_llvm = true,
         });
         // A test binary nothing runs is not emitted, and LLVM's code generation, where the crash

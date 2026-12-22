@@ -112,7 +112,7 @@ pub const Map = enum(u1) { literal, distance };
 pub const maps_count = 2;
 
 comptime {
-    std.debug.assert(@typeInfo(Map).@"enum".fields.len == maps_count);
+    std.debug.assert(@typeInfo(Map).@"enum".field_names.len == maps_count);
 }
 
 /// What a prefix code being read defines, and so where it goes when built (RFC 7932 §9.2).
@@ -244,5 +244,5 @@ pub const State = struct {
     /// another target, whose build keeps its state and `init` as they were. Declared last, where
     /// Zig's layout leaves every field above at the offset it had without it, the tables
     /// 16-aligned, and puts it in what was the padding at the end.
-    assembly: if (builtin.cpu.arch == .x86_64) bool else void,
+    assembly: if (builtin.target.cpu.arch == .x86_64) bool else void,
 };

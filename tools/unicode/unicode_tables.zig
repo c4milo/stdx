@@ -180,8 +180,8 @@ pub fn render(arena: std.mem.Allocator, properties: []const Property, runs: []co
     var out: std.Io.Writer.Allocating = .init(arena);
     const named = try entries(arena, properties);
     render_into(&out.writer, properties, named, runs) catch return error.OutOfMemory;
-    const source = try arena.dupeZ(u8, out.written());
-    const tree = try std.zig.Ast.parse(arena, source, .zig);
+    const source = try arena.dupeSentinel(u8, out.written(), 0);
+    const tree = try std.zig.Ast.parse(arena, source, .{});
     return tree.renderAlloc(arena);
 }
 

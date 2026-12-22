@@ -103,7 +103,7 @@ pub const Walked = packed struct {
     closed: bool,
 
     /// A count of a room's octets, in a word less the bit `closed` takes.
-    pub const OutputLeft = std.meta.Int(.unsigned, @bitSizeOf(usize) - 1);
+    pub const OutputLeft = @Int(.unsigned, @bitSizeOf(usize) - 1);
 
     /// What the walk took of `stretch` and wrote into `room`, the slices it was given.
     pub inline fn copied(self: Walked, stretch: []const u8, room: []const u8) Copied {
@@ -373,7 +373,7 @@ inline fn take_letter(rest: []const u8, space: []u8) ?Copied {
 /// 9V74 and 7763. On aarch64 the registers held both, but the loop's constants were set again
 /// at every stop of the walk's blocks, four to eight instructions a stop in every string (design
 /// §8 step 18).
-fn unicode_call(comptime claims: Claims) std.builtin.CallModifier {
+fn unicode_call(comptime claims: Claims) std.lang.CallModifier {
     return if (claims.decoder_escape_words) .never_inline else .always_inline;
 }
 

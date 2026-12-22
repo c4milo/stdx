@@ -12,7 +12,7 @@ const builtin = @import("builtin");
 const vector = @import("fast_vector.zig");
 
 /// Whether this target has the AVX2 variant object's kernels (variants.zig): x86-64 alone builds it.
-pub const has_kernels = builtin.cpu.arch == .x86_64;
+pub const has_kernels = builtin.target.cpu.arch == .x86_64;
 
 extern fn stdx_base64_decode_blocks_x86_64_avx2(mode: u8, input: [*]const u8, input_len: usize, output: [*]u8, output_len: usize) callconv(.c) usize;
 extern fn stdx_base64_encode_blocks_x86_64_avx2(letters: u8, input: [*]const u8, input_len: usize, output: [*]u8, output_len: usize) callconv(.c) usize;
@@ -32,7 +32,7 @@ pub const Mode = enum(u8) {
     }
 
     pub fn from_code(code: u8) Mode {
-        return @enumFromInt(code);
+        return @fromBackingInt(@intCast(code));
     }
 
     pub fn letters(self: Mode) ?alphabet.Alphabet {
@@ -49,7 +49,7 @@ pub const Mode = enum(u8) {
 pub fn encode_groups(letters_of: alphabet.Alphabet, wide: bool, pairs: *const alphabet.PairTable, input: []const u8, output: []u8) usize {
     const count = @min(input.len / constants.group_octets, output.len / constants.quantum_letters);
     const blocks = if (has_kernels and wide)
-        stdx_base64_encode_blocks_x86_64_avx2(@intFromEnum(letters_of), input.ptr, input.len, output.ptr, output.len)
+        stdx_base64_encode_blocks_x86_64_avx2(@backingInt(letters_of), input.ptr, input.len, output.ptr, output.len)
     else switch (letters_of) {
         inline else => |known| encode_blocks(known, input, output),
     };
@@ -63,7 +63,7 @@ pub fn encode_groups(letters_of: alphabet.Alphabet, wide: bool, pairs: *const al
         const letters = output[start * constants.quantum_letters ..][0..vector.block_letters];
         // Through the same call as the blocks, so each step has one call site and stays inlined.
         if (has_kernels and wide) {
-            _ = stdx_base64_encode_blocks_x86_64_avx2(@intFromEnum(letters_of), octets, vector.block_octets, letters, vector.block_letters);
+            _ = stdx_base64_encode_blocks_x86_64_avx2(@backingInt(letters_of), octets, vector.block_octets, letters, vector.block_letters);
         } else switch (letters_of) {
             inline else => |known| _ = encode_blocks(known, octets, letters),
         }
@@ -87,7 +87,7 @@ pub fn decode_quanta(seen: ?alphabet.Alphabet, wide: bool, input: []const u8, ou
     const count = @min(input.len / constants.quantum_letters, output.len / constants.group_octets);
     const tables = alphabet.quanta(seen);
     const block = if (has_kernels and wide)
-        stdx_base64_decode_blocks_x86_64_avx2(@intFromEnum(Mode.of(seen)), input.ptr, input.len, output.ptr, output.len)
+        stdx_base64_decode_blocks_x86_64_avx2(@backingInt(Mode.of(seen)), input.ptr, input.len, output.ptr, output.len)
     else if (seen) |known| switch (known) {
         inline else => |comptime_known| decode_blocks(comptime_known, input, output),
     } else decode_blocks(null, input, output);
@@ -146,7 +146,7 @@ fn decode_tail(seen: ?alphabet.Alphabet, wide: bool, input: []const u8, output: 
 
 /// One vector step of `decode_quanta` this CPU takes over 32 letters, into 32 octets of room.
 fn decode_one(seen: ?alphabet.Alphabet, wide: bool, letters: *const [vector.block_letters]u8, room: *[vector.block_letters]u8) bool {
-    if (has_kernels and wide) return stdx_base64_decode_blocks_x86_64_avx2(@intFromEnum(Mode.of(seen)), letters, vector.block_letters, room, vector.block_letters) == 1;
+    if (has_kernels and wide) return stdx_base64_decode_blocks_x86_64_avx2(@backingInt(Mode.of(seen)), letters, vector.block_letters, room, vector.block_letters) == 1;
     // Through the same call as the blocks, so each step has one call site and stays inlined.
     const known = seen orelse return decode_blocks(null, letters, room) == 1;
     return switch (known) {

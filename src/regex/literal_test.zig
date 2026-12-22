@@ -13,6 +13,7 @@ const testing = std.testing;
 const compiler = @import("compile.zig");
 const codec = @import("codec");
 const platform = @import("platform");
+const fuzz_input = @import("fuzz_input");
 const Generator = codec.testing.split.Generator;
 
 /// The instructions a test's pattern takes at most, its forward and its reverse program:
@@ -49,8 +50,8 @@ test "of reads the literal every match starts with, and says whether the pattern
     // A class of one octet is that octet.
     try expect_literal("f[o]", "fo", true);
     // A literal past the longest one kept: its first octets, and more of the pattern follows.
-    try expect_literal("x" ** (constants.literal_len_max + 1), "x" ** constants.literal_len_max, false);
-    try expect_literal("x" ** constants.literal_len_max, "x" ** constants.literal_len_max, true);
+    try expect_literal(fuzz_input.repeat("x", constants.literal_len_max + 1), fuzz_input.repeat("x", constants.literal_len_max), false);
+    try expect_literal(fuzz_input.repeat("x", constants.literal_len_max), fuzz_input.repeat("x", constants.literal_len_max), true);
 }
 
 test "of gives no literal where a match may start otherwise, or where one octet starts it" {
@@ -174,7 +175,7 @@ test "find gives the first place of a literal that folds from every offset, as a
     var generator = Generator.init(0xF01D);
     var haystack: [test_haystack_len]u8 = undefined;
     const avx2 = test_has_avx2(platform.CpuFeatures.detect());
-    const needles = [_][]const u8{ "a", "ab", "aba", "abcab", "aa", "b" ** constants.literal_len_max, "a@b", "ab@c@" };
+    const needles = [_][]const u8{ "a", "ab", "aba", "abcab", "aa", fuzz_input.repeat("b", constants.literal_len_max), "a@b", "ab@c@" };
     for (needles) |needle| {
         var literal: Literal = .{ .octets = undefined, .len = @intCast(needle.len), .exact = true };
         @memcpy(literal.octets[0..needle.len], needle);
@@ -199,7 +200,7 @@ test "find gives the first place of the literal from every offset, as a plain se
     const avx2 = test_has_avx2(platform.CpuFeatures.detect());
     // Needles whose compared octets are their ends, and needles whose rarest octets stand inside:
     // capitals among lowercase letters, and Cyrillic's continuation octets.
-    const needles = [_][]const u8{ "a", "ab", "aba", "abcab", "aa", "aaa", "b" ** constants.literal_len_max, "a\xFFb", "abXcdYe", "\xd0\xa8\xd0\xb5\xd1\x80" };
+    const needles = [_][]const u8{ "a", "ab", "aba", "abcab", "aa", "aaa", fuzz_input.repeat("b", constants.literal_len_max), "a\xFFb", "abXcdYe", "\xd0\xa8\xd0\xb5\xd1\x80" };
     for (needles) |needle| {
         var literal: Literal = .{ .octets = undefined, .len = @intCast(needle.len), .exact = true };
         @memcpy(literal.octets[0..needle.len], needle);
@@ -227,7 +228,7 @@ test "find gives the place of a literal of one octet at every distance from its 
     literal.octets[0] = 'a';
     literal.prepare();
     // Past the octets the search takes by its own steps, the kernels search the rest.
-    var haystack = [_]u8{'b'} ** (3 * constants.octet_near_len);
+    var haystack: [3 * constants.octet_near_len]u8 = @splat('b');
     for (0..haystack.len) |place| {
         haystack[place] = 'a';
         for ([_]usize{ 0, @min(1, place), place / 2, place }) |from| try expect_find(&literal, avx2, &haystack, from, place);

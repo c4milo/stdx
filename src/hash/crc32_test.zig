@@ -133,7 +133,7 @@ test "every path equals the table path over many blocks of the combined path" {
 }
 
 test "fastest picks the path the features allow on this architecture" {
-    const arch = @import("builtin").cpu.arch;
+    const arch = @import("builtin").target.cpu.arch;
     try testing.expectEqual(.table, Crc32Path.fastest(.{}));
     try testing.expectEqual(.table, Crc32Path.fastest(.{ .avx2 = true }));
     const pclmul: Crc32Path = if (arch == .x86_64) .pclmul else .table;
@@ -161,7 +161,7 @@ test "fastest picks the path the features allow on this architecture" {
 
 test "the tests run every path the target's CPU model has" {
     // A path the target has but these tests skip would pass untested.
-    const cpu = @import("builtin").cpu;
+    const cpu = @import("builtin").target.cpu;
     switch (cpu.arch) {
         .x86_64 => if (std.Target.x86.featureSetHasAll(cpu.features, .{ .pclmul, .sse4_1 })) {
             try testing.expect(runs_here(.pclmul));

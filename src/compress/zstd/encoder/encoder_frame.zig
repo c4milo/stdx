@@ -55,7 +55,7 @@ pub fn write_header(writer: *codec.Writer, header: Header) Error!void {
 pub fn write_block_header(writer: *codec.Writer, last: bool, block_type: BlockType, size: usize) Error!void {
     assert(size <= constants.block_len_max);
     const value: u32 = @as(u32, @intFromBool(last)) |
-        @as(u32, @intFromEnum(block_type)) << constants.block_type_shift |
+        @as(u32, @backingInt(block_type)) << constants.block_type_shift |
         @as(u32, @intCast(size)) << constants.block_size_shift;
     try writer.write_int(u16, @truncate(value), .little);
     try writer.write_octet(@intCast(value >> @bitSizeOf(u16)));

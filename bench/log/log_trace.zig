@@ -66,7 +66,7 @@ const point_count = 1 + steady_points + burst_points + steady_points;
 comptime {
     assert(steady_bodies % steady_step == 0);
     assert(burst_records % burst_step == 0);
-    assert(phase_names.len == @typeInfo(Phase).@"enum".fields.len);
+    assert(phase_names.len == @typeInfo(Phase).@"enum".field_names.len);
     assert(records_at(0) == 0);
     assert(records_at(steady_points + 1) == steady_bodies + burst_step);
     assert(records_at(point_count - 1) == 2 * steady_bodies + burst_records);
@@ -252,14 +252,14 @@ pub fn report(arena: std.mem.Allocator, io: std.Io, out: *std.Io.Writer, load: *
     try out.print("## The ring under load: a trace of {s}\n\n", .{load.path});
     try out.print("Each strategy logs one record for each of {d} bodies that gzip decodes, then {d} records with nothing between them, then {d} bodies again. Each row is a point of the trace, after the records of its row. Each time is ms since the start of the run whose total time is the median of {d}. The capture's ring holds {d} KiB, and its drain thread pauses for 1 ms when the ring is empty. `ring KiB` is what the ring holds, and `dropped` counts the captures that dropped since the start.\n\n", .{ steady_bodies, burst_records, steady_bodies, timing.run_count, ring_kibibytes });
     try out.print("| Phase | Records | capture, ms | ring KiB | dropped |", .{});
-    for (trace_strategies[capture_index + 1 ..]) |strategy| try out.print(" {s}, ms |", .{strategies.strategy_names[@intFromEnum(strategy)]});
+    for (trace_strategies[capture_index + 1 ..]) |strategy| try out.print(" {s}, ms |", .{strategies.strategy_names[@backingInt(strategy)]});
     try out.print("\n|---|---:|---:|---:|---:|", .{});
     for (trace_strategies[capture_index + 1 ..]) |_| try out.print("---:|", .{});
     try out.print("\n", .{});
     for (0..point_count) |point| {
         const capture = chosen[capture_index][point];
         const ring_kib = @as(f64, @floatFromInt(capture.ring_bytes)) / bytes_per_kibibyte;
-        try out.print("| {s} | {d} | {d:.3} | {d:.1} | {d} |", .{ phase_names[@intFromEnum(phase_at(point))], records_at(point), milliseconds(capture.nanoseconds), ring_kib, capture.dropped });
+        try out.print("| {s} | {d} | {d:.3} | {d:.1} | {d} |", .{ phase_names[@backingInt(phase_at(point))], records_at(point), milliseconds(capture.nanoseconds), ring_kib, capture.dropped });
         for (chosen[capture_index + 1 ..]) |run| try out.print(" {d:.3} |", .{milliseconds(run[point].nanoseconds)});
         try out.print("\n", .{});
     }

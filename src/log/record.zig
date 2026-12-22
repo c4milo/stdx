@@ -39,7 +39,7 @@ pub const Level = enum(u3) {
     /// Whether a filter at `threshold` keeps a record at `level`: a record as severe as the
     /// threshold, or more severe.
     pub fn keeps(threshold: Level, level: Level) bool {
-        return @intFromEnum(level) <= @intFromEnum(threshold);
+        return @backingInt(level) <= @backingInt(threshold);
     }
 };
 
@@ -47,7 +47,7 @@ pub const Level = enum(u3) {
 /// of the call from `@src()`, which the `caller` pair names. A stamp of `.{}` writes neither.
 pub const Stamp = struct {
     time: ?time.Time = null,
-    caller: ?std.builtin.SourceLocation = null,
+    caller: ?std.lang.SourceLocation = null,
 };
 
 /// The parts of a record that come from its logger.
@@ -166,15 +166,15 @@ pub fn write_fields(
 ) error{NoSpaceLeft}!void {
     const Fields = @TypeOf(fields);
     comptime value.check_fields(Fields);
-    inline for (@typeInfo(Fields).@"struct".fields, 0..) |field, index| {
+    inline for (@typeInfo(Fields).@"struct".field_names, 0..) |field_name, index| {
         const at: Place = if (index == 0) place else .after;
         if (comptime claims.comptime_names) {
-            try writer.write_all(opening(" " ++ field.name ++ "=", at));
+            try writer.write_all(opening(" " ++ field_name ++ "=", at));
         } else {
-            try write_name_apart(writer, opening(" ", at), field.name, "=");
+            try write_name_apart(writer, opening(" ", at), field_name, "=");
         }
-        const field_value = @field(fields, field.name);
-        if (comptime mask.of(masks, field.name)) |field_mask| {
+        const field_value = @field(fields, field_name);
+        if (comptime mask.of(masks, field_name)) |field_mask| {
             try mask.write(writer, field_mask, .logfmt, keyed_hash, field_value, value_len_max);
         } else {
             try value.write_logfmt(writer, claims, field_value, value_len_max);
@@ -184,7 +184,7 @@ pub fn write_fields(
 
 /// Writes the `caller` pair: the last directory and the file of the call, a colon and the line,
 /// as one value (decision 94).
-fn write_caller(writer: *codec.Writer, comptime claims: Claims, caller: std.builtin.SourceLocation, place: Place) error{NoSpaceLeft}!void {
+fn write_caller(writer: *codec.Writer, comptime claims: Claims, caller: std.lang.SourceLocation, place: Place) error{NoSpaceLeft}!void {
     var digits: json.number_text.Buffer = undefined;
     const line = json.number_text.unsigned(&digits, caller.line);
     const file = caller_file(caller.file);
@@ -265,7 +265,7 @@ test "a record's first pair takes no space at each level" {
     }
 }
 
-fn location(file: [:0]const u8, line: u32) std.builtin.SourceLocation {
+fn location(file: [:0]const u8, line: u32) std.lang.SourceLocation {
     return .{ .module = "m", .file = file, .fn_name = "f", .line = line, .column = 1 };
 }
 
@@ -312,8 +312,8 @@ test "the level's text and its filter" {
     try testing.expect(!Level.info.keeps(.debug));
     try testing.expect(!Level.err.keeps(.warn));
     // No filter removes `always`, and a filter at `always` keeps it alone.
-    inline for (@typeInfo(Level).@"enum".fields) |field| {
-        const level: Level = @enumFromInt(field.value);
+    inline for (@typeInfo(Level).@"enum".field_values) |field_value| {
+        const level: Level = @fromBackingInt(@intCast(field_value));
         try testing.expect(level.keeps(.always));
         try testing.expectEqual(level == .always, Level.always.keeps(level));
     }

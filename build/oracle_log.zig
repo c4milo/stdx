@@ -12,7 +12,7 @@ pub fn add(b: *std.Build, step: *std.Build.Step, timing: *std.Build.Module, grap
     const module = b.createModule(.{
         .root_source_file = b.path("bench/log/log.zig"),
         .target = baseline,
-        .optimize = .ReleaseSafe,
+        .optimize = .safe,
         .link_libc = true,
     });
     module.addImport("timing", timing);

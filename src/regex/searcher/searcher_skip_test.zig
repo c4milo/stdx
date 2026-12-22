@@ -7,6 +7,7 @@ const constants = @import("../constants.zig");
 const searcher_file = @import("searcher.zig");
 const Searcher = searcher_file.Searcher;
 const searcher_test = @import("searcher_test.zig");
+const fuzz_input = @import("fuzz_input");
 const Fixture = searcher_test.Fixture;
 
 /// The octets of a test's haystack: some steps of `skip_lanes` octets, and a part of one.
@@ -68,7 +69,7 @@ test "a searcher that skips gives what the matcher gives, from every offset, und
 
 test "a searcher skips only where one state waits for a match to start" {
     var fixture: Fixture = .{};
-    const haystack = "x" ** haystack_len;
+    const haystack = fuzz_input.repeat("x", haystack_len);
     // One octet starts a match, and the state that waits is known after a search. A pattern that
     // starts with a literal of two octets goes to claim R2 instead.
     try init_roomy(&fixture, "P[hi]");
@@ -199,7 +200,7 @@ test "a skip that passes few octets a visit rests and is tried again, and one th
     // After `skip_rest_octets` more octets the skip is tried again, and a text of far gaps keeps
     // it on.
     try testing.expect(fixture.searcher.forward.skip_off);
-    const gaps = "x" ** (8 * constants.skip_octets_per_visit_min);
+    const gaps = fuzz_input.repeat("x", 8 * constants.skip_octets_per_visit_min);
     for (0..constants.skip_rest_octets / gaps.len + 1) |_| try testing.expect(fixture.searcher.find(gaps, 0) == null);
     try testing.expect(!fixture.searcher.forward.skip_off);
     try testing.expect(fixture.searcher.forward.idle != constants.dfa_unknown);

@@ -50,7 +50,8 @@ comptime {
 /// `level_columns` (decision 94, **Colors**). Null for `always`.
 fn level_texts(comptime styles: style.Styles, comptime level: Level) ?[profile_count][]const u8 {
     const word = level_word(level) orelse return null;
-    const padding = (" " ** level_columns)[word.len..];
+    const spaces: [level_columns]u8 = @splat(' ');
+    const padding = spaces[word.len..];
     return around(" ", style.styled(styles.of_level(level), word), padding);
 }
 
@@ -106,7 +107,7 @@ fn name_parts(comptime styles: style.Styles, comptime name: []const u8, comptime
 /// Writes the field `name` and "=" in their styles of `profile`, after a space, but for the first
 /// pair when `at` is `.first`: one comptime string with claim L1, and apart without it.
 fn write_pair_name(writer: *codec.Writer, comptime claims: Claims, comptime styles: style.Styles, profile: style.ColorProfile, comptime name: []const u8, at: Place) error{NoSpaceLeft}!void {
-    const index = @intFromEnum(profile);
+    const index = @backingInt(profile);
     if (comptime claims.comptime_names) return writer.write_all(record.opening((comptime pair_texts(styles, name))[index], at));
     const parts = comptime name_parts(styles, name, " ");
     try record.write_name_apart(writer, record.opening(parts.befores[index], at), name, parts.afters[index]);
@@ -115,7 +116,7 @@ fn write_pair_name(writer: *codec.Writer, comptime claims: Claims, comptime styl
 /// Writes the first line of the block of the field `name` in `profile`: one comptime string with
 /// claim L1, and apart without it.
 fn write_block_name(writer: *codec.Writer, comptime claims: Claims, comptime styles: style.Styles, profile: style.ColorProfile, comptime name: []const u8) error{NoSpaceLeft}!void {
-    const index = @intFromEnum(profile);
+    const index = @backingInt(profile);
     if (comptime claims.comptime_names) return writer.write_all((comptime block_name_texts(styles, name))[index]);
     const parts = comptime name_parts(styles, name, record_text_block.indent);
     try record.write_name_apart(writer, parts.befores[index], name, parts.afters[index]);
@@ -141,7 +142,7 @@ pub fn write(
     assert(head.prefix.len <= constants.prefix_len_max);
     assert(head.context.len + head.context_blocks.len <= constants.context_len_max);
     assert(head.context_blocks.len == 0 or std.mem.startsWith(u8, head.context_blocks, record_text_block.indent));
-    const profile = @intFromEnum(head.color_profile);
+    const profile = @backingInt(head.color_profile);
     var place: Place = .first;
     if (stamp.time) |stamp_time| {
         try time.write_layout(writer, stamp_time, layout, head.utc_offset_minutes);
@@ -202,16 +203,16 @@ pub fn write_fields(
     const Fields = @TypeOf(fields);
     comptime value.check_fields(Fields);
     var at = place;
-    inline for (@typeInfo(Fields).@"struct".fields) |field| {
-        const field_value = @field(fields, field.name);
-        const field_mask = comptime mask.of(masks, field.name);
+    inline for (@typeInfo(Fields).@"struct".field_names) |field_name| {
+        const field_value = @field(fields, field_name);
+        const field_mask = comptime mask.of(masks, field_name);
         const is_block = field_mask == null and record_text_block.is_block(field_value, value_len_max);
         if (part == .blocks and is_block) {
-            try write_block_name(writer, claims, styles, profile, field.name);
+            try write_block_name(writer, claims, styles, profile, field_name);
             try record_text_block.write_body(writer, profile, field_value, value_len_max);
         }
         if (part == .first_line and !is_block) {
-            try write_pair_name(writer, claims, styles, profile, field.name, at);
+            try write_pair_name(writer, claims, styles, profile, field_name, at);
             at = .after;
             if (field_mask) |each_mask| {
                 try mask.write(writer, each_mask, .logfmt, keyed_hash, field_value, value_len_max);
@@ -225,7 +226,7 @@ pub fn write_fields(
 /// Writes the caller as `<file:line>`: the last directory and the file of the call, with the
 /// escapes of `.text` and no quotes, then a colon and the line (decision 94). The brackets and
 /// their text go out in `style.caller_style`.
-fn write_caller(writer: *codec.Writer, caller: std.builtin.SourceLocation, place: Place, profile: usize) error{NoSpaceLeft}!void {
+fn write_caller(writer: *codec.Writer, caller: std.lang.SourceLocation, place: Place, profile: usize) error{NoSpaceLeft}!void {
     var digits: json.number_text.Buffer = undefined;
     try writer.write_all(record.opening(caller_openings[profile], place));
     try text.write_escaped(writer, record.caller_file(caller.file));
@@ -264,7 +265,7 @@ fn expect_record(
 
 const empty_head: record.Head = .{ .prefix = "", .context = "", .value_len_max = constants.value_len_max_default, .keyed_hash = &mask.no_keyed_hash };
 
-fn location(file: [:0]const u8, line: u32) std.builtin.SourceLocation {
+fn location(file: [:0]const u8, line: u32) std.lang.SourceLocation {
     return .{ .module = "m", .file = file, .fn_name = "f", .line = line, .column = 1 };
 }
 

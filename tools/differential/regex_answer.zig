@@ -72,7 +72,7 @@ pub const Stdx = struct {
     /// runs to the oracle.
     features: platform.CpuFeatures = .{},
 
-    const way_count = std.meta.fields(Way).len;
+    const way_count = @typeInfo(Way).@"enum".field_names.len;
 
     fn cache_words(way: Way) usize {
         return switch (way) {
@@ -84,7 +84,7 @@ pub const Stdx = struct {
     pub fn init(allocator: std.mem.Allocator) !Stdx {
         var stdx: Stdx = .{ .storage = try allocator.alloc(regex.Instruction, storage_len), .memory = undefined, .features = platform.CpuFeatures.detect() };
         for (&stdx.memory, 0..) |*memory, way| {
-            memory.* = try allocator.alloc(u64, regex.Searcher.memory_len(storage_len, 2 * groups_max, cache_words(@enumFromInt(way))));
+            memory.* = try allocator.alloc(u64, regex.Searcher.memory_len(storage_len, 2 * groups_max, cache_words(@fromBackingInt(@intCast(way)))));
         }
         return stdx;
     }
@@ -106,7 +106,7 @@ pub const Stdx = struct {
         }
         const program = &stdx.program;
         for (&stdx.searchers, stdx.memory, 0..) |*searcher, memory, way| {
-            const len = regex.Searcher.memory_len(program.forward_len, program.slot_count(), cache_words(@enumFromInt(way)));
+            const len = regex.Searcher.memory_len(program.forward_len, program.slot_count(), cache_words(@fromBackingInt(@intCast(way))));
             searcher.init(program, &.{ .features = stdx.features }, memory[0..len]);
         }
     }
@@ -115,7 +115,7 @@ pub const Stdx = struct {
     pub fn answer(stdx: *Stdx, text: []const u8, way: Way) Answer {
         if (stdx.refusal.len != 0) return .{ .kind = .refused, .refusal = stdx.refusal };
         const program = &stdx.program;
-        const searcher = &stdx.searchers[@intFromEnum(way)];
+        const searcher = &stdx.searchers[@backingInt(way)];
         const groups = searcher.captures(text, 0) orelse return .{ .kind = .none };
         var result: Answer = .{ .kind = .match, .groups = program.group_count };
         for (0..groups.len()) |index| {

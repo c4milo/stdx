@@ -44,18 +44,18 @@ pub const LevelCell = struct {
 
     /// Starts the cell at `level`.
     pub fn init(cell: *LevelCell, level: Level) void {
-        cell.* = .{ .level = .init(@intFromEnum(level)) };
+        cell.* = .{ .level = .init(@backingInt(level)) };
     }
 
     /// Changes the cell's level, from any thread. A record can see the old level for a short time
     /// after the change.
     pub fn set(cell: *LevelCell, level: Level) void {
-        cell.level.store(@intFromEnum(level), .monotonic);
+        cell.level.store(@backingInt(level), .monotonic);
     }
 
     /// The cell's level, with relaxed order: one plain load on x86_64 and arm64.
     pub fn get(cell: *const LevelCell) Level {
-        return @enumFromInt(cell.level.load(.monotonic));
+        return @fromBackingInt(@intCast(cell.level.load(.monotonic)));
     }
 };
 
@@ -78,7 +78,7 @@ pub const Config = struct {
     /// The least severe level that the binary keeps. A call below it compiles to nothing, and
     /// `.always` keeps the calls at `always` alone. The default is that of `std.log`: `debug` in a
     /// Debug build, and `info` in the others.
-    level: Level = if (builtin.mode == .Debug) .debug else .info,
+    level: Level = if (builtin.mode == .debug) .debug else .info,
     /// The fields that hold personal data, each with its mask. Each record of the logger writes
     /// the mask's text in place of the value of each field of that name (decision 92).
     masks: []const mask.FieldMask = &.{},

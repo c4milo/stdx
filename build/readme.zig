@@ -53,7 +53,7 @@ fn add_consumer(b: *std.Build) *std.Build.Step {
     const build = b.addSystemCommand(&.{ b.graph.zig_exe, "build", "--build-file" });
     build.addFileArg(b.path("tools/consumer/build.zig"));
     build.addArg("--system");
-    build.addArg(b.pathFromRoot("zig-pkg"));
+    build.addArg(b.root.joinString(b.allocator, "zig-pkg") catch @panic("OOM"));
     build.addArg("--cache-dir");
     _ = build.addOutputDirectoryArg("consumer-cache");
     build.addArg("--prefix");
@@ -93,7 +93,7 @@ fn add_excerpts(b: *std.Build) *std.Build.Step {
         .root_module = b.createModule(.{
             .root_source_file = b.path("tools/readme_examples.zig"),
             .target = b.graph.host,
-            .optimize = .Debug,
+            .optimize = .debug,
         }),
     });
     for (excerpted_files) |path| {

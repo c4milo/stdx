@@ -27,7 +27,7 @@ const State = assembly.State;
 /// Whether the assembly takes the parse: an aarch64 target built by LLVM, which places the
 /// assembly's registers, and level 1's tables, whose hashes the text writes.
 pub fn takes(comptime level: finder.Level) bool {
-    return assembly.fits(level) and builtin.cpu.arch == .aarch64 and builtin.zig_backend == .stage2_llvm;
+    return assembly.fits(level) and builtin.target.cpu.arch == .aarch64 and builtin.zig_backend == .stage2_llvm;
 }
 
 /// `encoder_parse.parse` for a level that `takes`.

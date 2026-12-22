@@ -67,7 +67,7 @@ const medium_len = 5000;
 const long_len = 140_000;
 
 fn input_of(case: Case) []const u8 {
-    var generator = codec.testing.split.Generator.init(@intFromEnum(case));
+    var generator = codec.testing.split.Generator.init(@backingInt(case));
     const len: usize = switch (case) {
         .empty => 0,
         .one => 1,
@@ -119,7 +119,7 @@ fn expect_frames(comptime level: u4, comptime with_checksum: bool) !void {
         // A frame of one block states its size, and asks no larger window than it.
         if (plain.len <= constants.block_len_max) try testing.expectEqual(@as(u64, plain.len), header.window_len);
         // Text and runs compress; random octets go out raw.
-        if (@intFromEnum(case) >= @intFromEnum(Case.medium) and case != .random) try testing.expect(written < plain.len / compressed_ratio_min);
+        if (@backingInt(case) >= @backingInt(Case.medium) and case != .random) try testing.expect(written < plain.len / compressed_ratio_min);
     }
 }
 

@@ -43,8 +43,8 @@ pub const Rule = enum {
 
     /// The rule that a claim line's word names.
     pub fn of_word(named: []const u8) ?Rule {
-        inline for (std.meta.fields(Rule)) |field| {
-            const rule: Rule = @enumFromInt(field.value);
+        inline for (@typeInfo(Rule).@"enum".field_values) |field_value| {
+            const rule: Rule = @fromBackingInt(@intCast(field_value));
             if (std.mem.eql(u8, named, rule.word())) return rule;
         }
         return null;
@@ -281,8 +281,8 @@ test "a taker names the literal that a searcher took for claim R14, and where th
 }
 
 test "a claim line's word names its rule" {
-    inline for (std.meta.fields(Rule)) |field| {
-        const rule: Rule = @enumFromInt(field.value);
+    inline for (@typeInfo(Rule).@"enum".field_values) |field_value| {
+        const rule: Rule = @fromBackingInt(@intCast(field_value));
         try testing.expectEqual(rule, Rule.of_word(rule.word()).?);
     }
     try testing.expect(Rule.of_word("prefix") == null);

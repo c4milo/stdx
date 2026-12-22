@@ -45,7 +45,7 @@ pub const Stream = struct {
 
     pub fn block_header(self: *Stream, last: bool, block_type: constants.BlockType) void {
         self.bits(@intFromBool(last), constants.final_bits);
-        self.bits(@intFromEnum(block_type), constants.type_bits);
+        self.bits(@backingInt(block_type), constants.type_bits);
     }
 
     pub fn stored(self: *Stream, last: bool, octets: []const u8) void {

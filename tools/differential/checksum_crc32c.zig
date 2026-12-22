@@ -1,6 +1,6 @@
 //! differential-checksum's CRC-32C part (design §8 step 62, decision 96). RFC 9260 Appendix A's
 //! generate_crc32c starts from no bytes and takes no running value, so std's
-//! `std.hash.crc.Crc32Iscsi` stands in for it from any other start. For every corpus file, and
+//! `std.hash.crc.@"CRC-32/ISCSI"` stands in for it from any other start. For every corpus file, and
 //! every CRC-32C path of stdx's that this CPU runs:
 //! - at every length from 0 to `Limits.len_max`, at an offset the file's seed draws, the path's
 //!   `crc32c` from 0 against RFC 9260's code, and from a start the seed draws against std's;
@@ -39,10 +39,21 @@ pub fn candidate(comptime path: checksum.Crc32cPath) Candidate {
     return .{ .name = "stdx " ++ @tagName(path), .update = Call.update, .path = path };
 }
 
+/// std's CRC-32C in its generic form, Zig 0.16's `std.hash.crc.Crc32Iscsi` on every target. Zig
+/// 0.17's `@"CRC-32/ISCSI"` on x86-64 with SSE4.2 is std's CRC32 path instead, whose state holds the
+/// CRC itself (decision 99).
+const StdCrc32c = std.hash.crc.Generic(u32, .{
+    .polynomial = checksum.constants.crc32c_polynomial,
+    .initial = checksum.constants.crc32c_conditioning,
+    .reflect_input = true,
+    .reflect_output = true,
+    .xor_output = checksum.constants.crc32c_conditioning,
+});
+
 /// std's CRC-32C of `bytes` from `start`. std's state holds the register, the one's complement of
 /// the CRC (RFC 7143 §13.1).
 fn std_crc32c(start: u32, bytes: []const u8) u32 {
-    var state: std.hash.crc.Crc32Iscsi = .{ .crc = start ^ checksum.constants.crc32c_conditioning };
+    var state: StdCrc32c = .{ .crc = start ^ checksum.constants.crc32c_conditioning };
     state.update(bytes);
     return state.final();
 }

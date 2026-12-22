@@ -220,9 +220,9 @@ const fill_quota = 10_000_000;
 fn fill(comptime text: []const u8, comptime arguments: anytype) []const u8 {
     @setEvalBranchQuota(fill_quota);
     comptime var out: []const u8 = text;
-    inline for (@typeInfo(@TypeOf(arguments)).@"struct".fields) |field| {
-        const key = "{[" ++ field.name ++ "]}";
-        const value = std.fmt.comptimePrint("{d}", .{@field(arguments, field.name)});
+    inline for (@typeInfo(@TypeOf(arguments)).@"struct".field_names) |field_name| {
+        const key = "{[" ++ field_name ++ "]}";
+        const value = std.fmt.comptimePrint("{d}", .{@field(arguments, field_name)});
         comptime var replaced: []const u8 = "";
         comptime var at: usize = 0;
         inline while (std.mem.indexOfPos(u8, out, at, key)) |found| {

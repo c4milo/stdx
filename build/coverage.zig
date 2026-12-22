@@ -10,17 +10,18 @@ const modules = @import("modules.zig");
 
 pub fn add(b: *std.Build, tool: *std.Build.Module) *std.Build.Step {
     const step = b.step("coverage", "Run every module's tests under kcov, and print each module's line coverage (Linux)");
-    const graph = modules.add(b, .{ .target = b.graph.host, .optimize = .Debug, .visibility = .private });
+    const graph = modules.add(b, .{ .target = b.graph.host, .optimize = .debug, .visibility = .private });
     const run = b.addRunArtifact(b.addExecutable(.{ .name = "coverage", .root_module = tool }));
     run.setCwd(b.path("."));
     // kcov's runs are the output, and the engine writes them under zig-out/coverage itself.
     run.has_side_effects = true;
-    inline for (@typeInfo(modules.Modules).@"struct".fields) |field| {
+    const modules_info = @typeInfo(modules.Modules).@"struct";
+    inline for (modules_info.field_names, modules_info.field_types) |field_name, field_type| {
         // `crypto` is optional, and this graph asks for no chapulin (decision 87).
-        if (comptime field.type != *std.Build.Module) continue;
+        if (comptime field_type != *std.Build.Module) continue;
         run.addArtifactArg(b.addTest(.{
-            .name = field.name ++ "-coverage",
-            .root_module = @field(graph, field.name),
+            .name = field_name ++ "-coverage",
+            .root_module = @field(graph, field_name),
             .use_llvm = true,
         }));
     }

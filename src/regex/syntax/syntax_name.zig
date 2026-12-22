@@ -58,6 +58,7 @@ pub fn take(reader: *codec.Reader) Error!Span {
 }
 
 const testing = std.testing;
+const fuzz_input = @import("fuzz_input");
 
 /// The octets of each name the limit's test makes: three digits.
 const test_name_len = 3;
@@ -74,7 +75,7 @@ test "take reads a name of letters, digits and _ to its >, and refuses any other
     for ([_][]const u8{ ">", "a-b>", "a b>", "na\xC3\xAFve>", "year", "" }) |text| {
         try testing.expectError(error.InvalidGroupName, take_text(text));
     }
-    const longest = "n" ** constants.group_name_len_max;
+    const longest = fuzz_input.repeat("n", constants.group_name_len_max);
     try testing.expectEqual(Span{ .start = 0, .len = longest.len }, try take_text(longest ++ ">"));
     try testing.expectError(error.GroupNameTooLong, take_text(longest ++ "n>"));
 }

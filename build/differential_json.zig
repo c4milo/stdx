@@ -8,11 +8,11 @@ const modules = @import("modules.zig");
 /// library graph of its own.
 pub fn add(b: *std.Build) *std.Build.Step {
     const step = b.step("test-differential-json", "Hold the json value encoder's text to std.json's, byte for byte");
-    const graph = modules.add(b, .{ .target = b.graph.host, .optimize = .Debug, .visibility = .private });
+    const graph = modules.add(b, .{ .target = b.graph.host, .optimize = .debug, .visibility = .private });
     const module = b.createModule(.{
         .root_source_file = b.path("tools/differential/json_value.zig"),
         .target = b.graph.host,
-        .optimize = .Debug,
+        .optimize = .debug,
     });
     module.addImport("json", graph.json);
     // The seeded draws, the statuses of a call, and the CPU features an encoder takes.

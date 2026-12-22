@@ -15,15 +15,15 @@ const builtin = @import("builtin");
 /// `@setRuntimeSafety(level.runtime_safety)`, or with the flag a caller copied from the level.
 pub const kept = kept_in(builtin.is_test, builtin.mode);
 
-fn kept_in(is_test: bool, mode: std.builtin.OptimizeMode) bool {
-    return is_test or mode == .Debug;
+fn kept_in(is_test: bool, mode: std.lang.Optimize) bool {
+    return is_test or mode == .debug;
 }
 
 test "runtime safety stays on in a test build and in a Debug build, whatever the caller chose" {
     try std.testing.expect(kept);
-    try std.testing.expect(!kept_in(false, .ReleaseSafe));
-    try std.testing.expect(kept_in(true, .ReleaseSafe));
-    try std.testing.expect(kept_in(false, .Debug));
+    try std.testing.expect(!kept_in(false, .safe));
+    try std.testing.expect(kept_in(true, .safe));
+    try std.testing.expect(kept_in(false, .debug));
 }
 
 /// How a function starts where decision 49 lets a caller turn its runtime safety checks off: with

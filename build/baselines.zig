@@ -47,8 +47,9 @@ const zlib_ng_all_fallbacks = zlib_ng_x86_64_fallbacks ++ [_][]const u8{
 /// One group of zlib-ng's architecture sources and the instructions its CMake flags add.
 const Group = struct { files: []const []const u8, features: std.Target.Cpu.Feature.Set = .empty };
 
-/// `evex512` gives the AVX-512 features their 512-bit registers in Clang 18 and later.
-const avx512 = [_]x86.Feature{ .avx512f, .avx512dq, .avx512bw, .avx512vl, .bmi2, .evex512 };
+/// The AVX-512 features of zlib-ng's AVX-512 sources. LLVM 22, under Zig 0.17, has no `evex512`:
+/// AVX-512F alone gives the 512-bit registers.
+const avx512 = [_]x86.Feature{ .avx512f, .avx512dq, .avx512bw, .avx512vl, .bmi2 };
 
 const zlib_ng_x86_64_groups = [_]Group{
     .{ .files = &.{"arch/x86/x86_features.c"}, .features = x86.featureSet(&.{.xsave}) },
@@ -97,8 +98,8 @@ const zlib_ng_common_macros = [_][]const u8{
 
 /// The host's architecture at its baseline CPU, with `features` added. Each library picks its SIMD
 /// code at run time, as stdx does, so neither needs the host's CPU model; and on a CPU with AVX10,
-/// Clang's own headers cannot inline the AVX-512 VL intrinsics both libraries call (their SSE2
-/// helpers then lack the `no-evex512` mark), which fails the build on the runners that have one.
+/// Clang's own headers could not inline the AVX-512 VL intrinsics both libraries call, under the
+/// LLVM of Zig 0.16, which failed the build on the runners that have one.
 fn host_with(b: *std.Build, features: std.Target.Cpu.Feature.Set) std.Build.ResolvedTarget {
     var query: std.Target.Query = .{ .cpu_model = .baseline };
     query.cpu_features_add.addFeatureSet(features);
@@ -107,7 +108,7 @@ fn host_with(b: *std.Build, features: std.Target.Cpu.Feature.Set) std.Build.Reso
 
 /// A module of C for the host with `features` added, built as the baselines' own builds build them.
 fn c_module(b: *std.Build, features: std.Target.Cpu.Feature.Set) *std.Build.Module {
-    return b.createModule(.{ .target = host_with(b, features), .optimize = .ReleaseFast, .link_libc = true });
+    return b.createModule(.{ .target = host_with(b, features), .optimize = .fast, .link_libc = true });
 }
 
 /// zlib-ng's include paths and macros, which every one of its objects compiles with.
@@ -156,11 +157,9 @@ const ZlibNg = struct {
 pub fn link(b: *std.Build, consumer: *std.Build.Module) bool {
     const libdeflate = b.lazyDependency("libdeflate", .{}) orelse return false;
     const zlib_ng_package = b.lazyDependency("zlib_ng", .{}) orelse return false;
-    const arch = b.graph.host.result.cpu.arch;
-    // libdeflate marks its AVX-512 functions with target attributes instead, which need the
-    // `evex512` feature in the target on a host CPU without AVX-512.
-    const evex512 = if (arch == .x86_64) x86.featureSet(&.{.evex512}) else std.Target.Cpu.Feature.Set.empty;
-    const library = b.addLibrary(.{ .name = "baselines_c", .linkage = .static, .root_module = c_module(b, evex512) });
+    // libdeflate marks its AVX-512 functions with target attributes instead, which LLVM 22, under
+    // Zig 0.17, compiles for a host CPU without AVX-512 with no feature added.
+    const library = b.addLibrary(.{ .name = "baselines_c", .linkage = .static, .root_module = c_module(b, .empty) });
     const module = library.root_module;
     module.addIncludePath(libdeflate.path(""));
     module.addCSourceFiles(.{ .root = libdeflate.path(""), .files = &libdeflate_sources });
@@ -173,7 +172,7 @@ pub fn link(b: *std.Build, consumer: *std.Build.Module) bool {
     _ = headers.addCopyFile(zlib_ng_package.path("zlib_name_mangling.h.empty"), "zlib_name_mangling-ng.h");
     const zlib_ng: ZlibNg = .{ .package = zlib_ng_package, .headers = headers.getDirectory() };
     zlib_ng.configure(module);
-    switch (arch) {
+    switch (b.graph.host.result.cpu.arch) {
         .x86_64 => {
             zlib_ng.add_common(module, &zlib_ng_x86_64_fallbacks);
             zlib_ng.link_groups(b, consumer, &zlib_ng_x86_64_groups);

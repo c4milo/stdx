@@ -66,7 +66,7 @@ pub fn add(b: *std.Build) ?*std.Build.Module {
         .linkage = .static,
         .root_module = b.createModule(.{
             .target = b.resolveTargetQuery(.{ .cpu_model = .baseline }),
-            .optimize = .ReleaseFast,
+            .optimize = .fast,
             .link_libc = true,
         }),
     });
@@ -87,7 +87,7 @@ pub fn add(b: *std.Build) ?*std.Build.Module {
     const module = b.createModule(.{
         .root_source_file = b.path("tools/oracle/oracle.zig"),
         .target = b.graph.host,
-        .optimize = .Debug,
+        .optimize = .debug,
     });
     module.link_libc = true;
     module.linkLibrary(library);

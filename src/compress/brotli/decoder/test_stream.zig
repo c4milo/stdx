@@ -117,7 +117,7 @@ pub const Stream = struct {
     /// One block type in each category, NPOSTFIX, NDIRECT's four high bits, one context mode, and
     /// one tree in each context map: the header of the simplest compressed meta-block.
     pub fn simple_header(self: *Stream, postfix_bits: u2, direct_high: u4, mode: u2) void {
-        for (0..@typeInfo(Category).@"enum".fields.len) |_| self.count(1);
+        for (0..@typeInfo(Category).@"enum".field_names.len) |_| self.count(1);
         self.put(postfix_bits, constants.postfix_field_bits);
         self.put(direct_high, constants.direct_field_bits);
         self.put(mode, constants.context_mode_bits);

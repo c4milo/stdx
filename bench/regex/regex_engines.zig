@@ -301,5 +301,5 @@ pub fn groups(pattern: Pattern, batch: Texts) ?usize {
 }
 
 comptime {
-    std.debug.assert(names.len == std.meta.fields(Engine).len);
+    std.debug.assert(names.len == @typeInfo(Engine).@"enum".field_names.len);
 }

@@ -88,7 +88,7 @@ pub const Visibility = enum { exported, private };
 /// The build settings of one graph.
 pub const Settings = struct {
     target: std.Build.ResolvedTarget,
-    optimize: std.builtin.OptimizeMode,
+    optimize: std.lang.Optimize,
     visibility: Visibility,
     /// chapulin's module, which build/crypto.zig asks for, or null for a graph with no `crypto`.
     chapulin: ?*std.Build.Module = null,

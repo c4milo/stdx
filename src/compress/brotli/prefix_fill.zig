@@ -154,11 +154,11 @@ pub fn fill_ranged(comptime root_bits: u5, value_of: anytype, entries: []Entry, 
 /// doubled to that width; returns the code after the last.
 inline fn fill_root_runs(comptime root_bits: u5, value_of: anytype, entries: []Entry, ranges: *const Ranges, len: u8, first_code: u32) u32 {
     assert(len >= 1 and len <= root_bits);
-    const Index = std.meta.Int(.unsigned, root_bits);
+    const Index = @Int(.unsigned, root_bits);
     const root: *[1 << root_bits]Entry = entries[0 .. 1 << root_bits];
     const shift: u5 = @intCast(@bitSizeOf(u32) - @as(u32, len));
     // aarch64 reverses a code's bits with one instruction, RBIT; x86-64 has none, and takes 15.
-    const by_table = comptime !builtin.cpu.arch.isAARCH64() and root_bits <= @bitSizeOf(u8);
+    const by_table = comptime !builtin.target.cpu.arch.isAARCH64() and root_bits <= @bitSizeOf(u8);
     var code = first_code;
     var next = ranges.heads[len];
     // Each run holds a symbol at least, so a length's runs end within the alphabet.
@@ -189,11 +189,10 @@ inline fn reversed_root(code: u32, len: u8) u8 {
     return reversed_octets[@as(u8, @truncate(code))] >> @intCast(@bitSizeOf(u8) - len);
 }
 
-/// The entry of a symbol's code of `len` bits, which links no second level, as one value, so that
-/// it takes one store.
+/// The entry of a symbol's code of `len` bits, which links no second level. Zig 0.17 refuses the
+/// `@bitCast` of an extern struct that passed it through a `u32` before.
 pub inline fn symbol_entry(value: u16, len: u8) Entry {
-    const word: u32 = @bitCast(Entry{ .value = value, .len = len, .second_bits = 0 });
-    return @bitCast(word);
+    return .{ .value = value, .len = len, .second_bits = 0 };
 }
 
 /// Writes `entry`, a code of `len` bits at most the root's, whose bits as the stream holds them are
@@ -202,7 +201,7 @@ pub inline fn symbol_entry(value: u16, len: u8) Entry {
 pub inline fn write_within_root(comptime root_bits: u5, root: *[1 << root_bits]Entry, index: u32, len: u8, entry: Entry) void {
     switch (len) {
         inline 1...root_bits => |code_len| {
-            const low: std.meta.Int(.unsigned, code_len) = @intCast(index);
+            const low: @Int(.unsigned, code_len) = @intCast(index);
             inline for (0..1 << (root_bits - code_len)) |copy| root[@as(usize, low) + (copy << code_len)] = entry;
         },
         else => unreachable,

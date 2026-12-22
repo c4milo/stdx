@@ -171,7 +171,7 @@ pub fn tokens_hash(comptime claims: json.Claims, workload: *const Workload, room
             consumed += batch.consumed;
             for (room.slots[0..batch.filled]) |slot| {
                 std.debug.assert(slot.ended);
-                hash.update(&.{@intFromEnum(slot.kind)});
+                hash.update(&.{@backingInt(slot.kind)});
                 hash.update(room.output[slot.start..][0..slot.len]);
             }
             if (batch.status == .done) break;

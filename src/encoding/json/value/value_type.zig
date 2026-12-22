@@ -45,13 +45,13 @@ pub fn shape_of(comptime T: type) Shape {
     };
 }
 
-fn int_shape(comptime T: type, comptime int: std.builtin.Type.Int) Shape {
+fn int_shape(comptime T: type, comptime int: std.lang.Type.Int) Shape {
     if (int.bits > @bitSizeOf(u64)) @compileError("json integers take at most 64 bits, not " ++ @typeName(T));
     return if (int.signedness == .unsigned) .unsigned else .signed;
 }
 
-fn slice_shape(comptime T: type, comptime pointer: std.builtin.Type.Pointer) Shape {
-    if (pointer.size != .slice or !pointer.is_const) @compileError("json values take const slices alone, not " ++ @typeName(T));
+fn slice_shape(comptime T: type, comptime pointer: std.lang.Type.Pointer) Shape {
+    if (pointer.size != .slice or !pointer.attrs.@"const") @compileError("json values take const slices alone, not " ++ @typeName(T));
     return .slice;
 }
 
@@ -78,7 +78,7 @@ fn depth_within(comptime T: type, comptime seen: usize) usize {
         .array, .slice => 1 + depth_within(Child(T), seen + 1),
         .structure => blk: {
             var deepest: usize = 0;
-            inline for (std.meta.fields(T)) |field| deepest = @max(deepest, depth_within(field.type, seen + 1));
+            inline for (@typeInfo(T).@"struct".field_types) |field_type| deepest = @max(deepest, depth_within(field_type, seen + 1));
             break :blk 1 + deepest;
         },
         else => 0,
@@ -90,8 +90,9 @@ pub fn fields_max(comptime T: type) usize {
     return switch (comptime shape_of(T)) {
         .optional, .array, .slice => fields_max(Child(T)),
         .structure => blk: {
-            var most: usize = std.meta.fields(T).len;
-            inline for (std.meta.fields(T)) |field| most = @max(most, fields_max(field.type));
+            const field_types = @typeInfo(T).@"struct".field_types;
+            var most: usize = field_types.len;
+            inline for (field_types) |field_type| most = @max(most, fields_max(field_type));
             break :blk most;
         },
         else => 0,

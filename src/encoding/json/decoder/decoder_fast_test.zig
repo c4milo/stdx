@@ -68,9 +68,9 @@ const flip_octets = "{}[]:,\"\\ \t\n\x1e0-.eEtfnu\x00\x1f\x80\xc3\xff";
 /// past `pending_len` are never read.
 pub fn expect_same_state(fast: *const Decoder, checked: *const Decoder) !void {
     try testing.expect(fast.containers.eql(&checked.containers));
-    inline for (@typeInfo(Decoder).@"struct".fields) |field| {
-        const skipped = comptime std.mem.eql(u8, field.name, "containers") or std.mem.eql(u8, field.name, "pending");
-        if (!skipped) try testing.expectEqual(@field(checked, field.name), @field(fast, field.name));
+    inline for (@typeInfo(Decoder).@"struct".field_names) |field_name| {
+        const skipped = comptime std.mem.eql(u8, field_name, "containers") or std.mem.eql(u8, field_name, "pending");
+        if (!skipped) try testing.expectEqual(@field(checked, field_name), @field(fast, field_name));
     }
     try testing.expectEqualSlices(u8, checked.pending[0..checked.pending_len], fast.pending[0..fast.pending_len]);
 }

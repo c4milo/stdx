@@ -145,7 +145,7 @@ test "decode_all decodes every member, and refuses what follows the last unless 
     decoder.init(.{});
     try testing.expectError(error.NoSpaceLeft, decoder.decode_all(stream.slice(), output[0..8]));
     // RFC 1952 §2.3.1: a member starts with ID1 and ID2, so ten zero octets start none.
-    stream.append(&(.{0} ** constants.fixed_header_len));
+    stream.append(&@as([constants.fixed_header_len]u8, @splat(0)));
     decoder.init(.{});
     try testing.expectError(error.InvalidIdentification, decoder.decode_all(stream.slice(), &output));
     // Two of the shortest members: a fixed block holding end-of-block alone, and no octet decoded.
@@ -172,7 +172,7 @@ test "decode_all decodes every member, and refuses what follows the last unless 
 const Optional = enum { text, extra, name, comment, header_crc };
 
 fn has(index: usize, field: Optional) bool {
-    return (index >> @intFromEnum(field)) & 1 != 0;
+    return (index >> @backingInt(field)) & 1 != 0;
 }
 
 /// Every member shape: each of FTEXT, FEXTRA, FNAME, FCOMMENT and FHCRC present or not.

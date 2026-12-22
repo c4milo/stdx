@@ -53,7 +53,7 @@ pub const Table = struct {
     pub const len = 1 << constants.code_length_table_bits;
 
     /// An index into `entries`: its type holds every index and no other.
-    pub const Index = std.meta.Int(.unsigned, constants.code_length_table_bits);
+    pub const Index = @Int(.unsigned, constants.code_length_table_bits);
 
     /// Builds the table of the code length code huffman.zig built complete: its `counts` of each
     /// length and its `symbols` in code order (RFC 1951 §3.2.2). It places the codes of each

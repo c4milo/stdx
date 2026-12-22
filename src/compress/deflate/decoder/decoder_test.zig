@@ -12,6 +12,7 @@ const deflate = @import("decoder.zig");
 const Decoder = deflate.Decoder;
 const test_stream = @import("../test_stream.zig");
 const claims = @import("../claims.zig");
+const fuzz_input = @import("fuzz_input");
 
 /// The most octets a test decodes into.
 const output_len_max = 4096;
@@ -163,7 +164,7 @@ test "fixed-code literals, and matches that overlap their own output" {
     stream.fixed_literal('x');
     stream.fixed_pair(258, 1);
     stream.fixed_literal(constants.end_of_block);
-    try expect_decodes(stream.slice(), "abcabcabcx" ++ "x" ** 258);
+    try expect_decodes(stream.slice(), "abcabcabcx" ++ fuzz_input.repeat("x", 258));
 }
 
 test "every length and distance code's extra bits, across block boundaries" {

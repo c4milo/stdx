@@ -25,8 +25,8 @@ const CpuFeatures = @import("platform_cpu_features.zig").CpuFeatures;
 /// one `CpuFeatures.detect()`.
 pub fn data_independent_timing(features: CpuFeatures) bool {
     // The register exists on arm64 alone, so another target compiles no `mrs`.
-    if (comptime builtin.cpu.arch != .aarch64) return false;
-    if (!readable(features, builtin.cpu.arch)) return false;
+    if (comptime builtin.target.cpu.arch != .aarch64) return false;
+    if (!readable(features, builtin.target.cpu.arch)) return false;
     return dit_of(read_dit());
 }
 
@@ -42,8 +42,8 @@ fn readable(features: CpuFeatures, arch: std.Target.Cpu.Arch) bool {
 /// operating system sets DOITM, another architecture, and an arm64 core whose `features` hold no
 /// FEAT_DIT.
 pub fn set_data_independent_timing(features: CpuFeatures, enabled: bool) bool {
-    if (comptime builtin.cpu.arch != .aarch64) return false;
-    if (!readable(features, builtin.cpu.arch)) return false;
+    if (comptime builtin.target.cpu.arch != .aarch64) return false;
+    if (!readable(features, builtin.target.cpu.arch)) return false;
     write_dit(register_of(enabled));
     assert(dit_of(read_dit()) == enabled);
     return true;
@@ -104,7 +104,7 @@ test "a core without FEAT_DIT has no mode to read or set" {
 test "the calling thread's mode follows each set, and returns to what it was" {
     const features = CpuFeatures.detect();
     const before = data_independent_timing(features);
-    if (builtin.cpu.arch != .aarch64 or !features.dit) {
+    if (builtin.target.cpu.arch != .aarch64 or !features.dit) {
         try testing.expect(!before);
         try testing.expect(!set_data_independent_timing(features, true));
         return;

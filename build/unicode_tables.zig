@@ -18,7 +18,7 @@ pub fn add(b: *std.Build, tool_module: *std.Build.Module) *std.Build.Step {
 
     const write = b.addRunArtifact(tool);
     for (data_files) |file| write.addFileArg(b.path(file));
-    write.addArg(b.pathFromRoot(tables));
+    write.addArg(b.root.joinString(b.allocator, tables) catch @panic("OOM"));
     write.has_side_effects = true;
     b.step("unicode-tables", "Write the unicode module's tables from Unicode 17.0.0's data files").dependOn(&write.step);
 

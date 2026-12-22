@@ -8,11 +8,11 @@
 
 set -euo pipefail
 
-readonly version="0.16.0"
+readonly version="0.17.1"
 # SHA-256 of each tarball, from https://ziglang.org/download/index.json.
-readonly sha256_x86_64_linux="70e49664a74374b48b51e6f3fdfbf437f6395d42509050588bd49abe52ba3d00"
-readonly sha256_aarch64_linux="ea4b09bfb22ec6f6c6ceac57ab63efb6b46e17ab08d21f69f3a48b38e1534f17"
-readonly sha256_aarch64_macos="b23d70deaa879b5c2d486ed3316f7eaa53e84acf6fc9cc747de152450d401489"
+readonly sha256_x86_64_linux="3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a"
+readonly sha256_aarch64_linux="a1546d5646eb184437918d6635ca6b762a0e889eac09cef720ee7a1ed3fe7795"
+readonly sha256_aarch64_macos="75f1bc7a1e9852f17ec9a0c1895f767c4ec56d46bc8a834920eece1d0359dd8d"
 
 if [[ $# -ne 1 ]]; then
   echo "usage: install_zig.sh <install-dir>" >&2

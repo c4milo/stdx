@@ -96,7 +96,7 @@ pub const Writer = struct {
 
     /// Writes an integer in the given byte order, or returns `error.NoSpaceLeft` and writes
     /// nothing.
-    pub fn write_int(self: *Writer, comptime T: type, value: T, endian: std.builtin.Endian) error{NoSpaceLeft}!void {
+    pub fn write_int(self: *Writer, comptime T: type, value: T, endian: std.lang.Endian) error{NoSpaceLeft}!void {
         comptime assert(@typeInfo(T).int.bits % @bitSizeOf(u8) == 0);
         var octets: [@sizeOf(T)]u8 = undefined;
         std.mem.writeInt(T, &octets, value, endian);

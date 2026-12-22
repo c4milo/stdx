@@ -11,6 +11,7 @@ const parser = @import("logfmt_parser_test.zig");
 const queue = @import("ring.zig");
 const std_log = @import("std_log.zig");
 const time = @import("time.zig");
+const fuzz_input = @import("fuzz_input");
 
 const Adapter = std_log.Adapter;
 const Adapted = std_log.Adapted;
@@ -71,7 +72,7 @@ test "each level of std.log gives its own, a scope joins the prefix, and .defaul
 }
 
 /// A prefix that leaves room for a dot and the scope `.abc` in `prefix_len_max` bytes.
-const longest_prefix = "a" ** (constants.prefix_len_max - ".abc".len);
+const longest_prefix = fuzz_input.repeat("a", constants.prefix_len_max - ".abc".len);
 
 test "a scope joins the prefix with a dot, up to prefix_len_max bytes" {
     try testing.expectEqualStrings("app.http", comptime std_log.prefix_of("app", .http));
@@ -101,13 +102,13 @@ test "a level that the logger or the build turns off writes no record" {
 const long_len = constants.record_len_max + 1;
 
 /// A message that each format writes in more bytes than it holds: each byte a control character.
-const controls = [_]u8{0x01} ** constants.record_len_max;
+const controls: [constants.record_len_max]u8 = @splat(0x01);
 
 /// Requires that a message longer than `value_len_max` ends with the cut mark, and that one whose
 /// escapes pass `record_len_max` goes out cut, in a record that fits, for `format`.
 fn expect_cut(comptime format: logger.Format) !void {
     var output: Output = undefined;
-    const long = [_]u8{'a'} ** long_len;
+    const long: [long_len]u8 = @splat('a');
     const kept: Adapter = .{ .config = .{ .format = format, .level = .debug } };
     const written = Adapted(kept).write(.info, .default, null, &output, "{s}", .{&long});
     const cut_text = long[0..constants.value_len_max_default] ++ constants.cut_mark;
@@ -203,7 +204,7 @@ test "a full ring drops a message, and the drain writes the count before the nex
     ring.init(&storage);
     const plain: Adapter = .{ .config = .{ .level = .debug } };
     var output: Output = undefined;
-    const filler = [_]u8{'a'} ** constants.value_len_max_default;
+    const filler: [constants.value_len_max_default]u8 = @splat('a');
     for (0..filler_count) |_| _ = Adapted(plain).write(.info, .default, &ring, &output, "{s}", .{&filler});
     var buffer: Output = undefined;
     var drain = ring.drain(&buffer);

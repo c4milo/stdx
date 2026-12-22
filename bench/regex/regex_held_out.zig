@@ -231,7 +231,7 @@ fn ready(call: *Call, stdx_pattern: []const u8, rust_pattern: []const u8) ?u64 {
 
 /// Holds one candidate's answer to its engine's count, and times its operation where they agree.
 fn admit(row: *Row, engine: Engine, operation: timing.Operation, answer: ?u64, counts: rebar.Counts) void {
-    const index = @intFromEnum(engine);
+    const index = @backingInt(engine);
     const given = answer orelse {
         row.cells[index] = .refused;
         return;
@@ -300,8 +300,8 @@ fn report_row(io: std.Io, out: *std.Io.Writer, arena: std.mem.Allocator, files: 
     var row: Row = .{ .cells = @splat(.untimed) };
     for (calls, answers) |*call, answer| admit(&row, call.engine, .{ .context = call, .run_once = Call.run_once }, answer, bench.count);
     for (timed, answers) |engine, answer| {
-        if (row.cells[@intFromEnum(engine)] != .differs) continue;
-        std.debug.print("bench-regex: {s} gives {d} for {s}, and rebar gives {d}\n", .{ engines.names[@intFromEnum(engine)], answer.?, bench.name, count_of(bench.count, engine) });
+        if (row.cells[@backingInt(engine)] != .differs) continue;
+        std.debug.print("bench-regex: {s} gives {d} for {s}, and rebar gives {d}\n", .{ engines.names[@backingInt(engine)], answer.?, bench.name, count_of(bench.count, engine) });
     }
     try print_count(out, bench);
     const items = if (section == .searches) @as(f64, @floatFromInt(haystack.len)) / timing.octets_per_megabyte else 1.0 / per_thousand;
@@ -389,10 +389,10 @@ test "admit times each candidate whose answer is its engine's count, and names t
     const counts: rebar.Counts = .{ .go = 4, .rust = 3, .re2 = 5 };
     const answers = [timed.len]?u64{ 5, 4, 4, null };
     for (timed, answers) |engine, answer| admit(&row, engine, operation, answer, counts);
-    try testing.expect(row.cells[@intFromEnum(Engine.stdx)] == .timed);
-    try testing.expect(row.cells[@intFromEnum(Engine.rust)] == .differs);
-    try testing.expect(row.cells[@intFromEnum(Engine.go)] == .timed);
-    try testing.expect(row.cells[@intFromEnum(Engine.stdx_again)] == .refused);
+    try testing.expect(row.cells[@backingInt(Engine.stdx)] == .timed);
+    try testing.expect(row.cells[@backingInt(Engine.rust)] == .differs);
+    try testing.expect(row.cells[@backingInt(Engine.go)] == .timed);
+    try testing.expect(row.cells[@backingInt(Engine.stdx_again)] == .refused);
     try testing.expectEqual(@as(usize, 2), row.timed);
 }
 

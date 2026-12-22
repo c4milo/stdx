@@ -19,7 +19,7 @@ pub fn add(b: *std.Build, step: *std.Build.Step, timing: *std.Build.Module, grap
     const module = b.createModule(.{
         .root_source_file = b.path("bench/base64/base64.zig"),
         .target = baseline,
-        .optimize = .ReleaseSafe,
+        .optimize = .safe,
     });
     module.addImport("timing", timing);
     module.addImport("codec", graph.codec);

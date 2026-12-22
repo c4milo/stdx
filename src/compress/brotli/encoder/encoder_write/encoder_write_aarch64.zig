@@ -22,7 +22,7 @@ const Error = error{NoSpaceLeft};
 const State = assembly.State;
 
 /// Whether the assembly takes the writer: an aarch64 target built by LLVM.
-pub const takes = builtin.cpu.arch == .aarch64 and builtin.zig_backend == .stage2_llvm;
+pub const takes = builtin.target.cpu.arch == .aarch64 and builtin.zig_backend == .stage2_llvm;
 
 /// `write_commands` where the assembly `takes`.
 pub fn write(writer: *codec.BitWriter, input: []const u8, commands: *const encoder_commands.Commands, codes: anytype) Error!void {

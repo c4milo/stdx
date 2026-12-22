@@ -55,7 +55,7 @@ pub fn Description(comptime Object: type) type {
 
         /// chapulin's description for the calling thread.
         pub fn on_thread(self: *const Self) Object.Cpu {
-            return cpu_of(Object.Cpu, self.features, self.statement.holds(), builtin.cpu.arch);
+            return cpu_of(Object.Cpu, self.features, self.statement.holds(), builtin.target.cpu.arch);
         }
 
         /// The C value of the description for the calling thread.
@@ -85,14 +85,14 @@ pub const Statement = enum {
 
 /// The value a program makes once, from its CPU features and its random source.
 pub fn init(features: platform.CpuFeatures, random: chapulin.tcp.RandomSource) Context {
-    const tcp = description_of(chapulin.tcp, features, builtin.cpu.arch);
+    const tcp = description_of(chapulin.tcp, features, builtin.target.cpu.arch);
     const context: Context = .{
         .hash = .{ .description = tcp },
         .jws = .{ .description = tcp, .random = random },
         .features = features,
         .random = random,
         .tcp_description = tcp,
-        .quic_description = description_of(chapulin.quic, features, builtin.cpu.arch),
+        .quic_description = description_of(chapulin.quic, features, builtin.target.cpu.arch),
     };
     std.debug.assert(context.random.ptr == random.ptr and context.jws.random.ptr == random.ptr);
     return context;
@@ -356,8 +356,8 @@ test "the value keeps the program's features and random source, and both objects
     try testing.expectEqualSlices(u8, &.{ 0, 1, 2 }, &bytes);
     const tcp = tcp_cpu(context);
     const quic = quic_cpu(context);
-    inline for (@typeInfo(chapulin.tcp.Cpu).@"struct".fields) |field| {
-        try testing.expectEqual(@field(tcp, field.name), @field(quic, field.name));
+    inline for (@typeInfo(chapulin.tcp.Cpu).@"struct".field_names) |field_name| {
+        try testing.expectEqual(@field(tcp, field_name), @field(quic, field_name));
     }
     // The hash and the signer hold the TCP object's descriptions, and the signer the random source.
     try testing.expectEqual(context.tcp_description, context.hash.description);
@@ -369,12 +369,12 @@ test "a call takes the description that init made for the thread's statement" {
     var counter: Counter = .{};
     const features = platform.CpuFeatures.detect();
     const context = init(features, counter.source());
-    const statement = statement_of(features, builtin.cpu.arch);
-    const expected = described(features, statement.holds(), builtin.cpu.arch);
+    const statement = statement_of(features, builtin.target.cpu.arch);
+    const expected = described(features, statement.holds(), builtin.target.cpu.arch);
     try testing.expectEqual(expected, tcp_cpu(context));
     // The C values are chapulin's of the descriptions under the statement and without it.
-    const stated = chapulin.tcp.cpu_bits(described(features, true, builtin.cpu.arch));
-    const unstated = chapulin.tcp.cpu_bits(described(features, false, builtin.cpu.arch));
+    const stated = chapulin.tcp.cpu_bits(described(features, true, builtin.target.cpu.arch));
+    const unstated = chapulin.tcp.cpu_bits(described(features, false, builtin.target.cpu.arch));
     try testing.expectEqual(stated, context.tcp_description.stated_bits);
     try testing.expectEqual(unstated, context.tcp_description.unstated_bits);
     try testing.expectEqual(chapulin.tcp.cpu_bits(tcp_cpu(context)), context.tcp_description.bits_on_thread());

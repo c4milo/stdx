@@ -8,7 +8,7 @@ const builtin = @import("builtin");
 const linux = std.os.linux;
 
 /// Whether this host can have the counters at all.
-pub const available = builtin.os.tag == .linux;
+pub const available = builtin.target.os.tag == .linux;
 
 /// The counters, as perf_event_open numbers them, and where each stands in `Counters.stop`'s
 /// counts.
@@ -27,7 +27,7 @@ pub const Counters = struct {
         for (events, &counters.fds) |event, *fd| {
             var attr: linux.perf_event_attr = .{
                 .type = .HARDWARE,
-                .config = @intFromEnum(event),
+                .config = @backingInt(event),
                 .flags = .{ .disabled = true, .exclude_kernel = true, .exclude_hv = true },
             };
             const result = linux.perf_event_open(&attr, 0, -1, -1, linux.PERF.FLAG.FD_CLOEXEC);
@@ -51,7 +51,7 @@ pub const Counters = struct {
         for (self.fds, &counts) |fd, *count| {
             var octets: [@sizeOf(u64)]u8 = undefined;
             // The kernel writes each count in the host's order.
-            count.* = if (linux.read(fd, &octets, octets.len) == octets.len) std.mem.readInt(u64, &octets, builtin.cpu.arch.endian()) else 0;
+            count.* = if (linux.read(fd, &octets, octets.len) == octets.len) std.mem.readInt(u64, &octets, builtin.target.cpu.arch.endian()) else 0;
         }
         return counts;
     }

@@ -58,8 +58,8 @@ pub const Xxh64Path = enum {
     pub fn built(path: Xxh64Path) bool {
         return switch (path) {
             .scalar => true,
-            .aarch64 => builtin.cpu.arch == .aarch64,
-            .avx512 => builtin.cpu.arch == .x86_64,
+            .aarch64 => builtin.target.cpu.arch == .aarch64,
+            .avx512 => builtin.target.cpu.arch == .x86_64,
         };
     }
 };
@@ -156,7 +156,7 @@ fn process_stripes(path: Xxh64Path, accumulators: *[constants.xxh64_lanes]u64, o
 }
 
 fn process_stripes_avx512(accumulators: *[constants.xxh64_lanes]u64, octets: []const u8) void {
-    if (builtin.cpu.arch != .x86_64) unreachable;
+    if (builtin.target.cpu.arch != .x86_64) unreachable;
     stdx_checksum_xxh64_avx512(accumulators, octets.ptr, octets.len / stripe_len);
 }
 
@@ -178,7 +178,7 @@ fn process_stripes_scalar(accumulators: *[constants.xxh64_lanes]u64, octets: []c
 /// M1 Pro; the product comes first instead, so the chain is an add, a rotate and a multiply. The
 /// loads take each lane least significant octet first, as a little-endian load does.
 fn process_stripes_aarch64(accumulators: *[constants.xxh64_lanes]u64, octets: []const u8) void {
-    if (builtin.cpu.arch != .aarch64) unreachable;
+    if (builtin.target.cpu.arch != .aarch64) unreachable;
     var source = octets.ptr;
     var stripes = octets.len / stripe_len;
     assert(stripes > 0);

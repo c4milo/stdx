@@ -37,7 +37,7 @@ pub fn Frame(comptime field_bits: usize) type {
         position: u32,
         filled: std.StaticBitSet(field_bits),
 
-        pub const empty: @This() = .{ .position = 0, .filled = .initEmpty() };
+        pub const empty: @This() = .{ .position = 0, .filled = .empty };
     };
 }
 
@@ -85,8 +85,9 @@ fn string_text(token: *const Token) Refusal![]const u8 {
 }
 
 fn enum_tag(comptime U: type, name: []const u8) Refusal!U {
-    inline for (std.meta.fields(U)) |field| {
-        if (std.mem.eql(u8, field.name, name)) return @enumFromInt(field.value);
+    const info = @typeInfo(U).@"enum";
+    inline for (info.field_names, info.field_values) |field_name, field_value| {
+        if (std.mem.eql(u8, field_name, name)) return @fromBackingInt(@intCast(field_value));
     }
     // RFC 8259 §9, the parser's representation: an enum takes its tags alone.
     return error.UnknownEnumName;
@@ -129,7 +130,7 @@ fn accept_member(comptime U: type, target: *U, frames: anytype, level: usize, to
             // RFC 8259 §9, the parser's representation: a struct takes an object.
             if (token.kind != .begin_object) return error.TypeMismatch;
             frame.position = 1;
-            frame.filled = .initEmpty();
+            frame.filled = .empty;
             return false;
         },
         1 => {
@@ -155,28 +156,30 @@ fn accept_member(comptime U: type, target: *U, frames: anytype, level: usize, to
 }
 
 fn field_index(comptime U: type, name: []const u8) Refusal!usize {
-    inline for (std.meta.fields(U), 0..) |field, index| {
-        if (std.mem.eql(u8, field.name, name)) return index;
+    inline for (@typeInfo(U).@"struct".field_names, 0..) |field_name, index| {
+        if (std.mem.eql(u8, field_name, name)) return index;
     }
     // RFC 8259 §9, the parser's representation: a struct takes its fields alone.
     return error.UnknownField;
 }
 
 fn accept_field(comptime U: type, target: *U, frames: anytype, level: usize, token: *Token, which: usize) Refusal!bool {
-    inline for (std.meta.fields(U), 0..) |field, index| {
-        if (index == which) return accept(field.type, &@field(target, field.name), frames, level + 1, token);
+    const info = @typeInfo(U).@"struct";
+    inline for (info.field_names, info.field_types, 0..) |field_name, field_type, index| {
+        if (index == which) return accept(field_type, &@field(target, field_name), frames, level + 1, token);
     }
     unreachable;
 }
 
 /// Fills each field no member named with its default, or null for an optional one.
 fn fill_missing(comptime U: type, target: *U, filled: anytype) Refusal!void {
-    inline for (std.meta.fields(U), 0..) |field, index| {
+    const info = @typeInfo(U).@"struct";
+    inline for (info.field_names, info.field_types, info.field_attrs, 0..) |field_name, field_type, attributes, index| {
         if (!filled.isSet(index)) {
-            if (comptime field.defaultValue()) |default| {
-                @field(target, field.name) = default;
-            } else if (comptime value_type.shape_of(field.type) == .optional) {
-                @field(target, field.name) = null;
+            if (comptime attributes.defaultValue(field_type)) |default| {
+                @field(target, field_name) = default;
+            } else if (comptime value_type.shape_of(field_type) == .optional) {
+                @field(target, field_name) = null;
             } else {
                 // RFC 8259 §9, the parser's representation: this field has no default.
                 return error.MissingField;

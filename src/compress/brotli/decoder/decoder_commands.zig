@@ -18,7 +18,7 @@ const Error = state_module.Error;
 const count_work = state_module.count_work;
 
 pub fn blocks_of(state: *State, category: Category) *state_module.Blocks {
-    return &state.blocks[@intFromEnum(category)];
+    return &state.blocks[@backingInt(category)];
 }
 
 /// Whether the next element of `category` needs a block switch first (RFC 7932 §9.3): its block is
@@ -147,13 +147,13 @@ pub fn insert_copy_entry_value(symbol: u16) u16 {
 
 /// A symbol as it indexes `insert_copy_entry_values`, which holds a value for each index, so that
 /// the read takes no bounds check.
-const SymbolIndex = std.meta.Int(.unsigned, constants.insert_copy_symbol_bits);
+const SymbolIndex = @Int(.unsigned, constants.insert_copy_symbol_bits);
 
 /// Each symbol's entry value, at comptime; the indices past the alphabet hold zeros.
 const insert_copy_entry_values: [1 << constants.insert_copy_symbol_bits]u16 = values: {
     @setEvalBranchQuota(command_codes_branch_quota);
     assert(std.math.maxInt(@TypeOf(command_codes[0].extra_bits)) < 1 << constants.insert_copy_extra_count_bits);
-    var values = [_]u16{0} ** (1 << constants.insert_copy_symbol_bits);
+    var values: [1 << constants.insert_copy_symbol_bits]u16 = @splat(0);
     for (command_codes, 0..) |code, symbol| values[symbol] = symbol | @as(u16, code.extra_bits) << constants.insert_copy_symbol_bits;
     break :values values;
 };

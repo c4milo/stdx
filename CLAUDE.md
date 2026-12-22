@@ -104,7 +104,7 @@ body or in the step's entry in design §8. A `NOT CAUGHT` means a test is missin
 
 ## Conventions
 
-- Zig 0.16. One library, no binary; the tools and the benchmarks are the only executables.
+- Zig 0.17. One library, no binary; the tools and the benchmarks are the only executables.
 - Names spell words out: `window_len`, not `wlen`. No vowel-dropping. Vocabulary the RFCs use
   stays as they spell it (`BTYPE`, `HLIT`, `FDICT`, `Window_Size`, `WBITS`), in doc comments and
   citations; Zig names are snake_case (`window_size`). One-letter names only for loop indices.
@@ -323,8 +323,8 @@ Change this section when a step adds or renames a command.
 - Model checks: `zig build verify` proves `src/unicode/utf8/utf8_proofs.zig`, which `utf8.zig`
   names as `pub const proofs`, with sapo under CBMC (decision 97 as amended). It roots a module of
   its own at `utf8.zig` and gives it `sapo`; the library's `utf8` receives no package. It needs
-  cbmc on the path, and `tools/ci.sh` runs it where cbmc is on the path. It is not part of `zig
-  build test`.
+  cbmc on the path. sapo has no build for Zig 0.17 yet, so until it does the step fails and says
+  why, and `tools/ci.sh` skips it (decision 99). It is not part of `zig build test`.
 - Lean proofs: `zig build lean` builds `spec/lean/` with lake through pepegrillo's `lean` engine,
   then checks `src/unicode/utf8/utf8_vectors.txt`, `src/encoding/json/number_vectors.txt`,
   `src/regex/utf8_split_vectors.txt` and `src/regex/matcher_vectors.txt` are what the proved
@@ -405,7 +405,7 @@ Change this section when a step adds or renames a command.
   split. It then requires the low 32 bits of every XXH64 path this CPU runs to equal libzstd's
   Content_Checksum at every length from 0 to 4096 and over every file, and each path's state under
   a seeded split to give all 64 bits of one call. Last, it requires every CRC-32C path this CPU
-  runs to equal RFC 9260 Appendix A's sample code from 0, and std's `std.hash.crc.Crc32Iscsi`
+  runs to equal RFC 9260 Appendix A's sample code from 0, and std's generic CRC-32C
   from a seeded start, at every length from 0 to 4096 and over every file, and each path's
   `Crc32c` under a seeded split to equal the RFC's code. It builds stdx for the architecture's
   baseline CPU, so each SIMD path runs because detection found its instructions.
@@ -566,8 +566,8 @@ Change this section when a step adds or renames a command.
   and their chart is `regex-rebar-others` (decision 86). `-- --held-out` times both sets alone.
   It needs cargo and go on the path. The `bench` workflow offers it.
 - Checksum benchmark: `zig build bench-checksum -Doracles` times every CRC-32 and Adler-32 path
-  this CPU runs against zlib, Wuffs, libdeflate and zlib-ng, every CRC-32C path against std's
-  `std.hash.crc.Crc32Iscsi`, and every XXH64 path beside the fastest CRC-32 path, from 64 bytes
+  this CPU runs against zlib, Wuffs, libdeflate and zlib-ng, every CRC-32C path against
+  std's generic CRC-32C, and every XXH64 path beside the fastest CRC-32 path, from 64 bytes
   to 1 MiB, with the timing of `bench/timing/timing.zig`. `bench/run.sh <report.md> bench-checksum -Doracles` pins
   and records it, and the `bench` workflow offers it.
 - base64 benchmark: `zig build bench-base64 -Doracles` times base 64 encoding and decoding by
@@ -591,7 +591,7 @@ Change this section when a step adds or renames a command.
 - CI: `tools/ci.sh [report.md]` runs every check above that needs no fixed machine, builds every
   program with `zig build -Doracles`, and writes the report; `.github/workflows/main.yml` runs it
   on each push to main, on Linux on x86-64 and aarch64 and on macOS on arm64 (decisions 19 and
-  26). `tools/install_zig.sh` installs Zig 0.16.0 there, checked against a pinned SHA-256, and
+  26). `tools/install_zig.sh` installs Zig 0.17.1 there, checked against a pinned SHA-256, and
   `tools/install_lean.sh` Lean 4.34.0 on the x86-64 Linux runner, where the Lean proofs run.
 - Charts: each release draws them (decision 85 as amended on 2026-11-26). On each release tag,
   and when a person names a tag in its `release` input, the `bench` workflow runs every job that

@@ -10,6 +10,7 @@ const deflate = @import("decoder.zig");
 const decoder_test = @import("decoder_test.zig");
 const Stream = decoder_test.Stream;
 const test_stream = @import("../test_stream.zig");
+const fuzz_input = @import("fuzz_input");
 
 /// A complete code for the code length alphabet: 13 symbols of 4 bits and 6 of 5, since
 /// 13/16 + 6/32 = 1 (RFC 1951 §3.2.2). The long codes go to the last six symbols of
@@ -200,7 +201,7 @@ test "codes longer than the fast path's tables decode alike, literals, lengths a
 /// `long_codes_runs` runs.
 const long_codes_run = "nkkkk";
 const long_codes_runs = 16;
-const long_codes_output = "abcdefghijklmnmnmmmmn" ++ long_codes_run ** long_codes_runs;
+const long_codes_output = "abcdefghijklmnmnmmmmn" ++ fuzz_input.repeat(long_codes_run, long_codes_runs);
 
 /// A stream whose literal/length and distance codes run from 1 bit to 15, past both tables.
 fn long_codes_stream(stream: *Stream) void {
@@ -373,7 +374,7 @@ test "RFC 1951 section 3.2.7: HLIT of 286 codes, the most, is accepted" {
     block.literal(&stream, 285);
     block.distance(&stream, 0);
     block.literal(&stream, constants.end_of_block);
-    try decoder_test.expect_decodes(stream.slice(), "d" ** 259);
+    try decoder_test.expect_decodes(stream.slice(), fuzz_input.repeat("d", 259));
 }
 
 test "RFC 1951 section 3.2.7: HLIT past 286 codes is refused" {
@@ -481,7 +482,7 @@ test "RFC 1951 section 3.2.6: distance code 30 is refused when its code is longe
 }
 
 test "every refusal is corrupt input, not a feature refused" {
-    inline for (@typeInfo(deflate.Corrupt).error_set.?) |corrupt| {
-        try testing.expectEqual(codec.Refusal.corrupt, deflate.refusal(@field(anyerror, corrupt.name)));
+    inline for (@typeInfo(deflate.Corrupt).error_set.error_names.?) |corrupt_name| {
+        try testing.expectEqual(codec.Refusal.corrupt, deflate.refusal(@field(anyerror, corrupt_name)));
     }
 }

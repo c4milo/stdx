@@ -8,6 +8,7 @@ const searcher_test = @import("searcher_test.zig");
 const Fixture = searcher_test.Fixture;
 const Span = @import("../matcher.zig").Span;
 const dfa_suffix = @import("../dfa/dfa_suffix.zig");
+const fuzz_input = @import("fuzz_input");
 
 /// The octets of a test's haystack: some steps of `skip_lanes` octets, and a part of one.
 const haystack_steps = 6;
@@ -361,7 +362,7 @@ test "a reverse DFA that gives up at a place of a wide suffix hands the search t
 /// text with no place, which the plain search covers while the claim rests.
 const short_text = "ab xa";
 const rest_text_len = 4096;
-const rest_text = [_]u8{':'} ** rest_text_len;
+const rest_text: [rest_text_len]u8 = @splat(':');
 
 /// The rests of a claim before it is dropped: the first, and one for each doubling.
 const rests = constants.account_rest_doublings_max + 1;
@@ -425,7 +426,7 @@ test "a search of claim R4's second and third rules pays for each candidate that
     // holds a step, which compares both offsets at once.
     var other: usize = 0;
     while (other == literal.first_at or other == literal.last_at) other += 1;
-    var text = ("a x:y a x:y a x:y" ++ "b" ** constants.skip_lanes).*;
+    var text = ("a x:y a x:y a x:y" ++ fuzz_input.repeat("b", constants.skip_lanes)).*;
     for (0..3) |copy| text[copy * "a x:y ".len + 1 + other] = '!';
     try testing.expectEqual(@as(?Span, null), fixture.searcher.find(&text, 0));
     const balance = constants.account_credit_bytes + text.len - 3 * constants.account_miss_bytes;

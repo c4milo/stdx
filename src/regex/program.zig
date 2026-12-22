@@ -242,7 +242,7 @@ pub const Program = struct {
 comptime {
     assert(@sizeOf(Instruction) == 4 * @sizeOf(u32));
     assert(@alignOf(Instruction) == @alignOf(u32));
-    assert(std.meta.fields(Context).len == constants.context_count);
+    assert(@typeInfo(Context).@"enum".field_names.len == constants.context_count);
 }
 
 const testing = std.testing;

@@ -135,7 +135,7 @@ test "a seed replays its schedule, and another seed draws another" {
 
 test "the schedule draws every piece kind, within its bounds" {
     var schedule = split.Schedule.init(1);
-    var seen = [_]bool{false} ** 5;
+    var seen: [5]bool = @splat(false);
     for (0..10_000) |_| {
         const len = schedule.piece_len(100_000);
         const kind: usize = if (len == 0) 0 else if (len == 1) 1 else if (len <= 16) 2 else if (len <= 4096) 3 else 4;

@@ -55,8 +55,8 @@ pub const Adler32Path = enum {
     pub fn built(path: Adler32Path) bool {
         return switch (path) {
             .scalar, .vector => true,
-            .avx2, .avx512, .vnni => builtin.cpu.arch == .x86_64,
-            .udot => builtin.cpu.arch == .aarch64,
+            .avx2, .avx512, .vnni => builtin.target.cpu.arch == .x86_64,
+            .udot => builtin.target.cpu.arch == .aarch64,
         };
     }
 };
@@ -83,22 +83,22 @@ pub fn update(path: Adler32Path, adler: u32, octets: []const u8) u32 {
 }
 
 fn vnni(adler: u32, octets: []const u8) u32 {
-    if (builtin.cpu.arch != .x86_64) unreachable;
+    if (builtin.target.cpu.arch != .x86_64) unreachable;
     return stdx_checksum_adler32_vnni(adler, octets.ptr, octets.len);
 }
 
 fn udot(adler: u32, octets: []const u8) u32 {
-    if (builtin.cpu.arch != .aarch64) unreachable;
+    if (builtin.target.cpu.arch != .aarch64) unreachable;
     return stdx_checksum_adler32_udot(adler, octets.ptr, octets.len);
 }
 
 fn avx512(adler: u32, octets: []const u8) u32 {
-    if (builtin.cpu.arch != .x86_64) unreachable;
+    if (builtin.target.cpu.arch != .x86_64) unreachable;
     return stdx_checksum_adler32_avx512(adler, octets.ptr, octets.len);
 }
 
 fn avx2(adler: u32, octets: []const u8) u32 {
-    if (builtin.cpu.arch != .x86_64) unreachable;
+    if (builtin.target.cpu.arch != .x86_64) unreachable;
     return stdx_checksum_adler32_avx2(adler, octets.ptr, octets.len);
 }
 

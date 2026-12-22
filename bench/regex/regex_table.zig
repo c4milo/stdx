@@ -32,7 +32,7 @@ pub const Row = struct {
     timed: usize = 0,
 
     pub fn add(row: *Row, engine: Engine, operation: timing.Operation) void {
-        row.cells[@intFromEnum(engine)] = .{ .timed = row.timed };
+        row.cells[@backingInt(engine)] = .{ .timed = row.timed };
         row.operations[row.timed] = operation;
         row.timed += 1;
     }
@@ -57,9 +57,9 @@ pub const Row = struct {
             }
         }
         // A row of rebar's sets may hold no stdx, where its answer was not its engine's count.
-        const stdx = rates[@intFromEnum(Engine.stdx)];
+        const stdx = rates[@backingInt(Engine.stdx)];
         for (ratio_bases) |other| {
-            const rate = rates[@intFromEnum(other)] orelse {
+            const rate = rates[@backingInt(other)] orelse {
                 try out.writeAll(" |");
                 continue;
             };
@@ -75,7 +75,7 @@ pub const Row = struct {
     /// The operations a round times in another order each run: all but `stdx, again`, which
     /// stays last in each round (decision 86).
     fn rotated_len(row: *const Row) usize {
-        const again = row.cells[@intFromEnum(Engine.stdx_again)];
+        const again = row.cells[@backingInt(Engine.stdx_again)];
         if (again == .timed and again.timed == row.timed - 1) return row.timed - 1;
         return row.timed;
     }
@@ -92,7 +92,7 @@ const small_ratio = 0.1;
 pub fn print_head(out: *std.Io.Writer, title: []const u8, first: []const u8, second: []const u8) !void {
     try out.print("## {s}\n\n| {s} | {s} |", .{ title, first, second });
     for (engines.names) |name| try out.print(" {s} |", .{name});
-    for (ratio_bases) |base| try out.print(" stdx / {s} |", .{engines.names[@intFromEnum(base)]});
+    for (ratio_bases) |base| try out.print(" stdx / {s} |", .{engines.names[@backingInt(base)]});
     try out.writeAll("\n|---|---|");
     for (0..engine_count + ratio_bases.len) |_| try out.writeAll("---|");
     try out.writeAll("\n");
@@ -163,7 +163,7 @@ test "a row with no stdx prints its other cells and leaves each ratio empty" {
     var recorded: Recorded = .{ .place = 0, .log = &log };
     const operation: timing.Operation = .{ .context = &recorded, .run_once = Recorded.run_once };
     var row: Row = .{ .cells = @splat(.none) };
-    row.cells[@intFromEnum(Engine.stdx)] = .differs;
+    row.cells[@backingInt(Engine.stdx)] = .differs;
     row.add(.rust, operation);
     row.add(.go, operation);
     var buffer: [output_len_max]u8 = undefined;

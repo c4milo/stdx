@@ -250,19 +250,19 @@ test "a tally in vectors is its counts added one by one, the last counts of an a
 test "a price is its counts' entropy, some bits for each code and some for the header" {
     // 4096 literals, 3 in 4 of them one letter, and end-of-block. In eighths of a bit, log2 of
     // 4097 is 96, of 3072 93 and of 1024 80; end-of-block's count of 1 has a log2 of 0.
-    var literal_length = [_]u16{0} ** constants.literal_length_used;
+    var literal_length: [constants.literal_length_used]u16 = @splat(0);
     literal_length['a'] = 3072;
     literal_length['b'] = 1024;
     literal_length[constants.end_of_block] = 1;
-    const distance = [_]u16{0} ** constants.distance_used;
+    const distance: [constants.distance_used]u16 = @splat(0);
     const entropy = 4097 * 96 - 3072 * 93 - 1024 * 80;
     const header = (3 * constants.header_estimate_symbol_bits + constants.header_estimate_bits) * constants.cost_eighths_per_bit;
     try testing.expectEqual(@as(u64, entropy + header), block(&literal_length, &distance));
     // A check's newest symbols have no end-of-block; as a block they have one.
-    var before = [_]u16{0} ** constants.literal_length_used;
+    var before: [constants.literal_length_used]u16 = @splat(0);
     before['a'] = 2048;
     before[constants.end_of_block] = 1;
-    var newest = [_]u16{0} ** constants.literal_length_used;
+    var newest: [constants.literal_length_used]u16 = @splat(0);
     newest['a'] = 1024;
     newest['b'] = 1024;
     const priced = check(&literal_length, &before, &distance, &distance);

@@ -123,15 +123,15 @@ fn current(comptime U: type, value: *const U, positions: []u32, level: usize) Em
 }
 
 fn current_member(comptime U: type, value: *const U, positions: []u32, level: usize) Emit {
-    const fields = std.meta.fields(U);
+    const info = @typeInfo(U).@"struct";
     const position = positions[level];
     if (position == 0) return .{ .token = .begin_object };
-    if (position == end_of(fields.len)) return .{ .token = .end_object };
+    if (position == end_of(info.field_names.len)) return .{ .token = .end_object };
     const field_index = (position - 1) / member_positions;
-    inline for (fields, 0..) |field, index| {
+    inline for (info.field_names, info.field_types, 0..) |field_name, field_type, index| {
         if (index == field_index) {
-            if (position % member_positions == 1) return .{ .token = .{ .name = .last }, .octets = field.name };
-            return current(field.type, &@field(value, field.name), positions, level + 1);
+            if (position % member_positions == 1) return .{ .token = .{ .name = .last }, .octets = field_name };
+            return current(field_type, &@field(value, field_name), positions, level + 1);
         }
     }
     unreachable;
@@ -162,16 +162,16 @@ fn advance(comptime U: type, value: *const U, positions: []u32, level: usize, nu
 }
 
 fn advance_member(comptime U: type, value: *const U, positions: []u32, level: usize, null_members: NullMembers) bool {
-    const fields = std.meta.fields(U);
+    const info = @typeInfo(U).@"struct";
     const position = positions[level];
     // A value's position: it moves on once the field's value ends.
-    if (position > 1 and position % member_positions == 0 and position < end_of(fields.len)) {
+    if (position > 1 and position % member_positions == 0 and position < end_of(info.field_names.len)) {
         const field_index = position / member_positions - 1;
-        inline for (fields, 0..) |field, index| {
-            if (index == field_index and !advance(field.type, &@field(value, field.name), positions, level + 1, null_members)) return false;
+        inline for (info.field_names, info.field_types, 0..) |field_name, field_type, index| {
+            if (index == field_index and !advance(field_type, &@field(value, field_name), positions, level + 1, null_members)) return false;
         }
     }
-    if (step(positions, level, end_of(fields.len))) return true;
+    if (step(positions, level, end_of(info.field_names.len))) return true;
     if (null_members == .omitted) skip_null_members(U, value, positions, level);
     return false;
 }
@@ -180,13 +180,14 @@ fn advance_member(comptime U: type, value: *const U, positions: []u32, level: us
 /// optional with no value. The fields come in the order of their positions, so one pass takes
 /// the whole row, and leaves the cursor at the next member's name or at the struct's end.
 fn skip_null_members(comptime U: type, value: *const U, positions: []u32, level: usize) void {
-    inline for (std.meta.fields(U), 0..) |field, index| {
-        if (comptime value_type.shape_of(field.type) == .optional) {
+    const info = @typeInfo(U).@"struct";
+    inline for (info.field_names, info.field_types, 0..) |field_name, field_type, index| {
+        if (comptime value_type.shape_of(field_type) == .optional) {
             const name_position = member_positions * index + 1;
-            if (positions[level] == name_position and @field(value, field.name) == null) positions[level] += member_positions;
+            if (positions[level] == name_position and @field(value, field_name) == null) positions[level] += member_positions;
         }
     }
-    assert(positions[level] <= end_of(std.meta.fields(U).len));
+    assert(positions[level] <= end_of(info.field_names.len));
 }
 
 fn advance_container(comptime Element: type, len: usize, value: anytype, positions: []u32, level: usize, null_members: NullMembers) bool {

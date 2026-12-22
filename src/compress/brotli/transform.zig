@@ -36,9 +36,9 @@ pub const Kind = enum(u8) {
 
     /// The octets an OmitFirstk or OmitLastk drops, k; 0 for the other transforms.
     fn omitted_len(kind: Kind) usize {
-        const value = @intFromEnum(kind);
-        if (value >= @intFromEnum(Kind.omit_last_1)) return value - @intFromEnum(Kind.omit_last_1) + 1;
-        if (value >= @intFromEnum(Kind.omit_first_1)) return value - @intFromEnum(Kind.omit_first_1) + 1;
+        const value = @backingInt(kind);
+        if (value >= @backingInt(Kind.omit_last_1)) return value - @backingInt(Kind.omit_last_1) + 1;
+        if (value >= @backingInt(Kind.omit_first_1)) return value - @backingInt(Kind.omit_first_1) + 1;
         return 0;
     }
 };
@@ -71,7 +71,7 @@ fn serialize() [constants.transforms_serialized_len]u8 {
     var octets: [constants.transforms_serialized_len]u8 = undefined;
     var len: usize = 0;
     for (table) |transform| {
-        for ([_][]const u8{ transform.prefix, &.{0}, &.{@intFromEnum(transform.kind)}, transform.suffix, &.{0} }) |part| {
+        for ([_][]const u8{ transform.prefix, &.{0}, &.{@backingInt(transform.kind)}, transform.suffix, &.{0} }) |part| {
             @memcpy(octets[len..][0..part.len], part);
             len += part.len;
         }
@@ -115,7 +115,7 @@ fn body_of(kind: Kind, word_len: usize) Body {
     const omitted = kind.omitted_len();
     if (omitted == 0) return .{ .start = 0, .len = word_len };
     if (word_len < omitted) return .{ .start = 0, .len = 0 };
-    if (@intFromEnum(kind) >= @intFromEnum(Kind.omit_last_1)) return .{ .start = 0, .len = word_len - omitted };
+    if (@backingInt(kind) >= @backingInt(Kind.omit_last_1)) return .{ .start = 0, .len = word_len - omitted };
     return .{ .start = omitted, .len = word_len - omitted };
 }
 
@@ -213,6 +213,7 @@ fn ferment(word: []u8, position: usize) usize {
 // Tests.
 
 const testing = std.testing;
+const fuzz_input = @import("fuzz_input");
 
 fn expect_transformed(expected: []const u8, id: usize, word: []const u8) !void {
     var output: [constants.transformed_word_len_max]u8 = undefined;
@@ -246,7 +247,7 @@ test "Ferment follows UTF-8 lead octets, and never writes past the word" {
 
 test "the longest transformation of the longest word fits the output" {
     var longest: usize = 0;
-    const word = "a" ** constants.word_len_max;
+    const word = fuzz_input.repeat("a", constants.word_len_max);
     for (0..constants.transforms_count) |id| {
         var output: [constants.transformed_word_len_max]u8 = undefined;
         longest = @max(longest, apply(id, word, &output));
