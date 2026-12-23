@@ -9,6 +9,7 @@ const constants = @import("constants.zig");
 const Writer = std.Io.Writer;
 
 const block_len = constants.block_len;
+const wide_len = constants.wide_len;
 const Block = @Vector(block_len, u8);
 const BlockMask = std.meta.Int(.unsigned, block_len);
 
@@ -61,6 +62,12 @@ inline fn copy_plain(writer: *Writer, text: []const u8) usize {
     const space = writer.buffer[writer.end..];
     const len = @min(text.len, space.len);
     var copied: usize = 0;
+    // Four blocks take one branch between them, where one block takes one.
+    while (len - copied >= wide_len) : (copied += wide_len) {
+        const blocks: @Vector(wide_len, u8) = text[copied..][0..wide_len].*;
+        if (@reduce(.Or, special_in(blocks))) break;
+        space[copied..][0..wide_len].* = blocks;
+    }
     while (len - copied >= block_len) : (copied += block_len) {
         const block: Block = text[copied..][0..block_len].*;
         if (@reduce(.Or, special_in(block))) break;
@@ -156,7 +163,8 @@ fn expected_of(text: []const u8, storage: []u8) []const u8 {
     return storage[0..len];
 }
 
-const test_text_len = 70;
+/// Two wide moves, and a block or less after them.
+const test_text_len = wide_len + wide_len + block_len - 1;
 const test_room_len = test_text_len * "&quot;".len;
 
 fn expect_written(text: []const u8, room_len: usize) !void {

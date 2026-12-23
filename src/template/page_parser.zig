@@ -13,6 +13,8 @@ pub const Part = union(enum) {
     text: []const u8,
     /// The name of a value, or `.` for the item of the section.
     value: []const u8,
+    /// A value that can start an address. The parser gives `.value`, and `page_context.zig` this.
+    url_value: []const u8,
     section: Section,
 };
 
@@ -158,7 +160,7 @@ fn read_tag(comptime inside: []const u8, comptime refusal: *Refusal) error{Refus
     return .{ kind, name };
 }
 
-fn first_line(text: []const u8) []const u8 {
+pub fn first_line(text: []const u8) []const u8 {
     return text[0 .. std.mem.indexOfAny(u8, text, "\r\n") orelse text.len];
 }
 
@@ -185,7 +187,7 @@ fn describe(comptime parts: []const Part) []const u8 {
     for (parts) |part| {
         text = text ++ switch (part) {
             .text => |held| "'" ++ held ++ "'",
-            .value => |name| "<" ++ name ++ ">",
+            .value, .url_value => |name| "<" ++ name ++ ">",
             .section => |section| (if (section.inverted) "^" else "#") ++ section.name ++ "[" ++ describe(section.parts) ++ "]",
         };
     }

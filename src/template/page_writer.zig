@@ -4,6 +4,7 @@
 const std = @import("std");
 const constants = @import("constants.zig");
 const html_text = @import("html_text.zig");
+const url_text = @import("url_text.zig");
 const page_parser = @import("page_parser.zig");
 const Part = page_parser.Part;
 const Section = page_parser.Section;
@@ -30,7 +31,8 @@ fn write_parts(writer: *Writer, comptime parts: []const Part, scope: anytype) Wr
     inline for (parts) |part| {
         switch (part) {
             .text => |text| try write_text(writer, text),
-            .value => |name| try write_value(writer, name, find(name, scope)),
+            .value => |name| try write_value(writer, name, find(name, scope), html_text.write),
+            .url_value => |name| try write_value(writer, name, find(name, scope), url_text.write),
             .section => |section| try write_section(writer, section, scope),
         }
     }
@@ -52,6 +54,8 @@ fn write_section(writer: *Writer, comptime section: Section, scope: anytype) Wri
     switch (comptime kind_of(section.name, @TypeOf(value.*))) {
         .truth => if (value.*) try write_parts(writer, section.parts, scope),
         .optional => if (value.*) |*held| try write_item(writer, section, held, scope),
+        // A text is one value, and not a list of its bytes.
+        .text => if (value.*.len > 0) try write_item(writer, section, value, scope),
         .list => for (value.*[0..]) |*item| try write_item(writer, section, item, scope),
     }
 }
@@ -69,13 +73,14 @@ fn is_there(comptime name: []const u8, value: anytype) bool {
     return switch (comptime kind_of(name, @TypeOf(value.*))) {
         .truth => value.*,
         .optional => value.* != null,
-        .list => value.len > 0,
+        .text, .list => value.*.len > 0,
     };
 }
 
-const SectionKind = enum { truth, optional, list };
+const SectionKind = enum { truth, optional, text, list };
 
 fn kind_of(comptime name: []const u8, comptime Value: type) SectionKind {
+    if (is_text(Value)) return .text;
     switch (@typeInfo(Value)) {
         .bool => return .truth,
         .optional => return .optional,
@@ -83,16 +88,19 @@ fn kind_of(comptime name: []const u8, comptime Value: type) SectionKind {
         .pointer => |pointer| if (pointer.size == .slice or (pointer.size == .one and @typeInfo(pointer.child) == .array)) return .list,
         else => {},
     }
-    @compileError("decision 102: a section needs a bool, an optional or a list: " ++ name ++ " is a " ++ @typeName(Value));
+    @compileError("decision 102: a section needs a bool, an optional, a text or a list: " ++ name ++ " is a " ++ @typeName(Value));
 }
 
-fn write_value(writer: *Writer, comptime name: []const u8, value: anytype) Writer.Error!void {
+/// How a text goes to the page: `html_text.write`, or `url_text.write` where it can start an address.
+const WriteText = fn (*Writer, []const u8) Writer.Error!void;
+
+fn write_value(writer: *Writer, comptime name: []const u8, value: anytype, comptime write_as: WriteText) Writer.Error!void {
     const Value = @TypeOf(value.*);
-    if (comptime is_text(Value)) return html_text.write(writer, value.*[0..]);
+    if (comptime is_text(Value)) return write_as(writer, value.*[0..]);
     switch (@typeInfo(Value)) {
         .int => return write_integer(writer, value.*),
-        .@"enum" => |info| if (info.is_exhaustive) return html_text.write(writer, @tagName(value.*)),
-        .optional => return if (value.*) |*held| write_value(writer, name, held),
+        .@"enum" => |info| if (info.is_exhaustive) return write_as(writer, @tagName(value.*)),
+        .optional => return if (value.*) |*held| write_value(writer, name, held, write_as),
         .@"struct", .@"union" => if (@hasDecl(Value, method)) return value.write_html(writer),
         else => {},
     }

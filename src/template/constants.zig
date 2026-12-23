@@ -16,6 +16,9 @@ pub const compile_branches_max = 20_000_000;
 /// baseline of x86-64 and of aarch64.
 pub const block_len = 16;
 
+/// The bytes that a long text moves at a time. Four blocks take one branch between them.
+pub const wide_len = 4 * block_len;
+
 /// The most bytes that a 64-bit integer takes in decimal, its sign included.
 pub const integer_len_max = 20;
 
