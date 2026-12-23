@@ -1,6 +1,6 @@
 //! `zig build bench-trace -Doracles`: what a span of the `trace` module costs the thread that makes
 //! it, and what it costs the thread that encodes it (decision 100, design §8 step 65). It prints
-//! three tables:
+//! four tables:
 //!
 //! 1. The start and the end of one span, for each strategy of `Strategy`, beside a capture of
 //!    `stdx.log` with the same four values. Each run starts with an empty ring that holds all its
@@ -9,10 +9,15 @@
 //!    alone.
 //! 3. The drain: a `Batch` that takes and encodes the spans of a full ring, with the bytes of each
 //!    span in the ring's record and in the request.
+//! 4. The rows of table 2 again, in a second program that links libc. Zig 0.16's std finds the
+//!    vDSO's clock by the table `DT_HASH`, which an arm64 kernel need not have, and else makes a
+//!    system call. libc finds it by `DT_GNU_HASH`. The first program links no libc, because libc's
+//!    `memcpy` would take the place of the one that the other rows time.
 //!
-//! Each number is the median of `timing.run_count` runs with the spread, every strategy interleaved
-//! in one run (decision 20).
+//! Each number is the median of `timing.run_count` runs with the spread. Every strategy runs in each
+//! round, from one place later than the round before (decision 20).
 
+const builtin = @import("builtin");
 const std = @import("std");
 const assert = std.debug.assert;
 const log = @import("log");
@@ -64,6 +69,9 @@ const Strategy = enum {
 };
 
 const strategies = std.enums.values(Strategy);
+
+/// The strategies of the program that links libc: those that read the clock.
+const clock_strategies = [_]Strategy{ .clock, .recorded_4_clock };
 
 /// The state of one strategy. Each has a ring of its own.
 const Bench = struct {
@@ -162,24 +170,30 @@ pub fn main(init: std.process.Init) !void {
     var out_buffer: [4096]u8 = undefined;
     var stdout = std.Io.File.stdout().writerStreaming(init.io, &out_buffer);
     const out = &stdout.interface;
-    try report_calls(arena, init.io, out);
-    try report_drain(arena, init.io, out);
+    if (builtin.link_libc) {
+        try out.writeAll("\n## One span in a program that links libc, ns\n\nlibc reads the clock with no system call. ");
+        try report_calls(arena, init.io, out, &clock_strategies);
+    } else {
+        try out.writeAll("## One span on the thread that makes it, ns\n\n");
+        try report_calls(arena, init.io, out, strategies);
+        try report_drain(arena, init.io, out);
+    }
     try out.flush();
 }
 
-/// Times each strategy, and prints the cost of one span of each.
-fn report_calls(arena: std.mem.Allocator, io: std.Io, out: *std.Io.Writer) !void {
-    var operations: [strategies.len]timing.Operation = undefined;
-    inline for (strategies, &operations) |strategy, *operation| {
+/// Times each of `timed`, and prints the cost of one span of each.
+fn report_calls(arena: std.mem.Allocator, io: std.Io, out: *std.Io.Writer, comptime timed: []const Strategy) !void {
+    var operations: [timed.len]timing.Operation = undefined;
+    inline for (timed, &operations) |strategy, *operation| {
         const bench = try arena.create(Bench);
         try bench.init(arena, io);
         operation.* = .{ .context = bench, .run_once = Bench.run(strategy) };
     }
-    var runs: [strategies.len][timing.run_count]f64 = undefined;
-    timing.time_interleaved(io, &operations, &runs);
-    try out.print("## One span on the thread that makes it, ns\n\nThe start and the end of {d} spans a run, with nothing between them. No span drops, and no thread drains the ring.\n\n", .{spans_per_run});
+    var runs: [timed.len][timing.run_count]f64 = undefined;
+    timing.time_rotated(io, &operations, &runs, timed.len);
+    try out.print("The start and the end of {d} spans a run, with nothing between them. No span drops, and no thread drains the ring.\n\n", .{spans_per_run});
     try out.writeAll("| Strategy | ns |\n| --- | --- |\n");
-    for (strategies, runs) |strategy, strategy_runs| {
+    for (timed, runs) |strategy, strategy_runs| {
         const summary = timing.summarize(strategy_runs);
         try out.print("| {s} | {d:.1} ± {d:.1}% |\n", .{ strategy.title(), summary.median / spans_per_run, summary.spread * 100 });
     }
@@ -199,7 +213,7 @@ fn report_drain(arena: std.mem.Allocator, io: std.Io, out: *std.Io.Writer) !void
         operation.* = .{ .context = drain, .run_once = Drain.run_once };
     }
     var runs: [filled.len][timing.run_count]f64 = undefined;
-    timing.time_interleaved(io, &operations, &runs);
+    timing.time_rotated(io, &operations, &runs, filled.len);
     try out.print("\n## One span on the thread that encodes it, ns\n\nOne `Batch` takes {d} spans.\n\n", .{spans_per_run});
     try out.writeAll("| Spans | ns | Bytes in the ring | Bytes in the request |\n| --- | --- | --- | --- |\n");
     for (filled, &drains, runs) |strategy, *drain, drain_runs| {
