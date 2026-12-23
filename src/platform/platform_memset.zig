@@ -41,18 +41,29 @@ pub fn memset(destination: ?[*]u8, value: c_int, len: usize) callconv(.c) ?[*]u8
     if (len < vector_len) {
         for (0..len) |index| {
             octets[index] = octet;
-            std.mem.doNotOptimizeAway(octets);
+            keep_stores(octets);
         }
         return destination;
     }
     const fill: @Vector(vector_len, u8) = @splat(octet);
     for (0..len / vector_len) |store| {
         octets[store * vector_len ..][0..vector_len].* = fill;
-        std.mem.doNotOptimizeAway(octets);
+        keep_stores(octets);
     }
     // The last store overlaps the one before it where the length is not a whole number of stores.
     octets[len - vector_len ..][0..vector_len].* = fill;
     return destination;
+}
+
+/// Tells the compiler that something reads the bytes at `octets`, with the pointer in a register.
+/// `std.mem.doNotOptimizeAway` puts the pointer in a stack slot, and in ReleaseSafe with libc a
+/// stack slot adds a stack protector. musl calls `memset` before it sets up the thread-local
+/// storage that holds the protector's guard, so a static program stopped before `main`.
+inline fn keep_stores(octets: [*]u8) void {
+    asm volatile (""
+        :
+        : [octets] "r" (octets),
+        : .{ .memory = true });
 }
 
 const testing = std.testing;

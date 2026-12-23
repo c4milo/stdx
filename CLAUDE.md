@@ -393,7 +393,8 @@ Change this section when a step adds or renames a command.
 - Platform: `zig build platform-check` requires `platform.CpuFeatures.detect()` to give the
   features the host reports: /proc/cpuinfo on Linux and `sysctl` on macOS. It builds `platform`
   for the generic CPU of the host's architecture, and on Linux runs without libc and with it
-  (decision 40).
+  (decision 40). On x86-64 Linux it also runs a static musl program that exports
+  `platform.memset` (`tools/memset_start_check.zig`, decision 41 as amended).
 - Oracles: `zig build oracle-selftest -Doracles` requires zlib and Wuffs to decode every stream
   zlib encodes from the corpora, at every level and strategy in all three containers, to the same
   bytes. `zig build test-oracle -Doracles` runs the tests of the bindings and the self-test. The
