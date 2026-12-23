@@ -33,6 +33,11 @@ fn new_uuid(unix_nanoseconds: u64, random: *const [8]u8) [36]u8 {
     return uuid.write_text();
 }
 
+/// The nanoseconds of a clock that does not go back. The program calls `Clock.find` once, at start.
+fn now(clock: stdx.platform.Clock, io: std.Io) u64 {
+    return clock.read(.monotonic) orelse @intCast(std.Io.Clock.awake.now(io).nanoseconds);
+}
+
 /// Decodes the gzip file `body` into `output`, and returns the decoded octets.
 fn gunzip(features: stdx.platform.CpuFeatures, body: []const u8, output: []u8) ![]u8 {
     var decoder: stdx.compress.gzip.Decoder = undefined; // about 43 KiB
@@ -399,6 +404,9 @@ fn check_fuzz_corpus() !void {
 
 pub fn main(init: std.process.Init) !void {
     const features = stdx.platform.CpuFeatures.detect();
+    const clock: stdx.platform.Clock = .find();
+    const started = now(clock, init.io);
+    if (now(clock, init.io) < started) return error.ClockWentBack;
     try check_deflate(init.gpa, features);
     try check_zstd_and_brotli(init.gpa, features);
     try check_data(features);

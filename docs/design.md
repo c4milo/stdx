@@ -79,7 +79,7 @@ threads, and formats that are not the four HTTP codings, but for JSON (decision 
 | `unicode` | Unicode 17.0.0's general categories, scripts and simple case folding, from tables a tool writes from the Unicode Character Database, and `utf8` as `unicode.utf8` (decision 86 as amended) | `utf8` | none |
 | `json` | JSON's encoder and decoder, and its text sequences (decision 27); its string walk judges UTF-8 with `utf8`'s block check | `codec`, `base64`, `utf8`, `platform`, `fuzz_input` | 8259, 7464 |
 | `base64` | Base 64's encoder and decoder, in both of its alphabets (decision 68) | `codec`, `platform`, `fuzz_input` | 4648 §4, §5 |
-| `platform` | What the CPU a program runs on offers, read once when the program starts: `probe`'s answers, the one call that may make a syscall (decision 40), and `CpuFeatures`, the CPU features each codec's `init` takes (decision 21 as amended); the vector `memset` a program exports on Linux under Zig 0.16 (decision 41 as amended) | nothing | none |
+| `platform` | What the CPU a program runs on offers, read once when the program starts: `probe`'s answers, the one call that may make a syscall (decision 40), and `CpuFeatures`, the CPU features each codec's `init` takes (decision 21 as amended); the vector `memset` a program exports on Linux under Zig 0.16 (decision 41 as amended); the kernel's clock with no syscall, for the program (decision 101) | nothing | none |
 | `fuzz_input` | The entries of a fuzz property's corpus, in the form `std.testing.Smith` reads; only tests call it, and its folder is `src/testing/fuzz_input/` (decision 90 as amended) | nothing | none |
 | `regex` | Regular expressions matched in time linear in the text: a compiler, a matcher for a text in pieces and a searcher for a text in one slice (decision 86) | `codec`, `utf8`, `unicode`, `platform`, `fuzz_input` | 9485 |
 | `log` | The records of a structured log: a logger with a prefix and fields that each record repeats, and records in logfmt, JSON or text, whose values cannot change a record's shape (decision 91), with masks for the fields that hold personal data (decision 92) | `codec`, `json`, `utf8`, `unicode`, `platform`, `fuzz_input`, the build's options, and `crypto` in a build that has it | 3339 §5.6, 3629, 2104 §5, 8259, 7464 |
@@ -15559,6 +15559,27 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     - The drain takes 19.8 and 15.0 for a span, and 67.0 and 42.7 with 4 attributes. The spreads on
       the Xeon were 29% and 42%, so its two numbers are an order of magnitude alone.
     - Run 51350842562 measured first, and its report lost its header: `bench-trace` wrote over it.
+
+- **Step 66: a clock with no system call (decision 101).** The owner said yes to it on 2026-12-23.
+  Each check below passes:
+  - `zig build test-platform` looks functions up in images that the test writes: with `DT_HASH`, with
+    `DT_GNU_HASH` and with neither, linked at the top of memory, and with offsets past the end.
+  - `zig build platform-check` requires `Clock.find` to find the function on Linux, without libc and
+    with it. Each of 1,000 reads of both clocks must lie between two reads through `std.Io`.
+  - `zig build lint` refuses `platform.Clock` in every other module (`tools/lint/cpu_probe.zig`).
+  - Mutations, 25, each `CAUGHT`: 19 by `test-platform`, 4 by `platform-check` and 2 by
+    `test-tools`. Four were `NOT CAUGHT` at first: an image with no magic number, a wrong offset of
+    the chains, an error of the function that `read` ignores, and `CLOCK_BOOTTIME` for
+    `CLOCK_MONOTONIC`. Each now has a test.
+  - `zig build costs` on the hosted runners at the commit that added `Clock`, with Linux 7.0 and no
+    libc, in ns for one read of the clock. Each row is one job, and the median of its five runs:
+
+    | CPU | through `std.Io` | through `Clock` | Run |
+    | --- | --- | --- | --- |
+    | Neoverse N2 | 230.50 | 31.93 | [51402405045](https://github.com/c4milo/stdx/actions/runs/51402405045) |
+    | Neoverse V3 | 157.87 | 27.17 | [51402408905](https://github.com/c4milo/stdx/actions/runs/51402408905) |
+    | EPYC 9V74 | 23.99 | 22.92 | [51402408905](https://github.com/c4milo/stdx/actions/runs/51402408905) |
+    | EPYC 7763 | 28.90 | 27.09 | [51402412906](https://github.com/c4milo/stdx/actions/runs/51402412906) |
 
 ## 9. Performance
 

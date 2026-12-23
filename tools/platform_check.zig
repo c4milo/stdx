@@ -32,6 +32,9 @@
 //! of the report, and passes the field only when the mode sets, holds and clears
 //! (platform_check_dit.zig, decision 40 as amended on 2026-11-26).
 //!
+//! The check also holds `platform.Clock` to the kernel's clocks (platform_check_clock.zig, decision
+//! 101).
+//!
 //! The check reads a file and runs a process, which no source under `src/` may do. That is why it
 //! is a tool, and not a unit test of the module.
 //!
@@ -39,6 +42,7 @@
 const std = @import("std");
 const builtin = @import("builtin");
 const platform = @import("platform");
+const platform_check_clock = @import("platform_check_clock.zig");
 const platform_check_dit = @import("platform_check_dit.zig");
 
 const CpuFeatures = platform.CpuFeatures;
@@ -97,6 +101,11 @@ pub fn main(init: std.process.Init) !void {
         std.debug.print("platform-check BROKEN: built for a CPU that guarantees a feature\n", .{});
         std.process.exit(1);
     }
+    const clock_checked = platform_check_clock.check(init.io) catch |failure| {
+        std.debug.print("platform-check FAILED: platform.Clock on {s}: {t}\n", .{ system, failure });
+        std.process.exit(1);
+    };
+    std.debug.print("platform-check, {s}, libc {}: platform.Clock {s}\n", .{ system, builtin.link_libc, if (clock_checked) "agrees with the kernel's clocks" else "finds no function, as this system has none" });
     const detected = CpuFeatures.detect();
     var reference = try read_reference(arena, init.io, detected.midr) orelse {
         std.debug.print("platform-check: no reference on {s}; nothing checked\n", .{system});
@@ -336,6 +345,7 @@ fn has_word(words: []const u8, word: []const u8) bool {
 }
 
 test {
+    _ = platform_check_clock;
     _ = platform_check_dit;
     _ = @import("platform_check_test.zig");
 }

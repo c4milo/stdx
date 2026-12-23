@@ -41,7 +41,8 @@ Start the tracer with random bytes, one set for each tracer, from the system's r
     tracer.init(&storage, &random, &.{ .sampling = .always, .unix_offset = @intCast(unix_offset) });
 ```
 
-The times of a span are nanoseconds, from a clock that you choose. `unix_offset` is what the tracer
+The times of a span are nanoseconds, from a clock that you choose. On Linux,
+[`stdx.platform.Clock`](../platform/README.md#read-the-clock) reads one with no system call. `unix_offset` is what the tracer
 adds to them to make them times since 1970. A clock that does not go back is better for durations,
 but it can stop while the computer sleeps. Then call `set_unix_offset` with the new difference.
 
