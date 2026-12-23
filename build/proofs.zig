@@ -1,8 +1,8 @@
 //! `zig build verify`: sapo's proofs of the module `utf8`, its `pub const proofs`, under CBMC
-//! (decision 97 as amended on 2026-12-17). It is not part of `zig build test`: it needs cbmc on the
-//! path, which tools/ci.sh looks for. sapo compiles the proofs to C for x86-64 with Zig's C
-//! backend. So the step roots a module of its own at `utf8.zig`, with `platform` and `sapo`. The
-//! library's module `utf8` receives no package (INV-14).
+//! (decision 97 as amended on 2026-12-17). It is not part of `zig build test`. sapo's build takes
+//! cbmc from the path, or fetches a bundle of it for the host. sapo compiles the proofs to C for
+//! x86-64 with Zig's C backend. So the step roots a module of its own at `utf8.zig`, with
+//! `platform` and `sapo`. The library's module `utf8` receives no package (INV-14).
 
 const std = @import("std");
 
