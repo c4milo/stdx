@@ -87,9 +87,10 @@ The library is never built this way (decision 17); this program is a measuring d
 
 The workflows keep `zig-pkg`, the directory where Zig 0.16 keeps this project's packages, as an
 entry in GitHub's cache, and each job restores the entry before it builds: three jobs a push to
-main, two a benchmark, and three a fuzzed module each night. A job pays for the entry's size in
-that restore, and in the save when it keeps a new entry. Each time below is one restore or one save
-in one job, from the runs named, so the times set orders of magnitude and are not medians.
+main, two a benchmark, and two a fuzzed module each night, with one more on the two nights that
+macOS fuzzes. A job pays for the entry's size in that restore, and in the save when it keeps a new
+entry. Each time below is one restore or one save in one job, from the runs named, so the times set
+orders of magnitude and are not medians.
 
 | Entry | Octets | Restore, a job | Save, a job that keeps one | Runs |
 |---|---|---|---|---|

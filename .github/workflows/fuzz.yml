@@ -2,11 +2,14 @@
 # module on each runner, so each module has the job time limit to itself. The corpus a job grows is
 # the part of .zig-cache Zig 0.16's fuzzer keeps between runs, f and v, which GitHub's cache keeps
 # from one run to the next per runner and module; the builds beside it are not kept.
+# Linux fuzzes every night and macOS twice a week, because an account runs few macOS jobs at once.
+# GitHub deletes a cache entry that no job read for 7 days, so a weekly run could lose its corpus.
 name: fuzz
 
 on:
   schedule:
-    - cron: "17 3 * * *"
+    - cron: "17 3 * * *" # Linux, every night
+    - cron: "17 4 * * 0,3" # macOS, on Sunday and Wednesday
   workflow_dispatch:
     inputs:
       runs:
@@ -24,12 +27,14 @@ jobs:
     runs-on: ubuntu-26.04
     outputs:
       modules: ${{ steps.list.outputs.modules }}
+      runners: ${{ steps.list.outputs.runners }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: List the fuzzed modules
+      - name: List the fuzzed modules and the runners
         id: list
         env:
           MODULE: ${{ inputs.module }}
+          SCHEDULE: ${{ github.event.schedule }}
         run: |
           # A module named by hand is checked by tools/fuzz.sh against its list when its job runs.
           if [[ -n "$MODULE" ]]; then
@@ -37,13 +42,21 @@ jobs:
           else
             echo "modules=$(tools/fuzz.sh --list)" >> "$GITHUB_OUTPUT"
           fi
+          # A run that a person starts has no schedule, and fuzzes on every runner.
+          case "$SCHEDULE" in
+            "") runners='["ubuntu-26.04","ubuntu-26.04-arm","macos-26"]' ;;
+            "17 3 * * *") runners='["ubuntu-26.04","ubuntu-26.04-arm"]' ;;
+            "17 4 * * 0,3") runners='["macos-26"]' ;;
+            *) echo "no runners for the schedule '$SCHEDULE'" >&2; exit 1 ;;
+          esac
+          echo "runners=$runners" >> "$GITHUB_OUTPUT"
 
   fuzz:
     needs: modules
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-26.04, ubuntu-26.04-arm, macos-26]
+        runner: ${{ fromJSON(needs.modules.outputs.runners) }}
         module: ${{ fromJSON(needs.modules.outputs.modules) }}
     runs-on: ${{ matrix.runner }}
     # A hosted runner stops a job at 6 hours, and 350 minutes leaves 10 for the steps that write

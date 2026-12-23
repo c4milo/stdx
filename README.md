@@ -44,7 +44,7 @@ Each module's folder holds a README with its examples, its options, its limits a
 | Output | An encoder writes the same bytes on every host, in every build mode, and for every split of its input. |
 | Threads | No global state: run codecs on as many threads as you like. |
 | Safety | Assertions stay on in production. Hostile input returns an error value, and the code cites the RFC section behind each refusal. |
-| Testing | Differential checks against zlib, Wuffs, libzstd, Google's brotli, Go's regexp and RE2's own test logs. A fuzzer every night. Lean proofs of the UTF-8 validator, of the state machine that reads JSON numbers, and of a model of the regex matcher. |
+| Testing | Differential checks against zlib, Wuffs, libzstd, Google's brotli, Go's regexp and RE2's own test logs. A fuzzer every night on Linux and twice a week on macOS. Lean proofs of the UTF-8 validator, of the state machine that reads JSON numbers, and of a model of the regex matcher. |
 
 ## Install
 

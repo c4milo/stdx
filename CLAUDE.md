@@ -486,8 +486,9 @@ Change this section when a step adds or renames a command.
   Zig 0.16.0's `zig build --fuzz` exits 0 when a test fails while it is fuzzed, so a module fails
   when its log holds a line that begins `error: `, and the report writes the saved input in hex.
   `tools/fuzz_check.sh`, which `tools/ci.sh` runs, checks that verdict with a stand-in `zig`.
-  `tools/ci.sh` runs a short pass on every push, and the `fuzz` workflow a long one every night,
-  one job per module on each runner, keeping each job's corpus in GitHub's cache (decision 20).
+  `tools/ci.sh` runs a short pass on every push, and the `fuzz` workflow a long one every night
+  on Linux and twice a week on macOS, one job per module on each runner, keeping each job's corpus
+  in GitHub's cache (decisions 20 and 26).
   A person may run the workflow for one module, named in its `module` input.
 - Costs: `zig build costs` prints docs/costs.md's rows for this host, built ReleaseFast.
   `bench/run.sh <report.md> costs` pins it to one core on Linux and records the run.

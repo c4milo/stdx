@@ -1733,6 +1733,14 @@ last part lists what still waits on a ruling.
     - A report from before the move compares with none after it. The first runs on 26.04 at
       main's commit are the new baseline, and `docs/costs.md` is filled from them.
 
+    **Amended on 2026-12-23: macOS fuzzes twice a week.** The `fuzz` workflow fuzzes on Linux every
+    night, and on macOS on Sunday and Wednesday. A run that a person starts still uses all three
+    runners.
+    - An account runs few macOS jobs at once, and each night's fuzzing queued one for each fuzzed
+      module. The checks of pull requests waited behind them for hours.
+    - The alternative refused: macOS once a week. GitHub deletes a cache entry that no job read for
+      7 days, so a weekly job could find its corpus gone.
+
 27. **A JSON module, `json`: RFC 8259's encoder and decoder, with RFC 7464's text sequences.**
     Ruled by the owner on 2026-09-28, who asked for it. colibri writes qlog
     (draft-ietf-quic-qlog-main-schema-14) as JSON text sequences, and today carries its own small
