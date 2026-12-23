@@ -7,6 +7,9 @@
 //! compares comes from the host's source and none from what the build target guarantees. On Linux
 //! it builds the check twice, without libc and with it: detection reads the auxiliary vector
 //! through Zig's `getauxval` in one and libc's in the other.
+//!
+//! On x86-64 Linux the step also runs tools/memset_start_check.zig, a static musl program that
+//! exports `platform.memset` (decision 41 as amended).
 const std = @import("std");
 const modules = @import("modules.zig");
 
@@ -30,6 +33,9 @@ pub fn add(b: *std.Build) Steps {
         });
         check.dependOn(&b.addRunArtifact(tool).step);
     }
+    if (host.os.tag == .linux and host.cpu.arch == .x86_64) {
+        check.dependOn(&b.addRunArtifact(memset_start_program(b)).step);
+    }
     const tests = b.addTest(.{ .name = "platform_check", .root_module = tool_module(b, target, false) });
     return .{ .check = check, .tests = &b.addRunArtifact(tests).step };
 }
@@ -48,4 +54,24 @@ fn tool_module(b: *std.Build, target: std.Build.ResolvedTarget, link_libc: bool)
     });
     module.addImport("platform", graph.platform);
     return module;
+}
+
+/// The static program that exports `platform.memset`. The fault that it looks for appears only in
+/// ReleaseSafe with libc, and at a CPU model where musl's early fill calls `memset`.
+fn memset_start_program(b: *std.Build) *std.Build.Step.Compile {
+    const target = b.resolveTargetQuery(.{
+        .cpu_arch = .x86_64,
+        .cpu_model = .{ .explicit = &std.Target.x86.cpu.x86_64_v3 },
+        .os_tag = .linux,
+        .abi = .musl,
+    });
+    const graph = modules.add(b, .{ .target = target, .optimize = .ReleaseSafe, .visibility = .private });
+    const module = b.createModule(.{
+        .root_source_file = b.path("tools/memset_start_check.zig"),
+        .target = target,
+        .optimize = .ReleaseSafe,
+        .link_libc = true,
+    });
+    module.addImport("platform", graph.platform);
+    return b.addExecutable(.{ .name = "memset_start_check", .linkage = .static, .root_module = module });
 }

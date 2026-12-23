@@ -3195,6 +3195,14 @@ last part lists what still waits on a ruling.
     none. The alternative refused: a `memset` that `platform` exports itself, which would collide
     with a program that exports its own.
 
+    **Amended on 2026-12-22: the barrier of `platform.memset` takes the pointer in a register.**
+    `std.mem.doNotOptimizeAway` puts a pointer in a stack slot. In ReleaseSafe with libc, that slot
+    gives the function a stack protector, whose guard is in thread-local storage. musl calls
+    `memset` before it sets up that storage, so a static x86-64 program stopped with SIGSEGV before
+    `main`. An empty `asm volatile` that clobbers memory keeps the stores and needs no slot.
+    `zig build platform-check` runs such a program on x86-64 Linux. The alternative refused:
+    `-fno-stack-protector`, which each dependent's build would have to pass.
+
     Measured with the benchmarks' own `memset` (design §8 step 11), the removal encoded the 1 KiB
     bodies 2% to 15% faster on both architectures, and fields.c and js-16k at level 9 4% to 6%
     slower on x86-64 in both jobs; the owner ruled it in with those losses.
