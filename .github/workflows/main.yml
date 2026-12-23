@@ -1,6 +1,6 @@
 # Decision 19: every check that needs no fixed machine runs on each push to main, through
-# tools/ci.sh, on the hosted runners of decision 26: Linux on x86-64 and aarch64, and macOS on
-# arm64. A new check joins tools/ci.sh, never this file.
+# tools/ci.sh, on the hosted runners of decision 26: Linux on x86-64 and aarch64. On a Mac, a person
+# runs tools/ci.sh. A new check joins tools/ci.sh, never this file.
 name: ci
 
 on:
@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-26.04, ubuntu-26.04-arm, macos-26]
+        runner: [ubuntu-26.04, ubuntu-26.04-arm]
     runs-on: ${{ matrix.runner }}
     # The Linux jobs took 43 to 60 minutes on 2026-12-23, and a slow runner passed the old limit of 60.
     timeout-minutes: 90

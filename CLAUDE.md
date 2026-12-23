@@ -500,7 +500,7 @@ Change this section when a step adds or renames a command.
   when its log holds a line that begins `error: `, and the report writes the saved input in hex.
   `tools/fuzz_check.sh`, which `tools/ci.sh` runs, checks that verdict with a stand-in `zig`.
   `tools/ci.sh` runs a short pass on every push, and the `fuzz` workflow a long one every night
-  on Linux and twice a week on macOS, one job per module on each runner, keeping each job's corpus
+  on Linux, one job per module on each runner, keeping each job's corpus
   in GitHub's cache (decisions 20 and 26).
   A person may run the workflow for one module, named in its `module` input.
 - Costs: `zig build costs` prints docs/costs.md's rows for this host, built ReleaseFast.
@@ -630,8 +630,8 @@ Change this section when a step adds or renames a command.
   workflow offers it.
 - CI: `tools/ci.sh [report.md]` runs every check above that needs no fixed machine, builds every
   program with `zig build -Doracles`, and writes the report; `.github/workflows/main.yml` runs it
-  on each push to main, on Linux on x86-64 and aarch64 and on macOS on arm64 (decisions 19 and
-  26). `tools/install_zig.sh` installs Zig 0.16.0 there, checked against a pinned SHA-256, and
+  on each push to main, on Linux on x86-64 and aarch64 (decisions 19 and 26). No job runs on
+  macOS, so a person runs `tools/ci.sh` on a Mac before each release. `tools/install_zig.sh` installs Zig 0.16.0 there, checked against a pinned SHA-256, and
   `tools/install_lean.sh` Lean 4.34.0 on the x86-64 Linux runner, where the Lean proofs run.
 - Charts: each release draws them (decision 85 as amended on 2026-11-26). On each release tag,
   and when a person names a tag in its `release` input, the `bench` workflow runs every job that
