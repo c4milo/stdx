@@ -12,6 +12,7 @@
 //! decision 20 pins it to one core and records the run beside the table.
 
 const std = @import("std");
+const platform = @import("platform");
 
 /// Runs per row; decision 10 reports the median of five.
 pub const run_count = 5;
@@ -45,6 +46,9 @@ const refill_steps = 50_000_000;
 /// Vector compares per timed run.
 const vector_len = 32;
 const vector_steps = 50_000_000;
+
+/// Reads of the clock per timed run.
+const clock_steps = 1_000_000;
 
 /// The seed of every table this program draws. Fixed, so every run measures the same tables.
 const seed = 0x5eed_c057;
@@ -90,6 +94,12 @@ pub fn main(init: std.process.Init) !void {
     try report(out, "A 64-bit bit-buffer refill", try measure(io, refill_input, refill, refill_steps));
 
     try report(out, "A 32-octet vector compare", try measure(io, copies, compare_vectors, vector_steps));
+
+    try report(out, "A read of the clock through `std.Io`, without libc", try measure(io, io, read_std_clock, clock_steps));
+    const clock: platform.Clock = .find();
+    if (clock.read(.monotonic) != null) {
+        try report(out, "A read of the clock through `platform.Clock`", try measure(io, clock, read_clock, clock_steps));
+    }
     try out.flush();
 }
 
@@ -277,6 +287,18 @@ fn compare_vectors(copies: Copies, steps: usize) u32 {
         const equal: u32 = @bitCast(left == right);
         sum +%= @ctz(~equal);
     }
+    return sum;
+}
+
+fn read_std_clock(io: std.Io, steps: usize) u64 {
+    var sum: u64 = 0;
+    for (0..steps) |_| sum +%= @intCast(std.Io.Clock.awake.now(io).nanoseconds);
+    return sum;
+}
+
+fn read_clock(clock: platform.Clock, steps: usize) u64 {
+    var sum: u64 = 0;
+    for (0..steps) |_| sum +%= clock.read(.monotonic).?;
     return sum;
 }
 

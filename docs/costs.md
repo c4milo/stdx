@@ -82,6 +82,9 @@ The library is never built this way (decision 17); this program is a measuring d
 - **A 32-octet vector compare.** Two `@Vector(32, u8)` loads from L1-resident buffers, a compare,
   and the count of trailing equal octets from the compare's bit mask: the inner step of claim E1.
   The time per compare.
+- **A read of the clock.** The monotonic clock read a million times in a program without libc,
+  through `std.Io` and through `platform.Clock`. The time per read. Design §8 step 66 holds the
+  numbers, from runs later than the table's (decision 101).
 
 ## The package cache
 

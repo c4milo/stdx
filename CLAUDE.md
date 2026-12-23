@@ -49,7 +49,8 @@ The architecture depends on every rule in this section.
 1. **No I/O.** A codec reads bytes the caller already has and writes into storage the caller
    owns. It opens no file or socket, starts no thread, and makes no syscall. `tools/lint/io.zig`
    enforces it over `src/`. `platform` reads the CPU with instructions and the auxiliary vector,
-   and makes no syscall either (decision 40 as amended on 2026-11-26). A codec imports `platform`
+   and makes no syscall either (decision 40 as amended on 2026-11-26). Its `Clock` calls the vDSO's
+   clock for the program, and no other module may name it (decision 101). A codec imports `platform`
    for the type `CpuFeatures` alone. Outside `platform`, only a test under `src/` calls
    `CpuFeatures.detect`, and `tools/lint/cpu_probe.zig` enforces it (decisions 21 and 40 as
    amended). A codec may name `std.Io.Reader`, `std.Io.Writer` and `std.Io.Limit`, the
@@ -402,7 +403,8 @@ Change this section when a step adds or renames a command.
   valgrind is on the path on aarch64 Linux, and the `ubuntu-26.04-arm` runner installs valgrind.
   `zig build test` builds both programs and runs the tool's tests, which read the file.
 - Platform: `zig build platform-check` requires `platform.CpuFeatures.detect()` to give the
-  features the host reports: /proc/cpuinfo on Linux and `sysctl` on macOS. It builds `platform`
+  features the host reports: /proc/cpuinfo on Linux and `sysctl` on macOS. It requires
+  `platform.Clock` to find the vDSO's function on Linux, and to agree with the kernel's clocks. It builds `platform`
   for the generic CPU of the host's architecture, and on Linux runs without libc and with it
   (decision 40). On x86-64 Linux it also runs a static musl program that exports
   `platform.memset` (`tools/memset_start_check.zig`, decision 41 as amended).

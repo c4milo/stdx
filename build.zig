@@ -65,7 +65,6 @@ const plain_tool_test_roots = [_][]const u8{
     "tools/corpus/cut.zig",
     "tools/brotli_tables.zig",
     "tools/unicode/unicode_tables.zig",
-    "bench/costs/costs.zig",
 };
 
 /// The git revision range `zig build lint-commits` checks.
@@ -182,7 +181,10 @@ pub fn build(b: *std.Build) void {
 
     // Decisions 8 and 15: the oracles and the corpora are lazy packages, requested only when the
     // build is given -Doracles, so a plain `zig build test` fetches none of them.
-    add_costs_step(b);
+    const host_graph = modules.add(b, .{ .target = b.graph.host, .optimize = .ReleaseFast, .visibility = .private });
+    const costs_tests = add_costs_step(b, host_graph.platform);
+    test_step.dependOn(costs_tests);
+    tool_test_step.dependOn(costs_tests);
     oracle.add(b, .{
         .enabled = b.option(bool, "oracles", "Fetch the oracles and the corpora (decisions 8, 15)") orelse false,
         .encode_optimize = b.option(std.builtin.OptimizeMode, "encode-optimize", "The mode differential-encode builds stdx in (invariant 5)") orelse .ReleaseSafe,
@@ -196,7 +198,6 @@ pub fn build(b: *std.Build) void {
     tool_test_step.dependOn(platform_steps.tests);
     test_step.dependOn(brotli_tables.add(b, host_module(b, "tools/brotli_tables.zig")));
     test_step.dependOn(unicode_tables.add(b, host_module(b, "tools/unicode/unicode_tables.zig")));
-    const host_graph = modules.add(b, .{ .target = b.graph.host, .optimize = .ReleaseFast, .visibility = .private });
     test_step.dependOn(brotli_tables.add_budget_check(b, host_graph.brotli));
     test_step.dependOn(log_refusals.add(b, host_graph.log, host_graph.json));
     const log_ring_steps = log_ring_check.add(b, target);
@@ -345,21 +346,25 @@ fn add_commit_lint_step(
 
 /// `zig build costs`: the microbenchmarks behind docs/costs.md, built ReleaseFast for the host. It
 /// is a measuring device, never the library (decision 17), and decision 20's workflow runs it on
-/// each hosted runner, pinned to one core.
-fn add_costs_step(b: *std.Build) void {
-    const costs = b.addExecutable(.{
-        .name = "costs",
-        .root_module = b.createModule(.{
-            .root_source_file = b.path("bench/costs/costs.zig"),
-            .target = b.graph.host,
-            .optimize = .ReleaseFast,
-        }),
-    });
+/// each hosted runner, pinned to one core. It returns the step that runs the program's own tests.
+fn add_costs_step(b: *std.Build, platform: *std.Build.Module) *std.Build.Step {
+    const costs = b.addExecutable(.{ .name = "costs", .root_module = costs_module(b, platform, .ReleaseFast) });
     b.installArtifact(costs);
     const run = b.addRunArtifact(costs);
     run.has_side_effects = true;
     const step = b.step("costs", "Measure the costs of docs/costs.md on this host");
     step.dependOn(&run.step);
+    const tests = b.addTest(.{ .name = "costs", .root_module = costs_module(b, platform, .Debug) });
+    return &b.addRunArtifact(tests).step;
+}
+
+fn costs_module(b: *std.Build, platform: *std.Build.Module, optimize: std.builtin.OptimizeMode) *std.Build.Module {
+    return b.createModule(.{
+        .root_source_file = b.path("bench/costs/costs.zig"),
+        .target = b.graph.host,
+        .optimize = optimize,
+        .imports = &.{.{ .name = "platform", .module = platform }},
+    });
 }
 
 fn add_hooks_step(b: *std.Build) void {

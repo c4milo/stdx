@@ -40,7 +40,9 @@ check lands with its step.
   prints, or makes a syscall. `src/platform/`'s detection reads the auxiliary vector, which is
   memory, and runs CPUID, XGETBV, `mrs` and `msr`, which are instructions (decision 40 as amended
   on 2026-11-26). On aarch64 Linux its `mrs` of MIDR_EL1 is an instruction that the kernel traps
-  and emulates, where AT_HWCAP says that the kernel does.
+  and emulates, where AT_HWCAP says that the kernel does. `platform.Clock` calls the function that
+  the kernel maps into the process. It makes a system call by itself where the machine's counter is
+  not for programs (decision 101).
 - **Mechanism.** No source names `std.posix`, `std.os`, `std.c`, `std.fs`, `std.net`,
   `std.Thread`, `std.Io`, `std.process`, `std.log` or `std.debug.print` (decision 2), but for
   `getauxval`, which reads memory (decision 21), in `src/platform/` alone (decisions 21 and 40 as
@@ -60,9 +62,11 @@ check lands with its step.
 
 ### INV-3: no source reads a clock or randomness
 
-- **Claim.** No code under `src/` reads the time or draws a random number.
+- **Claim.** No code under `src/` reads the time or draws a random number, but for
+  `platform.Clock.read`, which the program calls (decision 101). No other module names it.
 - **Mechanism.** No source names `std.time`, `std.Random` or `std.crypto.random` (decision 5).
-- **Check.** Lint rule `tools/lint/determinism.zig`, step 0.
+- **Check.** Lint rule `tools/lint/determinism.zig`, step 0. Lint rule `tools/lint/cpu_probe.zig`
+  refuses `platform.Clock` outside `src/platform/`, step 66.
 - **Violation.** An encoder that gives up on a slow match search after a deadline, or a hash seeded
   at random.
 

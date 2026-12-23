@@ -9547,3 +9547,31 @@ last part lists what still waits on a ruling.
       each library that takes a tracer generic.
     - OTLP in JSON. It is longer, slower to write, and each collector takes protobuf.
     - U+FFFD in place of a stray byte. It takes 3 bytes, so the drain could not write it in place.
+
+101. **`platform.Clock`: the kernel's clock, with no system call.** The owner said yes to it on
+    2026-12-23, after the review of the benchmark of `trace` found the cost. Each span needs two
+    reads of the clock, and the programs of the owner run on arm64 with no libc.
+
+    **The fault it works around.** Linux maps the vDSO, a small library, into each process, and its
+    `clock_gettime` reads the clock from the CPU's counter. Zig 0.16's std looks a function up in the
+    vDSO by the table `DT_HASH` alone. The makefile of Linux 7.0 asks for that table on x86-64 and
+    not on arm64. There the vDSO has `DT_GNU_HASH`, so std finds nothing, and makes a system call
+    for each read.
+
+    **What it is.** `Clock.find()` finds the function once, by either table. `Clock.read(source)`
+    gives the nanoseconds of `.monotonic` or `.realtime` as a u64, or null where there is no
+    function. The program holds the value, so stdx keeps no state. The lookup checks each read of
+    the image against its length, and an image that is not as expected gives no function.
+
+    **No module of stdx reads it.** Non-negotiable 4 stands: a codec reads no clock, and the program
+    passes the time in. The lint rule `cpu-probe` refuses `platform.Clock` outside `src/platform/`.
+
+    The alternatives refused:
+    - The function's address alone. Each program would then write the call, the structure of its
+      result and the clocks' numbers again.
+    - A system call inside `read` where there is no function. `platform` makes none (invariant 2),
+      and std already has that path.
+    - The CPU's counter, read with `mrs` or `rdtsc`. The program would need the kernel's factors to
+      turn it into a time, and the kernel changes them while the program runs.
+    - The check of the symbol's version, which std makes. The vDSO has one version of each function.
+    - A wait for a release of Zig with the lookup. A program that needs it can drop `Clock` then.
