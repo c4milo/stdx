@@ -15548,7 +15548,17 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
   - Two lint rules changed for the copies in `docs/specs/`: `rfc-citation` takes a section of W3C
     Trace Context, and `markdown` leaves the copies out. 3 of 3 `CAUGHT` by `zig build test-tools`:
     no section needed, no citation of Trace Context taken, and the copies read.
-  - Not measured on the hosted runners yet: the next commit holds that report.
+  - `zig build bench-trace` on the hosted runners at 459b735, run
+    [51371434067](https://github.com/c4milo/stdx/actions/runs/51371434067), in ns, on the Neoverse
+    N2 and on the Xeon 6975P-C ([aarch64](../bench/results/2026-12-23-trace-aarch64.md),
+    [x86-64](../bench/results/2026-12-23-trace-x86_64.md)):
+    - A child span takes 11.3 and 8.1, and 17.1 and 13.9 with 4 attributes. A capture of `log` with
+      the same values takes 6.1 and 5.4.
+    - A span of a trace that is not sampled takes 4.7 and 3.1.
+    - The two reads of the clock take 472.6 and 54.7, which is more than the span on both.
+    - The drain takes 19.8 and 15.0 for a span, and 67.0 and 42.7 with 4 attributes. The spreads on
+      the Xeon were 29% and 42%, so its two numbers are an order of magnitude alone.
+    - Run 51350842562 measured first, and its report lost its header: `bench-trace` wrote over it.
 
 ## 9. Performance
 
