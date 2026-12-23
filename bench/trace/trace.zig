@@ -160,7 +160,7 @@ const Drain = struct {
 pub fn main(init: std.process.Init) !void {
     const arena = init.arena.allocator();
     var out_buffer: [4096]u8 = undefined;
-    var stdout = std.Io.File.stdout().writer(init.io, &out_buffer);
+    var stdout = std.Io.File.stdout().writerStreaming(init.io, &out_buffer);
     const out = &stdout.interface;
     try report_calls(arena, init.io, out);
     try report_drain(arena, init.io, out);
