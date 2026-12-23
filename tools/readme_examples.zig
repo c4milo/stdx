@@ -43,6 +43,7 @@ const module_readmes = [_]Document{
     embedded("src/unicode/README.md"),
     embedded("src/unicode/utf8/README.md"),
     embedded("src/uuid/README.md"),
+    embedded("src/template/README.md"),
     embedded("src/compress/zlib/README.md"),
     embedded("src/compress/zstd/README.md"),
     embedded("src/testing/fuzz_input/README.md"),
@@ -62,6 +63,7 @@ const programs = [_]Document{
     .{ .name = "tools/consumer/crypto.zig", .text = @embedFile("tools/consumer/crypto.zig") },
     .{ .name = "tools/consumer/std_log.zig", .text = @embedFile("tools/consumer/std_log.zig") },
     .{ .name = "tools/consumer/trace.zig", .text = @embedFile("tools/consumer/trace.zig") },
+    .{ .name = "tools/consumer/template.zig", .text = @embedFile("tools/consumer/template.zig") },
     .{ .name = "src/log/examples/server.zig", .text = @embedFile("src/log/examples/server.zig") },
 };
 

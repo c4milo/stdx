@@ -2,13 +2,13 @@
 
 stdx extends Zig's standard library, written from the RFCs, and groups its modules as `std` groups
 its own (decision 6 as amended): `stdx.compress`, `stdx.hash`, `stdx.unicode`, `stdx.encoding`,
-`stdx.regex`, `stdx.log`, `stdx.trace`, `stdx.uuid`, `stdx.platform` and `stdx.crypto`. `stdx.encoding` holds `json` and `base64`. It began as compression codecs: DEFLATE with its
+`stdx.regex`, `stdx.log`, `stdx.trace`, `stdx.uuid`, `stdx.template`, `stdx.platform` and `stdx.crypto`. `stdx.encoding` holds `json` and `base64`. It began as compression codecs: DEFLATE with its
 zlib and gzip containers, Zstandard and brotli, each with an encoder and a decoder. Beside them it
 holds a JSON encoder and decoder (RFC 8259, RFC 7464), under the same rules (decision 27), and
 `platform`, which a program calls once when it starts to learn what its CPU offers (decision 40). It
 holds RFC 4648's base 64 too, in its own module (decision 68), and `regex`, regular expressions
 matched in time linear in the text (decision 86). `log` writes the records of a structured log in
-logfmt, and no value changes the shape of its record (decision 91). Its masks write a mark or a keyed hash in place of a field that holds personal data (decision 92). `trace` records OpenTelemetry spans and encodes them as OTLP requests (decision 100). `uuid` makes the UUIDs of version 7 of RFC 9562 (decision 99). `json` and `regex` read RFC 3629's UTF-8 through
+logfmt, and no value changes the shape of its record (decision 91). Its masks write a mark or a keyed hash in place of a field that holds personal data (decision 92). `trace` records OpenTelemetry spans and encodes them as OTLP requests (decision 100). `uuid` makes the UUIDs of version 7 of RFC 9562 (decision 99). `template` compiles pages of HTML from template files (decision 102). `json` and `regex` read RFC 3629's UTF-8 through
 one module, `utf8`, and `unicode` holds Unicode 17.0.0's general categories, scripts and case
 folding, with `utf8` as `unicode.utf8` (decision 86 as amended). `stdx.crypto` is chapulin's
 cryptography, which stdx writes none of: a dependent that passes `.crypto = true` gets chapulin's
@@ -87,7 +87,7 @@ The architecture depends on every rule in this section.
    only (decision 17); the one loop that runs without them is decision 16's ruled exception.
    Hostile input returns an error value and fails closed; no input reaches an assertion.
 8. **One module per codec, plus the checksums, JSON, `platform`, `regex`, `unicode`, `utf8`, `log`,
-   `trace`, `uuid` and `crypto`.** The package exports one module, `stdx`, with `b.addModule`. It names each module under
+   `trace`, `uuid`, `template` and `crypto`.** The package exports one module, `stdx`, with `b.addModule`. It names each module under
    its category, as `stdx.compress.gzip`, and no other module imports it. One more module,
    `fuzz_input`, writes the seeds of the fuzz properties. Only tests call it, and `stdx` names it
    as `stdx.testing.fuzz_input` for the tests of a dependent (decision 90 as amended). A dependent imports `dependency.module("stdx")` alone, and the build
@@ -155,7 +155,7 @@ body or in the step's entry in design §8. A `NOT CAUGHT` means a test is missin
   `!` optional. The type is one of `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `build`,
   `ci`, `chore`. A scope holds lowercase letters and hyphens. Scopes track the module graph:
   `codec`, `checksum`, `deflate`, `zlib`, `gzip`, `zstd`, `brotli`, `json`, `platform`, `regex`,
-  `unicode`, `log`, `trace`, `uuid`, `crypto`, and `bench` and `oracle` for the benchmarks and the differential checks. A scope
+  `unicode`, `log`, `trace`, `uuid`, `template`, `crypto`, and `bench` and `oracle` for the benchmarks and the differential checks. A scope
   outside that set is a warning.
 - The description is imperative, starts with a lowercase letter, and ends without a period. The
   subject line stays at or under 72 columns.
@@ -299,8 +299,8 @@ Change this section when a step adds or renames a command.
   registers runs, and a canary tree in `build/lint.zig` proves it.
 - Test: `zig build test`: the lint, then every module's unit tests, the tools' own tests,
   `graph-check`, `platform-check`, `hook-check`, `readme-check`, `brotli-tables-check`,
-  `brotli-table-budget-check`, `unicode-tables-check`, `log-refusals-check`, `log-ring-check`, `trace-refusals-check` and
-  `trace-ring-check`.
+  `brotli-table-budget-check`, `unicode-tables-check`, `log-refusals-check`, `log-ring-check`, `trace-refusals-check`,
+  `trace-ring-check` and `template-refusals-check`.
   `zig build test-<module>` runs one module's tests with nothing else in the graph, which is what
   a mutation is measured against. `test-log` runs `log`'s tests twice: in a graph with `crypto`,
   and in one without it, as a dependent without `.crypto = true` builds it (decision 92). Only
@@ -365,7 +365,7 @@ Change this section when a step adds or renames a command.
   reaches to equal the counts `tools/checkfree_sites.zig` pins (decision 51); `-- --record` prints
   the table the build gives.
 - Module graph: `zig build graph-check` compiles fixtures that import a wrapper, another codec,
-  `json`, `base64`, `regex`, `utf8`, `log`, `trace`, `uuid`, `crypto`, chapulin, a package or the oracle bindings from inside `src/compress/deflate/`,
+  `json`, `base64`, `regex`, `utf8`, `log`, `trace`, `uuid`, `template`, `crypto`, chapulin, a package or the oracle bindings from inside `src/compress/deflate/`,
   and requires each compile to fail. It first compiles the controls, which import `codec`,
   `platform` and `fuzz_input`, the three modules `deflate` has, and requires each to compile. A module that
   `deflate` must not reach has a fixture in `tools/fixtures/`, and the check fails when one is
@@ -392,6 +392,11 @@ Change this section when a step adds or renames a command.
   `Tracer.dropped_spans` must give the exact count of the others. A span that drops while the ring
   had room fails the check. For a Linux target, the check builds with ThreadSanitizer. `-- <first
   seed> <rounds>` runs other rounds.
+- Template refusals: `zig build template-refusals-check` compiles each fixture of
+  `tools/fixtures/template/`, which gives `template` a page or data that decision 102 refuses. Each
+  compile must fail with the whole text of its refusal, which `build/template_refusals.zig` names. The
+  control, `allowed.zig`, must compile. The tests of `page_parser.zig` and `page_context.zig` hold the
+  message of each other refusal.
 - Instructions: `zig build instructions` runs pepegrillo's `instructions` tool
   (`tools/instructions.zig`, decision 91). It counts the instructions of one call of each case of
   `bench/log/log_count.zig` under cachegrind. A case that moves more than 2% from
@@ -608,6 +613,10 @@ Change this section when a step adds or renames a command.
   sampled, with no attribute and with 4, beside a capture of `log` with the same values and beside
   the two reads of the clock that a program makes for a span. It then times the drain, with the
   bytes of a span in the ring and in the request. It reads no corpus. The `bench` workflow offers it.
+- Template benchmark: `zig build bench-template -Doracles` times what `template` takes to write two
+  pages (`bench/template/template.zig`, decision 102): a table of 1000 rows, and a text of 64 KiB.
+  Beside it stand the same pages by `std.Io.Writer.print` with a scalar escape, and one copy of the
+  finished page. It reads no corpus. The `bench` workflow offers it.
 - CI: `tools/ci.sh [report.md]` runs every check above that needs no fixed machine, builds every
   program with `zig build -Doracles`, and writes the report; `.github/workflows/main.yml` runs it
   on each push to main, on Linux on x86-64 and aarch64 and on macOS on arm64 (decisions 19 and

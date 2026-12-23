@@ -9589,3 +9589,39 @@ last part lists what still waits on a ruling.
       turn it into a time, and the kernel changes them while the program runs.
     - The check of the symbol's version, which std makes. The vDSO has one version of each function.
     - A wait for a release of Zig with the lookup. A program that needs it can drop `Clock` then.
+
+102. **A module `template`: pages of HTML that the compiler turns into code.** The owner asked for it on
+    2026-12-23, first as "if there is not templating system, let's add one to stdx", then with "hyper
+    efficient, please". The choices below are the writer's, for the owner's review.
+
+    **Why.** Zig 0.16's `std` has no templates. A program that writes a page then holds its HTML in
+    string literals, where no editor helps and a missed escape is a hole.
+
+    **What it is.**
+    - `src/template/` is a module that imports nothing. `Page(source, files)` is a type, and its
+      `write` takes a `std.Io.Writer` and a pointer to a struct.
+    - The syntax is a part of Mustache. The parser runs at comptime. It puts each file in its place
+      and joins the texts beside each other. Each name becomes the address of a field.
+    - Every value is escaped. A type that must write HTML has the method `write_html`, so the choice
+      is in Zig, where a review sees it, and not in a page.
+    - The compiler follows the HTML of a page. It refuses a value where a reference does not hold it,
+      such as a script, or an attribute with no quotes.
+    - The escape finds the five characters with three compares, because `&` and `'` differ in one bit,
+      and so do `<` and `>`. It copies a block of 16 bytes in the pass that looks for them. A text of 4
+      to 15 bytes takes two moves that overlap.
+
+    **What it does not use.** The output goes to `std.Io.Writer` and not to `codec.Writer`. A page has no
+    state to resume: a buffer that fills goes out through the writer's `drain`, so memory stays
+    bounded for a page of any length. No path depends on `CpuFeatures`: 16 bytes is a register of both
+    baselines.
+
+    The alternatives refused:
+    - Templates that the program reads when it runs. They need a parser, a heap and a lookup for each
+      name, and a mistake shows only when someone opens the page.
+    - A syntax of stdx's own, or that of Go's `html/template`. Mustache has no expressions, so the logic
+      stays in Zig, and editors know it.
+    - `{{{name}}}`, Mustache's value with no escape. One brace more would be a hole.
+    - An escape for each context, as Go's `html/template` has. It needs a parser of JavaScript and of
+      CSS. A page can pass such a value in an attribute, `data-name="{{name}}"`.
+    - A check of the scheme of a link at compile time. The compiler does not see the value, so the README
+      tells the caller to check it.
