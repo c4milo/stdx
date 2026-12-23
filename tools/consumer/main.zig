@@ -174,6 +174,16 @@ fn write_event(features: stdx.platform.CpuFeatures, code: u64, message: []const 
     return writer.written();
 }
 
+/// The URL of the token endpoint that the JSON text `json` of an OAuth server names, or null.
+/// `storage` takes the bytes of a string that the text escapes.
+fn token_endpoint(features: stdx.platform.CpuFeatures, json: []const u8, storage: []u8) !?[]const u8 {
+    const member = try stdx.encoding.json.find_member(json, "token_endpoint", storage, features) orelse return null;
+    return switch (member) {
+        .string => |url| url,
+        .number, .other => null,
+    };
+}
+
 /// The string that the first member `name` with a string for its value holds in the JSON text
 /// `json`, or null. `storage` takes the bytes of a string that the text escapes.
 fn string_member(features: stdx.platform.CpuFeatures, json: []const u8, name: []const u8, storage: []u8) !?[]const u8 {

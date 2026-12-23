@@ -43,6 +43,24 @@ fn string_member(features: stdx.platform.CpuFeatures, json: []const u8, name: []
 - The bytes of a name, a string or a number stay in the input. Where the text escapes them, they
   go into `storage`, and they stay there until the next call.
 
+A program that wants one member of an object finds it by its name:
+
+```zig
+/// The URL of the token endpoint that the JSON text `json` of an OAuth server names, or null.
+/// `storage` takes the bytes of a string that the text escapes.
+fn token_endpoint(features: stdx.platform.CpuFeatures, json: []const u8, storage: []u8) !?[]const u8 {
+    const member = try stdx.encoding.json.find_member(json, "token_endpoint", storage, features) orelse return null;
+    return switch (member) {
+        .string => |url| url,
+        .number, .other => null,
+    };
+}
+```
+
+- `find_member` looks at the object's own members alone, and not at those of an object inside it.
+- It ends at the value that it finds, and does not check the text after it. For a text that must be
+  valid to its end, use `TextReader` or `decode_value`.
+
 A value of a Zig type becomes a text with `ValueEncoder`, in as many calls as the text needs:
 
 ```zig
@@ -92,6 +110,9 @@ that `zig build test` builds against this tree and runs.
   member's name and its value.
 - `TextReader`: reads the tokens of a text that one buffer holds. `next_items` gives every token
   that the reader has ready in one call.
+- `find_member`: the value of one member of an object, by its name
+  ([decision 104](../../../docs/decisions.md)). `find_first_element` gives the first element of a member
+  that is an array.
 - `Encoder` and `Decoder`: the streaming calls that the two helpers are built on, for a text that
   arrives or leaves in pieces.
 - `Framing`: one text (`.text`), or a text of a sequence (`.sequence`).

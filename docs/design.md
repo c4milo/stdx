@@ -15662,6 +15662,14 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
   - Mutations, against `zig build test-bytes`: 4 of 4 `CAUGHT`: another byte for
     zero, the first byte alone, an empty slice refused, and the size of the type in place of its fields.
 
+- **Step 69: the lookup of one member of an object (decision 104).** From RFC 8259 §4. The owner asked
+  for it on 2026-12-23. `json` gains `find_member` and `find_first_element`. `zig build test-json`
+  proves it.
+  - Mutations, against `zig build test-json` with this file's tests alone: 13 of 13 `CAUGHT`. Among them:
+    a member of an inner object that counts, an inner object that does not add to the depth, a loop with a
+    lower bound, a name that only starts like the one asked for, and half of the storage.
+  - Not measured: no benchmark ran.
+
 ## 9. Performance
 
 Decision 10 fixes the method before the first measurement, so the numbers cannot be shaped
