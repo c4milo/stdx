@@ -1204,6 +1204,9 @@ last part lists what still waits on a ruling.
     - Both land with design §8 step 2.
     - Entry 26 amends this item: `main.yml` runs `tools/ci.sh` on three runners, macOS arm64 among
       them.
+    - Amended on 2026-12-23: a new commit on a pull request cancels the runs of its older commits.
+      Those runs held hosted runners that newer commits waited for. A run on main is never
+      cancelled this way.
 
     The alternative refused: every check run by hand, with each step's entry recording what was run.
     A check nobody runs between steps drifts, and the owner asked for CI.
