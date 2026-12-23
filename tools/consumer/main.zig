@@ -18,11 +18,20 @@ const log =
     \\
 ;
 
+/// The UUID of version 7 of the first millisecond of Unix time, with no random bit set.
+const first_uuid = "00000000-0001-7000-8000-000000000000";
+
 /// The error codes in `log`.
 const log_codes = 3;
 
 /// The instructions a pattern of the regex example may take.
 const instructions_len = 256;
+
+/// The text of a new UUID. A program reads the time and the random bytes from its system.
+fn new_uuid(unix_nanoseconds: u64, random: *const [8]u8) [36]u8 {
+    const uuid: stdx.uuid.Uuid = .version_7(unix_nanoseconds, random);
+    return uuid.write_text();
+}
 
 /// Decodes the gzip file `body` into `output`, and returns the decoded octets.
 fn gunzip(features: stdx.platform.CpuFeatures, body: []const u8, output: []u8) ![]u8 {
@@ -341,6 +350,7 @@ fn check_zstd_and_brotli(gpa: std.mem.Allocator, features: stdx.platform.CpuFeat
 }
 
 fn check_data(features: stdx.platform.CpuFeatures) !void {
+    if (!std.mem.eql(u8, &new_uuid(std.time.ns_per_ms, &@splat(0)), first_uuid)) return error.UuidDiffers;
     if (crc32_of(features, "123456789") != crc32_of_digits) return error.Crc32Differs;
     if (crc32c_of(features, &.{ "1234", "56789" }) != crc32c_of_digits) return error.Crc32cDiffers;
     var letters: [small_room_len]u8 = undefined;

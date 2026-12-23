@@ -28,6 +28,7 @@ const directories = [_][]const u8{
     "src/log",
     "src/trace",
     "src/unicode",
+    "src/uuid",
 };
 
 pub fn main(init: std.process.Init) !void {

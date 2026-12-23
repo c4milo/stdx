@@ -75,6 +75,8 @@ pub const Modules = struct {
     log: *std.Build.Module,
     /// OpenTelemetry spans, and the OTLP requests that carry them (decision 100).
     trace: *std.Build.Module,
+    /// UUIDs, RFC 9562: a new one of version 7, and the text of any (decision 99). Imports nothing.
+    uuid: *std.Build.Module,
     /// chapulin's cryptography, through its Zig module (decision 87): null unless the build passed
     /// `.crypto = true`.
     crypto: ?*std.Build.Module,
@@ -186,6 +188,7 @@ pub fn add(b: *std.Build, settings: Settings) Modules {
     // The check of each string, since a protobuf `string` is UTF-8 (decision 100).
     trace.addImport("utf8", utf8);
     trace.addImport("fuzz_input", fuzz_input);
+    const uuid = library(b, "uuid", "uuid", settings);
 
     // chapulin's cryptography (decision 87). `log` and `stdx` import it, and no codec reaches it.
     const crypto: ?*std.Build.Module = if (settings.chapulin) |chapulin| crypto_module(b, settings, chapulin, platform) else null;
@@ -233,6 +236,7 @@ pub fn add(b: *std.Build, settings: Settings) Modules {
     stdx.addImport("regex", regex);
     stdx.addImport("log", log);
     stdx.addImport("trace", trace);
+    stdx.addImport("uuid", uuid);
     // The seeds' writer, for the tests of a dependent (decision 90 as amended on 2026-12-04).
     stdx.addImport("fuzz_input", fuzz_input);
 
@@ -253,6 +257,7 @@ pub fn add(b: *std.Build, settings: Settings) Modules {
         .regex = regex,
         .log = log,
         .trace = trace,
+        .uuid = uuid,
         .crypto = crypto,
         .stdx = stdx,
     };

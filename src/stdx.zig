@@ -52,6 +52,10 @@ pub const log = @import("log");
 /// encodes the spans as the body of an OTLP request (decision 100).
 pub const trace = @import("trace");
 
+/// UUIDs (RFC 9562): a new one of version 7, from the caller's clock and random bytes, and the text
+/// of any (decision 99).
+pub const uuid = @import("uuid");
+
 /// What the CPU a program runs on offers, read once when the program starts: `CpuFeatures`, which
 /// a program passes to each codec's `init` and to `crypto.init`, and the read and the set of a
 /// thread's data-independent timing. It also holds the `memset` a program exports (decisions 21,
@@ -99,6 +103,7 @@ test "each category names its modules" {
     try std.testing.expect(@hasDecl(regex, "Searcher"));
     try std.testing.expect(@hasDecl(log, "Logger"));
     try std.testing.expect(@hasDecl(trace, "Tracer"));
+    try std.testing.expect(@hasDecl(uuid, "Uuid"));
     try std.testing.expect(@hasDecl(platform, "CpuFeatures"));
     try std.testing.expect(@hasDecl(testing.fuzz_input, "slices"));
     try std.testing.expect(!@hasDecl(codec, "Features"));
