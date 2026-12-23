@@ -1,17 +1,26 @@
 //! `zig build instructions` and `zig build instructions-rewrite`: pepegrillo's `instructions` tool
-//! over `bench/log/log_count.zig` (tools/instructions.zig), the proof of decision 91. The program
-//! and the tool build ReleaseSafe for the build's target at its baseline CPU, so each runner of one
-//! architecture counts the same code: the baseline names the target and not the CPU. `zig build
-//! test` builds the program and the tool, and runs the tool's tests over the baseline. The count
-//! needs valgrind, on Linux. On a Mac, `-Dtarget=aarch64-linux-gnu` builds both for a Linux
-//! container.
+//! over the hot paths of two modules. `tools/instructions.zig` counts `bench/log/log_count.zig`, the
+//! proof of decision 91. `tools/instructions_template.zig` counts `bench/template/template_count.zig`
+//! (decision 102). Each program and each tool build ReleaseSafe for the build's target at its
+//! baseline CPU, so each runner of one architecture counts the same code: a baseline names the target
+//! and not the CPU. `zig build test` builds the programs and the tools, and runs the tools' tests over
+//! the baselines. The count needs valgrind, on Linux. On a Mac, `-Dtarget=aarch64-linux-gnu` builds
+//! each for a Linux container.
 const std = @import("std");
 const modules = @import("modules.zig");
 
-/// The baseline, which the tool's tests read too.
-const baseline = "bench/instructions.zon";
+/// One module's count: the tool that names its cases, the program that runs them, and the baseline,
+/// which the tool's tests read too.
+const Count = struct { module: []const u8, tool: []const u8, program: []const u8, baseline: []const u8 };
 
-/// Adds the two steps, and returns the step that runs the tool's own tests.
+const counts = [_]Count{
+    .{ .module = "log", .tool = "tools/instructions.zig", .program = "bench/log/log_count.zig", .baseline = "bench/instructions.zon" },
+    .{ .module = "template", .tool = "tools/instructions_template.zig", .program = "bench/template/template_count.zig", .baseline = "bench/instructions_template.zon" },
+};
+
+const Steps = struct { check: *std.Build.Step, rewrite: *std.Build.Step, tests: *std.Build.Step };
+
+/// Adds the two steps, and returns the step that runs the tools' own tests.
 pub fn add(b: *std.Build, build_target: std.Build.ResolvedTarget, pepegrillo: *std.Build.Module, test_step: *std.Build.Step) *std.Build.Step {
     const target = b.resolveTargetQuery(.{
         .cpu_arch = build_target.result.cpu.arch,
@@ -20,39 +29,40 @@ pub fn add(b: *std.Build, build_target: std.Build.ResolvedTarget, pepegrillo: *s
         .cpu_model = .baseline,
     });
     const graph = modules.add(b, .{ .target = target, .optimize = .ReleaseSafe, .visibility = .private });
-    const program_module = b.createModule(.{
-        .root_source_file = b.path("bench/log/log_count.zig"),
-        .target = target,
-        .optimize = .ReleaseSafe,
-    });
-    program_module.addImport("log", graph.log);
-    const program = b.addExecutable(.{ .name = "log_count", .root_module = program_module });
-    const tool = b.createModule(.{
-        .root_source_file = b.path("tools/instructions.zig"),
-        .target = target,
-        .optimize = .ReleaseSafe,
-    });
+    const steps: Steps = .{
+        .check = b.step("instructions", "Hold each case of the hot paths of log and template to the instructions of one call (Linux, valgrind)"),
+        .rewrite = b.step("instructions-rewrite", "Write the instructions of each case anew to bench/instructions*.zon (Linux, valgrind)"),
+        .tests = b.allocator.create(std.Build.Step) catch @panic("OOM"),
+    };
+    steps.tests.* = .init(.{ .id = .custom, .name = "the tests of the instruction counts", .owner = b });
+    inline for (counts) |count| add_count(b, count, @field(graph, count.module), pepegrillo, steps, test_step);
+    return steps.tests;
+}
+
+fn add_count(b: *std.Build, comptime count: Count, counted: *std.Build.Module, pepegrillo: *std.Build.Module, steps: Steps, test_step: *std.Build.Step) void {
+    const target = counted.resolved_target;
+    const program_module = b.createModule(.{ .root_source_file = b.path(count.program), .target = target, .optimize = .ReleaseSafe });
+    program_module.addImport(count.module, counted);
+    const program = b.addExecutable(.{ .name = count.module ++ "_count", .root_module = program_module });
+    const tool = b.createModule(.{ .root_source_file = b.path(count.tool), .target = target, .optimize = .ReleaseSafe });
     tool.addImport("pepegrillo", pepegrillo);
-    tool.addAnonymousImport("instructions_baseline", .{ .root_source_file = b.path(baseline) });
-    const instructions = b.addExecutable(.{ .name = "instructions", .root_module = tool });
+    tool.addAnonymousImport("instructions_baseline", .{ .root_source_file = b.path(count.baseline) });
+    const name = std.fs.path.stem(count.tool);
+    const instructions = b.addExecutable(.{ .name = name, .root_module = tool });
     test_step.dependOn(&program.step);
     test_step.dependOn(&instructions.step);
+    steps.check.dependOn(&run_count(b, instructions, program, &.{}).step);
+    steps.rewrite.dependOn(&run_count(b, instructions, program, &.{"--rewrite"}).step);
+    steps.tests.dependOn(&b.addRunArtifact(b.addTest(.{ .name = name, .root_module = tool })).step);
+}
 
-    // The baseline is a file that the build does not track, so both steps run each time.
-    const check_step = b.step("instructions", "Hold each case of the log's hot path to the instructions of one call (Linux, valgrind)");
-    const check = b.addRunArtifact(instructions);
-    check.addArtifactArg(program);
-    check.setCwd(b.path("."));
-    check.has_side_effects = true;
-    check_step.dependOn(&check.step);
-    const rewrite_step = b.step("instructions-rewrite", "Write the instructions of each case anew to bench/instructions.zon (Linux, valgrind)");
-    const rewrite = b.addRunArtifact(instructions);
-    rewrite.addArg("--rewrite");
-    rewrite.addArtifactArg(program);
-    rewrite.setCwd(b.path("."));
-    rewrite.has_side_effects = true;
-    rewrite_step.dependOn(&rewrite.step);
-
-    const tests = b.addTest(.{ .name = "instructions", .root_module = tool });
-    return &b.addRunArtifact(tests).step;
+/// A run of the tool over its program. The baseline is a file that the build does not track, so it
+/// runs each time.
+fn run_count(b: *std.Build, instructions: *std.Build.Step.Compile, program: *std.Build.Step.Compile, arguments: []const []const u8) *std.Build.Step.Run {
+    const run = b.addRunArtifact(instructions);
+    run.addArgs(arguments);
+    run.addArtifactArg(program);
+    run.setCwd(b.path("."));
+    run.has_side_effects = true;
+    return run;
 }

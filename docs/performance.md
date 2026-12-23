@@ -47,7 +47,8 @@ CLAUDE.md's Performance section states the rules; decisions 10, 14, 16, 17, 20, 
   instructions of one call of each case of the log's hot path under cachegrind. A count is the same
   on a busy runner and on a quiet one, so it holds each push where a time cannot. The aarch64
   runner holds each case to `bench/instructions.zon` within 2%, up or down. After a change that
-  moves a case on purpose, `zig build instructions-rewrite` writes the file anew.
+  moves a case on purpose, `zig build instructions-rewrite` writes the file anew. The same steps
+  hold each page of bench-template to `bench/instructions_template.zon` (decision 102).
 - `bench-log` times what a record costs the thread that logs it, in decision 91's loop and alone,
   and each claim of decision 91 off against all on. A drain thread empties the ring on a core of
   its own. Each column of a capture names the drain's pause: on the Mac, with no pin, a capture in

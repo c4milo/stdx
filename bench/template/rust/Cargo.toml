@@ -1,0 +1,23 @@
+# bench-template's Rust baselines (decision 102): askama, MiniJinja and Handlebars, at their latest
+# releases, behind a C ABI the benchmark links. Built only with -Doracles.
+[package]
+name = "stdx-bench-template-rust"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["staticlib"]
+path = "src/lib.rs"
+
+[dependencies]
+askama = "=0.16.1"
+handlebars = "=6.4.4"
+minijinja = { version = "=3.1.0", features = ["serde", "speedups"] }
+serde = { version = "1", features = ["derive"] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"

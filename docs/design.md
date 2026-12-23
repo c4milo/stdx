@@ -15617,6 +15617,20 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     - in the writer: an inverted section for each value, a number with no sign, 10 with one digit, a
       wrong count of digits, a number of 128 bits, and a text past the end of the buffer.
     - One more check was removed, because no mutation of it could fail a test: another one covers it.
+  - The owner asked for a review of the module on 2026-12-23. It found 11 holes that a mistake in a
+    page could open, and none that a value could open in a page with no mistake. Each has a test:
+    - in the state of the HTML: `<!-->`, `--!>`, `</scripts>`, `<!--` in a script, a form feed, a tag
+      in a `<title>`, a quote in a declaration, `onclick= title="{{a}}"`, and a section that splits a
+      word, as in `<p on{{#a}}{{/a}}click="">`;
+    - in the writer: a section on a text wrote its parts once for each byte, and a link took
+      `javascript:`.
+  - Mutations of the code that closes them: 46 of 47 `CAUGHT` by the tests of the module, after a test
+    for each of 4 that were `NOT CAUGHT` at first. The one `NOT CAUGHT` moves the wide loop of the
+    escape by one block in place of four. It gives the same bytes with more work, so the instruction
+    count holds it and no test can.
+  - One more check was removed, because no mutation of it could fail a test.
+  - The baselines, the chart and the instruction count of decision 102: `bench-template` refuses to time
+    a library whose page differs, and `python3 tools/charts_template_test.py` holds the chart's rules.
   - Not measured on the hosted runners: `bench-template` has not run there.
 
 ## 9. Performance

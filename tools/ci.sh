@@ -62,6 +62,7 @@ run_check "chart pages" python3 -I tools/chart_docs.py --check
 run_check "charts tests" python3 -I tools/charts_wide_test.py
 run_check "log chart tests" python3 -I tools/charts_log_test.py
 run_check "trace chart tests" python3 -I tools/charts_trace_test.py
+run_check "template chart tests" python3 -I tools/charts_template_test.py
 run_check "chart pages tests" python3 -I tools/chart_docs_test.py
 run_check "chart change tests" python3 -I tools/chart_change_test.py
 run_check "bench release tests" python3 -I tools/bench_release_test.py
@@ -103,15 +104,16 @@ if command -v cbmc >/dev/null 2>&1; then
 else
   rows+=("| model checks | skipped: no cbmc | 0 s |")
 fi
-# Decision 91: each case of the log's hot path at the instructions of one call, under cachegrind,
-# where valgrind is on the path of an aarch64 Linux host. bench/instructions.zon names that target,
+# Decisions 91 and 102: each case of the hot paths of log and template at the instructions of one
+# call, under cachegrind, where valgrind is on the path of an aarch64 Linux host. The two baselines,
+# bench/instructions.zon and bench/instructions_template.zon, name that target,
 # and the workflow installs valgrind on the aarch64 Linux runner alone. When a count moves, the
 # script prints the counts as they stand, for a commit that says why they moved.
 if command -v valgrind >/dev/null 2>&1 && [[ "$(uname -sm)" == "Linux aarch64" ]]; then
   run_check "instructions" zig build instructions
   if [[ "${rows[${#rows[@]}-1]}" == *"FAIL"* ]]; then
-    zig build instructions-rewrite && git diff -- bench/instructions.zon
-    git checkout -- bench/instructions.zon
+    zig build instructions-rewrite && git diff -- bench/instructions.zon bench/instructions_template.zon
+    git checkout -- bench/instructions.zon bench/instructions_template.zon
   fi
 else
   rows+=("| instructions | skipped: not valgrind on aarch64 Linux | 0 s |")
