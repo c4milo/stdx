@@ -12,20 +12,20 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import chart_change  # noqa: E402
 import charts  # noqa: E402
 import charts_release  # noqa: E402
-from charts_trace import ENCODES, MAKES, ROWS  # noqa: E402
+from charts_trace import ENCODES, LIBC, MAKES, ROWS  # noqa: E402
 
-# The ns of each row of ROWS on the Neoverse N2 of run 51371434067.
-NS = [4.7, 11.3, 12.0, 17.1, 6.1, 472.6, 19.8, 67.0]
+# A ns for each row of ROWS, close to those of the Neoverse N2.
+NS = [4.7, 11.3, 12.0, 17.1, 80.4, 63.2, 472.6, 6.1, 19.8, 67.0]
 
 
-def report(folder, name, ns, model="Neoverse-N2", spread=0.2, without=None):
+def report(folder, name, ns, model="Neoverse-N2", without=None, run=51371434067):
     """A report of bench-trace that holds each row of ROWS but `without`."""
     path = os.path.join(folder, name)
     lines = ["# bench-trace", "", "| Field | Value |", "|---|---|", "| Commit | 459b7350 |", "| Version | v0.13.0+11 |",
-             f"| CPU model | {model} |", "| Run URL | https://github.com/c4milo/stdx/actions/runs/51371434067 |", ""]
-    for section in (MAKES, ENCODES):
+             f"| CPU model | {model} |", f"| Run URL | https://github.com/c4milo/stdx/actions/runs/{run} |", ""]
+    for section in (MAKES, ENCODES, LIBC):
         lines += [f"## {section}", "", "| Strategy | ns |", "| --- | --- |"]
-        lines += [f"| {row.strategy} | {value} ± {spread}% |" for row, value in zip(ROWS, ns) if row.section == section and row is not without]
+        lines += [f"| {row.strategy} | {value} ± 0.2% |" for row, value in zip(ROWS, ns) if row.section == section and row is not without]
         lines.append("")
     open(path, "w", encoding="utf-8").write("\n".join(lines))
     return path
@@ -62,10 +62,13 @@ def test_rows():
     places = [svg.find(f">{row.label}</text>") for row in ROWS]
     assert -1 not in places and places == sorted(places), "each row of ROWS, in order"
     fills = [fill for _, fill in dots(chart.svg)]
-    assert fills == ["var(--stdx)"] * 4 + ["var(--tie)"] * 4, "the thread that makes spans alone is in stdx's color"
+    assert fills == ["var(--stdx)"] * 5 + ["var(--tie)"] * 5, "a span on the thread that makes it is in stdx's color"
+    headings = [svg.find(f">{group}</text>") for group in dict.fromkeys(row.group for row in ROWS)]
+    firsts = [svg.find(f">{ROWS[k].label}</text>") for k in (0, 4, 7)]
+    assert -1 not in headings and sorted(headings + firsts) == [y for pair in zip(headings, firsts) for y in pair], "a heading before each group"
     for ns in NS:
         assert f">{ns:,.1f} ns</text>" in svg, ns
-    assert chart.title == "What one span of stdx's trace costs the thread that makes it, on Neoverse-N2"
+    assert chart.title == "What one span of stdx's trace costs, on Neoverse-N2"
     assert ">stdx v0.13.0+11, commit 459b7350<" in chart.svg
 
 
@@ -74,25 +77,42 @@ def test_axis():
     order = sorted(range(len(NS)), key=NS.__getitem__)
     assert sorted(range(len(x)), key=x.__getitem__) == order, "a dot further left took less time"
     # The axis is logarithmic: the same factor is the same distance.
-    even = [place for place, _ in dots(drawn([5, 10, 20, 40, 80, 160, 320, 640]).svg)]
+    even = [place for place, _ in dots(drawn([5 * 2**k for k in range(len(NS))]).svg)]
     steps = [b - a for a, b in zip(even, even[1:])]
     assert max(steps) - min(steps) < 0.3, steps
 
 
 def test_claim():
-    assert drawn(NS).claims == ["One span alone, ns a span: a dot further left is better: a child span with 4 attributes takes 17.1 ns; "
-                                "the two reads of the clock it needs take 27.6× that, and its encoding on another thread 3.9×"]
+    assert drawn(NS).claims == ["One span, ns: a dot further left is better: a child span with 4 attributes takes 17.1 ns, "
+                                "and 80.4 ns with the two reads of the clock that it needs"]
+
+
+def job_ticks(svg):
+    """The x of each job's tick, for each row in order."""
+    places = [float(part.split('x1="')[1].split('"')[0]) for part in marks(svg).split('<line class="job"')[1:]]
+    count = len(places) // len(ROWS)
+    return [places[k * count:(k + 1) * count] for k in range(len(ROWS))]
 
 
 def test_jobs():
-    chart = drawn(NS, [2 * ns for ns in NS], [3 * ns for ns in NS])
+    chart = drawn(NS, [2 * ns for ns in NS], [4 * ns for ns in NS])
     assert ">34.2 ns</text>" in chart.svg, "the median of three jobs"
-    assert "the jobs, lowest to highest" in chart.svg and "The median of 3 jobs" in chart.svg
-    assert "the cell's spread" in drawn(NS).svg
+    assert "Each tick is one job" in chart.svg and "The median of 3 jobs, in run 51371434067." in chart.svg
+    for (dot, _), ticks in zip(dots(chart.svg), job_ticks(chart.svg)):
+        assert len(ticks) == 3 and ticks[0] < ticks[1] < ticks[2], "one tick for each job, at its own ns"
+        assert abs(dot - ticks[1]) < 0.2, "the dot is the median"
+    one = drawn(NS)
+    assert '<line class="job"' not in one.svg and "One job, so the chart does not show how far jobs differ." in one.svg
 
 
-def test_wide_spread():
-    assert ">67.0 ns</text>" in drawn(NS, spread=120).svg, "a whisker that reaches zero still draws"
+def test_models():
+    with tempfile.TemporaryDirectory() as folder:
+        paths = [report(folder, "a.md", [9 * ns for ns in NS], model="EPYC 9V74", run=1),
+                 report(folder, "b.md", NS, run=2), report(folder, "c.md", NS, run=3)]
+        svg = charts.draw("trace", paths).svg
+    assert "costs, on Neoverse-N2" in svg and ">17.1 ns</text>" in svg, "the model that the most jobs drew"
+    assert "The median of 2 jobs, in runs 2, 3. Not drawn: 1 of other CPU models." in svg
+    assert "Not drawn" not in drawn(NS, NS).svg
 
 
 def test_no_change():
@@ -106,8 +126,6 @@ def test_no_change():
 
 def test_refusals():
     with tempfile.TemporaryDirectory() as folder:
-        two = [report(folder, "a.md", NS), report(folder, "b.md", NS, model="Neoverse-V3")]
-        assert "more than one CPU model" in refused(two)
         for row in ROWS:
             assert f"no ns for `{row.strategy}`" in refused([report(folder, "c.md", NS, without=row)])
         zero = report(folder, "d.md", [0] + NS[1:])

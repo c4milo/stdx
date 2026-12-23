@@ -157,33 +157,43 @@ processors:
 
 ## Speed
 
-`zig build bench-trace` measured one span on GitHub's hosted runners, in nanoseconds:
+`zig build bench-trace` measured one span on GitHub's hosted runners, in nanoseconds. Each number is
+the median of three jobs:
 
-| Work | Neoverse N2 | Xeon 6975P-C |
+| Work | Neoverse N2 | EPYC 9V74 |
 | --- | --- | --- |
-| A span of a trace that is not sampled | 4.7 | 3.1 |
-| A child span | 11.3 | 8.1 |
-| A child span with 4 attributes | 17.1 | 13.9 |
-| The two reads of the clock that a span needs | 472.6 | 54.7 |
+| A span of a trace that is not sampled | 4.8 | 3.8 |
+| A child span | 11.3 | 9.0 |
+| A child span with 4 attributes | 17.1 | 14.7 |
+| That span and its two reads of the clock, with libc | 84.2 | 64.7 |
+| The two reads of the clock alone, with libc | 72.7 | 59.2 |
+| The two reads of the clock alone, without libc | 472.5 | 59.4 |
 
-The clock costs more than the span. When one operation ends and the next one starts, read the clock
-once and give both spans that time.
+The clock costs more than the span, so:
+
+- When one operation ends and the next one starts, read the clock once and give both spans that
+  time.
+- On arm64 Linux, a program without libc makes a system call for each read of the clock through the
+  standard library of Zig 0.16. Read [`stdx.platform.Clock`](../platform/README.md#read-the-clock)
+  there, which makes none.
+
+The spans of the benchmark follow one another, and their memory is in the cache. A span between
+other work can cost more.
 
 The chart is the latest release's. [`docs/benchmarks.md`](../../docs/benchmarks.md#trace) says how
 to read it and run the benchmark again.
 
-![What one span of stdx's trace costs the thread that makes it, at the latest release, on GitHub's Arm runner](https://raw.githubusercontent.com/c4milo/stdx/charts/trace-aarch64.svg)
+![What one span of stdx's trace costs, at the latest release, on GitHub's Arm runner](https://raw.githubusercontent.com/c4milo/stdx/charts/trace-aarch64.svg)
 
 <details>
 <summary>x86-64: the CPU model of the release's job</summary>
 
-![What one span of stdx's trace costs the thread that makes it, at the latest release, on GitHub's x86-64 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/trace-x86_64.svg)
+![What one span of stdx's trace costs, at the latest release, on GitHub's x86-64 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/trace-x86_64.svg)
 
 </details>
 
-The thread that sends the spans encodes one with 4 attributes in 67.0 ns on the Neoverse N2. The
-reports of the table are for [aarch64](../../bench/results/2026-12-23-trace-aarch64.md) and
-[x86-64](../../bench/results/2026-12-23-trace-x86_64.md).
+The thread that sends the spans encodes one with 4 attributes in 65.9 ns on the Neoverse N2.
+[Design §8 step 65](../../docs/design.md) names the ten jobs, of five CPU models, and their ranges.
 
 ## Limits
 

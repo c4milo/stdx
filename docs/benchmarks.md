@@ -159,13 +159,19 @@ ring.
 chart gives the ns of the start and the end of one span: not sampled, a child, one that starts a
 trace, and a child with 4 attributes. The gray rows are other work to compare: a capture of `log`
 with the same values, the two reads of the clock that a program makes for a span, and the encoding
-of a span on another thread. No other library runs here, so the chart marks no change between
-releases.
+of a span on another thread. One row holds a span and its reads of the clock.
 
-![What one span of stdx's trace costs the thread that makes it, at the latest release, on GitHub's Arm runner](https://raw.githubusercontent.com/c4milo/stdx/charts/trace-aarch64.svg)
+- Each release runs it 5 times on each runner. The chart draws the CPU model that the most jobs
+  drew. A dot is the median of those jobs, and each tick is one job.
+- The clock is read through libc, and also by Zig's standard library without libc. On arm64, the
+  second makes a system call.
+
+No other library runs here, so the chart marks no change between releases.
+
+![What one span of stdx's trace costs, at the latest release, on GitHub's Arm runner](https://raw.githubusercontent.com/c4milo/stdx/charts/trace-aarch64.svg)
 
 
-![What one span of stdx's trace costs the thread that makes it, at the latest release, on GitHub's x86-64 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/trace-x86_64.svg)
+![What one span of stdx's trace costs, at the latest release, on GitHub's x86-64 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/trace-x86_64.svg)
 
 
 ## Regular expressions
