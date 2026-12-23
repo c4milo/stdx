@@ -9658,3 +9658,21 @@ last part lists what still waits on a ruling.
      - The calls of `std` in each program. `hasUniqueRepresentation` names no padding, and a reader of
        it must know that it covers padding.
      - Both in `codec`. A codec writes each field on its own, and never a struct as its bytes.
+
+104. **`json.find_member`: the value of one member, by its name.** The owner ruled on 2026-12-23 that this
+     lookup belongs in the `json` module. The choices below are the writer's, for the owner's review.
+
+     **Why.** A program often wants one or two values of a text that another service wrote, such as the
+     `alg` of a token's header. `decode_value` needs a Zig type with a field for each member, since it
+     refuses a member that the type does not have. Without this, each program writes the loop over
+     `TextReader`, and a short loop also takes a member of an object inside the object.
+
+     **What it is.** `find_member` gives a `Member`: a string, a number's text, or `.other`. It counts the
+     object's own members alone, and of a repeated name the first (RFC 8259 §4 leaves that open).
+     `find_first_element` gives the first element of a member that is an array. Both are built on
+     `TextReader`, and take its storage and its errors. They end at the value that they find.
+
+     The alternatives refused:
+     - A check of the text to its end. It costs the length of the text at each lookup.
+     - A path of names, such as `keys.0.kid`. It needs a syntax with escapes of its own.
+     - A lookup of several names in one call. No program needs its speed yet.

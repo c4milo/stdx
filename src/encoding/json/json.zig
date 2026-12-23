@@ -51,6 +51,11 @@ pub const DecodeError = decoder.Error;
 pub const refusal = decoder.refusal;
 const text_reader = @import("decoder/text_reader.zig");
 pub const TextReader = text_reader.TextReader;
+const text_member = @import("decoder/text_member.zig");
+pub const Member = text_member.Member;
+pub const MemberError = text_member.Error;
+pub const find_member = text_member.find_member;
+pub const find_first_element = text_member.find_first_element;
 
 const value_encoder = @import("value/value_encoder.zig");
 pub const ValueEncoder = value_encoder.ValueEncoder;
@@ -77,6 +82,7 @@ test {
     _ = @import("encoder/text_writer.zig");
     _ = decoder;
     _ = text_reader;
+    _ = text_member;
     _ = @import("decoder/text_reader_items_test.zig");
     _ = @import("round_trip_test.zig");
     _ = @import("value/value_type.zig");
