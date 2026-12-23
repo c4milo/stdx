@@ -201,7 +201,8 @@ body or in the step's entry in design §8. A `NOT CAUGHT` means a test is missin
   SHA-256 sums and license.
 - `bench/` holds the benchmarks, their scripts and their committed results. The baselines are
   compiled here and in `tools/`, and nowhere else. `bench/costs/` measures docs/costs.md.
-  `bench/log/log_count.zig` is the program that `zig build instructions` counts, and
+  `bench/log/log_count.zig` and `bench/template/template_count.zig` are the programs that `zig build
+  instructions` counts, and
   `bench/log/log.zig` is `bench-log`.
 - `.github/workflows/` runs `tools/ci.sh` on each push (decision 19), the costs on request
   (decision 20), and every benchmark on each release tag (decision 85). A new check joins
@@ -266,7 +267,10 @@ stdx's appendix to it.
     and serde_json 1.0.157 and Go's encoding/json/jsontext, bench-json's (decision 69), built by
     cargo and go; and Go's regexp, differential-regex's oracle (decision 86), built by go; and
     bench-regex's baselines (decision 86): Rust's `regex` crate 1.13.2 and Go's regexp, built by
-    cargo and go, and two libraries in Zig, zig-regex and mvzr, as lazy packages;
+    cargo and go, and two libraries in Zig, zig-regex and mvzr, as lazy packages; and
+    bench-template's baselines (decision 102): the Rust crates askama 0.16.1, minijinja 3.1.0 and
+    handlebars 6.4.4, Go's html/template, templ 0.3.1118 and quicktemplate 1.8.0, built by cargo and
+    go, and three libraries in Zig, zt, zmpl and ztl, as lazy packages;
   - the corpora of decision 15: Silesia, Canterbury and its large corpus, three.js, Bootstrap and
     CLDR as lazy packages, and the WHATWG HTML Standard's page, which `tools/corpus/fetch.sh`
     fetches and checks against a pinned SHA-256 because Zig fetches archives only; RE2's two
@@ -406,7 +410,9 @@ Change this section when a step adds or renames a command.
   programs into `.zig-cache/o/`. Then a container of Ubuntu 26.04 with valgrind runs
   `instructions <log_count>` from the root of the tree. `tools/ci.sh` runs the count where
   valgrind is on the path on aarch64 Linux, and the `ubuntu-26.04-arm` runner installs valgrind.
-  `zig build test` builds both programs and runs the tool's tests, which read the file.
+  `zig build test` builds both programs and runs the tool's tests, which read the file. The same
+  steps count each page of bench-template (`tools/instructions_template.zig` over
+  `bench/template/template_count.zig`), against `bench/instructions_template.zon` (decision 102).
 - Platform: `zig build platform-check` requires `platform.CpuFeatures.detect()` to give the
   features the host reports: /proc/cpuinfo on Linux and `sysctl` on macOS. It requires
   `platform.Clock` to find the vDSO's function on Linux, and to agree with the kernel's clocks. It builds `platform`
@@ -613,10 +619,15 @@ Change this section when a step adds or renames a command.
   sampled, with no attribute and with 4, beside a capture of `log` with the same values and beside
   the two reads of the clock that a program makes for a span. It then times the drain, with the
   bytes of a span in the ring and in the request. It reads no corpus. The `bench` workflow offers it.
-- Template benchmark: `zig build bench-template -Doracles` times what `template` takes to write two
-  pages (`bench/template/template.zig`, decision 102): a table of 1000 rows, and a text of 64 KiB.
-  Beside it stand the same pages by `std.Io.Writer.print` with a scalar escape, and one copy of the
-  finished page. It reads no corpus. The `bench` workflow offers it.
+- Template benchmark: `zig build bench-template -Doracles` times what `template` takes to write three
+  pages (`bench/template/template.zig`, decision 102): a table of 1000 rows, a text of 64 KiB, and a
+  page of 1 KB as a shop shows it. Beside it stand askama, MiniJinja and Handlebars in Rust, Go's
+  html/template, templ and quicktemplate, zt, zmpl and ztl in Zig, `std.Io.Writer.print` with a scalar
+  escape, and one copy of the finished page. Each library must write the page that stdx writes before
+  it is timed. It needs cargo and go on the path, and reads no corpus. After a change to
+  `bench/template/go/pages.templ` or `pages_quick.qtpl`, run `templ generate` 0.3.1118 and `qtc
+  -skipLineComments -file pages_quick.qtpl` 1.8.0 there, and commit what they write. The `bench`
+  workflow offers it.
 - CI: `tools/ci.sh [report.md]` runs every check above that needs no fixed machine, builds every
   program with `zig build -Doracles`, and writes the report; `.github/workflows/main.yml` runs it
   on each push to main, on Linux on x86-64 and aarch64 and on macOS on arm64 (decisions 19 and
@@ -626,7 +637,8 @@ Change this section when a step adds or renames a command.
   and when a person names a tag in its `release` input, the `bench` workflow runs every job that
   `bench/charts.txt` names: each benchmark on both runners, regex 18 times
   (`tools/bench_release.py`). `tools/charts_release.py` then draws each chart with
-  `tools/charts.py`, `tools/charts_wide.py`, `tools/charts_log.py` and `tools/charts_trace.py`,
+  `tools/charts.py`, `tools/charts_wide.py`, `tools/charts_log.py`, `tools/charts_trace.py` and
+  `tools/charts_template.py`,
   compares it with the
   previous release's archive of reports, which `tools/charts_release.sh previous` takes from that
   release, and marks each row 5% or more faster or slower where both ran on one CPU model

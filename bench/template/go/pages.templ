@@ -1,0 +1,30 @@
+// The pages of bench-template, for templ. pages_templ.go is what `templ generate` 0.3.1118 writes from this file.
+package main
+
+templ templTable(page *tablePage) {
+<!DOCTYPE html><html><head><title>{ page.Title }</title></head><body><h1>{ page.Title }</h1><table>
+for _, row := range page.Rows {
+<tr><td>{ row.ID }</td><td>{ row.Name }</td><td><a href={ "/people/" + row.Slug }>{ row.Slug }</a></td><td>{ row.Note }</td></tr>
+}
+</table></body></html>
+}
+
+templ templText(page *textPage) {
+<article>{ page.Text }</article>
+}
+
+templ templOrder(page *orderPage) {
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Order { page.Number }</title><link rel="stylesheet" href="/style.css"></head><body><header><a href="/">A shop</a><nav><a href="/orders">Orders</a><a href="/account">Account</a><a href="/help">Help</a></nav></header><main><h1>Order { page.Number }</h1><p>Hello { page.Customer.Name }, thank you for your order. We send you a message when it leaves our warehouse.</p>
+if page.IsLate {
+<p class="late">It arrives later than planned.</p>
+}
+
+if page.Note != "" {
+<blockquote>{ page.Note }</blockquote>
+}
+<table class="items"><tr><th>Item</th><th>Count</th><th>Price</th></tr>
+for _, item := range page.Items {
+<tr><td>{ item.Name }</td><td>{ item.Count }</td><td>{ item.Price }</td></tr>
+}
+</table><p>Questions? <a href="mailto:help@shop.example">Write to us</a>, and name the order.</p></main><footer><p>A shop, 1 Main Street</p></footer></body></html>
+}

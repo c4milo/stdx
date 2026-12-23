@@ -9605,10 +9605,14 @@ last part lists what still waits on a ruling.
     - Every value is escaped. A type that must write HTML has the method `write_html`, so the choice
       is in Zig, where a review sees it, and not in a page.
     - The compiler follows the HTML of a page. It refuses a value where a reference does not hold it,
-      such as a script, or an attribute with no quotes.
+      such as a script, or an attribute with no quotes. It reads the page with the states of WHATWG
+      HTML §13.2.5, so its end of a comment, a script and a tag is a browser's.
+    - A value that starts an address, as in `href="{{link}}"`, has its scheme checked when the page is
+      written. One that is not `https`, `http`, `mailto` or `tel` goes out as `about:invalid`. A type
+      with `write_html` writes any other scheme.
     - The escape finds the five characters with three compares, because `&` and `'` differ in one bit,
       and so do `<` and `>`. It copies a block of 16 bytes in the pass that looks for them. A text of 4
-      to 15 bytes takes two moves that overlap.
+      to 15 bytes takes two moves that overlap. A longer one takes four blocks for each branch.
 
     **What it does not use.** The output goes to `std.Io.Writer` and not to `codec.Writer`. A page has no
     state to resume: a buffer that fills goes out through the writer's `drain`, so memory stays
@@ -9623,5 +9627,17 @@ last part lists what still waits on a ruling.
     - `{{{name}}}`, Mustache's value with no escape. One brace more would be a hole.
     - An escape for each context, as Go's `html/template` has. It needs a parser of JavaScript and of
       CSS. A page can pass such a value in an attribute, `data-name="{{name}}"`.
-    - A check of the scheme of a link at compile time. The compiler does not see the value, so the README
-      tells the caller to check it.
+    - A README that tells the caller to check each link. The first version did that, and the owner's
+      review of 2026-12-23 found that one forgotten check is a script in the page.
+
+    **How its speed is held (2026-12-23).** The owner asked for "perf charts comparing it against the
+    most populate templating libraries in Zig, Rust and Go", and to "catch perf regressions".
+    - `zig build bench-template -Doracles` writes three pages with each library from the same data. It
+      times none until its page is the one that stdx writes, but for the spelling of a reference.
+    - Rust: askama, MiniJinja and Handlebars, the three with the most downloads on crates.io. Go:
+      html/template, which is in Go's library, templ and quicktemplate. Zig: zmpl, zt and ztl.
+    - ztl and zmpl are at their last commits that Zig 0.16 builds. mustache-zig, with more stars than
+      zt, does not build with it, and neither do superhtml, zts and zig-pek.
+    - `tools/charts_template.py` draws each library's time over stdx's, and each release marks a page
+      where stdx's speed over askama's moved 5% or more.
+    - `zig build instructions` holds each page to 2% of its count on every push.

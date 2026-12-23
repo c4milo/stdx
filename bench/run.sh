@@ -76,6 +76,13 @@ go_release() {
   echo "${release#go}"
 }
 
+# The version of module $2 that the go.mod in directory $1 pins, and the Go that builds it there.
+go_module() {
+  local version
+  version="$(awk -v name="$2" '$1 == name { print $2; exit }' "$1/go.mod")"
+  echo "${version#v}, Go $(go_release "$1")"
+}
+
 # One row for each baseline that step $1 times, named as the report's columns name it.
 baselines() {
   local zig
@@ -117,6 +124,17 @@ baselines() {
       echo "| Go regexp | $(go_release bench/regex/go) |"
       echo "| zig-regex | $(pinned zig_regex) |"
       echo "| mvzr | $(pinned mvzr) |"
+      ;;
+    bench-template)
+      echo "| askama | $(crate bench/template/rust askama) |"
+      echo "| MiniJinja | $(crate bench/template/rust minijinja) |"
+      echo "| Handlebars | $(crate bench/template/rust handlebars) |"
+      echo "| Go html/template | $(go_release bench/template/go) |"
+      echo "| templ | $(go_module bench/template/go github.com/a-h/templ) |"
+      echo "| quicktemplate | $(go_module bench/template/go github.com/valyala/quicktemplate) |"
+      echo "| zt | $(pinned zt) |"
+      echo "| zmpl | $(pinned zmpl) |"
+      echo "| ztl | $(pinned ztl) |"
       ;;
   esac
 }

@@ -1,149 +1,118 @@
-//! `zig build bench-template -Doracles`: what a page of the `template` module takes to write (decision
-//! 102, design §8 step 67). Its rows are two pages:
+//! `zig build bench-template -Doracles`: what a page takes to write, by the `template` module and by
+//! the most used template libraries of Zig, Rust and Go (decision 102, design §8 step 67).
+//! `template_data.zig` says what the pages hold, and `template_libraries.zig` how each library writes
+//! them.
 //!
-//! - `table`: 1000 rows, each with a number and four short texts. One text in five has three
-//!   characters that need a reference.
-//! - `text`: one text of 64 KiB, with such a character in every 200 bytes.
+//! Before it times a page, the program requires each library to write the page that stdx writes. A
+//! library may spell a reference another way, as `&#34;` for `&quot;`, or give one to a character that
+//! needs none. zmpl also writes a line feed after each line of its page file, and no other library
+//! does. No other byte may differ.
 //!
-//! Each row has three candidates: `stdx.template`, the same page by `std.Io.Writer.print` with an
-//! escape that reads a byte at a time, and one copy of the finished page, which no writer can beat.
+//! Each number is the median of `timing.run_count` runs with the spread. Every library runs in each
+//! round, from one place later than the round before (decision 20).
 const std = @import("std");
-const assert = std.debug.assert;
-const template = @import("template");
+const template_data = @import("template_data");
+const template_libraries = @import("template_libraries.zig");
 const timing = @import("timing");
+const Libraries = template_libraries.Libraries;
+const Library = template_libraries.Library;
+const Page = template_data.Page;
 const Writer = std.Io.Writer;
 
-const Person = struct { id: u32, name: []const u8, slug: []const u8, note: []const u8 };
-const People = struct { title: []const u8, rows: []const Person };
-const Article = struct { text: []const u8 };
+const libraries_all = std.enums.values(Library);
 
-const TablePage = template.Page(@embedFile("table.html"), &.{});
-const TextPage = template.Page("<article>{{text}}</article>\n", &.{});
+/// The most bytes of a page by any library.
+const output_len = 1 << 20;
 
-const rows_len = 1000;
-const text_len = 64 * 1024;
-/// The distance between two characters of the text that need a reference.
-const special_distance = 200;
-const page_len_max = 256 * 1024;
-
-const Candidate = enum { template, print, copy };
-const candidates = std.enums.values(Candidate);
-const PageName = enum { table, text };
-
-/// The data of the pages, the finished page, and the room that each candidate writes to.
-const Bench = struct {
-    people: People,
-    article: Article,
-    finished: []const u8,
-    room: []u8,
-
-    fn run(comptime page: PageName, comptime candidate: Candidate) fn (*const anyopaque) void {
-        return struct {
-            fn run_once(context: *const anyopaque) void {
-                const bench: *const Bench = @ptrCast(@alignCast(context));
-                var writer: Writer = .fixed(bench.room);
-                bench.write(page, candidate, &writer) catch unreachable;
-                assert(writer.end == bench.finished.len);
-                std.mem.doNotOptimizeAway(bench.room.ptr);
-            }
-        }.run_once;
-    }
-
-    fn write(bench: *const Bench, comptime page: PageName, comptime candidate: Candidate, writer: *Writer) Writer.Error!void {
-        switch (candidate) {
-            .template => switch (page) {
-                .table => try TablePage.write(writer, &bench.people),
-                .text => try TextPage.write(writer, &bench.article),
-            },
-            .print => switch (page) {
-                .table => try print_table(writer, &bench.people),
-                .text => try writer.print("<article>{f}</article>\n", .{Escaped{ .text = bench.article.text }}),
-            },
-            .copy => try writer.writeAll(bench.finished),
-        }
-    }
-};
-
-/// A text whose special characters become references, a byte at a time.
-const Escaped = struct {
-    text: []const u8,
-
-    pub fn format(escaped: Escaped, writer: *Writer) Writer.Error!void {
-        for (escaped.text) |byte| {
-            switch (byte) {
-                '&' => try writer.writeAll("&amp;"),
-                '<' => try writer.writeAll("&lt;"),
-                '>' => try writer.writeAll("&gt;"),
-                '"' => try writer.writeAll("&quot;"),
-                '\'' => try writer.writeAll("&#39;"),
-                else => try writer.writeByte(byte),
-            }
-        }
-    }
-};
-
-fn print_table(writer: *Writer, people: *const People) Writer.Error!void {
-    const title: Escaped = .{ .text = people.title };
-    try writer.print("<!doctype html>\n<html><head><title>{f}</title></head><body><h1>{f}</h1>\n<table>\n", .{ title, title });
-    for (people.rows) |*person| {
-        const slug: Escaped = .{ .text = person.slug };
-        try writer.print("<tr><td>{d}</td><td>{f}</td><td><a href=\"/people/{f}\">{f}</a></td><td>{f}</td></tr>\n", .{
-            person.id, Escaped{ .text = person.name }, slug, slug, Escaped{ .text = person.note },
-        });
-    }
-    try writer.writeAll("</table></body></html>\n");
+/// The pages that one timed call writes: a short page many times, so that the call from Zig into
+/// Rust or Go is a small part of the time.
+fn times_of(page: Page) u32 {
+    return switch (page) {
+        .table, .text => 1,
+        .order => 64,
+    };
 }
 
 pub fn main(init: std.process.Init) !void {
     const arena = init.arena.allocator();
-    var bench: Bench = .{
-        .people = .{ .title = "People", .rows = try people_rows(arena) },
-        .article = .{ .text = try article_text(arena) },
-        .finished = "",
-        .room = try arena.alloc(u8, page_len_max),
-    };
+    const libraries = try arena.create(Libraries);
+    try libraries.init(init.io, arena, output_len);
     var buffer: [4096]u8 = undefined;
-    var output = std.Io.File.stdout().writer(init.io, &buffer);
-    try output.interface.writeAll("## Pages\n\n| Page | Bytes | `stdx.template` | `print` | One copy of the page |\n| --- | --- | --- | --- | --- |\n");
-    inline for (comptime std.enums.values(PageName)) |page| try time_page(init.io, arena, &bench, page, &output.interface);
-    try output.interface.flush();
+    var stdout = std.Io.File.stdout().writerStreaming(init.io, &buffer);
+    const output = &stdout.interface;
+    try output.writeAll("## One page, µs\n\n| Page | Bytes |");
+    for (libraries_all) |library| try output.print(" {s} |", .{library.title()});
+    try output.writeAll("\n| --- | --- |" ++ " --- |" ** libraries_all.len ++ "\n");
+    inline for (comptime std.enums.values(Page)) |page| {
+        try check_page(arena, libraries, page);
+        try time_page(init.io, output, libraries, page);
+    }
+    try output.flush();
 }
 
-fn time_page(io: std.Io, arena: std.mem.Allocator, bench: *Bench, comptime page: PageName, output: *Writer) !void {
-    const storage = try arena.alloc(u8, page_len_max);
-    var writer: Writer = .fixed(storage);
-    try bench.write(page, .print, &writer);
-    bench.finished = writer.buffered();
-    var check: Writer = .fixed(bench.room);
-    try bench.write(page, .template, &check);
-    if (!std.mem.eql(u8, bench.finished, check.buffered())) return error.PagesDiffer;
+/// Refuses to time a library that writes another page.
+fn check_page(arena: std.mem.Allocator, libraries: *Libraries, comptime page: Page) !void {
+    const expected = libraries.finished.get(page);
+    inline for (libraries_all) |library| {
+        const len = try libraries.write(library, page, 1);
+        const found = try with_references_of_stdx(arena, libraries.written(library, len));
+        if (!std.mem.eql(u8, expected, found)) {
+            const place = std.mem.indexOfDiff(u8, expected, found).?;
+            std.debug.print("bench-template: {s} writes the page {t} otherwise at {d}:\n{s}\n{s}\n", .{ library.title(), page, place, near(expected, place), near(found, place) });
+            return error.PagesDiffer;
+        }
+    }
+}
 
-    var operations: [candidates.len]timing.Operation = undefined;
-    inline for (&operations, comptime candidates) |*operation, candidate| operation.* = .{ .context = bench, .run_once = Bench.run(page, candidate) };
-    var runs: [candidates.len][timing.run_count]f64 = undefined;
-    timing.time_interleaved(io, &operations, &runs);
-    try output.print("| {t} | {d} |", .{ page, bench.finished.len });
-    for (runs) |candidate_runs| {
-        const summary = timing.summarize(candidate_runs);
-        try output.print(" {d:.1} µs, {d:.2} GB/s ({d:.0}%) |", .{
-            summary.median / std.time.ns_per_us, timing.gigabytes_per_second(bench.finished.len, summary.median), summary.spread * 100,
-        });
+fn near(page: []const u8, place: usize) []const u8 {
+    const reach = 60;
+    return page[place -| reach..@min(page.len, place + reach)];
+}
+
+/// How other libraries spell a reference, and what stdx writes in its place.
+const spellings = [_][2][]const u8{
+    .{ "&#34;", "&quot;" }, .{ "&#x27;", "&#39;" }, .{ "&#x2f;", "/" },
+    .{ "&#x2F;", "/" },     .{ "&#x3D;", "=" },     .{ "&#60;", "&lt;" },
+    .{ "&#62;", "&gt;" },   .{ "&#38;", "&amp;" },  .{ "&#039;", "&#39;" },
+};
+
+/// `page` with each reference as stdx spells it, and with no line feed. No page of stdx has one.
+fn with_references_of_stdx(arena: std.mem.Allocator, page: []const u8) ![]const u8 {
+    const spelled = try arena.alloc(u8, page.len * 2);
+    var writer: Writer = .fixed(spelled);
+    var rest = page;
+    while (std.mem.indexOfAny(u8, rest, "&\n")) |start| {
+        try writer.writeAll(rest[0..start]);
+        rest = rest[start..];
+        const other, const own = for (spellings) |spelling| {
+            if (std.mem.startsWith(u8, rest, spelling[0])) break spelling;
+        } else if (rest[0] == '\n') .{ "\n", "" } else .{ "&", "&" };
+        try writer.writeAll(own);
+        rest = rest[other.len..];
+    }
+    try writer.writeAll(rest);
+    return writer.buffered();
+}
+
+fn Timed(comptime library: Library, comptime page: Page) type {
+    return struct {
+        fn run_once(context: *const anyopaque) void {
+            const libraries: *Libraries = @ptrCast(@alignCast(@constCast(context)));
+            std.mem.doNotOptimizeAway(libraries.write(library, page, times_of(page)) catch unreachable);
+        }
+    };
+}
+
+fn time_page(io: std.Io, output: *Writer, libraries: *Libraries, comptime page: Page) !void {
+    var operations: [libraries_all.len]timing.Operation = undefined;
+    inline for (&operations, libraries_all) |*operation, library| operation.* = .{ .context = libraries, .run_once = Timed(library, page).run_once };
+    var runs: [libraries_all.len][timing.run_count]f64 = undefined;
+    timing.time_rotated(io, &operations, &runs, libraries_all.len);
+    try output.print("| {t} | {d} |", .{ page, libraries.finished.get(page).len });
+    for (runs) |library_runs| {
+        const summary = timing.summarize(library_runs);
+        const page_ns = summary.median / @as(f64, @floatFromInt(times_of(page)));
+        try output.print(" {d:.3} ± {d:.1}% |", .{ page_ns / std.time.ns_per_us, summary.spread * 100 });
     }
     try output.writeByte('\n');
-}
-
-fn people_rows(arena: std.mem.Allocator) ![]const Person {
-    const names = [_][]const u8{ "Ada", "Grace Hopper" };
-    const notes = [_][]const u8{ "Tom & Jerry <tom@example.org>", "short", "a note", "a longer note about this person", "" };
-    const rows = try arena.alloc(Person, rows_len);
-    for (rows, 0..) |*row, index| {
-        row.* = .{ .id = @intCast(index * index), .name = names[index % names.len], .slug = "a-slug-of-some-length", .note = notes[index % notes.len] };
-    }
-    return rows;
-}
-
-fn article_text(arena: std.mem.Allocator) ![]const u8 {
-    const text = try arena.alloc(u8, text_len);
-    for (text, 0..) |*byte, index| byte.* = if (index % special_distance == special_distance - 1) '\'' else "a word of text "[index % "a word of text ".len];
-    return text;
 }
