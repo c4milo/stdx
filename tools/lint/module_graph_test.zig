@@ -71,6 +71,7 @@ const passing_build: [:0]const u8 =
     \\    trace.addImport("fuzz_input", fuzz_input);
     \\    const uuid = library(b, "uuid", target, optimize);
     \\    const template = library(b, "template", target, optimize);
+    \\    const bytes = library(b, "bytes", target, optimize);
     \\    const crypto = library(b, "crypto", target, optimize);
     \\    crypto.addImport("chapulin", chapulin);
     \\    crypto.addImport("platform", platform);
@@ -101,6 +102,7 @@ const passing_build: [:0]const u8 =
     \\    stdx.addImport("trace", trace);
     \\    stdx.addImport("uuid", uuid);
     \\    stdx.addImport("template", template);
+    \\    stdx.addImport("bytes", bytes);
     \\    stdx.addImport("fuzz_input", fuzz_input);
     \\    stdx.addImport("stdx_options", stdx_options);
     \\    stdx.addImport("crypto", crypto);
@@ -272,8 +274,8 @@ test "module-graph reads the created modules and the edges of every receiver" {
     const arena = arena_state.allocator();
     var tree = try Ast.parse(arena, passing_build, .zig);
     const calls = try module_graph.collect_calls(arena, &tree);
-    try testing.expectEqual(20, calls.modules.len);
-    try testing.expectEqual(72, calls.edges.len);
+    try testing.expectEqual(21, calls.modules.len);
+    try testing.expectEqual(73, calls.edges.len);
     try testing.expectEqualStrings("codec", calls.edges[0].module);
     try testing.expectEqualStrings("platform", calls.edges[0].name);
     try testing.expectEqual(5, calls.edges[0].line);
@@ -359,6 +361,7 @@ test "the expected graph is design §3's table" {
         .{ "trace", "fuzz_input" },
         .{ "stdx", "uuid" },
         .{ "stdx", "template" },
+        .{ "stdx", "bytes" },
         .{ "stdx", "fuzz_input" },
         .{ "stdx", "stdx_options" },
         .{ "stdx", "crypto" },
@@ -380,7 +383,7 @@ test "the expected graph is design §3's table" {
     var edge_count: usize = 0;
     for (module_graph.expected_graph) |module| edge_count += module.imports.len;
     try testing.expectEqual(table.len, edge_count);
-    try testing.expectEqual(20, module_graph.expected_graph.len);
+    try testing.expectEqual(21, module_graph.expected_graph.len);
     for (table) |edge| try testing.expect(expected_edge(edge[0], edge[1]));
 }
 

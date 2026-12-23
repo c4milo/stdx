@@ -29,6 +29,7 @@ Each module's folder holds a README with its examples, its options, its limits a
 | [`stdx.trace`](src/trace/README.md) | [OpenTelemetry](https://opentelemetry.io) spans, with no heap, no lock and no clock: the end of a span copies its values into a ring, and another thread encodes them as OTLP |
 | [`stdx.uuid`](src/uuid/README.md) | UUIDs ([RFC 9562](https://www.rfc-editor.org/rfc/rfc9562)): a new one of version 7, which sorts by its time, and the text of any |
 | [`stdx.template`](src/template/README.md) | Pages of HTML from template files in a subset of [Mustache](https://mustache.github.io/mustache.5.html), compiled into the program. Values are always escaped, and a mistake in a page is a compile error |
+| [`stdx.bytes`](src/bytes/README.md) | Checks for a struct that a program writes as its bytes: no padding, and reserved bytes that are zero |
 | [`stdx.unicode`](src/unicode/README.md) | Unicode 17.0.0's categories, scripts and case folding |
 | [`stdx.unicode.utf8`](src/unicode/utf8/README.md) | UTF-8 ([RFC 3629](https://www.rfc-editor.org/rfc/rfc3629)), with a validator proved in Lean |
 | [`stdx.platform`](src/platform/README.md) | What the CPU offers, which a program detects once when it starts, and a clock with no system call |

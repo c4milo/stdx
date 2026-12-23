@@ -27,6 +27,21 @@ const log_codes = 3;
 /// The instructions a pattern of the regex example may take.
 const instructions_len = 256;
 
+/// A record as a file holds it. A later version can use the reserved bytes.
+const Record = extern struct {
+    id: u64,
+    len: u32,
+    reserved: [4]u8,
+
+    comptime {
+        std.debug.assert(stdx.bytes.no_padding(Record));
+    }
+
+    fn valid(record: *const Record) bool {
+        return stdx.bytes.zeroed(&record.reserved);
+    }
+};
+
 /// The text of a new UUID. A program reads the time and the random bytes from its system.
 fn new_uuid(unix_nanoseconds: u64, random: *const [8]u8) [36]u8 {
     const uuid: stdx.uuid.Uuid = .version_7(unix_nanoseconds, random);
@@ -356,6 +371,8 @@ fn check_zstd_and_brotli(gpa: std.mem.Allocator, features: stdx.platform.CpuFeat
 
 fn check_data(features: stdx.platform.CpuFeatures) !void {
     if (!std.mem.eql(u8, &new_uuid(std.time.ns_per_ms, &@splat(0)), first_uuid)) return error.UuidDiffers;
+    if (!(Record{ .id = 1, .len = 2, .reserved = @splat(0) }).valid()) return error.RecordRefused;
+    if ((Record{ .id = 1, .len = 2, .reserved = .{ 0, 0, 0, 1 } }).valid()) return error.RecordTaken;
     if (crc32_of(features, "123456789") != crc32_of_digits) return error.Crc32Differs;
     if (crc32c_of(features, &.{ "1234", "56789" }) != crc32c_of_digits) return error.Crc32cDiffers;
     var letters: [small_room_len]u8 = undefined;

@@ -86,8 +86,9 @@ threads, and formats that are not the four HTTP codings, but for JSON (decision 
 | `trace` | OpenTelemetry spans: a ring for each thread that makes spans, W3C's `traceparent`, and the body of an OTLP request (decision 100) | `codec`, `utf8`, `fuzz_input` | 3629; W3C Trace Context and OTLP (docs/specs/) |
 | `uuid` | UUIDs: a new one of version 7, from the time and the random bytes that the caller gives, and the text of one of any version (decision 99) | nothing | 9562 |
 | `template` | Pages of HTML from template files, which the compiler turns into the code that writes them (decision 102) | nothing | none; WHATWG HTML §13 and Mustache |
+| `bytes` | Two checks of bytes in memory: whether each is zero, and whether a type has padding (decision 103) | nothing | none |
 | `crypto` | chapulin's Zig module under stdx's names: TLS 1.3 over TCP and QUIC, JSON Web Signatures, DNSSEC, SCRAM's calls, and the hashes, HMAC and HKDF of chapulin's key schedule, and `init`, the value of the CPU and the random source each call takes, for a dependent that passes `.crypto = true` (decision 87) | the package chapulin, `platform` | none |
-| `stdx` | The root a program imports: every module above under its category, `compress`, `hash`, `unicode`, `json`, `base64`, `regex`, `log`, `trace`, `uuid`, `template`, `platform`, `codec`, `testing` and `crypto`, as `std` groups its own (decision 6 as amended) | every module above, and the build's options | none |
+| `stdx` | The root a program imports: every module above under its category, `compress`, `hash`, `unicode`, `json`, `base64`, `regex`, `log`, `trace`, `uuid`, `template`, `bytes`, `platform`, `codec`, `testing` and `crypto`, as `std` groups its own (decision 6 as amended) | every module above, and the build's options | none |
 
 The wrappers build on `deflate`, and `deflate` never reaches them. No codec reaches another codec,
 and none reaches `json`. `json` reaches `base64` for the letters of `TextWriter.base64` (decision
@@ -107,7 +108,7 @@ digits serves both, and `utf8` for the length of each character of a value (deci
 reaches `unicode` for the general categories, which decide whether `.text` writes a character as it
 is (decision 94). `log` reaches `crypto` for `hash.hmac` alone, the keyed hash of a masked field, and only in a build that
 has `crypto` (decision 92). No codec reaches `log`. `trace` reaches `codec` for the checked writer and `utf8` for the
-strings of its attributes (decision 100), and no module but `stdx` reaches it. `uuid` reaches nothing, and no module but `stdx` reaches it (decision 99). The same holds for `template` (decision 102). No module reaches `regex` or `log`, and no
+strings of its attributes (decision 100), and no module but `stdx` reaches it. `uuid` reaches nothing, and no module but `stdx` reaches it (decision 99). The same holds for `template` (decision 102) and for `bytes` (decision 103). No module reaches `regex` or `log`, and no
 module but `log` and `stdx` reaches `crypto`. No module reaches `stdx`. One library module receives a package:
 `crypto` receives chapulin's module, and only when a build passes `.crypto = true` (decision 87).
 pepegrillo, the oracles and the corpora are requested by `build.zig` for `tools/` and `bench/`
@@ -15655,6 +15656,11 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     also takes 0.96 of it for the small page, in one job of two on the EPYC 7763.
   - Each library that the table leaves out takes more than 3 times as long as stdx for the small page
     and for the table.
+
+- **Step 68: checks of bytes in memory (decision 103).** The owner asked for it on 2026-12-23. The
+  module `bytes` holds `zeroed` and `no_padding`. `zig build test-bytes` proves it.
+  - Mutations, against `zig build test-bytes`: 4 of 4 `CAUGHT`: another byte for
+    zero, the first byte alone, an empty slice refused, and the size of the type in place of its fields.
 
 ## 9. Performance
 
