@@ -1,184 +1,71 @@
 //! Follows the HTML of a page when the program compiles, and refuses a value where the references of
 //! `html_text.zig` do not hold it: in a script, a style, a comment, a tag outside the quotes of an
-//! attribute, or an attribute whose text is itself a script, a style or a page.
+//! attribute, or an attribute whose text is itself a script, a style or a page. It also marks each
+//! value that can start an address, which `url_text.zig` checks when the program runs.
 //!
-//! It knows the states of WHATWG HTML §13.2.5 that decide this, and no more. Where it cannot follow a
-//! page, it takes the state that refuses a value.
+//! `page_state.zig` knows the states of the HTML.
 const std = @import("std");
 const constants = @import("constants.zig");
 const page_parser = @import("page_parser.zig");
+const page_state = @import("page_state.zig");
+const Context = page_state.Context;
 const Part = page_parser.Part;
 const Refusal = page_parser.Refusal;
+const Section = page_parser.Section;
 
-const State = enum {
-    text,
-    /// After `<`, up to the end of the element's name.
-    tag_name,
-    /// In a tag, outside the quotes of an attribute.
-    tag,
-    /// The same, in the tag that starts a script or a style.
-    script_tag,
-    style_tag,
-    double_quoted,
-    single_quoted,
-    /// In the quotes of an attribute that takes no value: a script, a style or a page.
-    closed_double_quoted,
-    closed_single_quoted,
-    comment,
-    script,
-    style,
-};
+/// Parts, and the context after them.
+const Followed = struct { parts: []const Part, end: Context };
 
-const Context = struct {
-    state: State = .text,
-    /// The state to go back to at the end of a quoted attribute.
-    tag: State = .tag,
-    /// The text ended right after the name of an element, so what follows must not make it longer.
-    is_name_open: bool = false,
-};
-
-/// What ends the name of an element (§13.2.5.8).
-const name_ends = " \t\r\n/>";
-
-/// Refuses a page that has a value where its text could become something else, or a section after
-/// which the page is in another state than before it.
-pub fn check(comptime parts: []const Part, comptime refusal: *Refusal) error{Refused}!void {
-    const end = try follow_parts(parts, .{}, refusal);
-    if (end.state != .text) return refusal.refuse("the page ends inside " ++ words_of(end));
+/// The parts of a page with each `.value` that can start an address as a `.url_value`. Refuses a page
+/// that has a value where its text could become something else, or a section after which the page is
+/// in another state than before it.
+pub fn check(comptime parts: []const Part, comptime refusal: *Refusal) error{Refused}![]const Part {
+    const followed = try follow_parts(parts, .{}, refusal);
+    if (followed.end.state != .text) return refusal.refuse("the page ends inside " ++ followed.end.words());
+    return followed.parts;
 }
 
-fn follow_parts(comptime parts: []const Part, comptime start: Context, comptime refusal: *Refusal) error{Refused}!Context {
+fn follow_parts(comptime parts: []const Part, comptime start: Context, comptime refusal: *Refusal) error{Refused}!Followed {
     var context = start;
+    var checked: []const Part = &.{};
     for (parts) |part| {
         switch (part) {
-            .text => |text| context = try follow_text(text, context, refusal),
-            .value => |name| if (!takes_value(context.state)) return refusal.refuse("the value " ++ name ++ " is inside " ++ words_of(context)),
-            .section => |section| try check_section(section, context, refusal),
+            .text => |text| context = try page_state.follow(text, context, refusal),
+            .value, .url_value => |name| {
+                if (!context.takes_value()) return refusal.refuse("the value " ++ name ++ " is inside " ++ context.words());
+                if (context.starts_url()) {
+                    context.scheme = .from_value;
+                    checked = checked ++ [_]Part{.{ .url_value = name }};
+                    continue;
+                }
+            },
+            .section => |section| {
+                const followed = try follow_section(section, context, refusal);
+                context = followed.end;
+                checked = checked ++ [_]Part{.{ .section = .{ .name = section.name, .inverted = section.inverted, .parts = followed.parts } }};
+                continue;
+            },
         }
+        checked = checked ++ [_]Part{part};
     }
-    return context;
+    return .{ .parts = checked, .end = context };
 }
 
 /// A page can leave a section out, so the state before it is also the state after it.
-fn check_section(comptime section: page_parser.Section, comptime start: Context, comptime refusal: *Refusal) error{Refused}!void {
-    if (start.state == .tag_name) return refusal.refuse("the section " ++ section.name ++ " is inside " ++ words_of(start));
-    const end = try follow_parts(section.parts, start, refusal);
-    const is_same = end.state == start.state and end.tag == start.tag and (start.is_name_open or !end.is_name_open);
-    if (!is_same) return refusal.refuse("the section " ++ section.name ++ " starts inside " ++ words_of(start) ++ " and ends inside " ++ words_of(end));
-}
-
-fn takes_value(state: State) bool {
-    return switch (state) {
-        .text, .double_quoted, .single_quoted => true,
-        .tag_name, .tag, .script_tag, .style_tag, .closed_double_quoted, .closed_single_quoted, .comment, .script, .style => false,
-    };
-}
-
-fn words_of(context: Context) []const u8 {
-    if (context.is_name_open) return "the name of an element";
-    return switch (context.state) {
-        .text => "the text",
-        .tag_name => "the name of an element",
-        .tag, .script_tag, .style_tag => "a tag, outside the quotes of an attribute",
-        .double_quoted, .single_quoted => "an attribute",
-        .closed_double_quoted, .closed_single_quoted => "an attribute that holds a script, a style or a page",
-        .comment => "a comment",
-        .script => "a script",
-        .style => "a style",
-    };
-}
-
-fn follow_text(comptime text: []const u8, comptime start: Context, comptime refusal: *Refusal) error{Refused}!Context {
-    var context = start;
-    if (context.is_name_open and std.mem.indexOfScalar(u8, name_ends, text[0]) == null) return refusal.refuse("a section is inside the name of an element");
-    context.is_name_open = false;
-    var index: usize = 0;
-    while (index < text.len) index = step(text, index, &context);
-    return context;
-}
-
-/// Moves `context` past what is at `index`, and returns the index after it.
-fn step(comptime text: []const u8, comptime index: usize, comptime context: *Context) usize {
-    switch (context.state) {
-        .text => return step_text(text, index, context),
-        .comment => return step_past(text, index, "-->", context, .text),
-        // §13.1.2.6: a script or a style ends at its end tag alone.
-        .script => return step_past(text, index, "</script", context, .tag),
-        .style => return step_past(text, index, "</style", context, .tag),
-        .double_quoted, .closed_double_quoted => return step_past(text, index, "\"", context, context.tag),
-        .single_quoted, .closed_single_quoted => return step_past(text, index, "'", context, context.tag),
-        .tag_name => return step_tag_name(text, index, context),
-        .tag, .script_tag, .style_tag => return step_tag(text, index, context),
+fn follow_section(comptime section: Section, comptime start: Context, comptime refusal: *Refusal) error{Refused}!Followed {
+    switch (start.state) {
+        .tag_open, .before_value, .comment, .declaration => return refusal.refuse("the section " ++ section.name ++ " is inside " ++ start.words()),
+        else => {},
     }
-}
-
-/// Goes to `next` after `end`, or to the end of `text` in the same state.
-fn step_past(comptime text: []const u8, comptime index: usize, comptime end: []const u8, comptime context: *Context, comptime next: State) usize {
-    const found = std.ascii.indexOfIgnoreCasePos(text, index, end) orelse return text.len;
-    context.state = next;
-    return found + end.len;
-}
-
-fn step_text(comptime text: []const u8, comptime index: usize, comptime context: *Context) usize {
-    const start = std.mem.indexOfScalarPos(u8, text, index, '<') orelse return text.len;
-    const comment = "<!--";
-    if (std.mem.startsWith(u8, text[start..], comment)) {
-        context.state = .comment;
-        return start + comment.len;
-    }
-    const after = start + 1;
-    // §13.2.5.6: `<` starts a tag before a letter, `/` or `!`, and else it is text. At the end of the
-    // text what follows is not known, so nothing may follow.
-    if (after == text.len or std.ascii.isAlphabetic(text[after]) or text[after] == '/' or text[after] == '!') context.state = .tag_name;
-    return after;
-}
-
-/// The text holds the whole name, because no value and no section can be inside it.
-fn step_tag_name(comptime text: []const u8, comptime index: usize, comptime context: *Context) usize {
-    // An end tag starts with `/`, and its name follows.
-    if (text[index] == '/') return index + 1;
-    const end = std.mem.indexOfAnyPos(u8, text, index, name_ends) orelse text.len;
-    const is_end_tag = text[index - 1] == '/';
-    const name = text[index..end];
-    context.state = .tag;
-    if (!is_end_tag and std.ascii.eqlIgnoreCase(name, "script")) context.state = .script_tag;
-    if (!is_end_tag and std.ascii.eqlIgnoreCase(name, "style")) context.state = .style_tag;
-    context.tag = context.state;
-    context.is_name_open = end == text.len;
-    return end;
-}
-
-fn step_tag(comptime text: []const u8, comptime index: usize, comptime context: *Context) usize {
-    const found = std.mem.indexOfAnyPos(u8, text, index, "\"'>") orelse return text.len;
-    const is_closed = !takes_value_named(attribute_before(text[index..found]));
-    context.state = switch (text[found]) {
-        '>' => switch (context.state) {
-            .script_tag => .script,
-            .style_tag => .style,
-            else => .text,
-        },
-        '"' => if (is_closed) .closed_double_quoted else .double_quoted,
-        else => if (is_closed) .closed_single_quoted else .single_quoted,
-    };
-    // The next tag starts as any other.
-    if (text[found] == '>') context.tag = .tag;
-    return found + 1;
-}
-
-/// The name of the attribute whose quote follows `text`, or an empty one where there is none.
-fn attribute_before(text: []const u8) []const u8 {
-    const space = " \t\r\n";
-    const before_equals = std.mem.trimEnd(u8, text, space);
-    if (!std.mem.endsWith(u8, before_equals, "=")) return "";
-    const name = std.mem.trimEnd(u8, before_equals[0 .. before_equals.len - 1], space);
-    const start = if (std.mem.lastIndexOfAny(u8, name, space ++ "/\"'")) |last| last + 1 else 0;
-    return name[start..];
-}
-
-fn takes_value_named(attribute: []const u8) bool {
-    if (attribute.len == 0) return false;
-    if (std.ascii.startsWithIgnoreCase(attribute, "on")) return false;
-    return !std.ascii.eqlIgnoreCase(attribute, "style") and !std.ascii.eqlIgnoreCase(attribute, "srcdoc");
+    var followed = try follow_parts(section.parts, start, refusal);
+    const end = &followed.end;
+    // The page can go on after the section or without it, so the end takes what is worse of the two.
+    end.open_word = if (@intFromEnum(start.open_word) > @intFromEnum(end.open_word)) start.open_word else end.open_word;
+    end.scheme = if (@intFromEnum(start.scheme) < @intFromEnum(end.scheme)) start.scheme else end.scheme;
+    const is_same = end.state == start.state and end.element == start.element and
+        (start.state != .quoted or (end.attribute == start.attribute and end.quote == start.quote));
+    if (!is_same) return refusal.refuse("the section " ++ section.name ++ " starts inside " ++ start.words() ++ " and ends inside " ++ end.words());
+    return followed;
 }
 
 const testing = std.testing;
@@ -190,7 +77,7 @@ fn expect_check(expected: []const u8, comptime source: []const u8) !void {
         @setEvalBranchQuota(constants.compile_branches_max);
         var refusal: Refusal = .{};
         const parts = page_parser.parse(source, &.{}, &refusal) catch unreachable;
-        check(parts, &refusal) catch {};
+        _ = check(parts, &refusal) catch {};
         break :found refusal.message;
     };
     try testing.expectEqualStrings(expected, found);
@@ -207,27 +94,109 @@ test "a value can be in the text and in a quoted attribute" {
 }
 
 test "a value cannot be where it could become a script, a style, a tag or a comment" {
-    try expect_check("the value a is inside a script", "<script>{{a}}</script>");
-    try expect_check("the value a is inside a script", "<SCRIPT defer>'</scr' {{a}}</SCRIPT>");
-    try expect_check("the value a is inside a style", "<style media=\"print\">{{a}}</style>");
+    try expect_check("the value a is inside the element script", "<script>{{a}}</script>");
+    try expect_check("the value a is inside the element script", "<SCRIPT defer>'</scr' {{a}}</SCRIPT>");
+    try expect_check("the value a is inside the element style", "<style media=\"print\">{{a}}</style>");
     try expect_check("the value a is inside a comment", "<!-- {{a}} -->");
-    try expect_check("the value a is inside a tag, outside the quotes of an attribute", "<p {{a}}>");
-    try expect_check("the value a is inside a tag, outside the quotes of an attribute", "<p id={{a}}>");
+    try expect_check("the value a is inside a declaration", "<!b {{a}}>");
+    try expect_check("the value a is inside a declaration", "</ b {{a}}>");
+    const outside = "the value a is inside a tag, outside the quotes of an attribute";
+    try expect_check(outside, "<p {{a}}>");
+    try expect_check(outside, "<p id={{a}}>");
+    try expect_check(outside, "<p id= b\"{{a}}\">");
     try expect_check("the value a is inside the name of an element", "<{{a}}>");
     try expect_check("the value a is inside the name of an element", "</{{a}}>");
-    try expect_check("the value a is inside an attribute that holds a script, a style or a page", "<p onclick=\"{{a}}\">");
-    try expect_check("the value a is inside an attribute that holds a script, a style or a page", "<p id=\"b\" STYLE = '{{a}}'>");
-    try expect_check("the value a is inside an attribute that holds a script, a style or a page", "<iframe srcdoc=\"{{a}}\">");
-    try expect_check("the value a is inside an attribute that holds a script, a style or a page", "<p \"{{a}}\">");
+    try expect_check("the value a is inside the name of an element or of an attribute", "<p{{a}}>");
+    try expect_check("the value a is inside the name of an element or of an attribute", "<p \"{{a}}\">");
+    const code = "the value a is inside an attribute that holds a script, a style or a page";
+    try expect_check(code, "<p onclick=\"{{a}}\">");
+    try expect_check(code, "<p id=\"b\" STYLE = '{{a}}'>");
+    try expect_check(code, "<p id=\"b\"onclick='{{a}}'>");
+    try expect_check(code, "<iframe srcdoc=\"{{a}}\"></iframe>");
+    try expect_check(code, "<a href=\" JavaScript:f('{{a}}')\">");
+    try expect_check(code, "<a href=\"data:text/html,{{a}}\">");
+    try expect_check(code, "<a href=\"vbscript:{{a}}\">");
+}
+
+test "the end of a comment, of a script and of a tag is where a browser finds it" {
+    const script = "the value a is inside the element script";
+    try expect_check(script, "<!--><script>-->{{a}}</script>");
+    try expect_check(script, "<!---><script>-->{{a}}</script>");
+    try expect_check(script, "<!-- b --!><script>/* --> */ {{a}}</script>");
+    try expect_check(script, "<script>'</scripts>' {{a}}</script>");
+    try expect_check(script, "<script\x0c>{{a}}</script>");
+    try expect_check(script, "<!b c=\"><script>{{a}}</script>\">");
+    try expect_check(script, "<?b c=\"><script>{{a}}</script>\">");
+    try expect_check("the value a is inside the element style", "<style>'</styles>' {{a}}</style>");
+    try expect_check("a script holds <!--", "<script><!-- <script></script>{{a}}--></script>");
+    try expect_check("the value a is inside an attribute that holds a script, a style or a page", "<p b\x0conclick=\"{{a}}\">");
+    // The value of `onclick` is `title="..."`, since it has no quotes.
+    try expect_check("the value a is inside a tag, outside the quotes of an attribute", "<p onclick= title=\"{{a}}\">");
+    try expect_check("", "<!----><p>{{a}}</p><!-- b --!>{{c}}</>{{d}}</ e\">{{f}}");
+    try expect_check("", "<p id=>{{a}}</p><p id>{{b}}</p>");
+}
+
+test "an element that holds no tags takes a value where its text can have references" {
+    try expect_check("", "<title>{{a}} </b></title><textarea rows=2>{{b}}</textarea>{{c}}");
+    try expect_check("a < is inside the element title: write &lt;", "<title><a b=\"</title><script>{{v}}</script>\"></a>");
+    try expect_check("a < is inside the element textarea: write &lt;", "<textarea><!--</textarea><script>-->{{a}}</script>");
+    try expect_check("the value a is inside the element xmp", "<xmp><b>{{a}}</xmp>");
+    try expect_check("the value a is inside the element iframe", "<iframe>{{a}}</iframe>");
+    try expect_check("the page ends inside the element plaintext", "<plaintext></plaintext>");
 }
 
 test "a section leaves the page in the state that it found" {
     try expect_check("the section a starts inside the text and ends inside a tag, outside the quotes of an attribute", "{{#a}}<p {{/a}}>");
     try expect_check("the section a starts inside an attribute and ends inside a tag, outside the quotes of an attribute", "<p id=\"{{#a}}\"{{/a}}>");
+    try expect_check("the section a starts inside an attribute and ends inside an attribute", "<p id=\"{{#a}}\" b='{{/a}}'>");
     try expect_check("the section a is inside the name of an element", "<{{#a}}script{{/a}}>");
-    try expect_check("the section a starts inside a tag, outside the quotes of an attribute and ends inside the name of an element", "<p {{#a}}><b{{/a}}>");
-    try expect_check("a section is inside the name of an element", "<scr{{#a}}ipt{{/a}}>");
-    try expect_check("a section is inside the name of an element", "<scr{{#a}} b{{/a}}ipt>");
-    try expect_check("the value b is inside the name of an element", "<p{{#a}} {{/a}}{{b}}>");
-    try expect_check("the page ends inside a script", "<script>");
+    try expect_check("the section a is inside a tag, outside the quotes of an attribute", "<p id={{#a}}\"b\"{{/a}}>");
+    try expect_check("the section a is inside a comment", "<!-- --{{#a}}{{/a}}><script>--> {{b}}</script>");
+    try expect_check("the section a is inside the name of an element", "<script></scr{{#a}}{{/a}}ipt></script>");
+    try expect_check("the section a is inside the name of an element", "<script><!-{{#a}}{{/a}}-</script>");
+    const in_tag = "a tag, outside the quotes of an attribute";
+    try expect_check("the section a starts inside " ++ in_tag ++ " and ends inside " ++ in_tag, "<p {{#a}}><script {{/a}}></script>");
+    try expect_check("the page ends inside the element script", "<script>");
+}
+
+test "a section does not make a word of a tag longer" {
+    const refused = "a part of the page is inside a word of a tag: ";
+    try expect_check(refused ++ "ipt", "<scr{{#a}}ipt{{/a}}>");
+    try expect_check(refused ++ "ipt>", "<scr{{#a}} b{{/a}}ipt>");
+    try expect_check(refused ++ "click=\"", "<p on{{#a}}{{/a}}click=\"{{b}}\">");
+    try expect_check(refused ++ "click=\"", "<p {{#a}}on{{/a}}click=\"{{b}}\">");
+    try expect_check(refused ++ "/onclick=\"", "<p b=c{{#a}}{{/a}}/onclick=\"{{b}}\">");
+    try expect_check("the value b is inside the name of an element or of an attribute", "<p{{#a}} {{/a}}{{b}}>");
+    try expect_check("", "<input type=checkbox{{#a}} checked{{/a}}{{#b}} disabled{{/b}}><br{{#a}} id=\"b\"{{/a}}/>{{c}}");
+}
+
+/// What the page `source` marks as the start of an address.
+fn expect_urls(expected: []const u8, comptime source: []const u8) !void {
+    const found = comptime found: {
+        @setEvalBranchQuota(constants.compile_branches_max);
+        var refusal: Refusal = .{};
+        const parts = page_parser.parse(source, &.{}, &refusal) catch unreachable;
+        break :found urls_of(check(parts, &refusal) catch break :found refusal.message);
+    };
+    try testing.expectEqualStrings(expected, found);
+}
+
+fn urls_of(comptime parts: []const Part) []const u8 {
+    var names: []const u8 = "";
+    for (parts) |part| {
+        switch (part) {
+            .url_value => |name| names = names ++ name ++ " ",
+            .section => |section| names = names ++ urls_of(section.parts),
+            .text, .value => {},
+        }
+    }
+    return names;
+}
+
+test "a value that can start an address is marked" {
+    try expect_urls("a b c ", "<a href=\"{{a}}\"></a><form ACTION='{{b}}'></form><img src=\"{{#d}}{{c}}{{/d}}\">");
+    try expect_urls("a b ", "<a href=\"{{a}}{{b}}/{{c}}\" title=\"{{d}}\">{{e}}</a>");
+    try expect_urls("", "<a href=\"/a/{{b}}\"><a href=\"https://{{c}}\"><a href='#{{d}}'><img src=\"data:image/png;base64,{{e}}\">");
+    try expect_urls("b ", "<a href=\"{{#a}}/{{/a}}{{b}}\">");
+    try expect_urls("a value gives the scheme of an address: write the whole address as one value", "<a href=\"{{a}}:{{b}}\">");
 }

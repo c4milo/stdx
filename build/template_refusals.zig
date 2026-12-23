@@ -16,10 +16,10 @@ const refusals = [_]Refusal{
     .{ .fixture = "unknown_name.zig", .message = "error: decision 102: the page names a value that its data does not have: nmae" },
     .{ .fixture = "unknown_field.zig", .message = "error: decision 102: the page names a value that its data does not have: city" },
     .{ .fixture = "float_value.zig", .message = "error: decision 102: a value needs a text, an integer, an enum or a type with `write_html`: name is a f32" },
-    .{ .fixture = "text_section.zig", .message = "error: decision 102: a section needs a bool, an optional or a list: name is a u32" },
+    .{ .fixture = "text_section.zig", .message = "error: decision 102: a section needs a bool, an optional, a text or a list: name is a u32" },
     .{ .fixture = "data_not_pointer.zig", .message = "error: decision 102: the data of a page is a pointer to a struct, not a u32" },
     .{ .fixture = "no_end.zig", .message = "error: decision 102: the section name has no {{/name}}" },
-    .{ .fixture = "script_value.zig", .message = "error: decision 102: the value name is inside a script" },
+    .{ .fixture = "script_value.zig", .message = "error: decision 102: the value name is inside the element script" },
 };
 
 const fixtures_directory = "tools/fixtures/template/";

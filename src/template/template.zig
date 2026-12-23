@@ -8,10 +8,14 @@
 //!
 //! - `{{name}}` is a value. Its special characters become references, always. `{{a.b}}` is a field of
 //!   a field.
-//! - `{{#name}}...{{/name}}` is a part for each item of a list, or for a value that is there or true.
+//! - `{{#name}}...{{/name}}` is a part for each item of a list, or once for a value that is true or
+//!   there, or for a text that is not empty.
 //!   Inside it, a name is a field of the item first, and then of what surrounds it.
 //! - `{{^name}}...{{/name}}` is the part for an empty list, or for a value that is missing or false.
 //! - `{{.}}` is the item itself, `{{>name}}` is another file, and `{{! note }}` is a comment.
+//!
+//! A value that starts the address of a link is checked too: one such as `javascript:` writes
+//! `about:invalid`.
 //!
 //! A mistake is a compile error: a name that the data does not have, a section with no end, or a
 //! value where its references do not hold it, such as a script.
@@ -47,14 +51,15 @@ fn parts_of(comptime source: []const u8, comptime files: []const File) []const p
     @setEvalBranchQuota(constants.compile_branches_max);
     var refusal: page_parser.Refusal = .{};
     const parts = page_parser.parse(source, files, &refusal) catch @compileError("decision 102: " ++ refusal.message);
-    page_context.check(parts, &refusal) catch @compileError("decision 102: " ++ refusal.message);
-    return parts;
+    return page_context.check(parts, &refusal) catch @compileError("decision 102: " ++ refusal.message);
 }
 
 test {
     _ = @import("html_text.zig");
     _ = page_context;
     _ = page_parser;
+    _ = @import("page_state.zig");
+    _ = @import("url_text.zig");
     _ = page_writer;
     _ = @import("template_test.zig");
 }

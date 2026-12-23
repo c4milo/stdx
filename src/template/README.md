@@ -48,8 +48,8 @@ The syntax is a part of [Mustache](https://mustache.github.io/mustache.5.html), 
 | --- | --- |
 | `{{name}}` | The value: a text, an integer, an enum, or an optional of one, which writes nothing when it is null |
 | `{{a.b}}` | The field `b` of the field `a` |
-| `{{#name}}...{{/name}}` | The part between, for each item of a list, or once for a value that is true or not null |
-| `{{^name}}...{{/name}}` | The part between, when the list is empty, or the value is false or null |
+| `{{#name}}...{{/name}}` | The part between, for each item of a list, or once for a value that is true or not null, or for a text that is not empty |
+| `{{^name}}...{{/name}}` | The part between, when the list or the text is empty, or the value is false or null |
 | `{{.}}` | The item of the list, or the value of the optional |
 | `{{>name}}` | Another file |
 | `{{! note }}` | Nothing |
@@ -67,15 +67,26 @@ References do not protect a value everywhere in a page. So these are compile err
 - a value in a `<script>`, a `<style>` or a comment;
 - a value in a tag, outside the quotes of an attribute: write `id="{{id}}"`, and not `id={{id}}`;
 - a value in an attribute that holds code or a page: `style`, `srcdoc`, and each name that starts
-  with `on`.
+  with `on`;
+- a value in an element whose text a browser reads as it is, such as `<iframe>` or `<xmp>`;
+- a section that splits a word of a tag, such as `<p on{{#a}}{{/a}}click="">`.
+
+The compiler reads the page as a browser does, so it finds the same end of each comment, script and
+tag.
 
 These are compile errors too: a name that the data does not have, a file that the page was not given,
 and a part with no end.
 
+A link needs one more check, because `javascript:` in a link runs a script when a person clicks it.
+So a value that starts the address of an `href`, `src`, `action`, `formaction`, `xlink:href` or `data`
+is checked when the page is written. It goes out as `about:invalid`, unless its scheme is `https`,
+`http`, `mailto` or `tel`, or it has none, as `/orders` has none. A value after the start, as in
+`href="/orders/{{id}}"`, needs no check.
+
 > [!IMPORTANT]
-> A link needs a check that the compiler cannot make. In `href="{{link}}"`, a value that starts with
-> `javascript:` runs as a script when a person clicks it. Check the scheme of a link that comes from
-> someone else before you give it to a page.
+> The check stops scripts, and not other sites. In `<script src="{{address}}">` or `<base
+> href="{{address}}">`, an address from someone else runs their code with any scheme. Give those a
+> value of your own.
 
 ## A type that writes its own HTML
 
@@ -96,11 +107,13 @@ const Price = struct {
 ## Speed
 
 - The compiler joins the text of a page with that of its files, so each run of text is one copy.
-- The escape reads and copies 16 bytes at a time while no character needs a reference.
+- The escape reads and copies 64 bytes at a time while no character needs a reference, and then 16.
 - A buffer that holds the whole page is the fastest. A smaller one works, and the page goes out in
   parts.
 
-`zig build bench-template -Doracles` times two pages.
+`zig build bench-template -Doracles` writes the same three pages with stdx and with nine other
+libraries: askama, MiniJinja and Handlebars in Rust, `html/template`, templ and quicktemplate in Go,
+and zt, zmpl and ztl in Zig. Each library must write the page that stdx writes before it is timed.
 
 ## Limits
 

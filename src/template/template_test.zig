@@ -57,9 +57,25 @@ test "a section follows a bool, an optional and a list" {
     const source = "{{#yes}}yes{{/yes}}{{^yes}}no{{/yes}} {{#name}}[{{.}}]{{/name}}{{^name}}none{{/name}} {{#items}}{{.}},{{/items}}{{^items}}empty{{/items}}";
     try expect_page("yes [&amp;] a,b,", source, &Data{ .yes = true, .name = "&", .items = &.{ "a", "b" } });
     try expect_page("no none empty", source, &Data{ .yes = false, .name = null, .items = &.{} });
-    const numbers = [_]u8{ 1, 2 };
+    const numbers = [_]u16{ 1, 2 };
     try expect_page("1 2 ", "{{#numbers}}{{.}} {{/numbers}}", &.{ .numbers = numbers });
     try expect_page("1 2 ", "{{#numbers}}{{.}} {{/numbers}}", &.{ .numbers = &numbers });
+}
+
+test "a section on a text is for the whole text, when it is not empty" {
+    const source = "{{#name}}[{{name}} {{.}}]{{/name}}{{^name}}none{{/name}}";
+    try expect_page("[ab ab]", source, &.{ .name = @as([]const u8, "ab") });
+    try expect_page("[ab ab]", source, &.{ .name = "ab".* });
+    try expect_page("none", source, &.{ .name = "" });
+}
+
+test "a value that starts an address has its scheme checked" {
+    const source = "<a href=\"{{link}}\" title=\"{{link}}\"></a>";
+    try expect_page("<a href=\"https://a?b&amp;c\" title=\"https://a?b&amp;c\"></a>", source, &.{ .link = "https://a?b&c" });
+    try expect_page("<a href=\"about:invalid\" title=\"javascript:a\"></a>", source, &.{ .link = @as(?[]const u8, "javascript:a") });
+    const Link = enum { @"/a", @"javascript:a" };
+    try expect_page("<a href=\"/a\" title=\"/a\"></a>", source, &.{ .link = Link.@"/a" });
+    try expect_page("<a href=\"about:invalid\" title=\"javascript:a\"></a>", source, &.{ .link = Link.@"javascript:a" });
 }
 
 test "a name is a field of the item first, and then of what surrounds it" {
