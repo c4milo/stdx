@@ -1741,6 +1741,14 @@ last part lists what still waits on a ruling.
     - The alternative refused: macOS once a week. GitHub deletes a cache entry that no job read for
       7 days, so a weekly job could find its corpus gone.
 
+    **Amended by the owner on 2026-12-23: no job runs on macOS.** GitHub rarely has a free macOS
+    runner. Jobs waited for hours or were cancelled, and pull requests waited with them. This
+    replaces the macOS parts of this entry and of entries 15, 19 and 20, and the amendment above.
+    - `main.yml` and the `fuzz` workflow run on `ubuntu-26.04` and `ubuntu-26.04-arm` alone.
+    - A person runs `tools/ci.sh` on the owner's Mac before each release, as for 0.9.0 (entry 65).
+    - The cost is the one that this entry named: the code that runs on macOS alone has no check
+      between two runs by hand.
+
 27. **A JSON module, `json`: RFC 8259's encoder and decoder, with RFC 7464's text sequences.**
     Ruled by the owner on 2026-09-28, who asked for it. colibri writes qlog
     (draft-ietf-quic-qlog-main-schema-14) as JSON text sequences, and today carries its own small
@@ -4915,7 +4923,7 @@ last part lists what still waits on a ruling.
       release may change them.
     - **The tag.** An annotated tag `vMAJOR.MINOR.PATCH` on a commit of main, with the subject
       "stdx MAJOR.MINOR.PATCH: " and what the release adds. It goes on after `tools/ci.sh` passes on
-      that commit on all three runners of decision 19. A GitHub release lists the changes since
+      that commit on the Linux runners of decision 26 and on the owner's Mac. A GitHub release lists the changes since
       the previous tag, the MINOR ones first, with a table of the old and new names where names
       moved.
     - **1.0.0.** The owner rules when the API is stable. This entry does not set a date.
