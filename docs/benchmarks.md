@@ -6,8 +6,8 @@ chart names the model of its jobs. Every library of a row runs in the same job, 
 stdx's speed over another library's speed in that job ([decision 20](decisions.md)).
 
 Each release runs every benchmark again ([decision 85](decisions.md)). On each release tag the
-`bench` workflow runs each benchmark on both runners, once for each codec and for `log`, and 18
-times for the regular expressions. It keeps each job's report with the release. The workflow then
+`bench` workflow runs each benchmark on both runners, once for each codec and for `log`, 5
+times for `trace` and for `template`, and 18 times for the regular expressions. It keeps each job's report with the release. The workflow then
 draws each chart, compares it with the previous release's reports, attaches it to the release, and
 writes it to the branch [`charts`](https://github.com/c4milo/stdx/tree/charts). Each chart on this
 page and in each module's README comes from that branch, so it is the latest release's chart.
@@ -18,7 +18,7 @@ verdicts of each panel, and each release's notes list the rows that changed.
 
 ## How to read a chart
 
-The charts are of three kinds ([decision 85](decisions.md)).
+The charts are of five kinds ([decision 85](decisions.md)).
 
 - The compression, JSON, UTF-8, checksum and base 64 charts each draw one job.
   - A bar is stdx's speed in multiples of the baseline that the panel's title names.
@@ -33,6 +33,13 @@ The charts are of three kinds ([decision 85](decisions.md)).
     logs it.
   - A dashed line marks `level off`, a call that writes nothing. Each multiple of the capture is
     net of it.
+- The trace chart draws the ns of one span ([Trace](#trace)).
+- The template chart draws the median of the jobs on the CPU model that most jobs drew
+  ([decision 102](decisions.md)).
+  - A dot is a library's time over stdx's time in the same job, on a logarithmic axis. A dot
+    further left is faster, and the line at 1 is stdx.
+  - The rows of a panel go from the fastest library to the slowest. So a library that is faster than
+    stdx stands above it.
 - The regular expression charts draw the median of the jobs on the CPU model that most jobs drew.
   - A bar is the median job, and its whisker is a 95% interval of that median.
   - A row is ahead or behind when its interval is above or below 1. It is level when the
@@ -43,7 +50,7 @@ The charts are of three kinds ([decision 85](decisions.md)).
   - A row's change is its ratio at the release over its ratio at the previous release. With 18
     jobs, each ratio is the median of the jobs. The log chart marks the capture and `into a
     buffer` alone, each as its ratio to `std.fmt` in its job, and compares two releases with one
-    Zig version.
+    Zig version. The template chart marks stdx alone, as its speed over that of askama.
   - A green ▲ after a row's name marks a row 5% or more faster, and a red ▼ one 5% or more
     slower. The change must also pass the noise of both releases: the spread of a row's cells,
     or the half width of its interval.
@@ -172,6 +179,30 @@ No other library runs here, so the chart marks no change between releases.
 
 
 ![What one span of stdx's trace costs, at the latest release, on GitHub's x86-64 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/trace-x86_64.svg)
+
+
+## Pages of HTML
+
+`zig build bench-template -Doracles` times what `template` takes to write three pages: a small page
+with a few values, a table of 1,000 rows, and one long text. Beside it stand these libraries:
+
+- Rust: askama, MiniJinja and Handlebars.
+- Go: `html/template`, templ and quicktemplate.
+- Zig: zt, zmpl and ztl. The row `std print` is `std.Io.Writer.print` with an escape of one byte at a
+  time, and no library.
+
+Each library must write the page that stdx writes before it is timed. stdx, zt, zmpl, askama,
+templ and quicktemplate turn a page into code when the program is built. MiniJinja, Handlebars, ztl and
+`html/template` read it when the program starts, and that is not timed.
+
+- Each release runs it 5 times on each runner. A dot is the median of the jobs, and each tick is one
+  job.
+- The pages were written for this benchmark, so they can favor stdx.
+
+![stdx's pages of HTML against libraries in Rust, Go and Zig, at the latest release, on GitHub's Arm runner](https://raw.githubusercontent.com/c4milo/stdx/charts/template-aarch64.svg)
+
+
+![stdx's pages of HTML against libraries in Rust, Go and Zig, at the latest release, on GitHub's x86-64 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/template-x86_64.svg)
 
 
 ## Regular expressions

@@ -35,6 +35,7 @@ def jobs():
         yield "log", arch, 1, f"2026-12-07-log-{arch}.md"
         for job, ordinal in enumerate(ORDINALS[:5], 1):
             yield "trace", arch, job, f"2026-12-23-trace-libc-{ordinal}{arch}.md"
+            yield "template", arch, job, f"2026-12-23-template-{ordinal}{arch}.md"
         for job, ordinal in enumerate(ORDINALS, 1):
             yield "regex", arch, job, f"2026-11-24-regex-places-{ordinal}{arch}.md"
 
@@ -170,14 +171,14 @@ def test_release():
     with tempfile.TemporaryDirectory() as folder:
         out = release(folder, slower_then)
         svgs = sorted(name for name in os.listdir(out) if name.endswith(".svg"))
-        assert len(svgs) == 24 and "regex-rebar-others-x86_64.svg" in svgs and "log-x86_64.svg" in svgs, svgs
+        assert len(svgs) == 26 and "regex-rebar-others-x86_64.svg" in svgs and "log-x86_64.svg" in svgs, svgs
         # The utf8 chart draws the json job's section of the UTF-8 check, which the json chart leaves out.
         utf8 = open(os.path.join(out, "utf8-aarch64.svg")).read()
         assert "UTF-8 validation, in multiples of simdutf's speed" in utf8, utf8
         assert "ahead on 0, level on 7, behind on 11 of 18 files" in utf8, "stdx's bar over simdutf's"
         assert "level, inside 5% or the noise" in utf8, "the legend states the margin"
         assert "simdutf" not in open(os.path.join(out, "json-aarch64.svg")).read()
-        assert len(os.listdir(os.path.join(out, "reports"))) == 60
+        assert len(os.listdir(os.path.join(out, "reports"))) == 70
         log = open(os.path.join(out, "log-aarch64.svg")).read()
         assert 'into a buffer <tspan class="better">▲2.0×</tspan>' in log and "std.log <tspan" not in log, "the chart marks into a buffer alone"
         assert "| log-aarch64 | One record alone, ns a record: a dot further left is better | into a buffer | ▲ 2.0× faster |" in notes_of(out)
@@ -355,7 +356,7 @@ def test_base_reports():
         page = open(os.path.join(folder, "out", "benchmarks.md")).read()
         assert "which the same jobs measured first." in page, page
         # The archive of the release holds its own reports, and no base report.
-        assert len(os.listdir(os.path.join(folder, "out", "reports"))) == 60
+        assert len(os.listdir(os.path.join(folder, "out", "reports"))) == 70
 
 
 def test_base_reports_refused():
