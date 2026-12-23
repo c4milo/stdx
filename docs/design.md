@@ -15631,7 +15631,30 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
   - One more check was removed, because no mutation of it could fail a test.
   - The baselines, the chart and the instruction count of decision 102: `bench-template` refuses to time
     a library whose page differs, and `python3 tools/charts_template_test.py` holds the chart's rules.
-  - Not measured on the hosted runners: `bench-template` has not run there.
+  - The first runs on the hosted runners showed a loss: on a Neoverse N2, zt wrote the long text in
+    10.2 µs and stdx in 14.5 µs. The escape now goes to a special character of a long text in one
+    pass, and finds one with NEON's TBL. Mutations: 9 of 9 `CAUGHT`, after a test for one.
+  - `bench-template` at ac0c9be8, five jobs on each runner. µs is the time of stdx, and each other
+    number is a library's time over that time. A number below 1 is a loss:
+
+    | CPU | small page, µs | askama | zt | table, µs | askama | zt | long text, µs | zt | MiniJinja | Run |
+    | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+    | Neoverse V3 | 0.127 | 0.96 | 1.06 | 36.1 | 1.06 | 1.06 | 6.71 | 1.44 | 4.15 | [51436134117](https://github.com/c4milo/stdx/actions/runs/51436134117) |
+    | Neoverse V3 | 0.130 | 0.94 | 1.03 | 37.0 | 1.03 | 1.04 | 6.72 | 1.44 | 4.15 | [51436137589](https://github.com/c4milo/stdx/actions/runs/51436137589) |
+    | Neoverse V3 | 0.127 | 0.96 | 1.06 | 36.1 | 1.05 | 1.06 | 6.71 | 1.44 | 4.15 | [51436140855](https://github.com/c4milo/stdx/actions/runs/51436140855) |
+    | Neoverse N2 | 0.154 | 1.10 | 1.10 | 46.4 | 1.12 | 1.10 | 6.26 | 1.63 | 5.15 | [51436144457](https://github.com/c4milo/stdx/actions/runs/51436144457) |
+    | Neoverse N2 | 0.155 | 1.10 | 1.10 | 46.4 | 1.12 | 1.10 | 6.29 | 1.62 | 5.08 | [51436147972](https://github.com/c4milo/stdx/actions/runs/51436147972) |
+    | EPYC 7763 | 0.208 | 0.98 | 1.06 | 51.3 | 1.33 | 1.15 | 6.24 | 1.11 | 1.35 | [51436134117](https://github.com/c4milo/stdx/actions/runs/51436134117) |
+    | EPYC 7763 | 0.232 | 0.88 | 0.96 | 51.4 | 1.37 | 1.13 | 6.24 | 1.12 | 1.34 | [51436137589](https://github.com/c4milo/stdx/actions/runs/51436137589) |
+    | Xeon 6975P-C | 0.099 | 1.57 | 1.40 | 30.8 | 1.59 | 1.34 | 6.33 | 0.95 | 1.04 | [51436140855](https://github.com/c4milo/stdx/actions/runs/51436140855) |
+    | EPYC 9V74 | 0.128 | 1.27 | 1.23 | 35.8 | 1.41 | 1.25 | 5.18 | 1.04 | 1.34 | [51436144457](https://github.com/c4milo/stdx/actions/runs/51436144457) |
+    | Xeon 8573C | 0.127 | 1.62 | 1.49 | 37.6 | 1.68 | 1.35 | 8.03 | 0.93 | 1.01 | [51436147972](https://github.com/c4milo/stdx/actions/runs/51436147972) |
+
+  - stdx loses in two places. askama takes 0.88 to 0.98 of its time for the small page, on the Neoverse
+    V3 and the EPYC 7763. zt takes 0.93 and 0.95 of its time for the long text, on the two Xeons. zt
+    also takes 0.96 of it for the small page, in one job of two on the EPYC 7763.
+  - Each library that the table leaves out takes more than 3 times as long as stdx for the small page
+    and for the table.
 
 ## 9. Performance
 

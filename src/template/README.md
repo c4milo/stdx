@@ -115,6 +115,18 @@ const Price = struct {
 libraries: askama, MiniJinja and Handlebars in Rust, `html/template`, templ and quicktemplate in Go,
 and zt, zmpl and ztl in Zig. Each library must write the page that stdx writes before it is timed.
 
+The chart is the latest release's. [`docs/benchmarks.md`](../../docs/benchmarks.md#pages-of-html) says
+how to read it and run the benchmark again.
+
+![stdx's pages of HTML against libraries in Rust, Go and Zig, at the latest release, on GitHub's Arm runner](https://raw.githubusercontent.com/c4milo/stdx/charts/template-aarch64.svg)
+
+<details>
+<summary>x86-64: the CPU model of the release's jobs</summary>
+
+![stdx's pages of HTML against libraries in Rust, Go and Zig, at the latest release, on GitHub's x86-64 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/template-x86_64.svg)
+
+</details>
+
 ## Limits
 
 - The text of a page is fixed when the program compiles. A change to a file needs a new build.
