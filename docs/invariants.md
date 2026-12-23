@@ -361,3 +361,18 @@ check lands with its step.
   to a compile error. Steps 43, 44 and 47.
 - **Violation.** A writer that lets a line feed or ESC through inside the quotes, so a peer's
   value starts a record of its own or sends a terminal a control sequence.
+
+### INV-23: each request that `trace` writes is one that a collector can read
+
+- **Claim.** The body that `Batch.finish` gives is a valid `ExportTraceServiceRequest` of OTLP, and
+  each `string` in it is UTF-8, whatever bytes the attributes, the names and the messages hold. The
+  request holds each span whole or not at all. Each sampled span reaches a batch once, in the order
+  of the ends, or `Tracer.dropped_spans` counts it.
+- **Mechanism.** The drain makes each string UTF-8 before it writes it. A span that does not fit
+  leaves the batch as it was. The producer stores its index with release order after the bytes of a
+  record, and the consumer loads it with acquire order (decision 100).
+- **Check.** Seeded check: a reader written apart from the encoder reads the requests of the tests
+  and of the fuzzer (`src/trace/otlp_reader_test.zig`, `src/trace/trace_fuzz_test.zig`), and
+  `zig build trace-ring-check` holds the order and the counts across threads. Step 65.
+- **Violation.** A string cut in the middle of a character, which makes a collector refuse the other
+  spans of the request.

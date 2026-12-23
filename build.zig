@@ -35,6 +35,8 @@ const coverage = @import("build/coverage.zig");
 const readme = @import("build/readme.zig");
 const log_refusals = @import("build/log_refusals.zig");
 const log_ring_check = @import("build/log_ring_check.zig");
+const trace_refusals = @import("build/trace_refusals.zig");
+const trace_ring_check = @import("build/trace_ring_check.zig");
 const instructions = @import("build/instructions.zig");
 const crypto = @import("build/crypto.zig");
 
@@ -130,6 +132,7 @@ pub fn build(b: *std.Build) void {
         .{ .name = "fuzz_input", .module = graph.fuzz_input },
         .{ .name = "regex", .module = graph.regex },
         .{ .name = "log", .module = graph.log, .without_crypto = bare_graph.log },
+        .{ .name = "trace", .module = graph.trace },
         .{ .name = "utf8", .module = graph.utf8 },
         .{ .name = "unicode", .module = graph.unicode },
         .{ .name = "stdx", .module = graph.stdx },
@@ -199,6 +202,8 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(log_ring_steps.check);
     test_step.dependOn(log_ring_steps.tests);
     tool_test_step.dependOn(log_ring_steps.tests);
+    test_step.dependOn(trace_refusals.add(b, host_graph.trace));
+    test_step.dependOn(trace_ring_check.add(b, target));
     const instructions_tests = instructions.add(b, target, pepegrillo, test_step);
     test_step.dependOn(instructions_tests);
     tool_test_step.dependOn(instructions_tests);

@@ -4,7 +4,8 @@
 //!
 //! Over every `.zig` file under `src/`, the rule reads every `return error.Name` outside a `test`
 //! block as a validation branch. The branch is cited when a comment holds `RFC <number> §<section>`
-//! or `RFC <number> Appendix <letter>` in either of two places:
+//! or `RFC <number> Appendix <letter>`, or `Trace Context §<section>` for the W3C specification that
+//! `trace` reads (docs/specs/), in either of two places:
 //!
 //! 1. on a line from the first token of the statement holding the `return` to the `return` itself,
 //!    so a trailing comment on a multi-line `if` counts;
@@ -55,6 +56,7 @@ const test_error_prefix = "Test";
 
 /// The words that name an RFC, and the two ways stdx names a part of one.
 const rfc_word = "RFC ";
+const trace_context_words = "Trace Context";
 const section_mark = " §";
 const appendix_word = " Appendix ";
 
@@ -161,8 +163,12 @@ fn is_run_above_cited(source: []const u8, first_line: usize) bool {
     return run_cited;
 }
 
-/// True when `text` holds `RFC <digits> §<digit>` or `RFC <digits> Appendix <letter>`.
+/// True when `text` holds `RFC <digits> §<digit>`, `RFC <digits> Appendix <letter>` or
+/// `Trace Context §<digit>`.
 fn has_citation(text: []const u8) bool {
+    if (std.mem.indexOf(u8, text, trace_context_words)) |found| {
+        if (names_a_part(text[found + trace_context_words.len ..])) return true;
+    }
     var rest = text;
     while (std.mem.indexOf(u8, rest, rfc_word)) |found| {
         const after = rest[found + rfc_word.len ..];

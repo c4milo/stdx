@@ -9434,3 +9434,73 @@ last part lists what still waits on a ruling.
       would read `true`.
     - Every null left out, elements included. An array would then change its length, and
       `std.json` keeps them.
+
+100. **A module `trace`: OpenTelemetry spans that cost the thread that makes them a copy.** The owner
+    asked on 2026-12-23 for an efficient library in stdx that each of their libraries and programs
+    can use to record OpenTelemetry traces. The choices below are the writer's, for the owner's
+    review.
+
+    **Why.** A span shows where the time of a request goes, in one program or across several. A
+    server ends many spans for each request, on the thread that answers it. So the cost that counts
+    is that of the start and the end on that thread. The encoding, the memory and the network can
+    belong to another thread, at a time that the program chooses.
+
+    **What it is.**
+    - A `Tracer` for each thread that makes spans. It gives the IDs, samples new traces, and holds a
+      ring in the caller's storage, with one producer and one consumer.
+    - `Span(config)` is a type for each operation, with its scope, name and kind at comptime. `start`
+      takes a tracer, the context of a parent or null, and a time. `end` takes a time, a status and
+      the attributes, and copies them into the ring as raw values.
+    - The program keeps the span where it keeps the state of the operation. A span is plain data, so
+      a request that waits can hold it, and spans can overlap in any order.
+    - A `Batch` takes the spans of any number of tracers, and encodes them as the body of one OTLP
+      request in protobuf. The program sends it with its own HTTP client. When a request fails, the
+      same bytes can go again.
+    - `Context` holds the IDs and the flags. It reads and writes the header `traceparent` of W3C
+      Trace Context.
+    - The caller gives each time and 24 random bytes for each tracer (non-negotiable 4). The tracer
+      adds `unix_offset` to each time, so a program can use a monotonic clock.
+
+    **The IDs.** Each ID is a counter that starts at random bytes, passed through the finalizer of
+    SplitMix64. The finalizer is a bijection, so one tracer repeats no span ID. The IDs are unique
+    and spread evenly, and they are no secret: a reader of some IDs can compute the next ones.
+
+    **Sampling.** The low 56 bits of the trace ID decide, against a threshold, as OpenTelemetry's
+    "TraceState: Probability Sampling" says. A child follows its parent. The threshold does not go
+    into `tracestate`, so a collector does not learn the rate from the span.
+
+    **Whole traces that failed.** The owner asked on 2026-12-23 to store the entire trace when any of
+    its spans failed, because storage costs money. OpenTelemetry's collector does it with its
+    processor `tail_sampling`, and the README of `trace` shows how. stdx does not do it. A program
+    sees its own spans alone, and a span can fail in another program after this one decided. An
+    option that kept only the spans that failed was written and removed: such a trace lacks its
+    other spans.
+
+    **What an attribute can be.** A bool, an integer, a float, a string, an enum, an error, or an
+    optional of one of these. Each other type is a compile error. The compiler encodes an attribute
+    whose value it knows, and the span copies nothing for it. An integer above the greatest i64 goes
+    out as a string of digits, because OTLP has no unsigned integer.
+
+    **What happens at a limit.** A full ring drops the new span, and the program does not wait. A
+    string past `value_len_max` is cut. A byte outside UTF-8 becomes `?`, because protobuf requires
+    UTF-8 of a `string` and a collector may refuse the whole request. `dropped_spans` counts the
+    spans that were lost.
+
+    The alternatives refused:
+    - The encoding of a span at its end, on the hot path. The local measurement gives the drain
+      about 3 times the time of the copy.
+    - Attributes added in the middle of a span. The span would need room for a number of attributes
+      that no one knows at its start. The program holds the values, and gives them at the end.
+    - Span events. OpenTelemetry moves them to log records that carry the trace ID, which `log` can
+      write.
+    - Links and a stored `tracestate`. No user asked for links. The caller can copy the header
+      `tracestate` from the request that it answers.
+    - One ring for `log` and `trace`. `log`'s ring stores pointers to its formats, and its
+      instruction counts are pinned. A shared ring would change both for no gain of speed.
+    - Random bytes for each span. The caller would read a random source on the hot path.
+    - A clock in the module, or a function that reads one. It would break non-negotiable 4.
+    - A null tracer, or a comptime switch that turns the module off. A tracer with empty storage
+      does the first, and its spans still carry a context to other programs. The second would make
+      each library that takes a tracer generic.
+    - OTLP in JSON. It is longer, slower to write, and each collector takes protobuf.
+    - U+FFFD in place of a stray byte. It takes 3 bytes, so the drain could not write it in place.

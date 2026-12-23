@@ -28,6 +28,7 @@ const excerpted_files = [_][]const u8{
     "src/crypto/README.md",
     "src/regex/README.md",
     "src/log/README.md",
+    "src/trace/README.md",
     "src/unicode/README.md",
     "src/unicode/utf8/README.md",
     "src/compress/zlib/README.md",
@@ -38,6 +39,7 @@ const excerpted_files = [_][]const u8{
     "tools/consumer/main.zig",
     "tools/consumer/crypto.zig",
     "tools/consumer/std_log.zig",
+    "tools/consumer/trace.zig",
     "src/log/examples/server.zig",
 };
 
@@ -78,7 +80,11 @@ fn add_consumer(b: *std.Build) *std.Build.Step {
     run_std_log_picture.addFileArg(prefix.path(b, "bin/consumer-std-log-picture"));
     run_std_log_picture.has_side_effects = true;
     run_std_log_picture.step.dependOn(&run_std_log.step);
-    run_crypto.step.dependOn(&run_std_log_picture.step);
+    const run_trace = std.Build.Step.Run.create(b, "run stdx.trace's example");
+    run_trace.addFileArg(prefix.path(b, "bin/consumer-trace"));
+    run_trace.has_side_effects = true;
+    run_trace.step.dependOn(&run_std_log_picture.step);
+    run_crypto.step.dependOn(&run_trace.step);
     const run_unnamed = std.Build.Step.Run.create(b, "run the README's examples over stdx.crypto's build");
     run_unnamed.addFileArg(prefix.path(b, "bin/consumer-crypto-unnamed"));
     run_unnamed.has_side_effects = true;

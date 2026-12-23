@@ -65,6 +65,10 @@ const passing_build: [:0]const u8 =
     \\    regex.addImport("unicode", unicode);
     \\    regex.addImport("platform", platform);
     \\    regex.addImport("fuzz_input", fuzz_input);
+    \\    const trace = library(b, "trace", target, optimize);
+    \\    trace.addImport("codec", codec);
+    \\    trace.addImport("utf8", utf8);
+    \\    trace.addImport("fuzz_input", fuzz_input);
     \\    const crypto = library(b, "crypto", target, optimize);
     \\    crypto.addImport("chapulin", chapulin);
     \\    crypto.addImport("platform", platform);
@@ -92,6 +96,7 @@ const passing_build: [:0]const u8 =
     \\    stdx.addImport("platform", platform);
     \\    stdx.addImport("regex", regex);
     \\    stdx.addImport("log", log);
+    \\    stdx.addImport("trace", trace);
     \\    stdx.addImport("fuzz_input", fuzz_input);
     \\    stdx.addImport("stdx_options", stdx_options);
     \\    stdx.addImport("crypto", crypto);
@@ -263,8 +268,8 @@ test "module-graph reads the created modules and the edges of every receiver" {
     const arena = arena_state.allocator();
     var tree = try Ast.parse(arena, passing_build, .zig);
     const calls = try module_graph.collect_calls(arena, &tree);
-    try testing.expectEqual(17, calls.modules.len);
-    try testing.expectEqual(66, calls.edges.len);
+    try testing.expectEqual(18, calls.modules.len);
+    try testing.expectEqual(70, calls.edges.len);
     try testing.expectEqualStrings("codec", calls.edges[0].module);
     try testing.expectEqualStrings("platform", calls.edges[0].name);
     try testing.expectEqual(5, calls.edges[0].line);
@@ -344,6 +349,10 @@ test "the expected graph is design §3's table" {
         .{ "stdx", "platform" },
         .{ "stdx", "regex" },
         .{ "stdx", "log" },
+        .{ "stdx", "trace" },
+        .{ "trace", "codec" },
+        .{ "trace", "utf8" },
+        .{ "trace", "fuzz_input" },
         .{ "stdx", "fuzz_input" },
         .{ "stdx", "stdx_options" },
         .{ "stdx", "crypto" },
@@ -365,7 +374,7 @@ test "the expected graph is design §3's table" {
     var edge_count: usize = 0;
     for (module_graph.expected_graph) |module| edge_count += module.imports.len;
     try testing.expectEqual(table.len, edge_count);
-    try testing.expectEqual(17, module_graph.expected_graph.len);
+    try testing.expectEqual(18, module_graph.expected_graph.len);
     for (table) |edge| try testing.expect(expected_edge(edge[0], edge[1]));
 }
 
