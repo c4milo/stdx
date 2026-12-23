@@ -33,6 +33,7 @@ def jobs():
         for benchmark in CODECS:
             yield benchmark, arch, 1, f"2026-11-20-{benchmark}-{arch}.md"
         yield "log", arch, 1, f"2026-12-07-log-{arch}.md"
+        yield "trace", arch, 1, f"2026-12-23-trace-{arch}.md"
         for job, ordinal in enumerate(ORDINALS, 1):
             yield "regex", arch, job, f"2026-11-24-regex-places-{ordinal}{arch}.md"
 
@@ -168,14 +169,14 @@ def test_release():
     with tempfile.TemporaryDirectory() as folder:
         out = release(folder, slower_then)
         svgs = sorted(name for name in os.listdir(out) if name.endswith(".svg"))
-        assert len(svgs) == 22 and "regex-rebar-others-x86_64.svg" in svgs and "log-x86_64.svg" in svgs, svgs
+        assert len(svgs) == 24 and "regex-rebar-others-x86_64.svg" in svgs and "log-x86_64.svg" in svgs, svgs
         # The utf8 chart draws the json job's section of the UTF-8 check, which the json chart leaves out.
         utf8 = open(os.path.join(out, "utf8-aarch64.svg")).read()
         assert "UTF-8 validation, in multiples of simdutf's speed" in utf8, utf8
         assert "ahead on 0, level on 7, behind on 11 of 18 files" in utf8, "stdx's bar over simdutf's"
         assert "level, inside 5% or the noise" in utf8, "the legend states the margin"
         assert "simdutf" not in open(os.path.join(out, "json-aarch64.svg")).read()
-        assert len(os.listdir(os.path.join(out, "reports"))) == 50
+        assert len(os.listdir(os.path.join(out, "reports"))) == 52
         log = open(os.path.join(out, "log-aarch64.svg")).read()
         assert 'into a buffer <tspan class="better">▲2.0×</tspan>' in log and "std.log <tspan" not in log, "the chart marks into a buffer alone"
         assert "| log-aarch64 | One record alone, ns a record: a dot further left is better | into a buffer | ▲ 2.0× faster |" in notes_of(out)
@@ -196,6 +197,9 @@ def test_release():
         assert "| canterbury/alice29.txt | ▲ 20% faster |" in notes and "| canterbury/kennedy.xls | ▼ 17% slower |" in notes
         assert "| stdx's DEFLATE against its baselines, on Neoverse-N2 | 2 | 1 | 42 |" in notes, notes
         assert "mark nothing" not in notes
+        assert ("compare no two releases, since they time no work of another library: "
+                "What one span of stdx's trace costs the thread that makes it, on Neoverse-N2; ") in notes, notes
+        assert "| What one span" not in notes, "a chart that compares nothing has no counts"
         page = open(os.path.join(out, "benchmarks.md")).read()
         assert page.startswith("# stdx's benchmarks at v0.4.0") and "![stdx's DEFLATE" in page
         assert "Since v0.3.0: 2 rows faster and 1 slower by 5% or more, of 42." in page, page
@@ -350,7 +354,7 @@ def test_base_reports():
         page = open(os.path.join(folder, "out", "benchmarks.md")).read()
         assert "which the same jobs measured first." in page, page
         # The archive of the release holds its own reports, and no base report.
-        assert len(os.listdir(os.path.join(folder, "out", "reports"))) == 50
+        assert len(os.listdir(os.path.join(folder, "out", "reports"))) == 52
 
 
 def test_base_reports_refused():
@@ -404,7 +408,7 @@ def test_no_reports():
         out = os.path.join(folder, "out")
         charts_release.main([os.path.join(folder, "in"), out, "v0.4.0", "v0.3.0", os.path.join(folder, "absent")])
         assert "left no reports of this chart" in open(os.path.join(out, "deflate-aarch64.svg")).read()
-        # One line in the notes and on the page, and no table and no list of the 22 charts.
+        # One line in the notes and on the page, and no table and no list of the 24 charts.
         notes = open(os.path.join(out, "notes.md")).read()
         assert "v0.3.0 left no reports of its benchmarks, so no chart marks a change." in notes, notes
         assert "| Chart |" not in notes and "mark nothing" not in notes, notes

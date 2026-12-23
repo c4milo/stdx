@@ -169,8 +169,20 @@ processors:
 The clock costs more than the span. When one operation ends and the next one starts, read the clock
 once and give both spans that time.
 
+The chart is the latest release's. [`docs/benchmarks.md`](../../docs/benchmarks.md#trace) says how
+to read it and run the benchmark again.
+
+![What one span of stdx's trace costs the thread that makes it, at the latest release, on GitHub's Arm runner](https://raw.githubusercontent.com/c4milo/stdx/charts/trace-aarch64.svg)
+
+<details>
+<summary>x86-64: the CPU model of the release's job</summary>
+
+![What one span of stdx's trace costs the thread that makes it, at the latest release, on GitHub's x86-64 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/trace-x86_64.svg)
+
+</details>
+
 The thread that sends the spans encodes one with 4 attributes in 67.0 ns on the Neoverse N2. The
-reports are for [aarch64](../../bench/results/2026-12-23-trace-aarch64.md) and
+reports of the table are for [aarch64](../../bench/results/2026-12-23-trace-aarch64.md) and
 [x86-64](../../bench/results/2026-12-23-trace-x86_64.md).
 
 ## Limits
