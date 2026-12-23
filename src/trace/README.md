@@ -154,6 +154,24 @@ processors:
   without its last spans, so make it longer than your slowest request.
 - With several collectors, send all spans of one trace to the same one.
 
+## Speed
+
+`zig build bench-trace` measured one span on GitHub's hosted runners, in nanoseconds:
+
+| Work | Neoverse N2 | Xeon 6975P-C |
+| --- | --- | --- |
+| A span of a trace that is not sampled | 4.7 | 3.1 |
+| A child span | 11.3 | 8.1 |
+| A child span with 4 attributes | 17.1 | 13.9 |
+| The two reads of the clock that a span needs | 472.6 | 54.7 |
+
+The clock costs more than the span. When one operation ends and the next one starts, read the clock
+once and give both spans that time.
+
+The thread that sends the spans encodes one with 4 attributes in 67.0 ns on the Neoverse N2. The
+reports are for [aarch64](../../bench/results/2026-12-23-trace-aarch64.md) and
+[x86-64](../../bench/results/2026-12-23-trace-x86_64.md).
+
 ## Limits
 
 - One thread makes the spans of a tracer, and one thread at a time takes them.

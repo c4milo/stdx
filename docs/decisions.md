@@ -9529,8 +9529,9 @@ last part lists what still waits on a ruling.
     spans that were lost.
 
     The alternatives refused:
-    - The encoding of a span at its end, on the hot path. The local measurement gives the drain
-      about 3 times the time of the copy.
+    - The encoding of a span at its end, on the hot path. With 4 attributes, the drain takes
+      3.9 times the time of the copy on the Neoverse N2, and 3.1 times on the Xeon 6975P-C, whose
+      drain spread by 42% (design §8 step 65).
     - Attributes added in the middle of a span. The span would need room for a number of attributes
       that no one knows at its start. The program holds the values, and gives them at the end.
     - Span events. OpenTelemetry moves them to log records that carry the trace ID, which `log` can
