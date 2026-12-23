@@ -15510,8 +15510,7 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
       check of a hyphen;
     - `write_text` in uppercase, `version` for any variant, and `unix_milliseconds` for any
       version.
-  - `docs/rfcs/` does not hold RFC 9562 yet. The machine that wrote this step could not reach
-    rfc-editor.org.
+  - Each cited section was compared with the text in `docs/rfcs/` on 2026-12-23, and holds.
   - Not measured: no benchmark ran.
 - **Step 65: OpenTelemetry spans (decision 100).** From W3C Trace Context §3.2 and the protobuf
   definitions of OTLP, whose copies `docs/specs/` holds. The owner asked for it on 2026-12-23. Each
