@@ -15559,6 +15559,9 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     - The drain takes 19.8 and 15.0 for a span, and 67.0 and 42.7 with 4 attributes. The spreads on
       the Xeon were 29% and 42%, so its two numbers are an order of magnitude alone.
     - Run 51350842562 measured first, and its report lost its header: `bench-trace` wrote over it.
+  - The chart (decision 100 as amended on 2026-12-23): `tools/charts_trace.py` draws it from the
+    reports above, and each release draws it again. 7 tests hold its rules. Mutations, 12, each
+    `CAUGHT`: 10 by `charts_trace_test.py` and 2 by `charts_release_test.py`.
 
 - **Step 66: a clock with no system call (decision 101).** The owner said yes to it on 2026-12-23.
   Each check below passes:

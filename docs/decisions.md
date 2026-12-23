@@ -9548,6 +9548,14 @@ last part lists what still waits on a ruling.
     - OTLP in JSON. It is longer, slower to write, and each collector takes protobuf.
     - U+FFFD in place of a stray byte. It takes 3 bytes, so the drain could not write it in place.
 
+    **Amended on 2026-12-23: a chart.** The owner asked whether its speed has charts. Each release
+    draws `trace` on each runner with `tools/charts_trace.py`: a dot for each kind of span, and gray
+    dots for a capture of `log`, the clock's two reads and the encoding on another thread.
+    - The chart marks no change since the previous release. Decision 20 compares two runs by a ratio
+      to other work of the same job, and these jobs run no other library.
+    - The alternative refused: the clock's reads as that other work. They took 317.7 ns in one job
+      of the aarch64 runner (run 51350842562) and 472.6 ns in the next (run 51371434067).
+
 101. **`platform.Clock`: the kernel's clock, with no system call.** The owner said yes to it on
     2026-12-23, after the review of the benchmark of `trace` found the cost. Each span needs two
     reads of the clock, and the programs of the owner run on arm64 with no libc.

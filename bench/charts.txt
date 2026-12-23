@@ -6,6 +6,8 @@
 # previous release's reports, and tools/charts_wide.py draws the regex charts from the CPU model
 # that most jobs drew. tools/charts_log.py draws the log chart: what one record costs the thread
 # that logs it, by strategy (decision 91 as amended on 2026-12-07 and on 2026-12-08).
+# tools/charts_trace.py draws the trace chart: what one span costs the thread that makes it
+# (decision 100 as amended on 2026-12-23).
 deflate aarch64 deflate 1
 deflate x86_64 deflate 1
 zstd aarch64 zstd 1
@@ -22,6 +24,8 @@ base64 aarch64 base64 1
 base64 x86_64 base64 1
 log aarch64 log 1
 log x86_64 log 1
+trace aarch64 trace 1
+trace x86_64 trace 1
 regex aarch64 regex 18
 regex x86_64 regex 18
 regex-rebar aarch64 regex 18

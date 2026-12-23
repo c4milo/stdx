@@ -153,6 +153,21 @@ ring.
 ![What one record of stdx's log costs the thread that logs it, against its baselines, at the latest release, on GitHub's x86-64 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/log-x86_64.svg)
 
 
+## Trace
+
+`zig build bench-trace -Doracles` times what one span of `trace` costs the thread that makes it. The
+chart gives the ns of the start and the end of one span: not sampled, a child, one that starts a
+trace, and a child with 4 attributes. The gray rows are other work to compare: a capture of `log`
+with the same values, the two reads of the clock that a program makes for a span, and the encoding
+of a span on another thread. No other library runs here, so the chart marks no change between
+releases.
+
+![What one span of stdx's trace costs the thread that makes it, at the latest release, on GitHub's Arm runner](https://raw.githubusercontent.com/c4milo/stdx/charts/trace-aarch64.svg)
+
+
+![What one span of stdx's trace costs the thread that makes it, at the latest release, on GitHub's x86-64 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/trace-x86_64.svg)
+
+
 ## Regular expressions
 
 `zig build bench-regex -Doracles` times the `regex` module beside Rust's regex crate, Go's
