@@ -84,8 +84,9 @@ threads, and formats that are not the four HTTP codings, but for JSON (decision 
 | `regex` | Regular expressions matched in time linear in the text: a compiler, a matcher for a text in pieces and a searcher for a text in one slice (decision 86) | `codec`, `utf8`, `unicode`, `platform`, `fuzz_input` | 9485 |
 | `log` | The records of a structured log: a logger with a prefix and fields that each record repeats, and records in logfmt, JSON or text, whose values cannot change a record's shape (decision 91), with masks for the fields that hold personal data (decision 92) | `codec`, `json`, `utf8`, `unicode`, `platform`, `fuzz_input`, the build's options, and `crypto` in a build that has it | 3339 §5.6, 3629, 2104 §5, 8259, 7464 |
 | `trace` | OpenTelemetry spans: a ring for each thread that makes spans, W3C's `traceparent`, and the body of an OTLP request (decision 100) | `codec`, `utf8`, `fuzz_input` | 3629; W3C Trace Context and OTLP (docs/specs/) |
+| `uuid` | UUIDs: a new one of version 7, from the time and the random bytes that the caller gives, and the text of one of any version (decision 99) | nothing | 9562 |
 | `crypto` | chapulin's Zig module under stdx's names: TLS 1.3 over TCP and QUIC, JSON Web Signatures, DNSSEC, SCRAM's calls, and the hashes, HMAC and HKDF of chapulin's key schedule, and `init`, the value of the CPU and the random source each call takes, for a dependent that passes `.crypto = true` (decision 87) | the package chapulin, `platform` | none |
-| `stdx` | The root a program imports: every module above under its category, `compress`, `hash`, `unicode`, `json`, `base64`, `regex`, `log`, `trace`, `platform`, `codec`, `testing` and `crypto`, as `std` groups its own (decision 6 as amended) | every module above, and the build's options | none |
+| `stdx` | The root a program imports: every module above under its category, `compress`, `hash`, `unicode`, `json`, `base64`, `regex`, `log`, `trace`, `uuid`, `platform`, `codec`, `testing` and `crypto`, as `std` groups its own (decision 6 as amended) | every module above, and the build's options | none |
 
 The wrappers build on `deflate`, and `deflate` never reaches them. No codec reaches another codec,
 and none reaches `json`. `json` reaches `base64` for the letters of `TextWriter.base64` (decision
@@ -105,7 +106,7 @@ digits serves both, and `utf8` for the length of each character of a value (deci
 reaches `unicode` for the general categories, which decide whether `.text` writes a character as it
 is (decision 94). `log` reaches `crypto` for `hash.hmac` alone, the keyed hash of a masked field, and only in a build that
 has `crypto` (decision 92). No codec reaches `log`. `trace` reaches `codec` for the checked writer and `utf8` for the
-strings of its attributes (decision 100), and no module but `stdx` reaches it. No module reaches `regex` or `log`, and no
+strings of its attributes (decision 100), and no module but `stdx` reaches it. `uuid` reaches nothing, and no module but `stdx` reaches it (decision 99). No module reaches `regex` or `log`, and no
 module but `log` and `stdx` reaches `crypto`. No module reaches `stdx`. One library module receives a package:
 `crypto` receives chapulin's module, and only when a build passes `.crypto = true` (decision 87).
 pepegrillo, the oracles and the corpora are requested by `build.zig` for `tools/` and `bench/`
@@ -15498,6 +15499,20 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
   - `bench/instructions.zon` holds the four counts that the run's `instructions-rewrite`
     printed. The other 17 lines stay as they were.
 
+- **Step 64: UUIDs of version 7 (decision 99).** From RFC 9562 §4 and §5.7. The owner asked for it
+  on 2026-12-23. The module `uuid` holds `Uuid` with `version_7`, `parse`, `write_text`,
+  `version`, `unix_milliseconds` and `nil`. `zig build test-uuid` proves it, with the RFC's
+  example of §A.6.
+  - Mutations, against `zig build test-uuid`: 11 of 11 `CAUGHT`:
+    - in `version_7`: the milliseconds one too great, no fraction, the fraction of another
+      divisor, the random bytes in the other order, and another variant;
+    - in `parse`: the bytes of the UUID in the other order, no check of a longer text, and no
+      check of a hyphen;
+    - `write_text` in uppercase, `version` for any variant, and `unix_milliseconds` for any
+      version.
+  - `docs/rfcs/` does not hold RFC 9562 yet. The machine that wrote this step could not reach
+    rfc-editor.org.
+  - Not measured: no benchmark ran.
 - **Step 65: OpenTelemetry spans (decision 100).** From W3C Trace Context §3.2 and the protobuf
   definitions of OTLP, whose copies `docs/specs/` holds. The owner asked for it on 2026-12-23. Each
   check below passes:

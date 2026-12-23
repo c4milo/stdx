@@ -134,6 +134,7 @@ pub fn build(b: *std.Build) void {
         .{ .name = "log", .module = graph.log, .without_crypto = bare_graph.log },
         .{ .name = "trace", .module = graph.trace },
         .{ .name = "utf8", .module = graph.utf8 },
+        .{ .name = "uuid", .module = graph.uuid },
         .{ .name = "unicode", .module = graph.unicode },
         .{ .name = "stdx", .module = graph.stdx },
     };

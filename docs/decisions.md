@@ -9446,6 +9446,37 @@ last part lists what still waits on a ruling.
     - Every null left out, elements included. An array would then change its length, and
       `std.json` keeps them.
 
+99. **A module `uuid`: a UUID of version 7, and the text of any UUID.** Ruled by the owner on
+    2026-12-23, who asked for version 7 in place of version 4 for each globally unique
+    identifier, and for the code to be in stdx. The choices below are the writer's, for the
+    owner's review.
+
+    **Why.** Zig 0.16's `std` has no UUID. A UUID of version 7 begins with the time, so new rows
+    of a database lie beside each other in an index. Those of version 4 lie at random places.
+
+    **What it is.**
+    - `src/uuid/` is a module that imports nothing. `stdx.uuid.Uuid` holds the 16 bytes, most
+      significant first, so `std.mem.order` over the bytes sorts UUIDs by their time.
+    - `Uuid.version_7` takes the Unix time in nanoseconds and 8 random bytes. stdx has no clock
+      and no random source (non-negotiable 4), so the caller reads both.
+    - `rand_a` holds the fraction of the millisecond in 4096 parts, as RFC 9562 §6.2 method 3
+      allows. The UUIDs of one thread then sort by their time with no state, where the clock
+      moves 245 ns between them.
+    - `Uuid.parse` takes digits of either case, and `write_text` writes lowercase. Each cause of
+      a refusal has its own error.
+    - The text has a fixed length of 36 bytes, so `parse` does not use the checked reader of
+      `codec`. Its loop reads each byte of the slice once and takes no index from the input.
+
+    The alternatives refused:
+    - A generator with a counter, RFC 9562 §6.2 methods 1 and 2. It orders the UUIDs of one
+      millisecond exactly, but it needs state, which each thread must own.
+    - The 12 bits of `rand_a` as random bits. The UUIDs of one millisecond then have no order.
+    - A generator of version 4 beside it. The owner ruled version 7 for new identifiers. `parse`
+      reads the versions that other programs make.
+    - A number of 128 bits in place of the struct `Uuid`. Its byte order would be the caller's to
+      know at each write.
+    - The module under `stdx.encoding`. A UUID is an identifier, and its text is one part of it.
+
 100. **A module `trace`: OpenTelemetry spans that cost the thread that makes them a copy.** The owner
     asked on 2026-12-23 for an efficient library in stdx that each of their libraries and programs
     can use to record OpenTelemetry traces. The choices below are the writer's, for the owner's

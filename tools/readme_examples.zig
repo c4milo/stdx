@@ -42,6 +42,7 @@ const module_readmes = [_]Document{
     embedded("src/trace/README.md"),
     embedded("src/unicode/README.md"),
     embedded("src/unicode/utf8/README.md"),
+    embedded("src/uuid/README.md"),
     embedded("src/compress/zlib/README.md"),
     embedded("src/compress/zstd/README.md"),
     embedded("src/testing/fuzz_input/README.md"),
