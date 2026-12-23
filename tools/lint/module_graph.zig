@@ -69,7 +69,7 @@ pub const Module = struct {
 /// The graph of docs/design.md §3, with `codec` as decision 11 rules it, `json` as decisions 27 and
 /// 73 do, `platform` as decision 40 does, `regex`, `utf8` and `unicode` as decision 86 and its
 /// amendment of 2026-12-01 do, `stdx` as decision 6 as amended does, `crypto` over chapulin's
-/// module as decision 87 does, `log` as decision 91 does, `trace` as decision 100 does, `uuid` as decision 99 does, and `template` as decision 102 does. `log` imports `crypto` for its keyed
+/// module as decision 87 does, `log` as decision 91 does, `trace` as decision 100 does, `uuid` as decision 99 does, `template` as decision 102 does, and `bytes` as decision 103 does. `log` imports `crypto` for its keyed
 /// hash, in a build that has it, and its options say whether it does (decision 92).
 /// `platform` imports nothing. Each module whose calls take `platform.CpuFeatures` imports
 /// `platform` for that type (decisions 21 and 40 as amended on 2026-11-24), `crypto` among them,
@@ -96,8 +96,9 @@ pub const expected_graph = [_]Module{
     .{ .name = "trace", .imports = &.{ "codec", "utf8", "fuzz_input" } },
     .{ .name = "uuid", .imports = &.{} },
     .{ .name = "template", .imports = &.{} },
+    .{ .name = "bytes", .imports = &.{} },
     .{ .name = "crypto", .imports = &.{ "chapulin", "platform" } },
-    .{ .name = "stdx", .imports = &.{ "codec", "hash", "deflate", "zlib", "gzip", "zstd", "brotli", "utf8", "unicode", "json", "base64", "platform", "regex", "log", "trace", "uuid", "template", "fuzz_input", "stdx_options", "crypto" }, .directory = "" },
+    .{ .name = "stdx", .imports = &.{ "codec", "hash", "deflate", "zlib", "gzip", "zstd", "brotli", "utf8", "unicode", "json", "base64", "platform", "regex", "log", "trace", "uuid", "template", "bytes", "fuzz_input", "stdx_options", "crypto" }, .directory = "" },
 };
 
 /// Longest path the rule builds for the file it reads beside build/modules.zig.

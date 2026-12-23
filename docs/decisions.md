@@ -9641,3 +9641,20 @@ last part lists what still waits on a ruling.
     - `tools/charts_template.py` draws each library's time over stdx's, and each release marks a page
       where stdx's speed over askama's moved 5% or more.
     - `zig build instructions` holds each page to 2% of its count on every push.
+
+103. **A module `bytes`: two checks of bytes in memory.** Ruled by the owner on 2026-12-23, who asked
+     for these two in stdx as a package `bytes`. The choices below are the writer's, for the owner's
+     review.
+
+     **What it is.** `stdx.bytes.zeroed` tells whether each byte of a slice is zero.
+     `stdx.bytes.no_padding` tells whether each byte of a type in memory belongs to a field. A program
+     that writes a struct as its bytes needs both: a byte of padding has no defined value, and a
+     reserved byte that is not zero comes from a later version. Each is one call of Zig's `std`, and
+     its name states the property that the program relies on.
+
+     The module imports nothing, and has no limit, so it has no `constants.zig`.
+
+     The alternatives refused:
+     - The calls of `std` in each program. `hasUniqueRepresentation` names no padding, and a reader of
+       it must know that it covers padding.
+     - Both in `codec`. A codec writes each field on its own, and never a struct as its bytes.

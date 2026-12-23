@@ -136,6 +136,7 @@ pub fn build(b: *std.Build) void {
         .{ .name = "utf8", .module = graph.utf8 },
         .{ .name = "uuid", .module = graph.uuid },
         .{ .name = "template", .module = graph.template },
+        .{ .name = "bytes", .module = graph.bytes },
         .{ .name = "unicode", .module = graph.unicode },
         .{ .name = "stdx", .module = graph.stdx },
     };
