@@ -9551,10 +9551,16 @@ last part lists what still waits on a ruling.
     **Amended on 2026-12-23: a chart.** The owner asked whether its speed has charts. Each release
     draws `trace` on each runner with `tools/charts_trace.py`: a dot for each kind of span, and gray
     dots for a capture of `log`, the clock's two reads and the encoding on another thread.
+    - A release runs 5 jobs on each runner. The chart draws the CPU model that the most jobs drew,
+      with a tick for each job. Ten jobs drew five models, and a child span took 6.1 to 11.7 ns.
+    - The clock is timed through libc and without it. Without libc on arm64, Zig 0.16's std makes a
+      system call for each read, because the vDSO has no `DT_HASH`. That is no cost of a span.
     - The chart marks no change since the previous release. Decision 20 compares two runs by a ratio
       to other work of the same job, and these jobs run no other library.
-    - The alternative refused: the clock's reads as that other work. They took 317.7 ns in one job
-      of the aarch64 runner (run 51350842562) and 472.6 ns in the next (run 51371434067).
+    - The alternative refused: the clock's reads as that other work. They time the kernel and the
+      machine, which change with no change of stdx.
+    - The alternative refused: one job, with the spread of its cells as the noise. Of three jobs on
+      an EPYC 9V74, one ran 30% slower, with no cell's spread above 4%.
 
 101. **`platform.Clock`: the kernel's clock, with no system call.** The owner said yes to it on
     2026-12-23, after the review of the benchmark of `trace` found the cost. Each span needs two

@@ -15555,13 +15555,30 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     - A child span takes 11.3 and 8.1, and 17.1 and 13.9 with 4 attributes. A capture of `log` with
       the same values takes 6.1 and 5.4.
     - A span of a trace that is not sampled takes 4.7 and 3.1.
-    - The two reads of the clock take 472.6 and 54.7, which is more than the span on both.
+    - The two reads of the clock take 472.6 and 54.7, which is more than the span on both. On the
+      Neoverse N2 they were two system calls, as the next entry shows.
     - The drain takes 19.8 and 15.0 for a span, and 67.0 and 42.7 with 4 attributes. The spreads on
       the Xeon were 29% and 42%, so its two numbers are an order of magnitude alone.
     - Run 51350842562 measured first, and its report lost its header: `bench-trace` wrote over it.
-  - The chart (decision 100 as amended on 2026-12-23): `tools/charts_trace.py` draws it from the
-    reports above, and each release draws it again. 7 tests hold its rules. Mutations, 12, each
-    `CAUGHT`: 10 by `charts_trace_test.py` and 2 by `charts_release_test.py`.
+  - Ten jobs at 5afee02 timed it again, one on each runner in each of the runs 51395912619,
+    51395916312, 51395920127, 51395923973 and 51395928405 (`bench/results/2026-12-23-trace-libc-*`).
+    `bench-trace` now rotates its strategies, and a second program times the clock through libc.
+    The jobs drew five CPU models: 3 a Neoverse N2, 2 a Neoverse V3, 3 an EPYC 9V74, 1 an EPYC 7763
+    and 1 an EPYC 9V45. In ns, the lowest and the highest job of each:
+
+    | Work | Neoverse N2 | Neoverse V3 | EPYC 9V74 | EPYC 7763 | EPYC 9V45 |
+    | --- | --- | --- | --- | --- | --- |
+    | a child span | 11.2 to 11.3 | 9.8 to 9.9 | 8.9 to 11.6 | 11.7 | 6.1 |
+    | with 4 attributes | 17.1 to 17.2 | 14.3 to 15.3 | 14.5 to 19.0 | 19.8 | 10.1 |
+    | that span and the clock, with libc | 84.0 to 84.7 | 77.7 to 79.4 | 64.7 to 83.5 | 79.3 | 52.7 |
+    | the clock read twice, with libc | 72.6 to 72.7 | 61.0 to 62.8 | 59.2 to 76.4 | 72.1 | 48.1 |
+    | the clock read twice, without libc | 472.0 to 472.6 | 310.4 to 318.6 | 59.2 to 76.4 | 70.4 | 47.8 |
+
+    Zig 0.16's std looks the vDSO's clock up by `DT_HASH`. The makefile of Linux 7.0's vDSO asks for
+    that table on x86-64 and not on arm64, so std makes a system call there.
+  - The chart (decision 100 as amended on 2026-12-23): `tools/charts_trace.py` draws it from those
+    ten reports, and each release draws it again. 7 tests hold its rules. Mutations, 15,
+    each `CAUGHT`: 13 by `charts_trace_test.py` and 2 by `charts_release_test.py`.
 
 - **Step 66: a clock with no system call (decision 101).** The owner said yes to it on 2026-12-23.
   Each check below passes:

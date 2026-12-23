@@ -24,8 +24,8 @@ base64 aarch64 base64 1
 base64 x86_64 base64 1
 log aarch64 log 1
 log x86_64 log 1
-trace aarch64 trace 1
-trace x86_64 trace 1
+trace aarch64 trace 5
+trace x86_64 trace 5
 regex aarch64 regex 18
 regex x86_64 regex 18
 regex-rebar aarch64 regex 18

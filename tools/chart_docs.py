@@ -51,7 +51,7 @@ SUBJECTS = {
     "checksum": "stdx's checksums against its baselines",
     "base64": "stdx's base64 against its baselines",
     "log": "What one record of stdx's log costs the thread that logs it, against its baselines",
-    "trace": "What one span of stdx's trace costs the thread that makes it",
+    "trace": "What one span of stdx's trace costs",
     "regex": "stdx's regular expressions against libraries in Rust, Go and Zig",
     "regex-rebar": "stdx's regular expressions on rebar's curated set against Rust's regex and Go's regexp",
     "regex-rebar-others": "stdx's regular expressions on rebar's other benchmarks against Rust's regex and Go's regexp",
