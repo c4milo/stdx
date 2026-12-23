@@ -73,6 +73,8 @@ pub const Modules = struct {
     /// The records of a structured log, in logfmt (decision 91), with `crypto`'s HMAC for its
     /// keyed hash in a build that has it (decision 92).
     log: *std.Build.Module,
+    /// OpenTelemetry spans, and the OTLP requests that carry them (decision 100).
+    trace: *std.Build.Module,
     /// chapulin's cryptography, through its Zig module (decision 87): null unless the build passed
     /// `.crypto = true`.
     crypto: ?*std.Build.Module,
@@ -178,6 +180,13 @@ pub fn add(b: *std.Build, settings: Settings) Modules {
     regex.addImport("fuzz_input", fuzz_input);
     variants.add_levels(b, regex, "regex", settings.target, settings.optimize, &variants.regex_levels);
 
+    const trace = library(b, "trace", "trace", settings);
+    // The checked writer that each request goes through (decision 11).
+    trace.addImport("codec", codec);
+    // The check of each string, since a protobuf `string` is UTF-8 (decision 100).
+    trace.addImport("utf8", utf8);
+    trace.addImport("fuzz_input", fuzz_input);
+
     // chapulin's cryptography (decision 87). `log` and `stdx` import it, and no codec reaches it.
     const crypto: ?*std.Build.Module = if (settings.chapulin) |chapulin| crypto_module(b, settings, chapulin, platform) else null;
 
@@ -223,6 +232,7 @@ pub fn add(b: *std.Build, settings: Settings) Modules {
     stdx.addImport("platform", platform);
     stdx.addImport("regex", regex);
     stdx.addImport("log", log);
+    stdx.addImport("trace", trace);
     // The seeds' writer, for the tests of a dependent (decision 90 as amended on 2026-12-04).
     stdx.addImport("fuzz_input", fuzz_input);
 
@@ -242,6 +252,7 @@ pub fn add(b: *std.Build, settings: Settings) Modules {
         .fuzz_input = fuzz_input,
         .regex = regex,
         .log = log,
+        .trace = trace,
         .crypto = crypto,
         .stdx = stdx,
     };

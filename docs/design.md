@@ -83,8 +83,9 @@ threads, and formats that are not the four HTTP codings, but for JSON (decision 
 | `fuzz_input` | The entries of a fuzz property's corpus, in the form `std.testing.Smith` reads; only tests call it, and its folder is `src/testing/fuzz_input/` (decision 90 as amended) | nothing | none |
 | `regex` | Regular expressions matched in time linear in the text: a compiler, a matcher for a text in pieces and a searcher for a text in one slice (decision 86) | `codec`, `utf8`, `unicode`, `platform`, `fuzz_input` | 9485 |
 | `log` | The records of a structured log: a logger with a prefix and fields that each record repeats, and records in logfmt, JSON or text, whose values cannot change a record's shape (decision 91), with masks for the fields that hold personal data (decision 92) | `codec`, `json`, `utf8`, `unicode`, `platform`, `fuzz_input`, the build's options, and `crypto` in a build that has it | 3339 §5.6, 3629, 2104 §5, 8259, 7464 |
+| `trace` | OpenTelemetry spans: a ring for each thread that makes spans, W3C's `traceparent`, and the body of an OTLP request (decision 100) | `codec`, `utf8`, `fuzz_input` | 3629; W3C Trace Context and OTLP (docs/specs/) |
 | `crypto` | chapulin's Zig module under stdx's names: TLS 1.3 over TCP and QUIC, JSON Web Signatures, DNSSEC, SCRAM's calls, and the hashes, HMAC and HKDF of chapulin's key schedule, and `init`, the value of the CPU and the random source each call takes, for a dependent that passes `.crypto = true` (decision 87) | the package chapulin, `platform` | none |
-| `stdx` | The root a program imports: every module above under its category, `compress`, `hash`, `unicode`, `json`, `base64`, `regex`, `log`, `platform`, `codec`, `testing` and `crypto`, as `std` groups its own (decision 6 as amended) | every module above, and the build's options | none |
+| `stdx` | The root a program imports: every module above under its category, `compress`, `hash`, `unicode`, `json`, `base64`, `regex`, `log`, `trace`, `platform`, `codec`, `testing` and `crypto`, as `std` groups its own (decision 6 as amended) | every module above, and the build's options | none |
 
 The wrappers build on `deflate`, and `deflate` never reaches them. No codec reaches another codec,
 and none reaches `json`. `json` reaches `base64` for the letters of `TextWriter.base64` (decision
@@ -103,7 +104,8 @@ lint rule `cpu-probe` does: outside `platform`, only a test under `src/` calls e
 digits serves both, and `utf8` for the length of each character of a value (decision 91). It
 reaches `unicode` for the general categories, which decide whether `.text` writes a character as it
 is (decision 94). `log` reaches `crypto` for `hash.hmac` alone, the keyed hash of a masked field, and only in a build that
-has `crypto` (decision 92). No codec reaches `log`. No module reaches `regex` or `log`, and no
+has `crypto` (decision 92). No codec reaches `log`. `trace` reaches `codec` for the checked writer and `utf8` for the
+strings of its attributes (decision 100), and no module but `stdx` reaches it. No module reaches `regex` or `log`, and no
 module but `log` and `stdx` reaches `crypto`. No module reaches `stdx`. One library module receives a package:
 `crypto` receives chapulin's module, and only when a build passes `.crypto = true` (decision 87).
 pepegrillo, the oracles and the corpora are requested by `build.zig` for `tools/` and `bench/`
@@ -15495,6 +15497,44 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     the gain by function.
   - `bench/instructions.zon` holds the four counts that the run's `instructions-rewrite`
     printed. The other 17 lines stay as they were.
+
+- **Step 65: OpenTelemetry spans (decision 100).** From W3C Trace Context §3.2 and the protobuf
+  definitions of OTLP, whose copies `docs/specs/` holds. The owner asked for it on 2026-12-23. Each
+  check below passes:
+  - `zig build test-trace` reads each request back with a reader of protobuf that was written apart
+    from the encoder (`src/trace/otlp_reader_test.zig`). A fuzz property gives it strings of any
+    bytes.
+  - `zig build trace-refusals-check` requires each attribute and name that the decision refuses to
+    fail to compile.
+  - `zig build trace-ring-check` runs a thread that makes spans and one that takes them over 64
+    seeded rounds, with ThreadSanitizer on Linux. The second must read each span that the ring took,
+    in order, and `dropped_spans` must give the exact count of the others.
+  - `zig build readme-check` runs the example of `src/trace/README.md`.
+  - The decoder of the Python package `opentelemetry-proto` read a request with a span of each kind
+    of attribute, and each field had its value. That check ran by hand on 2026-12-23.
+  - The collector of OpenTelemetry, contrib build 0.167.0, took 100 traces of two programs, with 4
+    spans each. A span of 3 traces failed. With `tail_sampling` it wrote those 3 traces, each with
+    its 4 spans, and nothing else. That check ran by hand on 2026-12-23.
+  - Mutations: 33 of 33 `CAUGHT`. 29 ran against `zig build test-trace`:
+    - the IDs and the sampling: an ID of zeros for a trace and for a span, a child with the span ID
+      of its parent, and a trace at the threshold not recorded;
+    - the ring: no mark where a record skips the end, a record of more than half the storage, an old
+      index of the consumer, and no count of a dropped span;
+    - a span: a second end that records again, an end before the start, the offset subtracted, no
+      flag for a parent in another program, a message with no error, a
+      message not copied, and a parent of zeros;
+    - a batch: bytes left by a span that does not fit, a span that no batch can hold, a scope left
+      open, and one scope for all spans;
+    - an attribute: a stray byte kept, a cut character, a long string kept whole, a great u64 as
+      a negative integer, a length of 128 in one byte, and an attribute with no length;
+    - `traceparent`: version 00 with more bytes, an unknown flag of a later version, a span ID of
+      zeros, and a context valid with one ID of zeros.
+    The other four ran against `zig build trace-ring-check`: each release and each acquire of the two
+    indexes made monotonic.
+  - Two lint rules changed for the copies in `docs/specs/`: `rfc-citation` takes a section of W3C
+    Trace Context, and `markdown` leaves the copies out. 3 of 3 `CAUGHT` by `zig build test-tools`:
+    no section needed, no citation of Trace Context taken, and the copies read.
+  - Not measured on the hosted runners yet: the next commit holds that report.
 
 ## 9. Performance
 

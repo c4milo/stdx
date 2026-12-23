@@ -2,13 +2,13 @@
 
 stdx extends Zig's standard library, written from the RFCs, and groups its modules as `std` groups
 its own (decision 6 as amended): `stdx.compress`, `stdx.hash`, `stdx.unicode`, `stdx.encoding`,
-`stdx.regex`, `stdx.log`, `stdx.platform` and `stdx.crypto`. `stdx.encoding` holds `json` and `base64`. It began as compression codecs: DEFLATE with its
+`stdx.regex`, `stdx.log`, `stdx.trace`, `stdx.platform` and `stdx.crypto`. `stdx.encoding` holds `json` and `base64`. It began as compression codecs: DEFLATE with its
 zlib and gzip containers, Zstandard and brotli, each with an encoder and a decoder. Beside them it
 holds a JSON encoder and decoder (RFC 8259, RFC 7464), under the same rules (decision 27), and
 `platform`, which a program calls once when it starts to learn what its CPU offers (decision 40). It
 holds RFC 4648's base 64 too, in its own module (decision 68), and `regex`, regular expressions
 matched in time linear in the text (decision 86). `log` writes the records of a structured log in
-logfmt, and no value changes the shape of its record (decision 91). Its masks write a mark or a keyed hash in place of a field that holds personal data (decision 92). `json` and `regex` read RFC 3629's UTF-8 through
+logfmt, and no value changes the shape of its record (decision 91). Its masks write a mark or a keyed hash in place of a field that holds personal data (decision 92). `trace` records OpenTelemetry spans and encodes them as OTLP requests (decision 100). `json` and `regex` read RFC 3629's UTF-8 through
 one module, `utf8`, and `unicode` holds Unicode 17.0.0's general categories, scripts and case
 folding, with `utf8` as `unicode.utf8` (decision 86 as amended). `stdx.crypto` is chapulin's
 cryptography, which stdx writes none of: a dependent that passes `.crypto = true` gets chapulin's
@@ -85,8 +85,8 @@ The architecture depends on every rule in this section.
    production, about two per function, covering positive and negative space, for programmer error
    only (decision 17); the one loop that runs without them is decision 16's ruled exception.
    Hostile input returns an error value and fails closed; no input reaches an assertion.
-8. **One module per codec, plus the checksums, JSON, `platform`, `regex`, `unicode`, `utf8`, `log`
-   and `crypto`.** The package exports one module, `stdx`, with `b.addModule`. It names each module under
+8. **One module per codec, plus the checksums, JSON, `platform`, `regex`, `unicode`, `utf8`, `log`,
+   `trace` and `crypto`.** The package exports one module, `stdx`, with `b.addModule`. It names each module under
    its category, as `stdx.compress.gzip`, and no other module imports it. One more module,
    `fuzz_input`, writes the seeds of the fuzz properties. Only tests call it, and `stdx` names it
    as `stdx.testing.fuzz_input` for the tests of a dependent (decision 90 as amended). A dependent imports `dependency.module("stdx")` alone, and the build
@@ -154,7 +154,7 @@ body or in the step's entry in design §8. A `NOT CAUGHT` means a test is missin
   `!` optional. The type is one of `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `build`,
   `ci`, `chore`. A scope holds lowercase letters and hyphens. Scopes track the module graph:
   `codec`, `checksum`, `deflate`, `zlib`, `gzip`, `zstd`, `brotli`, `json`, `platform`, `regex`,
-  `unicode`, `log`, `crypto`, and `bench` and `oracle` for the benchmarks and the differential checks. A scope
+  `unicode`, `log`, `trace`, `crypto`, and `bench` and `oracle` for the benchmarks and the differential checks. A scope
   outside that set is a warning.
 - The description is imperative, starts with a lowercase letter, and ends without a period. The
   subject line stays at or under 72 columns.
@@ -298,7 +298,8 @@ Change this section when a step adds or renames a command.
   registers runs, and a canary tree in `build/lint.zig` proves it.
 - Test: `zig build test`: the lint, then every module's unit tests, the tools' own tests,
   `graph-check`, `platform-check`, `hook-check`, `readme-check`, `brotli-tables-check`,
-  `brotli-table-budget-check`, `unicode-tables-check`, `log-refusals-check` and `log-ring-check`.
+  `brotli-table-budget-check`, `unicode-tables-check`, `log-refusals-check`, `log-ring-check`, `trace-refusals-check` and
+  `trace-ring-check`.
   `zig build test-<module>` runs one module's tests with nothing else in the graph, which is what
   a mutation is measured against. `test-log` runs `log`'s tests twice: in a graph with `crypto`,
   and in one without it, as a dependent without `.crypto = true` builds it (decision 92). Only
@@ -363,7 +364,7 @@ Change this section when a step adds or renames a command.
   reaches to equal the counts `tools/checkfree_sites.zig` pins (decision 51); `-- --record` prints
   the table the build gives.
 - Module graph: `zig build graph-check` compiles fixtures that import a wrapper, another codec,
-  `json`, `base64`, `regex`, `utf8`, `log`, `crypto`, chapulin, a package or the oracle bindings from inside `src/compress/deflate/`,
+  `json`, `base64`, `regex`, `utf8`, `log`, `trace`, `crypto`, chapulin, a package or the oracle bindings from inside `src/compress/deflate/`,
   and requires each compile to fail. It first compiles the controls, which import `codec`,
   `platform` and `fuzz_input`, the three modules `deflate` has, and requires each to compile. A module that
   `deflate` must not reach has a fixture in `tools/fixtures/`, and the check fails when one is
@@ -380,6 +381,16 @@ Change this section when a step adds or renames a command.
   ring took, in order and with the bytes of a logger with a writer, and the exact count of the
   records that dropped. A record that drops while the ring had room fails the check. For a Linux
   target, the check builds with ThreadSanitizer. `-- <first seed> <rounds>` runs other rounds.
+- Trace refusals: `zig build trace-refusals-check` compiles each fixture of `tools/fixtures/trace/`,
+  which gives `trace` an attribute or a name that decision 100 refuses. Each compile must fail with
+  the whole text of its refusal, which `build/trace_refusals.zig` names. The control, `allowed.zig`,
+  passes an attribute of each type that the decision allows, and must compile.
+- Trace ring: `zig build trace-ring-check` runs `tools/trace_ring_check.zig` over 64 rounds, each
+  drawn from a seed: a producer thread ends spans, and a consumer thread takes them into batches and
+  reads each request. The consumer must read each span that the ring took, in order, and
+  `Tracer.dropped_spans` must give the exact count of the others. A span that drops while the ring
+  had room fails the check. For a Linux target, the check builds with ThreadSanitizer. `-- <first
+  seed> <rounds>` runs other rounds.
 - Instructions: `zig build instructions` runs pepegrillo's `instructions` tool
   (`tools/instructions.zig`, decision 91). It counts the instructions of one call of each case of
   `bench/log/log_count.zig` under cachegrind. A case that moves more than 2% from
@@ -589,6 +600,11 @@ Change this section when a step adds or renames a command.
   that flushes each record, one that flushes when full and `std.log` under a steady load, a burst
   and the steady load again, for the demo (`bench/log/log_trace.zig`). `bench/run.sh` pins it to two cores, and on Linux the drain thread
   takes the second. The `bench` workflow offers it.
+- Trace benchmark: `zig build bench-trace -Doracles` times what a span of `trace` costs the thread
+  that makes it (`bench/trace/trace.zig`, decision 100): with no storage, of a trace that is not
+  sampled, with no attribute and with 4, beside a capture of `log` with the same values and beside
+  the two reads of the clock that a program makes for a span. It then times the drain, with the
+  bytes of a span in the ring and in the request. It reads no corpus. The `bench` workflow offers it.
 - CI: `tools/ci.sh [report.md]` runs every check above that needs no fixed machine, builds every
   program with `zig build -Doracles`, and writes the report; `.github/workflows/main.yml` runs it
   on each push to main, on Linux on x86-64 and aarch64 and on macOS on arm64 (decisions 19 and
@@ -636,7 +652,7 @@ Change this section when a step adds or renames a command.
   tree. Another, `std_log.zig`, sets `stdx.log.std_log_fn` as the `logFn` of its `std_options`,
   and requires the records of the messages of `std.log`, without a ring and with one. The step
   then requires every Zig block of README.md, and of each module's README, to be an excerpt of that
-  project's `build.zig`, `main.zig`, `crypto.zig` or `std_log.zig`, or of `server.zig`
+  project's `build.zig`, `main.zig`, `crypto.zig`, `std_log.zig` or `trace.zig`, or of `server.zig`
   (`tools/readme_examples.zig`). Each ```text block must be whole lines of one string of those
   files, as Zig decodes it, with `ESC` for the byte 0x1B. The project's program over
   `stdx.crypto` depends on stdx with `.crypto = true`, and the nested build reads this tree's

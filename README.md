@@ -26,6 +26,7 @@ Each module's folder holds a README with its examples, its options, its limits a
 | [`stdx.encoding.base64`](src/encoding/base64/README.md) | Base 64 ([RFC 4648](https://www.rfc-editor.org/rfc/rfc4648)): an encoder and a decoder |
 | [`stdx.regex`](src/regex/README.md) | Regular expressions in [RFC 9485](https://www.rfc-editor.org/rfc/rfc9485)'s grammar with RE2's syntax, matched in time linear in the text |
 | [`stdx.log`](src/log/README.md) | Structured logs in logfmt, JSON or text, with no heap and no clock, and masks for personal data. No value can change the shape of a record |
+| [`stdx.trace`](src/trace/README.md) | [OpenTelemetry](https://opentelemetry.io) spans, with no heap, no lock and no clock: the end of a span copies its values into a ring, and another thread encodes them as OTLP |
 | [`stdx.unicode`](src/unicode/README.md) | Unicode 17.0.0's categories, scripts and case folding |
 | [`stdx.unicode.utf8`](src/unicode/utf8/README.md) | UTF-8 ([RFC 3629](https://www.rfc-editor.org/rfc/rfc3629)), with a validator proved in Lean |
 | [`stdx.platform`](src/platform/README.md) | What the CPU offers, which a program detects once when it starts |

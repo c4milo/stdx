@@ -55,6 +55,17 @@ test "rfc-citation passes a citation above, trailing, and above a multi-line sta
     , &.{});
 }
 
+test "rfc-citation takes a section of W3C Trace Context, and not its name alone" {
+    try expect_findings("src/trace/context.zig",
+        \\pub fn check(version: u8, len: usize) !void {
+        \\    // W3C Trace Context §3.2.2.1: version ff is invalid.
+        \\    if (version == 0xff) return error.Version;
+        \\    // W3C Trace Context fixes the length.
+        \\    if (len < 55) return error.Length;
+        \\}
+    , &.{message("Length")});
+}
+
 test "rfc-citation flags a branch with no comment" {
     try expect_findings("src/compress/deflate/block.zig", uncited_fixture, &.{message("ReservedBlockType")});
 }
