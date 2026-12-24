@@ -23,6 +23,7 @@ Each module's folder holds a README with its examples, its options, its limits a
 | [`stdx.compress.brotli`](src/compress/brotli/README.md) | brotli ([RFC 7932](https://www.rfc-editor.org/rfc/rfc7932)): HTTP's `br` coding |
 | [`stdx.hash`](src/hash/README.md) | CRC-32, Adler-32, XXH64 and CRC-32C, with SIMD and CRC instruction paths that the CPU selects at run time |
 | [`stdx.encoding.json`](src/encoding/json/README.md) | JSON ([RFC 8259](https://www.rfc-editor.org/rfc/rfc8259)) with JSON text sequences ([RFC 7464](https://www.rfc-editor.org/rfc/rfc7464)): an encoder and a pull decoder |
+| [`stdx.encoding.toml`](src/encoding/toml/README.md) | TOML 1.1 ([its specification](https://toml.io/en/v1.1.0)), the format of configuration files: a parser that takes no memory of its own and names the line of each mistake |
 | [`stdx.encoding.base64`](src/encoding/base64/README.md) | Base 64 ([RFC 4648](https://www.rfc-editor.org/rfc/rfc4648)): an encoder and a decoder |
 | [`stdx.regex`](src/regex/README.md) | Regular expressions in [RFC 9485](https://www.rfc-editor.org/rfc/rfc9485)'s grammar with RE2's syntax, matched in time linear in the text |
 | [`stdx.log`](src/log/README.md) | Structured logs in logfmt, JSON or text, with no heap and no clock, and masks for personal data. No value can change the shape of a record |

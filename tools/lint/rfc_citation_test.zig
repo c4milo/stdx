@@ -66,6 +66,19 @@ test "rfc-citation takes a section of W3C Trace Context, and not its name alone"
     , &.{message("Length")});
 }
 
+test "rfc-citation takes a section of TOML's specification, and not its name alone" {
+    try expect_findings("src/encoding/toml/parser.zig",
+        \\pub fn check(byte: u8) !void {
+        \\    // TOML §Keys: a bare key is not empty.
+        \\    if (byte == '=') return error.InvalidKey;
+        \\    // TOML § 3: a section with no name.
+        \\    if (byte == '"') return error.InvalidString;
+        \\    // TOML takes no such byte.
+        \\    if (byte == 0) return error.InvalidByte;
+        \\}
+    , &.{ message("InvalidString"), message("InvalidByte") });
+}
+
 test "rfc-citation flags a branch with no comment" {
     try expect_findings("src/compress/deflate/block.zig", uncited_fixture, &.{message("ReservedBlockType")});
 }

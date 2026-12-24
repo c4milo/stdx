@@ -29,6 +29,8 @@ trace aarch64 trace 5
 trace x86_64 trace 5
 template aarch64 template 5
 template x86_64 template 5
+toml aarch64 toml 1
+toml x86_64 toml 1
 regex aarch64 regex 18
 regex x86_64 regex 18
 regex-rebar aarch64 regex 18

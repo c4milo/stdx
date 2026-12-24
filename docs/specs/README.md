@@ -1,7 +1,8 @@
 # Specifications
 
 These are the specifications stdx is written from that are not RFCs, unmodified. Decision 100 reads
-W3C Trace Context and the protobuf definitions of OpenTelemetry for `trace`. Decision 18 rules
+W3C Trace Context and the protobuf definitions of OpenTelemetry for `trace`. Decision 105 reads the
+specification of TOML for `toml`. Decision 18 rules
 that XXH64 is read from xxHash's own specification document, because RFC 8878 §3.1.1 cites xxHash
 by a URL and gives no algorithm. The copy here is what that decision points at, so every reader
 works from the same octets.
@@ -29,6 +30,9 @@ cd docs/specs && shasum -a 256 -c SHA256SUMS
   `https://github.com/open-telemetry/opentelemetry-specification` at commit
   `0600e6cfbf0b01174c853d478395bc1a099547fa`, copied on 2026-12-23.
 - `opentelemetry/LICENSE` is the license of both repositories, Apache 2.0.
+- `toml/toml.txt`, `toml/toml.abnf` and `toml/LICENSE` come from `https://github.com/toml-lang/toml`
+  at commit `bcbbd1c1f03473ffe97b8bf26a0fc945efe2b4a1`, copied on 2026-12-24. They are version 1.1.0.
+  Its license, MIT, allows copying it.
 
 ## What stdx uses
 
@@ -38,3 +42,4 @@ cd docs/specs && shasum -a 256 -c SHA256SUMS
 | [trace_context_header.md](w3c/trace_context_header.md) | `traceparent`, in `trace`: §3.2 of W3C Trace Context |
 | [trace_service.proto](opentelemetry/trace_service.proto), [trace.proto](opentelemetry/trace.proto), [resource.proto](opentelemetry/resource.proto), [common.proto](opentelemetry/common.proto) | The request that `trace` writes: its messages, their field numbers and the rules in their comments |
 | [tracestate-probability-sampling.md](opentelemetry/tracestate-probability-sampling.md) | The sampling of `trace`: the randomness value and the rejection threshold |
+| [toml.md](toml/toml.txt), [toml.abnf](toml/toml.abnf) | Each rule of `toml`, which cites it by the name of its section, as `TOML §Keys` |

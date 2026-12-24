@@ -355,6 +355,10 @@ SPECS = {
         Files("base 64 decode, GB/s of octets", "stdx", "Rust base64", ["Go encoding/base64", "std.base64"],
               "base64 decoding by octets a call, in multiples of Rust's base64 crate's speed"),
     ]),
+    "toml": ("TOML", [
+        Files("Parsing, MB/s", "stdx", "teptris", ["toml-spanner", "Rust toml", "go-toml"],
+              "TOML parsing by document, in multiples of teptris's speed"),
+    ]),
     "checksum": ("checksums", [
         Files("CRC-32, GB/s", "stdx*", "libdeflate", ["zlib-ng", "Wuffs", "zlib"],
               "CRC-32 by octets a call, the path the CPU runs, in multiples of libdeflate's speed"),

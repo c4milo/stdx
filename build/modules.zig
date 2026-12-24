@@ -60,6 +60,8 @@ pub const Modules = struct {
     json: *std.Build.Module,
     /// Base 64, RFC 4648 §4 and §5 (decision 68).
     base64: *std.Build.Module,
+    /// TOML 1.1.0 documents, as a tree of values (decision 105).
+    toml: *std.Build.Module,
     /// What the CPU a program runs on offers, read once when the program starts, and the type
     /// `CpuFeatures` the codecs take: the one module that may make a syscall (decision 40).
     /// Imports nothing.
@@ -175,6 +177,15 @@ pub fn add(b: *std.Build, settings: Settings) Modules {
     // Claim J7's kernels: AVX2's width of the scans (decision 30).
     variants.add_levels(b, json, "encoding/json", settings.target, settings.optimize, &variants.json_levels);
 
+    const toml = library(b, "toml", "encoding/toml", settings);
+    // The check of the document's UTF-8, and the bytes of an escaped character (decision 105).
+    toml.addImport("utf8", utf8);
+    // The type `CpuFeatures`, which that check takes.
+    toml.addImport("platform", platform);
+    toml.addImport("fuzz_input", fuzz_input);
+    // The generator that its tests draw documents with.
+    toml.addImport("codec", codec);
+
     const regex = library(b, "regex", "regex", settings);
     // The checked reader a pattern is read through, and the classes of a refusal (decision 11).
     regex.addImport("codec", codec);
@@ -238,6 +249,7 @@ pub fn add(b: *std.Build, settings: Settings) Modules {
     stdx.addImport("unicode", unicode);
     stdx.addImport("json", json);
     stdx.addImport("base64", base64);
+    stdx.addImport("toml", toml);
     stdx.addImport("platform", platform);
     stdx.addImport("regex", regex);
     stdx.addImport("log", log);
@@ -260,6 +272,7 @@ pub fn add(b: *std.Build, settings: Settings) Modules {
         .unicode = unicode,
         .json = json,
         .base64 = base64,
+        .toml = toml,
         .platform = platform,
         .fuzz_input = fuzz_input,
         .regex = regex,

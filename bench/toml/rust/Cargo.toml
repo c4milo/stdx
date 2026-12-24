@@ -1,0 +1,23 @@
+# bench-toml's Rust baselines (decision 105): toml-spanner, the fastest of the crates that it is compared
+# with, and toml and toml_edit, the two that cargo uses, at their latest releases, behind a C ABI the
+# benchmark links. Built only with -Doracles.
+[package]
+name = "stdx-bench-toml-rust"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["staticlib"]
+path = "src/lib.rs"
+
+[dependencies]
+toml = "=1.2.3"
+toml-spanner = { version = "=1.0.3", default-features = false }
+toml_edit = "=0.25.22"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"

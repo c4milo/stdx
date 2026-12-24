@@ -1,0 +1,25 @@
+# The settings of a small server, as a person writes them by hand.
+[listen]
+host = "0.0.0.0"
+port = 8443
+
+[tls]
+certificate_file = "/etc/example/tls/server.pem"
+key_file = "/etc/example/tls/server.key"
+
+[limits]
+connections = 4096
+request_bytes = 1_048_576
+idle_seconds = 7.5
+
+[log]
+level = "info" # one of debug, info, warn and err
+json = false
+
+[database]
+host = "postgres.internal"
+port = 5432
+name = "orders"
+user = "orders"
+password_file = "/run/secrets/postgres"
+connections = 8

@@ -18,6 +18,7 @@ const std = @import("std");
 const excerpted_files = [_][]const u8{
     "README.md",
     "src/encoding/base64/README.md",
+    "src/encoding/toml/README.md",
     "src/compress/brotli/README.md",
     "src/hash/README.md",
     "src/codec/README.md",
@@ -44,6 +45,7 @@ const excerpted_files = [_][]const u8{
     "tools/consumer/std_log.zig",
     "tools/consumer/trace.zig",
     "tools/consumer/template.zig",
+    "tools/consumer/toml.zig",
     "src/log/examples/server.zig",
 };
 
@@ -92,7 +94,11 @@ fn add_consumer(b: *std.Build) *std.Build.Step {
     run_template.addFileArg(prefix.path(b, "bin/consumer-template"));
     run_template.has_side_effects = true;
     run_template.step.dependOn(&run_trace.step);
-    run_crypto.step.dependOn(&run_template.step);
+    const run_toml = std.Build.Step.Run.create(b, "run stdx.encoding.toml's example");
+    run_toml.addFileArg(prefix.path(b, "bin/consumer-toml"));
+    run_toml.has_side_effects = true;
+    run_toml.step.dependOn(&run_template.step);
+    run_crypto.step.dependOn(&run_toml.step);
     const run_unnamed = std.Build.Step.Run.create(b, "run the README's examples over stdx.crypto's build");
     run_unnamed.addFileArg(prefix.path(b, "bin/consumer-crypto-unnamed"));
     run_unnamed.has_side_effects = true;

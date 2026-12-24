@@ -205,6 +205,32 @@ templ and quicktemplate turn a page into code when the program is built. MiniJin
 ![stdx's pages of HTML against libraries in Rust, Go and Zig, at the latest release, on GitHub's x86-64 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/template-x86_64.svg)
 
 
+## TOML
+
+`zig build bench-toml -Doracles` times the parse of nine documents, from 485 bytes to 278 KB. Beside
+stdx stand these parsers:
+
+- C and C++: teptris, tomlc17 and toml++.
+- Rust: toml-spanner, toml and toml_edit.
+- Go: go-toml and BurntSushi's toml.
+- Zig: z-toml.
+
+Each parser reads the whole text into its own tree of values, and must take the document before it is
+timed. The time holds what the parser allocates and frees. stdx allocates nothing, because its caller
+gives it memory once.
+
+- The chart leaves out the four slowest.
+- Eight documents come from the benchmarks and the sources of toml-spanner, go-toml and toml++. The
+  first is stdx's own. stdx was tuned on them, so they can favor it.
+- toml_edit also keeps each comment and space, so that a program can write the file again. The others
+  drop them.
+
+![stdx's TOML against parsers in C, Rust and Go, at the latest release, on GitHub's Arm runner](https://raw.githubusercontent.com/c4milo/stdx/charts/toml-aarch64.svg)
+
+
+![stdx's TOML against parsers in C, Rust and Go, at the latest release, on GitHub's x86-64 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/toml-x86_64.svg)
+
+
 ## Regular expressions
 
 `zig build bench-regex -Doracles` times the `regex` module beside Rust's regex crate, Go's
@@ -273,8 +299,8 @@ the owner's ruling of 2026-11-23 (decisions 85 and 88).
 ## Run a benchmark again
 
 1. Run `zig build bench-<name> -Doracles` on a Linux host. The first build with `-Doracles`
-   fetches about 265 MB of other libraries and corpora. `bench-json`, `bench-base64` and
-   `bench-regex` need cargo and go on the path too.
+   fetches about 265 MB of other libraries and corpora. `bench-json`, `bench-base64`,
+   `bench-regex`, `bench-template` and `bench-toml` need cargo and go on the path too.
 2. Or start the `bench` workflow on GitHub, which runs on both hosted runners. Its `base` input
    names a commit to time first in the same job, for an A/B on one CPU. Its `release` input names
    a release tag, and runs every job of that release, as the tag's push does. With `release`,
