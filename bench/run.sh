@@ -136,6 +136,17 @@ baselines() {
       echo "| zmpl | $(pinned zmpl) |"
       echo "| ztl | $(pinned ztl) |"
       ;;
+    bench-toml)
+      echo "| teptris | $(sed -n 's/^const teptris_url = .*teptris-\(.*\)\.tar\.gz";$/\1/p' build/oracle_toml.zig) |"
+      echo "| toml-spanner | $(crate bench/toml/rust toml-spanner) |"
+      echo "| tomlc17 | $(pinned tomlc17) |"
+      echo "| toml++ | $(pinned tomlplusplus) |"
+      echo "| Rust toml | $(crate bench/toml/rust toml) |"
+      echo "| toml_edit | $(crate bench/toml/rust toml_edit) |"
+      echo "| go-toml | $(go_module bench/toml/go github.com/pelletier/go-toml/v2) |"
+      echo "| BurntSushi | $(go_module bench/toml/go github.com/BurntSushi/toml) |"
+      echo "| z-toml | $(pinned z_toml) |"
+      ;;
   esac
 }
 

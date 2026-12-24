@@ -9684,3 +9684,51 @@ last part lists what still waits on a ruling.
      - A check of the text to its end. It costs the length of the text at each lookup.
      - A path of names, such as `keys.0.kid`. It needs a syntax with escapes of its own.
      - A lookup of several names in one call. No program needs its speed yet.
+
+105. **A module `toml`: a reader of configuration files.** The owner asked for it on 2026-12-24: "write a
+     full toml parser, make sure it follows stdx standard, it needs to be the fastest parser available".
+     The choices below are the writer's, for the owner's review.
+
+     **Why.** The servers that use stdx read their settings from files that people write. JSON has no
+     comments. Zig's `std` reads no TOML.
+
+     **What it is.** `stdx.encoding.toml.Parser` takes all of TOML 1.1.0, its dates and times included.
+     `docs/specs/toml/` holds that version. `parse` takes a whole document and gives a tree that the
+     caller searches by name.
+     - The caller gives all the memory, and `Storage(len)` holds each document of up to `len` bytes.
+     - A node of 32 bytes stands for each value. The members of a table make a list, in the order of the
+       document. A string with no escape stays in the document.
+     - A table of up to 8 members has no other structure. The members of each larger table go into one
+       hash table, which all of them share. So most documents fill no hash table.
+     - The hash mixes in a seed that the caller passes, so an author who does not know it cannot choose
+       names that collide. The seed changes no result.
+     - Arrays and inline tables have no limit of depth. The parser is one loop, and each node names its
+       parent, which leads back out.
+     - A refusal has one error for each cause, and the line and the column of the breach.
+     - A short path reads the numbers, dates and strings that most documents hold, 16 bytes at a time. Any
+       other text takes a long path, and only the long path refuses. The tests hold both to one result.
+
+     **Why it does not stream.** Non-negotiable 3 asks each codec to take its input in pieces. A reader of
+     TOML cannot give a value before the end of the document: any later line may add to a table, or break
+     the document by a second definition. So a program needs the whole tree before it can use one setting.
+     The files are small, too. A parser that resumes would copy each string that a piece ends inside.
+     `json.find_member` and `template` take whole texts too.
+
+     **What the caller must know.** A document has less than 2 GiB, since a node names a place in 31 bits. An
+     integer that an `i64` does not hold is an error, as TOML asks. A fraction of a second keeps 9 digits.
+     Decision 21 has the caller pass the CPU's features, which here only the check of UTF-8 reads.
+     The parser reads the document as a slice, in place of `codec`'s reader, whose work is to resume.
+     Zig's checks of each index stay on.
+
+     **How its speed is held.** `zig build bench-toml -Doracles` times nine documents beside the fastest
+     parsers that the writer found in C, C++, Rust, Go and Zig. They are packages pinned by hash, which only
+     `-Doracles` fetches. teptris is its source archive on PyPI, which `tools/corpus/fetch.sh` fetches. `zig build toml-suite -Doracles` runs toml-test, the official suite.
+
+     The alternatives refused:
+     - A binding to a parser in C. Every module here is Zig with no libc.
+     - Values straight into a Zig struct, with no tree. It needs a type for each file, and a program that
+       reports an unknown setting must see it. A caller can write that over the tree.
+     - A tree with a hash table for each table. Most tables have few members, and it would take the time of
+       a fill for each.
+     - A limit of depth. A loop needs none.
+     - A writer of TOML. No program needs it yet.

@@ -38,6 +38,7 @@ pub const unicode = @import("unicode");
 pub const encoding = struct {
     pub const json = @import("json");
     pub const base64 = @import("base64");
+    pub const toml = @import("toml");
 };
 
 /// Regular expressions matched in time linear in the text: RFC 9485's grammar and RE2's forms
@@ -105,6 +106,7 @@ test "each category names its modules" {
     try std.testing.expect(@hasDecl(compress.gzip, "Decoder"));
     try std.testing.expect(@hasDecl(encoding.json, "TextReader"));
     try std.testing.expect(@hasDecl(encoding.base64, "Encoder"));
+    try std.testing.expect(@hasDecl(encoding.toml, "Parser"));
     try std.testing.expect(@hasDecl(hash, "crc32"));
     try std.testing.expect(@hasDecl(unicode.utf8, "Validator"));
     try std.testing.expect(@hasDecl(unicode, "property"));

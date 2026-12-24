@@ -87,6 +87,12 @@ const passing_build: [:0]const u8 =
     \\    const stdx = library(b, "stdx", target, optimize);
     \\    stdx.addImport("codec", codec);
     \\    stdx.addImport("hash", hash);
+    \\    const toml = library(b, "toml", target, optimize);
+    \\    toml.addImport("utf8", utf8);
+    \\    toml.addImport("platform", platform);
+    \\    toml.addImport("fuzz_input", fuzz_input);
+    \\    toml.addImport("codec", codec);
+    \\    stdx.addImport("toml", toml);
     \\    stdx.addImport("deflate", deflate);
     \\    stdx.addImport("zlib", zlib);
     \\    stdx.addImport("gzip", gzip);
@@ -274,8 +280,8 @@ test "module-graph reads the created modules and the edges of every receiver" {
     const arena = arena_state.allocator();
     var tree = try Ast.parse(arena, passing_build, .zig);
     const calls = try module_graph.collect_calls(arena, &tree);
-    try testing.expectEqual(21, calls.modules.len);
-    try testing.expectEqual(73, calls.edges.len);
+    try testing.expectEqual(22, calls.modules.len);
+    try testing.expectEqual(78, calls.edges.len);
     try testing.expectEqualStrings("codec", calls.edges[0].module);
     try testing.expectEqualStrings("platform", calls.edges[0].name);
     try testing.expectEqual(5, calls.edges[0].line);
@@ -362,6 +368,11 @@ test "the expected graph is design §3's table" {
         .{ "stdx", "uuid" },
         .{ "stdx", "template" },
         .{ "stdx", "bytes" },
+        .{ "stdx", "toml" },
+        .{ "toml", "utf8" },
+        .{ "toml", "platform" },
+        .{ "toml", "fuzz_input" },
+        .{ "toml", "codec" },
         .{ "stdx", "fuzz_input" },
         .{ "stdx", "stdx_options" },
         .{ "stdx", "crypto" },
@@ -383,7 +394,7 @@ test "the expected graph is design §3's table" {
     var edge_count: usize = 0;
     for (module_graph.expected_graph) |module| edge_count += module.imports.len;
     try testing.expectEqual(table.len, edge_count);
-    try testing.expectEqual(21, module_graph.expected_graph.len);
+    try testing.expectEqual(22, module_graph.expected_graph.len);
     for (table) |edge| try testing.expect(expected_edge(edge[0], edge[1]));
 }
 
@@ -392,9 +403,10 @@ test "platform imports nothing, and only the modules whose calls take its types 
     // `CpuFeatures`, and the cpu-probe rule, not the graph, keeps the probe out of its reach.
     // `crypto` imports it for `Cpu`, which `init` takes (decision 87 as amended on 2026-11-25), and
     // `utf8` for the features `is_valid` takes (decision 86 as amended on 2026-12-01). `log` imports
-    // it for the features that the `Encoder` of `.json` takes (design §8 step 47). A module that
+    // it for the features that the `Encoder` of `.json` takes (design §8 step 47), and `toml` for those
+    // that `utf8`'s `is_valid` takes (decision 105). A module that
     // takes neither does not import it, and no module imports the root.
-    const takes_features = [_][]const u8{ "codec", "deflate", "zlib", "gzip", "zstd", "brotli", "utf8", "json", "base64", "regex", "crypto", "log", "stdx" };
+    const takes_features = [_][]const u8{ "codec", "deflate", "zlib", "gzip", "zstd", "brotli", "utf8", "json", "base64", "toml", "regex", "crypto", "log", "stdx" };
     for (module_graph.expected_graph) |module| {
         if (std.mem.eql(u8, module.name, "platform")) try testing.expectEqual(0, module.imports.len);
         try testing.expect(!expected_edge(module.name, "stdx"));

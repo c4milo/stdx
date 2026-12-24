@@ -380,3 +380,20 @@ check lands with its step.
   `zig build trace-ring-check` holds the order and the counts across threads. Step 65.
 - **Violation.** A string cut in the middle of a character, which makes a collector refuse the other
   spans of the request.
+
+### INV-24: what `toml` says of a document comes from the document alone
+
+- **Claim.** `Parser.parse` gives the same verdict, the same place of a refusal and the same values for
+  a document, whatever the seed, the CPU's features and the bytes that the memory held before. `get`
+  finds each member that `members` gives. A document of `len` bytes that breaks no rule of TOML 1.1.0
+  fits in `Storage(len)`.
+- **Mechanism.** The seed enters the hash alone, and a search compares the bytes of the keys after it.
+  Each short path gives null for a text that it does not take, and the long path decides
+  (decision 105). A node takes 2 bytes of a document at least, and no text is longer without its
+  escapes.
+- **Check.** Seeded check: the fuzzer and 22,000 drawn documents parse each document twice, with other
+  seeds, features and old bytes, and then parse what a writer of the tests made from the values
+  (`src/encoding/toml/toml_properties_test.zig`). `zig build toml-suite -Doracles` holds the verdicts
+  and the values to toml-test. Step 70.
+- **Violation.** A member of an open table whose hash the parser does not keep, so a second definition
+  of its key passes in some documents and not in others.

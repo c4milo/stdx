@@ -29,6 +29,7 @@ const readme: Document = .{ .name = "README.md", .text = @embedFile("README.md")
 /// The README of each module's folder, by the path that the README links.
 const module_readmes = [_]Document{
     embedded("src/encoding/base64/README.md"),
+    embedded("src/encoding/toml/README.md"),
     embedded("src/compress/brotli/README.md"),
     embedded("src/hash/README.md"),
     embedded("src/codec/README.md"),
@@ -65,6 +66,7 @@ const programs = [_]Document{
     .{ .name = "tools/consumer/std_log.zig", .text = @embedFile("tools/consumer/std_log.zig") },
     .{ .name = "tools/consumer/trace.zig", .text = @embedFile("tools/consumer/trace.zig") },
     .{ .name = "tools/consumer/template.zig", .text = @embedFile("tools/consumer/template.zig") },
+    .{ .name = "tools/consumer/toml.zig", .text = @embedFile("tools/consumer/toml.zig") },
     .{ .name = "src/log/examples/server.zig", .text = @embedFile("src/log/examples/server.zig") },
 };
 

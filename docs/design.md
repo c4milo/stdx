@@ -78,6 +78,7 @@ threads, and formats that are not the four HTTP codings, but for JSON (decision 
 | `utf8` | UTF-8: the check of a whole slice at the widest vector a caller's features allow, and of one block for a vector loop (decisions 37 to 39); a validator that takes one octet at a time; and the octets of one code point (decisions 28 and 86 as amended on 2026-12-01) | `platform`, `fuzz_input` | 3629 |
 | `unicode` | Unicode 17.0.0's general categories, scripts and simple case folding, from tables a tool writes from the Unicode Character Database, and `utf8` as `unicode.utf8` (decision 86 as amended) | `utf8` | none |
 | `json` | JSON's encoder and decoder, and its text sequences (decision 27); its string walk judges UTF-8 with `utf8`'s block check | `codec`, `base64`, `utf8`, `platform`, `fuzz_input` | 8259, 7464 |
+| `toml` | A parser of TOML 1.1.0 documents (decision 105) | `utf8`, `platform`, `fuzz_input`, and `codec` for the generator of its tests | none; TOML's specification, docs/specs/toml |
 | `base64` | Base 64's encoder and decoder, in both of its alphabets (decision 68) | `codec`, `platform`, `fuzz_input` | 4648 §4, §5 |
 | `platform` | What the CPU a program runs on offers, read once when the program starts: `probe`'s answers, the one call that may make a syscall (decision 40), and `CpuFeatures`, the CPU features each codec's `init` takes (decision 21 as amended); the vector `memset` a program exports on Linux under Zig 0.16 (decision 41 as amended); the kernel's clock with no syscall, for the program (decision 101) | nothing | none |
 | `fuzz_input` | The entries of a fuzz property's corpus, in the form `std.testing.Smith` reads; only tests call it, and its folder is `src/testing/fuzz_input/` (decision 90 as amended) | nothing | none |
@@ -88,12 +89,13 @@ threads, and formats that are not the four HTTP codings, but for JSON (decision 
 | `template` | Pages of HTML from template files, which the compiler turns into the code that writes them (decision 102) | nothing | none; WHATWG HTML §13 and Mustache |
 | `bytes` | Two checks of bytes in memory: whether each is zero, and whether a type has padding (decision 103) | nothing | none |
 | `crypto` | chapulin's Zig module under stdx's names: TLS 1.3 over TCP and QUIC, JSON Web Signatures, DNSSEC, SCRAM's calls, and the hashes, HMAC and HKDF of chapulin's key schedule, and `init`, the value of the CPU and the random source each call takes, for a dependent that passes `.crypto = true` (decision 87) | the package chapulin, `platform` | none |
-| `stdx` | The root a program imports: every module above under its category, `compress`, `hash`, `unicode`, `json`, `base64`, `regex`, `log`, `trace`, `uuid`, `template`, `bytes`, `platform`, `codec`, `testing` and `crypto`, as `std` groups its own (decision 6 as amended) | every module above, and the build's options | none |
+| `stdx` | The root a program imports: every module above under its category, `compress`, `hash`, `unicode`, `json`, `base64`, `toml`, `regex`, `log`, `trace`, `uuid`, `template`, `bytes`, `platform`, `codec`, `testing` and `crypto`, as `std` groups its own (decision 6 as amended) | every module above, and the build's options | none |
 
 The wrappers build on `deflate`, and `deflate` never reaches them. No codec reaches another codec,
 and none reaches `json`. `json` reaches `base64` for the letters of `TextWriter.base64` (decision
 73). `json` and `regex` reach `utf8`, which holds RFC 3629 once for both (decision 86), and no codec
-reaches it. `utf8` reaches `platform` for the features its `is_valid` takes (decision 86 as
+reaches it. `toml` reaches `utf8` too, for its check of a whole document, and no module but `stdx`
+reaches `toml` (decision 105). `utf8` reaches `platform` for the features its `is_valid` takes (decision 86 as
 amended on 2026-12-01). `unicode` reaches `utf8` to name it as `unicode.utf8`, and no codec reaches `unicode`.
 Each module whose calls take the CPU features a caller detected reaches `platform`, for the type
 `platform.CpuFeatures` alone (decisions 21 and 40 as amended on 2026-11-24). `crypto` reaches
@@ -15669,6 +15671,20 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     a member of an inner object that counts, an inner object that does not add to the depth, a loop with a
     lower bound, a name that only starts like the one asked for, and half of the storage.
   - Not measured: no benchmark ran.
+
+- **Step 70: a parser of TOML (decision 105).** From TOML 1.1.0, whose text is in `docs/specs/toml/`. The
+  owner asked for it on 2026-12-24. The module `toml` holds `Parser`, `Document`, `Table` and `Value`.
+  `zig build test-toml` proves it, and `zig build toml-suite -Doracles` gives it the 720 documents of
+  toml-test: it takes the 218 valid ones with the values that the suite names, and refuses the 502 others.
+  - Mutations, against `zig build test-toml`: 38 of 38 `CAUGHT`. Among them: a header given twice, a dotted
+    key that adds to a table of a header, a header that adds to an inline table, an index that loses a
+    member when it grows, one node past the memory, a leading zero, the first surrogate and a mantissa past
+    53 bits. Five were `NOT CAUGHT` at first, and the tests gained a case for each. Two of them let a key
+    of the open table be defined twice.
+  - A review found that `std.fmt.parseFloat` of Zig 0.16.0 reads some floats with underscores wrong: 1 for
+    a number that is 1.96, and an integer overflow for another. The parser now gives it digits alone, and
+    20,000 drawn floats hold each number with underscores to the same one without them.
+  - `tools/fuzz.sh 200K` ran the fuzz property 202,367 times with no failure.
 
 ## 9. Performance
 
