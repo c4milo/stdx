@@ -708,6 +708,8 @@ Change this section when a step adds or renames a command.
   `zig-out/docs/`: `performance/`, the method every performance change follows, whose first page
   is `performance.md`, and `api.md`, the rules for a public API.
 - Format: `zig fmt --check build.zig bench build src tools`, or `zig build fmt`.
+- Before each push: `zig build pre-push` runs the format check and the lint. The hook runs it once the
+  commit messages pass.
 - Commit messages: `zig build hooks` once after cloning points `core.hooksPath` at `.githooks`;
   `zig build lint-commits` checks `origin/main..HEAD`; `zig build install-commit-lint` installs the
   linter the hook runs. `.githooks/pre-push` is a copy of pepegrillo's `hooks/pre-push`, and

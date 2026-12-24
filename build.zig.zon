@@ -20,8 +20,8 @@
         // Developer tooling only, never linked into the library (decision 7). Lazy, and requested
         // only when stdx is the root build, so a project that depends on stdx never fetches it.
         .pepegrillo = .{
-            .url = "git+https://github.com/c4milo/pepegrillo#53540160c6900953b64841366668473632d27024",
-            .hash = "pepegrillo-0.0.0-axiFUKPcDQC2IQGzXfCagOe2KdcB_Ad8t8Gb63yQCBsf",
+            .url = "git+https://github.com/c4milo/pepegrillo#5fe70ed0e8277124f4036a6e73d54b0a95d762b0",
+            .hash = "pepegrillo-0.0.0-axiFUEFqDgBkJJc0ScqKwmW_QoS4Y_mnOG3TGszrjpoB",
             .lazy = true,
         },
         // The model checker of decision 97, which proves the `utf8` module's checks against

@@ -101,7 +101,7 @@ pub fn build(b: *std.Build) void {
 
     const install_step = b.getInstallStep();
     const test_step = b.step("test", "Run the lint, then every module's unit tests");
-    test_step.dependOn(lint.add(b, .{
+    const lint_step = lint.add(b, .{
         .source_directories = &source_directories,
         .rule_directories = &lint_rule_directories,
         .rule_files = &lint_rule_files,
@@ -113,7 +113,8 @@ pub fn build(b: *std.Build) void {
             .name = "lint",
             .root_module = tool_module(b, pepegrillo, "tools/lint/main.zig"),
         }),
-    }));
+    });
+    test_step.dependOn(lint_step);
 
     // `log` again in a graph with no `crypto`, as a dependent without `.crypto = true` builds it
     // (decision 92). Its other modules compile only as that test needs them.
@@ -227,6 +228,10 @@ pub fn build(b: *std.Build) void {
         .paths = &(.{"build.zig"} ++ source_directories),
         .check = true,
     }).step);
+
+    const pre_push_step = b.step("pre-push", "Run the quick checks that " ++ pre_push_hook ++ " runs");
+    pre_push_step.dependOn(fmt_step);
+    pre_push_step.dependOn(lint_step);
 }
 
 /// `zig build test-<name>`: the tests of one module, or of the tools, with nothing else in the
