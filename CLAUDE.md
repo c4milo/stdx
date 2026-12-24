@@ -334,9 +334,10 @@ Change this section when a step adds or renames a command.
   the file-length rule leaves out `bench/regex/regex_rebar.zig` the same way.
 - Model checks: `zig build verify` proves `src/unicode/utf8/utf8_proofs.zig`, which `utf8.zig`
   names as `pub const proofs`, with sapo under CBMC (decision 97 as amended). It roots a module of
-  its own at `utf8.zig` and gives it `sapo`; the library's `utf8` receives no package. It needs
-  cbmc on the path, and `tools/ci.sh` runs it where cbmc is on the path. It is not part of `zig
-  build test`.
+  its own at `utf8.zig` and gives it `sapo`; the library's `utf8` receives no package. sapo's
+  build takes `cbmc` from the path, or fetches a bundle of CBMC, Kissat and Z3 for an x86-64 or
+  arm64 Linux host or an arm64 macOS host. `tools/ci.sh` runs the step only where cbmc is on the
+  path. It is not part of `zig build test`.
 - Lean proofs: `zig build lean` builds `spec/lean/` with lake through pepegrillo's `lean` engine,
   then checks `src/unicode/utf8/utf8_vectors.txt`, `src/encoding/json/number_vectors.txt`,
   `src/regex/utf8_split_vectors.txt` and `src/regex/matcher_vectors.txt` are what the proved
