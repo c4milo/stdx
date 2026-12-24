@@ -15685,6 +15685,12 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     a number that is 1.96, and an integer overflow for another. The parser now gives it digits alone, and
     20,000 drawn floats hold each number with underscores to the same one without them.
   - `tools/fuzz.sh 200K` ran the fuzz property 202,367 times with no failure.
+  - `zig build bench-toml -Doracles` on the hosted runners (run 51635553486, one job on each) timed nine
+    documents. stdx was the fastest of the ten parsers on 8 on the EPYC 9V74 and on 7 on the Neoverse N2.
+    Against the fastest other parser on each document, it ran at 1.07 to 1.77 and at 1.17 to 1.40 there.
+    The losses:
+    - toml++'s benchmark, against teptris: 0.99 on the EPYC, and 0.94 on the N2;
+    - a task runner's settings, against toml-spanner: 0.95 on the N2.
 
 ## 9. Performance
 
