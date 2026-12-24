@@ -28,8 +28,8 @@
         // `Validator` under CBMC. Developer tooling only, never linked into the library. Lazy, and
         // requested only when stdx is the root build, as pepegrillo is.
         .sapo = .{
-            .url = "git+https://github.com/c4milo/sapo#8ceac2e255d9bcce6366f6988f12adc3d7c6b14a",
-            .hash = "sapo-0.1.0-NEIDrYDqGAAzRswd6QLUkelJJ6oS8k8GklWoKp6W-8QU",
+            .url = "git+https://github.com/c4milo/sapo#9f2c4ec4db91966a0dfb064850f7301ec9763b80",
+            .hash = "sapo-0.2.1-NEIDrV0TGgBRTbEgY6Hl3TCoFFlsP1I85jn1uj82Bttd",
             .lazy = true,
         },
         // The oracles of decision 8, compiled in tools/ and bench/ only and never into the library.
