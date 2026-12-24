@@ -1204,6 +1204,9 @@ last part lists what still waits on a ruling.
     - Both land with design §8 step 2.
     - Entry 26 amends this item: `main.yml` runs `tools/ci.sh` on three runners, macOS arm64 among
       them.
+    - Amended on 2026-12-23: a new commit on a pull request cancels the runs of its older commits.
+      Those runs held hosted runners that newer commits waited for. A run on main is never
+      cancelled this way.
 
     The alternative refused: every check run by hand, with each step's entry recording what was run.
     A check nobody runs between steps drifts, and the owner asked for CI.
@@ -1729,6 +1732,22 @@ last part lists what still waits on a ruling.
       pins them.
     - A report from before the move compares with none after it. The first runs on 26.04 at
       main's commit are the new baseline, and `docs/costs.md` is filled from them.
+
+    **Amended on 2026-12-23: macOS fuzzes twice a week.** The `fuzz` workflow fuzzes on Linux every
+    night, and on macOS on Sunday and Wednesday. A run that a person starts still uses all three
+    runners.
+    - An account runs few macOS jobs at once, and each night's fuzzing queued one for each fuzzed
+      module. The checks of pull requests waited behind them for hours.
+    - The alternative refused: macOS once a week. GitHub deletes a cache entry that no job read for
+      7 days, so a weekly job could find its corpus gone.
+
+    **Amended by the owner on 2026-12-23: no job runs on macOS.** GitHub rarely has a free macOS
+    runner. Jobs waited for hours or were cancelled, and pull requests waited with them. This
+    replaces the macOS parts of this entry and of entries 15, 19 and 20, and the amendment above.
+    - `main.yml` and the `fuzz` workflow run on `ubuntu-26.04` and `ubuntu-26.04-arm` alone.
+    - A person runs `tools/ci.sh` on the owner's Mac before each release, as for 0.9.0 (entry 65).
+    - The cost is the one that this entry named: the code that runs on macOS alone has no check
+      between two runs by hand.
 
 27. **A JSON module, `json`: RFC 8259's encoder and decoder, with RFC 7464's text sequences.**
     Ruled by the owner on 2026-09-28, who asked for it. colibri writes qlog
@@ -4904,7 +4923,7 @@ last part lists what still waits on a ruling.
       release may change them.
     - **The tag.** An annotated tag `vMAJOR.MINOR.PATCH` on a commit of main, with the subject
       "stdx MAJOR.MINOR.PATCH: " and what the release adds. It goes on after `tools/ci.sh` passes on
-      that commit on all three runners of decision 19. A GitHub release lists the changes since
+      that commit on the Linux runners of decision 26 and on the owner's Mac. A GitHub release lists the changes since
       the previous tag, the MINOR ones first, with a table of the old and new names where names
       moved.
     - **1.0.0.** The owner rules when the API is stable. This entry does not set a date.
@@ -9434,3 +9453,282 @@ last part lists what still waits on a ruling.
       would read `true`.
     - Every null left out, elements included. An array would then change its length, and
       `std.json` keeps them.
+
+99. **A module `uuid`: a UUID of version 7, and the text of any UUID.** Ruled by the owner on
+    2026-12-23, who asked for version 7 in place of version 4 for each globally unique
+    identifier, and for the code to be in stdx. The choices below are the writer's, for the
+    owner's review.
+
+    **Why.** Zig 0.16's `std` has no UUID. A UUID of version 7 begins with the time, so new rows
+    of a database lie beside each other in an index. Those of version 4 lie at random places.
+
+    **What it is.**
+    - `src/uuid/` is a module that imports nothing. `stdx.uuid.Uuid` holds the 16 bytes, most
+      significant first, so `std.mem.order` over the bytes sorts UUIDs by their time.
+    - `Uuid.version_7` takes the Unix time in nanoseconds and 8 random bytes. stdx has no clock
+      and no random source (non-negotiable 4), so the caller reads both.
+    - `rand_a` holds the fraction of the millisecond in 4096 parts, as RFC 9562 §6.2 method 3
+      allows. The UUIDs of one thread then sort by their time with no state, where the clock
+      moves 245 ns between them.
+    - `Uuid.parse` takes digits of either case, and `write_text` writes lowercase. Each cause of
+      a refusal has its own error.
+    - The text has a fixed length of 36 bytes, so `parse` does not use the checked reader of
+      `codec`. Its loop reads each byte of the slice once and takes no index from the input.
+
+    The alternatives refused:
+    - A generator with a counter, RFC 9562 §6.2 methods 1 and 2. It orders the UUIDs of one
+      millisecond exactly, but it needs state, which each thread must own.
+    - The 12 bits of `rand_a` as random bits. The UUIDs of one millisecond then have no order.
+    - A generator of version 4 beside it. The owner ruled version 7 for new identifiers. `parse`
+      reads the versions that other programs make.
+    - A number of 128 bits in place of the struct `Uuid`. Its byte order would be the caller's to
+      know at each write.
+    - The module under `stdx.encoding`. A UUID is an identifier, and its text is one part of it.
+
+100. **A module `trace`: OpenTelemetry spans that cost the thread that makes them a copy.** The owner
+    asked on 2026-12-23 for an efficient library in stdx that each of their libraries and programs
+    can use to record OpenTelemetry traces. The choices below are the writer's, for the owner's
+    review.
+
+    **Why.** A span shows where the time of a request goes, in one program or across several. A
+    server ends many spans for each request, on the thread that answers it. So the cost that counts
+    is that of the start and the end on that thread. The encoding, the memory and the network can
+    belong to another thread, at a time that the program chooses.
+
+    **What it is.**
+    - A `Tracer` for each thread that makes spans. It gives the IDs, samples new traces, and holds a
+      ring in the caller's storage, with one producer and one consumer.
+    - `Span(config)` is a type for each operation, with its scope, name and kind at comptime. `start`
+      takes a tracer, the context of a parent or null, and a time. `end` takes a time, a status and
+      the attributes, and copies them into the ring as raw values.
+    - The program keeps the span where it keeps the state of the operation. A span is plain data, so
+      a request that waits can hold it, and spans can overlap in any order.
+    - A `Batch` takes the spans of any number of tracers, and encodes them as the body of one OTLP
+      request in protobuf. The program sends it with its own HTTP client. When a request fails, the
+      same bytes can go again.
+    - `Context` holds the IDs and the flags. It reads and writes the header `traceparent` of W3C
+      Trace Context.
+    - The caller gives each time and 24 random bytes for each tracer (non-negotiable 4). The tracer
+      adds `unix_offset` to each time, so a program can use a monotonic clock.
+
+    **The IDs.** Each ID is a counter that starts at random bytes, passed through the finalizer of
+    SplitMix64. The finalizer is a bijection, so one tracer repeats no span ID. The IDs are unique
+    and spread evenly, and they are no secret: a reader of some IDs can compute the next ones.
+
+    **Sampling.** The low 56 bits of the trace ID decide, against a threshold, as OpenTelemetry's
+    "TraceState: Probability Sampling" says. A child follows its parent. The threshold does not go
+    into `tracestate`, so a collector does not learn the rate from the span.
+
+    **Whole traces that failed.** The owner asked on 2026-12-23 to store the entire trace when any of
+    its spans failed, because storage costs money. OpenTelemetry's collector does it with its
+    processor `tail_sampling`, and the README of `trace` shows how. stdx does not do it. A program
+    sees its own spans alone, and a span can fail in another program after this one decided. An
+    option that kept only the spans that failed was written and removed: such a trace lacks its
+    other spans.
+
+    **What an attribute can be.** A bool, an integer, a float, a string, an enum, an error, or an
+    optional of one of these. Each other type is a compile error. The compiler encodes an attribute
+    whose value it knows, and the span copies nothing for it. An integer above the greatest i64 goes
+    out as a string of digits, because OTLP has no unsigned integer.
+
+    **What happens at a limit.** A full ring drops the new span, and the program does not wait. A
+    string past `value_len_max` is cut. A byte outside UTF-8 becomes `?`, because protobuf requires
+    UTF-8 of a `string` and a collector may refuse the whole request. `dropped_spans` counts the
+    spans that were lost.
+
+    The alternatives refused:
+    - The encoding of a span at its end, on the hot path. With 4 attributes, the drain takes
+      3.9 times the time of the copy on the Neoverse N2, and 3.1 times on the Xeon 6975P-C, whose
+      drain spread by 42% (design §8 step 65).
+    - Attributes added in the middle of a span. The span would need room for a number of attributes
+      that no one knows at its start. The program holds the values, and gives them at the end.
+    - Span events. OpenTelemetry moves them to log records that carry the trace ID, which `log` can
+      write.
+    - Links and a stored `tracestate`. No user asked for links. The caller can copy the header
+      `tracestate` from the request that it answers.
+    - One ring for `log` and `trace`. `log`'s ring stores pointers to its formats, and its
+      instruction counts are pinned. A shared ring would change both for no gain of speed.
+    - Random bytes for each span. The caller would read a random source on the hot path.
+    - A clock in the module, or a function that reads one. It would break non-negotiable 4.
+    - A null tracer, or a comptime switch that turns the module off. A tracer with empty storage
+      does the first, and its spans still carry a context to other programs. The second would make
+      each library that takes a tracer generic.
+    - OTLP in JSON. It is longer, slower to write, and each collector takes protobuf.
+    - U+FFFD in place of a stray byte. It takes 3 bytes, so the drain could not write it in place.
+
+    **Amended on 2026-12-23: a chart.** The owner asked whether its speed has charts. Each release
+    draws `trace` on each runner with `tools/charts_trace.py`: a dot for each kind of span, and gray
+    dots for a capture of `log`, the clock's two reads and the encoding on another thread.
+    - A release runs 5 jobs on each runner. The chart draws the CPU model that the most jobs drew,
+      with a tick for each job. Ten jobs drew five models, and a child span took 6.1 to 11.7 ns.
+    - The clock is timed through libc and without it. Without libc on arm64, Zig 0.16's std makes a
+      system call for each read, because the vDSO has no `DT_HASH`. That is no cost of a span.
+    - The chart marks no change since the previous release. Decision 20 compares two runs by a ratio
+      to other work of the same job, and these jobs run no other library.
+    - The alternative refused: the clock's reads as that other work. They time the kernel and the
+      machine, which change with no change of stdx.
+    - The alternative refused: one job, with the spread of its cells as the noise. Of three jobs on
+      an EPYC 9V74, one ran 30% slower, with no cell's spread above 4%.
+
+101. **`platform.Clock`: the kernel's clock, with no system call.** The owner said yes to it on
+    2026-12-23, after the review of the benchmark of `trace` found the cost. Each span needs two
+    reads of the clock, and the programs of the owner run on arm64 with no libc.
+
+    **The fault it works around.** Linux maps the vDSO, a small library, into each process, and its
+    `clock_gettime` reads the clock from the CPU's counter. Zig 0.16's std looks a function up in the
+    vDSO by the table `DT_HASH` alone. The makefile of Linux 7.0 asks for that table on x86-64 and
+    not on arm64. There the vDSO has `DT_GNU_HASH`, so std finds nothing, and makes a system call
+    for each read.
+
+    **What it is.** `Clock.find()` finds the function once, by either table. `Clock.read(source)`
+    gives the nanoseconds of `.monotonic` or `.realtime` as a u64, or null where there is no
+    function. The program holds the value, so stdx keeps no state. The lookup checks each read of
+    the image against its length, and an image that is not as expected gives no function.
+
+    **No module of stdx reads it.** Non-negotiable 4 stands: a codec reads no clock, and the program
+    passes the time in. The lint rule `cpu-probe` refuses `platform.Clock` outside `src/platform/`.
+
+    The alternatives refused:
+    - The function's address alone. Each program would then write the call, the structure of its
+      result and the clocks' numbers again.
+    - A system call inside `read` where there is no function. `platform` makes none (invariant 2),
+      and std already has that path.
+    - The CPU's counter, read with `mrs` or `rdtsc`. The program would need the kernel's factors to
+      turn it into a time, and the kernel changes them while the program runs.
+    - The check of the symbol's version, which std makes. The vDSO has one version of each function.
+    - A wait for a release of Zig with the lookup. A program that needs it can drop `Clock` then.
+
+102. **A module `template`: pages of HTML that the compiler turns into code.** The owner asked for it on
+    2026-12-23, first as "if there is not templating system, let's add one to stdx", then with "hyper
+    efficient, please". The choices below are the writer's, for the owner's review.
+
+    **Why.** Zig 0.16's `std` has no templates. A program that writes a page then holds its HTML in
+    string literals, where no editor helps and a missed escape is a hole.
+
+    **What it is.**
+    - `src/template/` is a module that imports nothing. `Page(source, files)` is a type, and its
+      `write` takes a `std.Io.Writer` and a pointer to a struct.
+    - The syntax is a part of Mustache. The parser runs at comptime. It puts each file in its place
+      and joins the texts beside each other. Each name becomes the address of a field.
+    - Every value is escaped. A type that must write HTML has the method `write_html`, so the choice
+      is in Zig, where a review sees it, and not in a page.
+    - The compiler follows the HTML of a page. It refuses a value where a reference does not hold it,
+      such as a script, or an attribute with no quotes. It reads the page with the states of WHATWG
+      HTML §13.2.5, so its end of a comment, a script and a tag is a browser's.
+    - A value that starts an address, as in `href="{{link}}"`, has its scheme checked when the page is
+      written. One that is not `https`, `http`, `mailto` or `tel` goes out as `about:invalid`. A type
+      with `write_html` writes any other scheme.
+    - The escape finds the five characters with three compares, because `&` and `'` differ in one bit,
+      and so do `<` and `>`. It copies a block of 16 bytes in the pass that looks for them. A text of 4
+      to 15 bytes takes two moves that overlap. A longer one takes four blocks for each branch.
+
+    **What it does not use.** The output goes to `std.Io.Writer` and not to `codec.Writer`. A page has no
+    state to resume: a buffer that fills goes out through the writer's `drain`, so memory stays
+    bounded for a page of any length. No path depends on `CpuFeatures`: 16 bytes is a register of both
+    baselines.
+
+    The alternatives refused:
+    - Templates that the program reads when it runs. They need a parser, a heap and a lookup for each
+      name, and a mistake shows only when someone opens the page.
+    - A syntax of stdx's own, or that of Go's `html/template`. Mustache has no expressions, so the logic
+      stays in Zig, and editors know it.
+    - `{{{name}}}`, Mustache's value with no escape. One brace more would be a hole.
+    - An escape for each context, as Go's `html/template` has. It needs a parser of JavaScript and of
+      CSS. A page can pass such a value in an attribute, `data-name="{{name}}"`.
+    - A README that tells the caller to check each link. The first version did that, and the owner's
+      review of 2026-12-23 found that one forgotten check is a script in the page.
+
+    **How its speed is held (2026-12-23).** The owner asked for "perf charts comparing it against the
+    most populate templating libraries in Zig, Rust and Go", and to "catch perf regressions".
+    - `zig build bench-template -Doracles` writes three pages with each library from the same data. It
+      times none until its page is the one that stdx writes, but for the spelling of a reference.
+    - Rust: askama, MiniJinja and Handlebars, the three with the most downloads on crates.io. Go:
+      html/template, which is in Go's library, templ and quicktemplate. Zig: zmpl, zt and ztl.
+    - ztl and zmpl are at their last commits that Zig 0.16 builds. mustache-zig, with more stars than
+      zt, does not build with it, and neither do superhtml, zts and zig-pek.
+    - `tools/charts_template.py` draws each library's time over stdx's, and each release marks a page
+      where stdx's speed over askama's moved 5% or more.
+    - `zig build instructions` holds each page to 2% of its count on every push.
+
+103. **A module `bytes`: two checks of bytes in memory.** Ruled by the owner on 2026-12-23, who asked
+     for these two in stdx as a package `bytes`. The choices below are the writer's, for the owner's
+     review.
+
+     **What it is.** `stdx.bytes.zeroed` tells whether each byte of a slice is zero.
+     `stdx.bytes.no_padding` tells whether each byte of a type in memory belongs to a field. A program
+     that writes a struct as its bytes needs both: a byte of padding has no defined value, and a
+     reserved byte that is not zero comes from a later version. Each is one call of Zig's `std`, and
+     its name states the property that the program relies on.
+
+     The module imports nothing, and has no limit, so it has no `constants.zig`.
+
+     The alternatives refused:
+     - The calls of `std` in each program. `hasUniqueRepresentation` names no padding, and a reader of
+       it must know that it covers padding.
+     - Both in `codec`. A codec writes each field on its own, and never a struct as its bytes.
+
+104. **`json.find_member`: the value of one member, by its name.** The owner ruled on 2026-12-23 that this
+     lookup belongs in the `json` module. The choices below are the writer's, for the owner's review.
+
+     **Why.** A program often wants one or two values of a text that another service wrote, such as the
+     `alg` of a token's header. `decode_value` needs a Zig type with a field for each member, since it
+     refuses a member that the type does not have. Without this, each program writes the loop over
+     `TextReader`, and a short loop also takes a member of an object inside the object.
+
+     **What it is.** `find_member` gives a `Member`: a string, a number's text, or `.other`. It counts the
+     object's own members alone, and of a repeated name the first (RFC 8259 §4 leaves that open).
+     `find_first_element` gives the first element of a member that is an array. Both are built on
+     `TextReader`, and take its storage and its errors. They end at the value that they find.
+
+     The alternatives refused:
+     - A check of the text to its end. It costs the length of the text at each lookup.
+     - A path of names, such as `keys.0.kid`. It needs a syntax with escapes of its own.
+     - A lookup of several names in one call. No program needs its speed yet.
+
+105. **A module `toml`: a reader of configuration files.** The owner asked for it on 2026-12-24: "write a
+     full toml parser, make sure it follows stdx standard, it needs to be the fastest parser available".
+     The choices below are the writer's, for the owner's review.
+
+     **Why.** The servers that use stdx read their settings from files that people write. JSON has no
+     comments. Zig's `std` reads no TOML.
+
+     **What it is.** `stdx.encoding.toml.Parser` takes all of TOML 1.1.0, its dates and times included.
+     `docs/specs/toml/` holds that version. `parse` takes a whole document and gives a tree that the
+     caller searches by name.
+     - The caller gives all the memory, and `Storage(len)` holds each document of up to `len` bytes.
+     - A node of 32 bytes stands for each value. The members of a table make a list, in the order of the
+       document. A string with no escape stays in the document.
+     - A table of up to 8 members has no other structure. The members of each larger table go into one
+       hash table, which all of them share. So most documents fill no hash table.
+     - The hash mixes in a seed that the caller passes, so an author who does not know it cannot choose
+       names that collide. The seed changes no result.
+     - Arrays and inline tables have no limit of depth. The parser is one loop, and each node names its
+       parent, which leads back out.
+     - A refusal has one error for each cause, and the line and the column of the breach.
+     - A short path reads the numbers, dates and strings that most documents hold, 16 bytes at a time. Any
+       other text takes a long path, and only the long path refuses. The tests hold both to one result.
+
+     **Why it does not stream.** Non-negotiable 3 asks each codec to take its input in pieces. A reader of
+     TOML cannot give a value before the end of the document: any later line may add to a table, or break
+     the document by a second definition. So a program needs the whole tree before it can use one setting.
+     The files are small, too. A parser that resumes would copy each string that a piece ends inside.
+     `json.find_member` and `template` take whole texts too.
+
+     **What the caller must know.** A document has less than 2 GiB, since a node names a place in 31 bits. An
+     integer that an `i64` does not hold is an error, as TOML asks. A fraction of a second keeps 9 digits.
+     Decision 21 has the caller pass the CPU's features, which here only the check of UTF-8 reads.
+     The parser reads the document as a slice, in place of `codec`'s reader, whose work is to resume.
+     Zig's checks of each index stay on.
+
+     **How its speed is held.** `zig build bench-toml -Doracles` times nine documents beside the fastest
+     parsers that the writer found in C, C++, Rust, Go and Zig. They are packages pinned by hash, which only
+     `-Doracles` fetches. teptris is its source archive on PyPI, which `tools/corpus/fetch.sh` fetches. `zig build toml-suite -Doracles` runs toml-test, the official suite.
+
+     The alternatives refused:
+     - A binding to a parser in C. Every module here is Zig with no libc.
+     - Values straight into a Zig struct, with no tree. It needs a type for each file, and a program that
+       reports an unknown setting must see it. A caller can write that over the tree.
+     - A tree with a hash table for each table. Most tables have few members, and it would take the time of
+       a fill for each.
+     - A limit of depth. A loop needs none.
+     - A writer of TOML. No program needs it yet.

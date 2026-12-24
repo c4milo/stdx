@@ -34,7 +34,8 @@ const markdown = lint.rules.markdown;
 /// The configuration. It reads every `.md` file and runs the four checks above. A pseudo list item
 /// is matched with a letter of either case and reported at the line's first column.
 pub const config: markdown.Config = .{
-    .scope = .{ .extensions = &.{".md"} },
+    // The specifications of docs/specs/ are copies that no one edits (docs/specs/README.md).
+    .scope = .{ .extensions = &.{".md"}, .exclude_directories = &.{ "docs/specs/opentelemetry", "docs/specs/w3c" } },
     .pseudo_list_item = true,
     .pseudo_list_letters = .any,
     .pseudo_list_column = .first,
@@ -152,6 +153,8 @@ test "markdown reads every .md file and no other" {
     try testing.expect(config.scope.applies("docs/design.md"));
     try testing.expect(config.scope.applies("README.md"));
     try testing.expect(config.scope.applies("./CLAUDE.md"));
+    try testing.expect(config.scope.applies("docs/specs/README.md"));
+    try testing.expect(!config.scope.applies("docs/specs/w3c/trace_context_header.md"));
     try testing.expect(!config.scope.applies("src/compress/gzip/gzip.zig"));
     try testing.expect(!config.scope.applies("docs/design.txt"));
     try harness.expect_messages(try findings_of(arena, "docs/design.txt", failing_fixture), &.{});

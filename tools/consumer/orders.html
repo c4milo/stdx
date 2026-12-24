@@ -1,0 +1,8 @@
+<h1>Orders of {{customer.name}}</h1>
+{{#orders}}
+<p>{{number}}: {{title}}{{#is_late}} <strong>late</strong>{{/is_late}}</p>
+{{/orders}}
+{{^orders}}
+<p>No orders yet.</p>
+{{/orders}}
+{{>footer}}

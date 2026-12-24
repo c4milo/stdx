@@ -24,8 +24,9 @@ import math
 # The regex chart calls a difference under 5% too small to matter, and every chart takes its rule.
 THRESHOLD = 0.05
 # How a chart compares with the previous release: the two drew one CPU model, they drew two, the
-# previous release left no report of the chart, or its reports name another Zig version.
-COMPARED, OTHER_MODEL, NO_REPORTS, OTHER_ZIG = "compared", "other model", "no reports", "other zig"
+# previous release left no report of the chart, its reports name another Zig version, or the chart
+# holds no work of another library that a ratio could take.
+COMPARED, OTHER_MODEL, NO_REPORTS, OTHER_ZIG, NO_REFERENCE = "compared", "other model", "no reports", "other zig", "no reference"
 # The least factor, faster or slower, that a change states as a multiple and not as a percentage.
 # A search that reads only a text's end can run thousands of times as fast as one that reads all of
 # it, and 2,638,874% says that worse than 26,390×.
@@ -97,6 +98,8 @@ def note(previous_tag, comparison):
         return f"{previous_tag} left no reports of this chart, so it marks no change since {previous_tag}."
     if comparison == OTHER_ZIG:
         return f"{previous_tag} ran this chart with another Zig version, so it marks no change since {previous_tag}."
+    if comparison == NO_REFERENCE:
+        return f"This chart times no work of another library, so it marks no change since {previous_tag}."
     return None
 
 

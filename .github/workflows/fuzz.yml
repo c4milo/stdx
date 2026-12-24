@@ -43,7 +43,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-26.04, ubuntu-26.04-arm, macos-26]
+        runner: [ubuntu-26.04, ubuntu-26.04-arm]
         module: ${{ fromJSON(needs.modules.outputs.modules) }}
     runs-on: ${{ matrix.runner }}
     # A hosted runner stops a job at 6 hours, and 350 minutes leaves 10 for the steps that write

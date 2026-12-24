@@ -25,6 +25,12 @@
 //! - `zig build bench-log -Doracles` times what a record of the `log` module costs the thread that
 //!   logs it, and each claim of decision 91 off against all on (`bench/log/log.zig`,
 //!   build/oracle_log.zig).
+//! - `zig build bench-trace -Doracles` times what a span of the `trace` module costs the thread
+//!   that makes it, and the thread that encodes it (`bench/trace/trace.zig`, build/oracle_trace.zig).
+//! - `zig build bench-template -Doracles` times what a page of the `template` module takes to write
+//!   (`bench/template/template.zig`, build/oracle_template.zig).
+//! - `zig build toml-suite -Doracles` holds the `toml` module to toml-test, and `zig build bench-toml
+//!   -Doracles` times it beside nine other parsers (build/oracle_toml.zig).
 //! - `zig build differential-deflate -Doracles` requires the DEFLATE, zlib and gzip decoders to
 //!   agree with zlib and Wuffs over the corpora, and on seeded corruptions
 //!   (`tools/differential/deflate.zig`).
@@ -48,6 +54,9 @@ const oracle_brotli_encode = @import("oracle_brotli_encode.zig");
 const oracle_json = @import("oracle_json.zig");
 const oracle_base64 = @import("oracle_base64.zig");
 const oracle_log = @import("oracle_log.zig");
+const oracle_trace = @import("oracle_trace.zig");
+const oracle_template = @import("oracle_template.zig");
+const oracle_toml = @import("oracle_toml.zig");
 const oracle_regex = @import("oracle_regex.zig");
 const oracle_bindings = @import("oracle_bindings.zig");
 
@@ -82,14 +91,16 @@ pub fn add(b: *std.Build, options: Options) void {
     const bench_json_step = b.step("bench-json", "Time the json module's vector paths against its scalar ones (-Doracles)");
     const bench_base64_step = b.step("bench-base64", "Time base 64 encoding and decoding against std.base64 (-Doracles)");
     const bench_log_step = b.step("bench-log", "Time what a log record costs the thread that logs it, and each claim off (-Doracles)");
+    const bench_trace_step = b.step("bench-trace", "Time what a span costs the thread that makes it and the one that encodes it (-Doracles)");
+    const bench_template_step = b.step("bench-template", "Time what a page takes to write (-Doracles)");
     const regex_steps = oracle_regex.steps(b);
-    const steps = .{ selftest_step, corpus_step, test_step, bench_step, checksum_step, bench_checksum_step, deflate_step, encode_step, zstd_step, zstd_encode_step, brotli_step, brotli_encode_step, bench_zstd_step, bench_brotli_step, profile_step, bench_json_step, bench_base64_step, bench_log_step, regex_steps.check, regex_steps.bench };
+    const toml_steps = oracle_toml.steps(b);
+    const steps = .{ selftest_step, corpus_step, test_step, bench_step, checksum_step, bench_checksum_step, deflate_step, encode_step, zstd_step, zstd_encode_step, brotli_step, brotli_encode_step, bench_zstd_step, bench_brotli_step, profile_step, bench_json_step, bench_base64_step, bench_log_step, bench_trace_step, bench_template_step, regex_steps.check, regex_steps.bench, toml_steps.suite, toml_steps.bench };
     if (!options.enabled) {
         const fail = b.addFail(disabled_message);
         inline for (steps) |step| step.dependOn(&fail.step);
         return;
     }
-    const oracle = oracle_bindings.add(b) orelse return;
     // The library as a caller shipping one binary for every CPU of an architecture runs it: built
     // for the architecture's baseline, so each SIMD path runs because detection found its
     // instructions and not because the target promised them (decision 21); ReleaseSafe (decision
@@ -97,6 +108,8 @@ pub fn add(b: *std.Build, options: Options) void {
     const baseline = b.resolveTargetQuery(.{ .cpu_model = .baseline });
     const graph = modules.add(b, .{ .target = baseline, .optimize = .ReleaseSafe, .visibility = .private });
     const timing = timing_module(b, graph);
+    oracle_toml.add(b, toml_steps, timing, graph, baseline);
+    const oracle = oracle_bindings.add(b) orelse return;
     const corpus_names = host_module(b, "tools/corpus/corpus.zig");
     // The shuffle draws its order from the codec module's generator, so it is built as the checks are.
     const shuffle_module = b.createModule(.{
@@ -295,6 +308,8 @@ pub fn add(b: *std.Build, options: Options) void {
     bench_checksum_step.dependOn(&bench_checksum_run.step);
     oracle_base64.add(b, bench_base64_step, timing, graph, baseline);
     oracle_log.add(b, bench_log_step, timing, graph, baseline, corpus);
+    oracle_trace.add(b, bench_trace_step, timing, graph, baseline);
+    oracle_template.add(b, bench_template_step, timing, graph, baseline);
 
     if (oracle_json.add_bench_json(b, timing, graph, baseline)) |bench_json| {
         bench_json_step.dependOn(&oracle_json.run(b, bench_json, corpus, .time).step);

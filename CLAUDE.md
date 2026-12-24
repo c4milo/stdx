@@ -2,13 +2,13 @@
 
 stdx extends Zig's standard library, written from the RFCs, and groups its modules as `std` groups
 its own (decision 6 as amended): `stdx.compress`, `stdx.hash`, `stdx.unicode`, `stdx.encoding`,
-`stdx.regex`, `stdx.log`, `stdx.platform` and `stdx.crypto`. `stdx.encoding` holds `json` and `base64`. It began as compression codecs: DEFLATE with its
+`stdx.regex`, `stdx.log`, `stdx.trace`, `stdx.uuid`, `stdx.template`, `stdx.bytes`, `stdx.platform` and `stdx.crypto`. `stdx.encoding` holds `json`, `base64` and `toml`. It began as compression codecs: DEFLATE with its
 zlib and gzip containers, Zstandard and brotli, each with an encoder and a decoder. Beside them it
 holds a JSON encoder and decoder (RFC 8259, RFC 7464), under the same rules (decision 27), and
 `platform`, which a program calls once when it starts to learn what its CPU offers (decision 40). It
 holds RFC 4648's base 64 too, in its own module (decision 68), and `regex`, regular expressions
 matched in time linear in the text (decision 86). `log` writes the records of a structured log in
-logfmt, and no value changes the shape of its record (decision 91). Its masks write a mark or a keyed hash in place of a field that holds personal data (decision 92). `json` and `regex` read RFC 3629's UTF-8 through
+logfmt, and no value changes the shape of its record (decision 91). Its masks write a mark or a keyed hash in place of a field that holds personal data (decision 92). `trace` records OpenTelemetry spans and encodes them as OTLP requests (decision 100). `uuid` makes the UUIDs of version 7 of RFC 9562 (decision 99). `template` compiles pages of HTML from template files (decision 102). `bytes` holds two checks of bytes in memory (decision 103). `toml` reads whole TOML documents (decision 105). `json` and `regex` read RFC 3629's UTF-8 through
 one module, `utf8`, and `unicode` holds Unicode 17.0.0's general categories, scripts and case
 folding, with `utf8` as `unicode.utf8` (decision 86 as amended). `stdx.crypto` is chapulin's
 cryptography, which stdx writes none of: a dependent that passes `.crypto = true` gets chapulin's
@@ -49,7 +49,8 @@ The architecture depends on every rule in this section.
 1. **No I/O.** A codec reads bytes the caller already has and writes into storage the caller
    owns. It opens no file or socket, starts no thread, and makes no syscall. `tools/lint/io.zig`
    enforces it over `src/`. `platform` reads the CPU with instructions and the auxiliary vector,
-   and makes no syscall either (decision 40 as amended on 2026-11-26). A codec imports `platform`
+   and makes no syscall either (decision 40 as amended on 2026-11-26). Its `Clock` calls the vDSO's
+   clock for the program, and no other module may name it (decision 101). A codec imports `platform`
    for the type `CpuFeatures` alone. Outside `platform`, only a test under `src/` calls
    `CpuFeatures.detect`, and `tools/lint/cpu_probe.zig` enforces it (decisions 21 and 40 as
    amended). A codec may name `std.Io.Reader`, `std.Io.Writer` and `std.Io.Limit`, the
@@ -85,8 +86,8 @@ The architecture depends on every rule in this section.
    production, about two per function, covering positive and negative space, for programmer error
    only (decision 17); the one loop that runs without them is decision 16's ruled exception.
    Hostile input returns an error value and fails closed; no input reaches an assertion.
-8. **One module per codec, plus the checksums, JSON, `platform`, `regex`, `unicode`, `utf8`, `log`
-   and `crypto`.** The package exports one module, `stdx`, with `b.addModule`. It names each module under
+8. **One module per codec, plus the checksums, JSON, `platform`, `regex`, `unicode`, `utf8`, `log`,
+   `trace`, `uuid`, `template`, `bytes`, `toml` and `crypto`.** The package exports one module, `stdx`, with `b.addModule`. It names each module under
    its category, as `stdx.compress.gzip`, and no other module imports it. One more module,
    `fuzz_input`, writes the seeds of the fuzz properties. Only tests call it, and `stdx` names it
    as `stdx.testing.fuzz_input` for the tests of a dependent (decision 90 as amended). A dependent imports `dependency.module("stdx")` alone, and the build
@@ -154,7 +155,7 @@ body or in the step's entry in design §8. A `NOT CAUGHT` means a test is missin
   `!` optional. The type is one of `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `build`,
   `ci`, `chore`. A scope holds lowercase letters and hyphens. Scopes track the module graph:
   `codec`, `checksum`, `deflate`, `zlib`, `gzip`, `zstd`, `brotli`, `json`, `platform`, `regex`,
-  `unicode`, `log`, `crypto`, and `bench` and `oracle` for the benchmarks and the differential checks. A scope
+  `unicode`, `log`, `trace`, `uuid`, `template`, `bytes`, `toml`, `crypto`, and `bench` and `oracle` for the benchmarks and the differential checks. A scope
   outside that set is a warning.
 - The description is imperative, starts with a lowercase letter, and ends without a period. The
   subject line stays at or under 72 columns.
@@ -200,7 +201,8 @@ body or in the step's entry in design §8. A `NOT CAUGHT` means a test is missin
   SHA-256 sums and license.
 - `bench/` holds the benchmarks, their scripts and their committed results. The baselines are
   compiled here and in `tools/`, and nowhere else. `bench/costs/` measures docs/costs.md.
-  `bench/log/log_count.zig` is the program that `zig build instructions` counts, and
+  `bench/log/log_count.zig` and `bench/template/template_count.zig` are the programs that `zig build
+  instructions` counts, and
   `bench/log/log.zig` is `bench-log`.
 - `.github/workflows/` runs `tools/ci.sh` on each push (decision 19), the costs on request
   (decision 20), and every benchmark on each release tag (decision 85). A new check joins
@@ -265,7 +267,16 @@ stdx's appendix to it.
     and serde_json 1.0.157 and Go's encoding/json/jsontext, bench-json's (decision 69), built by
     cargo and go; and Go's regexp, differential-regex's oracle (decision 86), built by go; and
     bench-regex's baselines (decision 86): Rust's `regex` crate 1.13.2 and Go's regexp, built by
-    cargo and go, and two libraries in Zig, zig-regex and mvzr, as lazy packages;
+    cargo and go, and two libraries in Zig, zig-regex and mvzr, as lazy packages; and
+    bench-template's baselines (decision 102): the Rust crates askama 0.16.1, minijinja 3.1.0 and
+    handlebars 6.4.4, Go's html/template, templ 0.3.1118 and quicktemplate 1.8.0, built by cargo and
+    go, and three libraries in Zig, zt, zmpl and ztl, as lazy packages; and bench-toml's baselines
+    (decision 105): tomlc17 and toml++ in C and C++ and z-toml in Zig, as lazy packages, teptris in C, whose
+    archive on PyPI `tools/corpus/fetch.sh` fetches, the
+    Rust crates toml-spanner 1.0.3, toml 1.2.3 and toml_edit 0.25.22, and Go's go-toml and
+    BurntSushi's toml, built by cargo and go;
+  - toml-test, the official suite of TOML that `toml-suite` runs (decision 105), and the sources of
+    toml-spanner and go-toml, whose documents bench-toml reads, as lazy packages;
   - the corpora of decision 15: Silesia, Canterbury and its large corpus, three.js, Bootstrap and
     CLDR as lazy packages, and the WHATWG HTML Standard's page, which `tools/corpus/fetch.sh`
     fetches and checks against a pinned SHA-256 because Zig fetches archives only; RE2's two
@@ -298,7 +309,8 @@ Change this section when a step adds or renames a command.
   registers runs, and a canary tree in `build/lint.zig` proves it.
 - Test: `zig build test`: the lint, then every module's unit tests, the tools' own tests,
   `graph-check`, `platform-check`, `hook-check`, `readme-check`, `brotli-tables-check`,
-  `brotli-table-budget-check`, `unicode-tables-check`, `log-refusals-check` and `log-ring-check`.
+  `brotli-table-budget-check`, `unicode-tables-check`, `log-refusals-check`, `log-ring-check`, `trace-refusals-check`,
+  `trace-ring-check` and `template-refusals-check`.
   `zig build test-<module>` runs one module's tests with nothing else in the graph, which is what
   a mutation is measured against. `test-log` runs `log`'s tests twice: in a graph with `crypto`,
   and in one without it, as a dependent without `.crypto = true` builds it (decision 92). Only
@@ -364,7 +376,7 @@ Change this section when a step adds or renames a command.
   reaches to equal the counts `tools/checkfree_sites.zig` pins (decision 51); `-- --record` prints
   the table the build gives.
 - Module graph: `zig build graph-check` compiles fixtures that import a wrapper, another codec,
-  `json`, `base64`, `regex`, `utf8`, `log`, `crypto`, chapulin, a package or the oracle bindings from inside `src/compress/deflate/`,
+  `json`, `base64`, `toml`, `regex`, `utf8`, `log`, `trace`, `uuid`, `template`, `bytes`, `crypto`, chapulin, a package or the oracle bindings from inside `src/compress/deflate/`,
   and requires each compile to fail. It first compiles the controls, which import `codec`,
   `platform` and `fuzz_input`, the three modules `deflate` has, and requires each to compile. A module that
   `deflate` must not reach has a fixture in `tools/fixtures/`, and the check fails when one is
@@ -381,6 +393,21 @@ Change this section when a step adds or renames a command.
   ring took, in order and with the bytes of a logger with a writer, and the exact count of the
   records that dropped. A record that drops while the ring had room fails the check. For a Linux
   target, the check builds with ThreadSanitizer. `-- <first seed> <rounds>` runs other rounds.
+- Trace refusals: `zig build trace-refusals-check` compiles each fixture of `tools/fixtures/trace/`,
+  which gives `trace` an attribute or a name that decision 100 refuses. Each compile must fail with
+  the whole text of its refusal, which `build/trace_refusals.zig` names. The control, `allowed.zig`,
+  passes an attribute of each type that the decision allows, and must compile.
+- Trace ring: `zig build trace-ring-check` runs `tools/trace_ring_check.zig` over 64 rounds, each
+  drawn from a seed: a producer thread ends spans, and a consumer thread takes them into batches and
+  reads each request. The consumer must read each span that the ring took, in order, and
+  `Tracer.dropped_spans` must give the exact count of the others. A span that drops while the ring
+  had room fails the check. For a Linux target, the check builds with ThreadSanitizer. `-- <first
+  seed> <rounds>` runs other rounds.
+- Template refusals: `zig build template-refusals-check` compiles each fixture of
+  `tools/fixtures/template/`, which gives `template` a page or data that decision 102 refuses. Each
+  compile must fail with the whole text of its refusal, which `build/template_refusals.zig` names. The
+  control, `allowed.zig`, must compile. The tests of `page_parser.zig` and `page_context.zig` hold the
+  message of each other refusal.
 - Instructions: `zig build instructions` runs pepegrillo's `instructions` tool
   (`tools/instructions.zig`, decision 91). It counts the instructions of one call of each case of
   `bench/log/log_count.zig` under cachegrind. A case that moves more than 2% from
@@ -390,9 +417,12 @@ Change this section when a step adds or renames a command.
   programs into `.zig-cache/o/`. Then a container of Ubuntu 26.04 with valgrind runs
   `instructions <log_count>` from the root of the tree. `tools/ci.sh` runs the count where
   valgrind is on the path on aarch64 Linux, and the `ubuntu-26.04-arm` runner installs valgrind.
-  `zig build test` builds both programs and runs the tool's tests, which read the file.
+  `zig build test` builds both programs and runs the tool's tests, which read the file. The same
+  steps count each page of bench-template (`tools/instructions_template.zig` over
+  `bench/template/template_count.zig`), against `bench/instructions_template.zon` (decision 102).
 - Platform: `zig build platform-check` requires `platform.CpuFeatures.detect()` to give the
-  features the host reports: /proc/cpuinfo on Linux and `sysctl` on macOS. It builds `platform`
+  features the host reports: /proc/cpuinfo on Linux and `sysctl` on macOS. It requires
+  `platform.Clock` to find the vDSO's function on Linux, and to agree with the kernel's clocks. It builds `platform`
   for the generic CPU of the host's architecture, and on Linux runs without libc and with it
   (decision 40). On x86-64 Linux it also runs a static musl program that exports
   `platform.memset` (`tools/memset_start_check.zig`, decision 41 as amended).
@@ -476,8 +506,9 @@ Change this section when a step adds or renames a command.
   Zig 0.16.0's `zig build --fuzz` exits 0 when a test fails while it is fuzzed, so a module fails
   when its log holds a line that begins `error: `, and the report writes the saved input in hex.
   `tools/fuzz_check.sh`, which `tools/ci.sh` runs, checks that verdict with a stand-in `zig`.
-  `tools/ci.sh` runs a short pass on every push, and the `fuzz` workflow a long one every night,
-  one job per module on each runner, keeping each job's corpus in GitHub's cache (decision 20).
+  `tools/ci.sh` runs a short pass on every push, and the `fuzz` workflow a long one every night
+  on Linux, one job per module on each runner, keeping each job's corpus
+  in GitHub's cache (decisions 20 and 26).
   A person may run the workflow for one module, named in its `module` input.
 - Costs: `zig build costs` prints docs/costs.md's rows for this host, built ReleaseFast.
   `bench/run.sh <report.md> costs` pins it to one core on Linux and records the run.
@@ -590,20 +621,44 @@ Change this section when a step adds or renames a command.
   that flushes each record, one that flushes when full and `std.log` under a steady load, a burst
   and the steady load again, for the demo (`bench/log/log_trace.zig`). `bench/run.sh` pins it to two cores, and on Linux the drain thread
   takes the second. The `bench` workflow offers it.
+- Trace benchmark: `zig build bench-trace -Doracles` times what a span of `trace` costs the thread
+  that makes it (`bench/trace/trace.zig`, decision 100): with no storage, of a trace that is not
+  sampled, with no attribute and with 4, beside a capture of `log` with the same values and beside
+  the two reads of the clock that a program makes for a span. It then times the drain, with the
+  bytes of a span in the ring and in the request. It reads no corpus. The `bench` workflow offers it.
+- Template benchmark: `zig build bench-template -Doracles` times what `template` takes to write three
+  pages (`bench/template/template.zig`, decision 102): a table of 1000 rows, a text of 64 KiB, and a
+  page of 1 KB as a shop shows it. Beside it stand askama, MiniJinja and Handlebars in Rust, Go's
+  html/template, templ and quicktemplate, zt, zmpl and ztl in Zig, `std.Io.Writer.print` with a scalar
+  escape, and one copy of the finished page. Each library must write the page that stdx writes before
+  it is timed. It needs cargo and go on the path, and reads no corpus. After a change to
+  `bench/template/go/pages.templ` or `pages_quick.qtpl`, run `templ generate` 0.3.1118 and `qtc
+  -skipLineComments -file pages_quick.qtpl` 1.8.0 there, and commit what they write. The `bench`
+  workflow offers it.
+- TOML suite: `zig build toml-suite -Doracles` gives the 720 documents of toml-test to `toml`
+  (`tools/differential/toml_suite.zig`, decision 105). Each valid one must give the values that the
+  suite names, and each invalid one must be refused. It pins both counts.
+- TOML benchmark: `zig build bench-toml -Doracles` times the parse of nine documents
+  (`bench/toml/toml.zig`, decision 105) beside nine parsers in C, C++, Rust, Go and Zig. Each parser
+  must take a document before it is timed. It needs cargo and go on the path. The `bench` workflow
+  offers it.
 - CI: `tools/ci.sh [report.md]` runs every check above that needs no fixed machine, builds every
   program with `zig build -Doracles`, and writes the report; `.github/workflows/main.yml` runs it
-  on each push to main, on Linux on x86-64 and aarch64 and on macOS on arm64 (decisions 19 and
-  26). `tools/install_zig.sh` installs Zig 0.16.0 there, checked against a pinned SHA-256, and
+  on each push to main, on Linux on x86-64 and aarch64 (decisions 19 and 26). No job runs on
+  macOS, so a person runs `tools/ci.sh` on a Mac before each release. `tools/install_zig.sh` installs Zig 0.16.0 there, checked against a pinned SHA-256, and
   `tools/install_lean.sh` Lean 4.34.0 on the x86-64 Linux runner, where the Lean proofs run.
 - Charts: each release draws them (decision 85 as amended on 2026-11-26). On each release tag,
   and when a person names a tag in its `release` input, the `bench` workflow runs every job that
   `bench/charts.txt` names: each benchmark on both runners, regex 18 times
   (`tools/bench_release.py`). `tools/charts_release.py` then draws each chart with
-  `tools/charts.py`, `tools/charts_wide.py` and `tools/charts_log.py`, compares it with the
+  `tools/charts.py`, `tools/charts_wide.py`, `tools/charts_log.py`, `tools/charts_trace.py` and
+  `tools/charts_template.py`,
+  compares it with the
   previous release's archive of reports, which `tools/charts_release.sh previous` takes from that
   release, and marks each row 5% or more faster or slower where both ran on one CPU model
   (`tools/chart_change.py`), as connect-zig does. The log chart compares two releases with one Zig
-  version too. `tools/charts_release.sh publish` attaches the charts, a page of verdicts and
+  version too. The trace chart compares none, since no other library runs in its jobs
+  (decision 100). `tools/charts_release.sh publish` attaches the charts, a page of verdicts and
   the reports to the release, writes them to the branch `charts`, and adds the counts to the
   release's notes. The release opens with the notes of `docs/releases/<tag>.md`. With `release`,
   the `reports` input names an earlier run for that tag: no job measures, and `charts` draws that
@@ -637,7 +692,7 @@ Change this section when a step adds or renames a command.
   tree. Another, `std_log.zig`, sets `stdx.log.std_log_fn` as the `logFn` of its `std_options`,
   and requires the records of the messages of `std.log`, without a ring and with one. The step
   then requires every Zig block of README.md, and of each module's README, to be an excerpt of that
-  project's `build.zig`, `main.zig`, `crypto.zig` or `std_log.zig`, or of `server.zig`
+  project's `build.zig`, `main.zig`, `crypto.zig`, `std_log.zig` or `trace.zig`, or of `server.zig`
   (`tools/readme_examples.zig`). Each ```text block must be whole lines of one string of those
   files, as Zig decodes it, with `ESC` for the byte 0x1B. The project's program over
   `stdx.crypto` depends on stdx with `.crypto = true`, and the nested build reads this tree's

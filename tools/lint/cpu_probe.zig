@@ -12,6 +12,8 @@
 //!   start, so only the program sets the mode. Library code may read it with
 //!   `platform.data_independent_timing`: `stdx.crypto` reads it at each call, to state the
 //!   timing of the thread that runs chapulin's code (decision 87 as amended on 2026-11-26);
+//! - a chain that names `platform.Clock`. The program reads its clock and passes the time in
+//!   (decision 101, invariant 3);
 //! - the same chain through a file-level alias, such as `const CpuFeatures = platform.CpuFeatures;`
 //!   and then `CpuFeatures.detect()`;
 //! - a call of any function named `detect`, whatever its receiver. No function of stdx's but
@@ -46,10 +48,11 @@ const lint = pepegrillo.lint;
 const forbidden_references = lint.rules.forbidden_references;
 
 /// A chain that starts with one of these at a dot boundary is a finding: the detection of the
-/// CPU's features, and the set of a thread's mode.
+/// CPU's features, the set of a thread's mode, and the clock.
 const forbidden_prefixes = [_][]const u8{
     "platform.CpuFeatures.detect",
     "platform.set_data_independent_timing",
+    "platform.Clock",
 };
 
 /// A call whose callee ends with one of these is a finding, whatever the receiver.
@@ -222,6 +225,21 @@ test "cpu-probe flags the set of the thread's mode, and passes its read" {
     try testing.expectEqual(2, findings[0].line);
     try testing.expectEqual(7, findings[1].line);
     try testing.expectEqual(8, findings[2].line);
+}
+
+test "cpu-probe flags the clock, as written and through a name" {
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    const findings = try findings_of(arena_state.allocator(), "src/trace/tracer.zig",
+        \\const platform = @import("platform");
+        \\fn now(clock: platform.Clock) u64 {
+        \\    return clock.read(platform.Clock.Source.monotonic) orelse 0;
+        \\}
+    );
+    try harness.expect_messages(findings, &.{
+        "reference to platform.Clock: " ++ reason,
+        "reference to platform.Clock.Source.monotonic: " ++ reason,
+    });
 }
 
 /// A codec that takes the features its caller passed, names the type, and has a `probe` of its own.

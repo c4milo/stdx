@@ -18,11 +18,40 @@ const log =
     \\
 ;
 
+/// The UUID of version 7 of the first millisecond of Unix time, with no random bit set.
+const first_uuid = "00000000-0001-7000-8000-000000000000";
+
 /// The error codes in `log`.
 const log_codes = 3;
 
 /// The instructions a pattern of the regex example may take.
 const instructions_len = 256;
+
+/// A record as a file holds it. A later version can use the reserved bytes.
+const Record = extern struct {
+    id: u64,
+    len: u32,
+    reserved: [4]u8,
+
+    comptime {
+        std.debug.assert(stdx.bytes.no_padding(Record));
+    }
+
+    fn valid(record: *const Record) bool {
+        return stdx.bytes.zeroed(&record.reserved);
+    }
+};
+
+/// The text of a new UUID. A program reads the time and the random bytes from its system.
+fn new_uuid(unix_nanoseconds: u64, random: *const [8]u8) [36]u8 {
+    const uuid: stdx.uuid.Uuid = .version_7(unix_nanoseconds, random);
+    return uuid.write_text();
+}
+
+/// The nanoseconds of a clock that does not go back. The program calls `Clock.find` once, at start.
+fn now(clock: stdx.platform.Clock, io: std.Io) u64 {
+    return clock.read(.monotonic) orelse @intCast(std.Io.Clock.awake.now(io).nanoseconds);
+}
 
 /// Decodes the gzip file `body` into `output`, and returns the decoded octets.
 fn gunzip(features: stdx.platform.CpuFeatures, body: []const u8, output: []u8) ![]u8 {
@@ -143,6 +172,16 @@ fn write_event(features: stdx.platform.CpuFeatures, code: u64, message: []const 
     try writer.member_string("message", message);
     try writer.end_object();
     return writer.written();
+}
+
+/// The URL of the token endpoint that the JSON text `json` of an OAuth server names, or null.
+/// `storage` takes the bytes of a string that the text escapes.
+fn token_endpoint(features: stdx.platform.CpuFeatures, json: []const u8, storage: []u8) !?[]const u8 {
+    const member = try stdx.encoding.json.find_member(json, "token_endpoint", storage, features) orelse return null;
+    return switch (member) {
+        .string => |url| url,
+        .number, .other => null,
+    };
 }
 
 /// The string that the first member `name` with a string for its value holds in the JSON text
@@ -341,6 +380,9 @@ fn check_zstd_and_brotli(gpa: std.mem.Allocator, features: stdx.platform.CpuFeat
 }
 
 fn check_data(features: stdx.platform.CpuFeatures) !void {
+    if (!std.mem.eql(u8, &new_uuid(std.time.ns_per_ms, &@splat(0)), first_uuid)) return error.UuidDiffers;
+    if (!(Record{ .id = 1, .len = 2, .reserved = @splat(0) }).valid()) return error.RecordRefused;
+    if ((Record{ .id = 1, .len = 2, .reserved = .{ 0, 0, 0, 1 } }).valid()) return error.RecordTaken;
     if (crc32_of(features, "123456789") != crc32_of_digits) return error.Crc32Differs;
     if (crc32c_of(features, &.{ "1234", "56789" }) != crc32c_of_digits) return error.Crc32cDiffers;
     var letters: [small_room_len]u8 = undefined;
@@ -389,6 +431,9 @@ fn check_fuzz_corpus() !void {
 
 pub fn main(init: std.process.Init) !void {
     const features = stdx.platform.CpuFeatures.detect();
+    const clock: stdx.platform.Clock = .find();
+    const started = now(clock, init.io);
+    if (now(clock, init.io) < started) return error.ClockWentBack;
     try check_deflate(init.gpa, features);
     try check_zstd_and_brotli(init.gpa, features);
     try check_data(features);

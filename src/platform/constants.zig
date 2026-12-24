@@ -61,3 +61,25 @@ pub const hwcap2_sve2: usize = 1 << 1;
 /// as Arm's A64 reference states for the register DIT. Every other bit reads as 0, and a write
 /// ignores it.
 pub const dit_bit: u64 = 1 << 24;
+
+/// The clock numbers of Linux, from its uapi/linux/time.h: CLOCK_REALTIME and CLOCK_MONOTONIC.
+pub const clock_realtime: i32 = 0;
+pub const clock_monotonic: i32 = 1;
+
+/// The nanoseconds of a second. std's constant is in its module of clocks, which no file here names.
+pub const nanoseconds_per_second: u64 = 1_000_000_000;
+
+/// The bytes at the start of the vDSO that a lookup reads before it knows the vDSO's length: one
+/// page of the smallest size, which the kernel always maps.
+pub const vdso_head_len: usize = 4096;
+
+/// The most program headers and dynamic entries of a vDSO that a lookup reads. The vDSO of Linux
+/// 7.0 has fewer than 8 headers and 32 entries.
+pub const vdso_program_headers_max: usize = 16;
+pub const vdso_dynamic_entries_max: usize = 64;
+
+/// The most symbols of a vDSO that a lookup reads. The vDSO of Linux 7.0 has fewer than 32.
+pub const vdso_symbols_max: usize = 256;
+
+/// The most buckets of a vDSO's DT_GNU_HASH table that a lookup reads.
+pub const vdso_buckets_max: usize = 256;

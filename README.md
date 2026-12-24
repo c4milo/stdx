@@ -23,12 +23,17 @@ Each module's folder holds a README with its examples, its options, its limits a
 | [`stdx.compress.brotli`](src/compress/brotli/README.md) | brotli ([RFC 7932](https://www.rfc-editor.org/rfc/rfc7932)): HTTP's `br` coding |
 | [`stdx.hash`](src/hash/README.md) | CRC-32, Adler-32, XXH64 and CRC-32C, with SIMD and CRC instruction paths that the CPU selects at run time |
 | [`stdx.encoding.json`](src/encoding/json/README.md) | JSON ([RFC 8259](https://www.rfc-editor.org/rfc/rfc8259)) with JSON text sequences ([RFC 7464](https://www.rfc-editor.org/rfc/rfc7464)): an encoder and a pull decoder |
+| [`stdx.encoding.toml`](src/encoding/toml/README.md) | TOML 1.1 ([its specification](https://toml.io/en/v1.1.0)), the format of configuration files: a parser that takes no memory of its own and names the line of each mistake |
 | [`stdx.encoding.base64`](src/encoding/base64/README.md) | Base 64 ([RFC 4648](https://www.rfc-editor.org/rfc/rfc4648)): an encoder and a decoder |
 | [`stdx.regex`](src/regex/README.md) | Regular expressions in [RFC 9485](https://www.rfc-editor.org/rfc/rfc9485)'s grammar with RE2's syntax, matched in time linear in the text |
 | [`stdx.log`](src/log/README.md) | Structured logs in logfmt, JSON or text, with no heap and no clock, and masks for personal data. No value can change the shape of a record |
+| [`stdx.trace`](src/trace/README.md) | [OpenTelemetry](https://opentelemetry.io) spans, with no heap, no lock and no clock: the end of a span copies its values into a ring, and another thread encodes them as OTLP |
+| [`stdx.uuid`](src/uuid/README.md) | UUIDs ([RFC 9562](https://www.rfc-editor.org/rfc/rfc9562)): a new one of version 7, which sorts by its time, and the text of any |
+| [`stdx.template`](src/template/README.md) | Pages of HTML from template files in a subset of [Mustache](https://mustache.github.io/mustache.5.html), compiled into the program. Values are always escaped, and a mistake in a page is a compile error |
+| [`stdx.bytes`](src/bytes/README.md) | Checks for a struct that a program writes as its bytes: no padding, and reserved bytes that are zero |
 | [`stdx.unicode`](src/unicode/README.md) | Unicode 17.0.0's categories, scripts and case folding |
 | [`stdx.unicode.utf8`](src/unicode/utf8/README.md) | UTF-8 ([RFC 3629](https://www.rfc-editor.org/rfc/rfc3629)), with a validator proved in Lean |
-| [`stdx.platform`](src/platform/README.md) | What the CPU offers, which a program detects once when it starts |
+| [`stdx.platform`](src/platform/README.md) | What the CPU offers, which a program detects once when it starts, and a clock with no system call |
 | [`stdx.crypto`](src/crypto/README.md) | chapulin's TLS 1.3, JSON Web Signatures, DNSSEC, SCRAM's calls, and its hashes, HMAC and HKDF, for a dependent that passes `.crypto = true` |
 | [`stdx.codec`](src/codec/README.md) | The streaming contract that every codec shares |
 | [`stdx.testing.fuzz_input`](src/testing/fuzz_input/README.md) | The corpus of a fuzz property, in the form `std.testing.Smith` reads, for a test |
@@ -38,12 +43,12 @@ Each module's folder holds a README with its examples, its options, its limits a
 | Area | What stdx does |
 | --- | --- |
 | Memory | No allocator anywhere in `src/`, tests included. Your program owns each state and buffer, and each codec's state has a comptime size. |
-| I/O | None. `stdx.platform` reads the CPU with instructions and the auxiliary vector, and makes no system call. |
+| I/O | None. `stdx.platform` reads the CPU with instructions and the auxiliary vector, and makes no system call. Its `Clock` reads the kernel's clock for your program, and no other module reads one. |
 | Streaming | A call takes any amount of input, writes what fits, and says whether it needs more input, more room, or is done. Each decoder is also a `std.Io.Reader`, and each encoder a `std.Io.Writer`. |
 | Output | An encoder writes the same bytes on every host, in every build mode, and for every split of its input. |
 | Threads | No global state: run codecs on as many threads as you like. |
 | Safety | Assertions stay on in production. Hostile input returns an error value, and the code cites the RFC section behind each refusal. |
-| Testing | Differential checks against zlib, Wuffs, libzstd, Google's brotli, Go's regexp and RE2's own test logs. A fuzzer every night. Lean proofs of the UTF-8 validator, of the state machine that reads JSON numbers, and of a model of the regex matcher. |
+| Testing | Differential checks against zlib, Wuffs, libzstd, Google's brotli, Go's regexp and RE2's own test logs. A fuzzer every night on Linux. Lean proofs of the UTF-8 validator, of the state machine that reads JSON numbers, and of a model of the regex matcher. |
 
 ## Install
 

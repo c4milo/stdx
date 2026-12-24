@@ -78,18 +78,24 @@ threads, and formats that are not the four HTTP codings, but for JSON (decision 
 | `utf8` | UTF-8: the check of a whole slice at the widest vector a caller's features allow, and of one block for a vector loop (decisions 37 to 39); a validator that takes one octet at a time; and the octets of one code point (decisions 28 and 86 as amended on 2026-12-01) | `platform`, `fuzz_input` | 3629 |
 | `unicode` | Unicode 17.0.0's general categories, scripts and simple case folding, from tables a tool writes from the Unicode Character Database, and `utf8` as `unicode.utf8` (decision 86 as amended) | `utf8` | none |
 | `json` | JSON's encoder and decoder, and its text sequences (decision 27); its string walk judges UTF-8 with `utf8`'s block check | `codec`, `base64`, `utf8`, `platform`, `fuzz_input` | 8259, 7464 |
+| `toml` | A parser of TOML 1.1.0 documents (decision 105) | `utf8`, `platform`, `fuzz_input`, and `codec` for the generator of its tests | none; TOML's specification, docs/specs/toml |
 | `base64` | Base 64's encoder and decoder, in both of its alphabets (decision 68) | `codec`, `platform`, `fuzz_input` | 4648 §4, §5 |
-| `platform` | What the CPU a program runs on offers, read once when the program starts: `probe`'s answers, the one call that may make a syscall (decision 40), and `CpuFeatures`, the CPU features each codec's `init` takes (decision 21 as amended); the vector `memset` a program exports on Linux under Zig 0.16 (decision 41 as amended) | nothing | none |
+| `platform` | What the CPU a program runs on offers, read once when the program starts: `probe`'s answers, the one call that may make a syscall (decision 40), and `CpuFeatures`, the CPU features each codec's `init` takes (decision 21 as amended); the vector `memset` a program exports on Linux under Zig 0.16 (decision 41 as amended); the kernel's clock with no syscall, for the program (decision 101) | nothing | none |
 | `fuzz_input` | The entries of a fuzz property's corpus, in the form `std.testing.Smith` reads; only tests call it, and its folder is `src/testing/fuzz_input/` (decision 90 as amended) | nothing | none |
 | `regex` | Regular expressions matched in time linear in the text: a compiler, a matcher for a text in pieces and a searcher for a text in one slice (decision 86) | `codec`, `utf8`, `unicode`, `platform`, `fuzz_input` | 9485 |
 | `log` | The records of a structured log: a logger with a prefix and fields that each record repeats, and records in logfmt, JSON or text, whose values cannot change a record's shape (decision 91), with masks for the fields that hold personal data (decision 92) | `codec`, `json`, `utf8`, `unicode`, `platform`, `fuzz_input`, the build's options, and `crypto` in a build that has it | 3339 §5.6, 3629, 2104 §5, 8259, 7464 |
+| `trace` | OpenTelemetry spans: a ring for each thread that makes spans, W3C's `traceparent`, and the body of an OTLP request (decision 100) | `codec`, `utf8`, `fuzz_input` | 3629; W3C Trace Context and OTLP (docs/specs/) |
+| `uuid` | UUIDs: a new one of version 7, from the time and the random bytes that the caller gives, and the text of one of any version (decision 99) | nothing | 9562 |
+| `template` | Pages of HTML from template files, which the compiler turns into the code that writes them (decision 102) | nothing | none; WHATWG HTML §13 and Mustache |
+| `bytes` | Two checks of bytes in memory: whether each is zero, and whether a type has padding (decision 103) | nothing | none |
 | `crypto` | chapulin's Zig module under stdx's names: TLS 1.3 over TCP and QUIC, JSON Web Signatures, DNSSEC, SCRAM's calls, and the hashes, HMAC and HKDF of chapulin's key schedule, and `init`, the value of the CPU and the random source each call takes, for a dependent that passes `.crypto = true` (decision 87) | the package chapulin, `platform` | none |
-| `stdx` | The root a program imports: every module above under its category, `compress`, `hash`, `unicode`, `json`, `base64`, `regex`, `log`, `platform`, `codec`, `testing` and `crypto`, as `std` groups its own (decision 6 as amended) | every module above, and the build's options | none |
+| `stdx` | The root a program imports: every module above under its category, `compress`, `hash`, `unicode`, `json`, `base64`, `toml`, `regex`, `log`, `trace`, `uuid`, `template`, `bytes`, `platform`, `codec`, `testing` and `crypto`, as `std` groups its own (decision 6 as amended) | every module above, and the build's options | none |
 
 The wrappers build on `deflate`, and `deflate` never reaches them. No codec reaches another codec,
 and none reaches `json`. `json` reaches `base64` for the letters of `TextWriter.base64` (decision
 73). `json` and `regex` reach `utf8`, which holds RFC 3629 once for both (decision 86), and no codec
-reaches it. `utf8` reaches `platform` for the features its `is_valid` takes (decision 86 as
+reaches it. `toml` reaches `utf8` too, for its check of a whole document, and no module but `stdx`
+reaches `toml` (decision 105). `utf8` reaches `platform` for the features its `is_valid` takes (decision 86 as
 amended on 2026-12-01). `unicode` reaches `utf8` to name it as `unicode.utf8`, and no codec reaches `unicode`.
 Each module whose calls take the CPU features a caller detected reaches `platform`, for the type
 `platform.CpuFeatures` alone (decisions 21 and 40 as amended on 2026-11-24). `crypto` reaches
@@ -103,7 +109,8 @@ lint rule `cpu-probe` does: outside `platform`, only a test under `src/` calls e
 digits serves both, and `utf8` for the length of each character of a value (decision 91). It
 reaches `unicode` for the general categories, which decide whether `.text` writes a character as it
 is (decision 94). `log` reaches `crypto` for `hash.hmac` alone, the keyed hash of a masked field, and only in a build that
-has `crypto` (decision 92). No codec reaches `log`. No module reaches `regex` or `log`, and no
+has `crypto` (decision 92). No codec reaches `log`. `trace` reaches `codec` for the checked writer and `utf8` for the
+strings of its attributes (decision 100), and no module but `stdx` reaches it. `uuid` reaches nothing, and no module but `stdx` reaches it (decision 99). The same holds for `template` (decision 102) and for `bytes` (decision 103). No module reaches `regex` or `log`, and no
 module but `log` and `stdx` reaches `crypto`. No module reaches `stdx`. One library module receives a package:
 `crypto` receives chapulin's module, and only when a build passes `.crypto = true` (decision 87).
 pepegrillo, the oracles and the corpora are requested by `build.zig` for `tools/` and `bench/`
@@ -15495,6 +15502,195 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     the gain by function.
   - `bench/instructions.zon` holds the four counts that the run's `instructions-rewrite`
     printed. The other 17 lines stay as they were.
+
+- **Step 64: UUIDs of version 7 (decision 99).** From RFC 9562 §4 and §5.7. The owner asked for it
+  on 2026-12-23. The module `uuid` holds `Uuid` with `version_7`, `parse`, `write_text`,
+  `version`, `unix_milliseconds` and `nil`. `zig build test-uuid` proves it, with the RFC's
+  example of §A.6.
+  - Mutations, against `zig build test-uuid`: 11 of 11 `CAUGHT`:
+    - in `version_7`: the milliseconds one too great, no fraction, the fraction of another
+      divisor, the random bytes in the other order, and another variant;
+    - in `parse`: the bytes of the UUID in the other order, no check of a longer text, and no
+      check of a hyphen;
+    - `write_text` in uppercase, `version` for any variant, and `unix_milliseconds` for any
+      version.
+  - Each cited section was compared with the text in `docs/rfcs/` on 2026-12-23, and holds.
+  - Not measured: no benchmark ran.
+- **Step 65: OpenTelemetry spans (decision 100).** From W3C Trace Context §3.2 and the protobuf
+  definitions of OTLP, whose copies `docs/specs/` holds. The owner asked for it on 2026-12-23. Each
+  check below passes:
+  - `zig build test-trace` reads each request back with a reader of protobuf that was written apart
+    from the encoder (`src/trace/otlp_reader_test.zig`). A fuzz property gives it strings of any
+    bytes.
+  - `zig build trace-refusals-check` requires each attribute and name that the decision refuses to
+    fail to compile.
+  - `zig build trace-ring-check` runs a thread that makes spans and one that takes them over 64
+    seeded rounds, with ThreadSanitizer on Linux. The second must read each span that the ring took,
+    in order, and `dropped_spans` must give the exact count of the others.
+  - `zig build readme-check` runs the example of `src/trace/README.md`.
+  - The decoder of the Python package `opentelemetry-proto` read a request with a span of each kind
+    of attribute, and each field had its value. That check ran by hand on 2026-12-23.
+  - The collector of OpenTelemetry, contrib build 0.167.0, took 100 traces of two programs, with 4
+    spans each. A span of 3 traces failed. With `tail_sampling` it wrote those 3 traces, each with
+    its 4 spans, and nothing else. That check ran by hand on 2026-12-23.
+  - Mutations: 33 of 33 `CAUGHT`. 29 ran against `zig build test-trace`:
+    - the IDs and the sampling: an ID of zeros for a trace and for a span, a child with the span ID
+      of its parent, and a trace at the threshold not recorded;
+    - the ring: no mark where a record skips the end, a record of more than half the storage, an old
+      index of the consumer, and no count of a dropped span;
+    - a span: a second end that records again, an end before the start, the offset subtracted, no
+      flag for a parent in another program, a message with no error, a
+      message not copied, and a parent of zeros;
+    - a batch: bytes left by a span that does not fit, a span that no batch can hold, a scope left
+      open, and one scope for all spans;
+    - an attribute: a stray byte kept, a cut character, a long string kept whole, a great u64 as
+      a negative integer, a length of 128 in one byte, and an attribute with no length;
+    - `traceparent`: version 00 with more bytes, an unknown flag of a later version, a span ID of
+      zeros, and a context valid with one ID of zeros.
+    The other four ran against `zig build trace-ring-check`: each release and each acquire of the two
+    indexes made monotonic.
+  - Two lint rules changed for the copies in `docs/specs/`: `rfc-citation` takes a section of W3C
+    Trace Context, and `markdown` leaves the copies out. 3 of 3 `CAUGHT` by `zig build test-tools`:
+    no section needed, no citation of Trace Context taken, and the copies read.
+  - `zig build bench-trace` on the hosted runners at 459b735, run
+    [51371434067](https://github.com/c4milo/stdx/actions/runs/51371434067), in ns, on the Neoverse
+    N2 and on the Xeon 6975P-C ([aarch64](../bench/results/2026-12-23-trace-aarch64.md),
+    [x86-64](../bench/results/2026-12-23-trace-x86_64.md)):
+    - A child span takes 11.3 and 8.1, and 17.1 and 13.9 with 4 attributes. A capture of `log` with
+      the same values takes 6.1 and 5.4.
+    - A span of a trace that is not sampled takes 4.7 and 3.1.
+    - The two reads of the clock take 472.6 and 54.7, which is more than the span on both. On the
+      Neoverse N2 they were two system calls, as the next entry shows.
+    - The drain takes 19.8 and 15.0 for a span, and 67.0 and 42.7 with 4 attributes. The spreads on
+      the Xeon were 29% and 42%, so its two numbers are an order of magnitude alone.
+    - Run 51350842562 measured first, and its report lost its header: `bench-trace` wrote over it.
+  - Ten jobs at 5afee02 timed it again, one on each runner in each of the runs 51395912619,
+    51395916312, 51395920127, 51395923973 and 51395928405 (`bench/results/2026-12-23-trace-libc-*`).
+    `bench-trace` now rotates its strategies, and a second program times the clock through libc.
+    The jobs drew five CPU models: 3 a Neoverse N2, 2 a Neoverse V3, 3 an EPYC 9V74, 1 an EPYC 7763
+    and 1 an EPYC 9V45. In ns, the lowest and the highest job of each:
+
+    | Work | Neoverse N2 | Neoverse V3 | EPYC 9V74 | EPYC 7763 | EPYC 9V45 |
+    | --- | --- | --- | --- | --- | --- |
+    | a child span | 11.2 to 11.3 | 9.8 to 9.9 | 8.9 to 11.6 | 11.7 | 6.1 |
+    | with 4 attributes | 17.1 to 17.2 | 14.3 to 15.3 | 14.5 to 19.0 | 19.8 | 10.1 |
+    | that span and the clock, with libc | 84.0 to 84.7 | 77.7 to 79.4 | 64.7 to 83.5 | 79.3 | 52.7 |
+    | the clock read twice, with libc | 72.6 to 72.7 | 61.0 to 62.8 | 59.2 to 76.4 | 72.1 | 48.1 |
+    | the clock read twice, without libc | 472.0 to 472.6 | 310.4 to 318.6 | 59.2 to 76.4 | 70.4 | 47.8 |
+
+    Zig 0.16's std looks the vDSO's clock up by `DT_HASH`. The makefile of Linux 7.0's vDSO asks for
+    that table on x86-64 and not on arm64, so std makes a system call there.
+  - The chart (decision 100 as amended on 2026-12-23): `tools/charts_trace.py` draws it from those
+    ten reports, and each release draws it again. 7 tests hold its rules. Mutations, 15,
+    each `CAUGHT`: 13 by `charts_trace_test.py` and 2 by `charts_release_test.py`.
+
+- **Step 66: a clock with no system call (decision 101).** The owner said yes to it on 2026-12-23.
+  Each check below passes:
+  - `zig build test-platform` looks functions up in images that the test writes: with `DT_HASH`, with
+    `DT_GNU_HASH` and with neither, linked at the top of memory, and with offsets past the end.
+  - `zig build platform-check` requires `Clock.find` to find the function on Linux, without libc and
+    with it. Each of 1,000 reads of both clocks must lie between two reads through `std.Io`.
+  - `zig build lint` refuses `platform.Clock` in every other module (`tools/lint/cpu_probe.zig`).
+  - Mutations, 25, each `CAUGHT`: 19 by `test-platform`, 4 by `platform-check` and 2 by
+    `test-tools`. Four were `NOT CAUGHT` at first: an image with no magic number, a wrong offset of
+    the chains, an error of the function that `read` ignores, and `CLOCK_BOOTTIME` for
+    `CLOCK_MONOTONIC`. Each now has a test.
+  - `zig build costs` on the hosted runners at the commit that added `Clock`, with Linux 7.0 and no
+    libc, in ns for one read of the clock. Each row is one job, and the median of its five runs:
+
+    | CPU | through `std.Io` | through `Clock` | Run |
+    | --- | --- | --- | --- |
+    | Neoverse N2 | 230.50 | 31.93 | [51402405045](https://github.com/c4milo/stdx/actions/runs/51402405045) |
+    | Neoverse V3 | 157.87 | 27.17 | [51402408905](https://github.com/c4milo/stdx/actions/runs/51402408905) |
+    | EPYC 9V74 | 23.99 | 22.92 | [51402408905](https://github.com/c4milo/stdx/actions/runs/51402408905) |
+    | EPYC 7763 | 28.90 | 27.09 | [51402412906](https://github.com/c4milo/stdx/actions/runs/51402412906) |
+
+- **Step 67: pages of HTML (decision 102).** The owner asked for it on 2026-12-23. The module
+  `template` holds `Page`, `File` and `write_text`. `zig build test-template` and `zig build
+  template-refusals-check` prove it.
+  - Mutations, against the tests of the module: 24 of 24 `CAUGHT`:
+    - in the escape: no `&` beside `'`, no `<` beside `>`, no `"`, a wrong count after a block, after
+      a part of a block and after a reference, no second move of a short text, and a stop after a
+      block with no space;
+    - in the parser: tags alone on a line that keep the line, a count of sections that does not go
+      down, no limit of the depth of files, and a section that another name ends;
+    - in the check of the HTML: a value in `onclick`, in `srcdoc` and in quotes with no attribute, a
+      section that changes the state, a page that ends in a script, and an end tag that starts a
+      script;
+    - in the writer: an inverted section for each value, a number with no sign, 10 with one digit, a
+      wrong count of digits, a number of 128 bits, and a text past the end of the buffer.
+    - One more check was removed, because no mutation of it could fail a test: another one covers it.
+  - The owner asked for a review of the module on 2026-12-23. It found 11 holes that a mistake in a
+    page could open, and none that a value could open in a page with no mistake. Each has a test:
+    - in the state of the HTML: `<!-->`, `--!>`, `</scripts>`, `<!--` in a script, a form feed, a tag
+      in a `<title>`, a quote in a declaration, `onclick= title="{{a}}"`, and a section that splits a
+      word, as in `<p on{{#a}}{{/a}}click="">`;
+    - in the writer: a section on a text wrote its parts once for each byte, and a link took
+      `javascript:`.
+  - Mutations of the code that closes them: 46 of 47 `CAUGHT` by the tests of the module, after a test
+    for each of 4 that were `NOT CAUGHT` at first. The one `NOT CAUGHT` moves the wide loop of the
+    escape by one block in place of four. It gives the same bytes with more work, so the instruction
+    count holds it and no test can.
+  - One more check was removed, because no mutation of it could fail a test.
+  - The baselines, the chart and the instruction count of decision 102: `bench-template` refuses to time
+    a library whose page differs, and `python3 tools/charts_template_test.py` holds the chart's rules.
+  - The first runs on the hosted runners showed a loss: on a Neoverse N2, zt wrote the long text in
+    10.2 µs and stdx in 14.5 µs. The escape now goes to a special character of a long text in one
+    pass, and finds one with NEON's TBL. Mutations: 9 of 9 `CAUGHT`, after a test for one.
+  - `bench-template` at ac0c9be8, five jobs on each runner. µs is the time of stdx, and each other
+    number is a library's time over that time. A number below 1 is a loss:
+
+    | CPU | small page, µs | askama | zt | table, µs | askama | zt | long text, µs | zt | MiniJinja | Run |
+    | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+    | Neoverse V3 | 0.127 | 0.96 | 1.06 | 36.1 | 1.06 | 1.06 | 6.71 | 1.44 | 4.15 | [51436134117](https://github.com/c4milo/stdx/actions/runs/51436134117) |
+    | Neoverse V3 | 0.130 | 0.94 | 1.03 | 37.0 | 1.03 | 1.04 | 6.72 | 1.44 | 4.15 | [51436137589](https://github.com/c4milo/stdx/actions/runs/51436137589) |
+    | Neoverse V3 | 0.127 | 0.96 | 1.06 | 36.1 | 1.05 | 1.06 | 6.71 | 1.44 | 4.15 | [51436140855](https://github.com/c4milo/stdx/actions/runs/51436140855) |
+    | Neoverse N2 | 0.154 | 1.10 | 1.10 | 46.4 | 1.12 | 1.10 | 6.26 | 1.63 | 5.15 | [51436144457](https://github.com/c4milo/stdx/actions/runs/51436144457) |
+    | Neoverse N2 | 0.155 | 1.10 | 1.10 | 46.4 | 1.12 | 1.10 | 6.29 | 1.62 | 5.08 | [51436147972](https://github.com/c4milo/stdx/actions/runs/51436147972) |
+    | EPYC 7763 | 0.208 | 0.98 | 1.06 | 51.3 | 1.33 | 1.15 | 6.24 | 1.11 | 1.35 | [51436134117](https://github.com/c4milo/stdx/actions/runs/51436134117) |
+    | EPYC 7763 | 0.232 | 0.88 | 0.96 | 51.4 | 1.37 | 1.13 | 6.24 | 1.12 | 1.34 | [51436137589](https://github.com/c4milo/stdx/actions/runs/51436137589) |
+    | Xeon 6975P-C | 0.099 | 1.57 | 1.40 | 30.8 | 1.59 | 1.34 | 6.33 | 0.95 | 1.04 | [51436140855](https://github.com/c4milo/stdx/actions/runs/51436140855) |
+    | EPYC 9V74 | 0.128 | 1.27 | 1.23 | 35.8 | 1.41 | 1.25 | 5.18 | 1.04 | 1.34 | [51436144457](https://github.com/c4milo/stdx/actions/runs/51436144457) |
+    | Xeon 8573C | 0.127 | 1.62 | 1.49 | 37.6 | 1.68 | 1.35 | 8.03 | 0.93 | 1.01 | [51436147972](https://github.com/c4milo/stdx/actions/runs/51436147972) |
+
+  - stdx loses in two places. askama takes 0.88 to 0.98 of its time for the small page, on the Neoverse
+    V3 and the EPYC 7763. zt takes 0.93 and 0.95 of its time for the long text, on the two Xeons. zt
+    also takes 0.96 of it for the small page, in one job of two on the EPYC 7763.
+  - Each library that the table leaves out takes more than 3 times as long as stdx for the small page
+    and for the table.
+
+- **Step 68: checks of bytes in memory (decision 103).** The owner asked for it on 2026-12-23. The
+  module `bytes` holds `zeroed` and `no_padding`. `zig build test-bytes` proves it.
+  - Mutations, against `zig build test-bytes`: 4 of 4 `CAUGHT`: another byte for
+    zero, the first byte alone, an empty slice refused, and the size of the type in place of its fields.
+
+- **Step 69: the lookup of one member of an object (decision 104).** From RFC 8259 §4. The owner asked
+  for it on 2026-12-23. `json` gains `find_member` and `find_first_element`. `zig build test-json`
+  proves it.
+  - Mutations, against `zig build test-json` with this file's tests alone: 13 of 13 `CAUGHT`. Among them:
+    a member of an inner object that counts, an inner object that does not add to the depth, a loop with a
+    lower bound, a name that only starts like the one asked for, and half of the storage.
+  - Not measured: no benchmark ran.
+
+- **Step 70: a parser of TOML (decision 105).** From TOML 1.1.0, whose text is in `docs/specs/toml/`. The
+  owner asked for it on 2026-12-24. The module `toml` holds `Parser`, `Document`, `Table` and `Value`.
+  `zig build test-toml` proves it, and `zig build toml-suite -Doracles` gives it the 720 documents of
+  toml-test: it takes the 218 valid ones with the values that the suite names, and refuses the 502 others.
+  - Mutations, against `zig build test-toml`: 38 of 38 `CAUGHT`. Among them: a header given twice, a dotted
+    key that adds to a table of a header, a header that adds to an inline table, an index that loses a
+    member when it grows, one node past the memory, a leading zero, the first surrogate and a mantissa past
+    53 bits. Five were `NOT CAUGHT` at first, and the tests gained a case for each. Two of them let a key
+    of the open table be defined twice.
+  - A review found that `std.fmt.parseFloat` of Zig 0.16.0 reads some floats with underscores wrong: 1 for
+    a number that is 1.96, and an integer overflow for another. The parser now gives it digits alone, and
+    20,000 drawn floats hold each number with underscores to the same one without them.
+  - `tools/fuzz.sh 200K` ran the fuzz property 202,367 times with no failure.
+  - `zig build bench-toml -Doracles` on the hosted runners (run 51635553486, one job on each) timed nine
+    documents. stdx was the fastest of the ten parsers on 8 on the EPYC 9V74 and on 7 on the Neoverse N2.
+    Against the fastest other parser on each document, it ran at 1.07 to 1.77 and at 1.17 to 1.40 there.
+    The losses:
+    - toml++'s benchmark, against teptris: 0.99 on the EPYC, and 0.94 on the N2;
+    - a task runner's settings, against toml-spanner: 0.95 on the N2.
 
 ## 9. Performance
 

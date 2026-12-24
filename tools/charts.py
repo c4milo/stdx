@@ -21,7 +21,9 @@ learns (decision 45).
 
 A benchmark whose libraries differ by orders of magnitude, regex, is drawn by charts_wide.py,
 which states its own rules. The chart of `log` gives the ns of one record by way, and
-charts_log.py draws it by its own rules.
+charts_log.py draws it by its own rules. The chart of `trace` gives the ns of one span, and
+charts_trace.py draws it. The chart of `template` gives each library's time over stdx's, and
+charts_template.py draws it.
 
 An encoder's panel is its speed-size frontier: one point for each library at each level, its
 speed over the files, total octets over total time, in multiples of one baseline's middle level in
@@ -353,6 +355,10 @@ SPECS = {
         Files("base 64 decode, GB/s of octets", "stdx", "Rust base64", ["Go encoding/base64", "std.base64"],
               "base64 decoding by octets a call, in multiples of Rust's base64 crate's speed"),
     ]),
+    "toml": ("TOML", [
+        Files("Parsing, MB/s", "stdx", "teptris", ["toml-spanner", "Rust toml", "go-toml"],
+              "TOML parsing by document, in multiples of teptris's speed"),
+    ]),
     "checksum": ("checksums", [
         Files("CRC-32, GB/s", "stdx*", "libdeflate", ["zlib-ng", "Wuffs", "zlib"],
               "CRC-32 by octets a call, the path the CPU runs, in multiples of libdeflate's speed"),
@@ -566,6 +572,12 @@ def draw(benchmark, paths, previous=None, previous_tag=None, tag=None):
     if benchmark == "log":
         import charts_log
         return charts_log.draw(sys.modules[__name__], benchmark, paths, previous, previous_tag, tag)
+    if benchmark == "trace":
+        import charts_trace
+        return charts_trace.draw(sys.modules[__name__], benchmark, paths, previous_tag, tag)
+    if benchmark == "template":
+        import charts_template
+        return charts_template.draw(sys.modules[__name__], benchmark, paths, previous, previous_tag, tag)
     if benchmark not in SPECS:
         import charts_wide
         return charts_wide.draw(sys.modules[__name__], benchmark, paths, previous, previous_tag, tag)

@@ -1,0 +1,12 @@
+// What each case's operations cost, written by pepegrillo's instructions tool. Write it anew
+// with --rewrite, in a commit that says why the counts moved.
+.{
+    .counter = "cachegrind 3.26.0",
+    .zig = "0.16.0",
+    .target = "aarch64-linux",
+    .cases = .{
+        .{ .name = "table", .rounds = 20, .instructions = 13579320 },
+        .{ .name = "text", .rounds = 20, .instructions = 1286516 },
+        .{ .name = "order", .rounds = 1000, .instructions = 2286984 },
+    },
+}

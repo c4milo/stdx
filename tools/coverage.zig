@@ -23,10 +23,15 @@ const directories = [_][]const u8{
     "src/compress/brotli",
     "src/encoding/json",
     "src/encoding/base64",
+    "src/encoding/toml",
     "src/platform",
     "src/regex",
     "src/log",
+    "src/trace",
     "src/unicode",
+    "src/uuid",
+    "src/template",
+    "src/bytes",
 };
 
 pub fn main(init: std.process.Init) !void {

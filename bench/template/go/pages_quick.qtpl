@@ -1,0 +1,9 @@
+The pages of bench-template, for quicktemplate. pages_quick.qtpl.go is what its compiler, qtc 1.8.0, writes from this file.
+
+{% package main %}
+
+{% func quickTable(page *tablePage) %}<!DOCTYPE html><html><head><title>{%s page.Title %}</title></head><body><h1>{%s page.Title %}</h1><table>{% for i := range page.Rows %}{% code row := &page.Rows[i] %}<tr><td>{%dul uint64(row.ID) %}</td><td>{%s row.Name %}</td><td><a href="/people/{%s row.Slug %}">{%s row.Slug %}</a></td><td>{%s row.Note %}</td></tr>{% endfor %}</table></body></html>{% endfunc %}
+
+{% func quickText(page *textPage) %}<article>{%s page.Text %}</article>{% endfunc %}
+
+{% func quickOrder(page *orderPage) %}<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Order {%dul uint64(page.Number) %}</title><link rel="stylesheet" href="/style.css"></head><body><header><a href="/">A shop</a><nav><a href="/orders">Orders</a><a href="/account">Account</a><a href="/help">Help</a></nav></header><main><h1>Order {%dul uint64(page.Number) %}</h1><p>Hello {%s page.Customer.Name %}, thank you for your order. We send you a message when it leaves our warehouse.</p>{% if page.IsLate %}<p class="late">It arrives later than planned.</p>{% endif %}{% if page.Note != "" %}<blockquote>{%s page.Note %}</blockquote>{% endif %}<table class="items"><tr><th>Item</th><th>Count</th><th>Price</th></tr>{% for i := range page.Items %}{% code item := &page.Items[i] %}<tr><td>{%s item.Name %}</td><td>{%dul uint64(item.Count) %}</td><td>{%s item.Price %}</td></tr>{% endfor %}</table><p>Questions? <a href="mailto:help@shop.example">Write to us</a>, and name the order.</p></main><footer><p>A shop, 1 Main Street</p></footer></body></html>{% endfunc %}

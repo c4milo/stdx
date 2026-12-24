@@ -25,6 +25,8 @@ cd docs/rfcs && shasum -a 256 -c SHA256SUMS
   the `regex` module (decision 86).
 - RFC 9260 and 7143 were downloaded on 2026-12-16 from `https://www.rfc-editor.org/rfc/rfcNNNN.txt`,
   for CRC-32C in the `hash` module (decision 96).
+- RFC 9562 was downloaded on 2026-12-23 from `https://www.rfc-editor.org/rfc/rfc9562.txt`, for
+  the `uuid` module (decision 99).
 
 ## Later revisions
 
@@ -44,6 +46,9 @@ updates RFC 9485, and RFC 9485 obsoletes none.
 On 2026-12-16, `https://www.rfc-editor.org/rfc/rfcNNNN.json` named no RFC that obsoletes or
 updates RFC 9260 or 7143. RFC 9260 obsoletes RFC 4960, and RFC 7143 obsoletes RFC 3720. stdx
 never reads or cites either.
+
+On 2026-12-23, `https://www.rfc-editor.org/rfc/rfc9562.json` named no RFC that obsoletes or
+updates RFC 9562. RFC 9562 obsoletes RFC 4122, which stdx never reads or cites.
 
 RFC 8259 obsoletes RFC 7159, which RFC 7464 cites for its JSON-text. stdx reads that JSON-text as
 RFC 8259 defines it.
@@ -95,6 +100,11 @@ RFC 9260's errata change nothing the `hash` module does, as the RFC Editor's pag
 2026-12-16. None of its nine errata is against §6.8 or Appendix A, and none names the CRC32c
 checksum. RFC 7143 has no errata.
 
+RFC 9562's two errata change nothing the `uuid` module does, as a stored copy of the RFC Editor's
+page showed them on 2026-12-23. [7929](https://www.rfc-editor.org/errata/eid7929) is verified
+against §B.2, an example of version 8, which stdx does not make.
+[7931](https://www.rfc-editor.org/errata/eid7931) is reported and editorial.
+
 ## Compression
 
 | RFC | Title | What stdx uses it for |
@@ -136,3 +146,9 @@ RFC 9110 §8.4 defines the HTTP content codings these formats serve. stdx makes 
 | RFC | Title | What stdx uses it for |
 |---|---|---|
 | [9485](rfc9485.txt) | I-Regexp: An Interoperable Regular Expression Format | `regex`: the grammar every pattern is held to (§3), with the forms decision 86 adds, and the limits an implementation may set on range quantifiers (§8). RFC 3629 above is the UTF-8 of a pattern and of a text |
+
+## Identifiers
+
+| RFC | Title | What stdx uses it for |
+|---|---|---|
+| [9562](rfc9562.txt) | Universally Unique IDentifiers (UUIDs) | `uuid`: the text and the byte order (§4), the variant (§4.1), version 7 (§5.7) with its fraction of a millisecond (§6.2, method 3), the nil UUID (§5.9) and the example of §A.6 |

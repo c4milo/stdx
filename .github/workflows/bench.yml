@@ -18,7 +18,7 @@ on:
       benchmark:
         description: "Which benchmark to run"
         type: choice
-        options: [costs, deflate, checksum, profile, zstd, brotli, json, base64, regex, log]
+        options: [costs, deflate, checksum, profile, zstd, brotli, json, base64, regex, log, trace, template, toml]
         default: deflate
       base:
         description: "A commit, branch or tag to benchmark first, in the same job; empty for none"
@@ -181,6 +181,9 @@ jobs:
             base64) step=bench-base64; options=-Doracles ;;
             regex) step=bench-regex; options=-Doracles ;;
             log) step=bench-log; options=-Doracles ;;
+            trace) step=bench-trace; options=-Doracles ;;
+            template) step=bench-template; options=-Doracles ;;
+            toml) step=bench-toml; options=-Doracles ;;
             profile)
               # perf_event_open lets a process count its own events only where the kernel allows it.
               sudo sysctl -w kernel.perf_event_paranoid=1

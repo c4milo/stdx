@@ -40,7 +40,9 @@ check lands with its step.
   prints, or makes a syscall. `src/platform/`'s detection reads the auxiliary vector, which is
   memory, and runs CPUID, XGETBV, `mrs` and `msr`, which are instructions (decision 40 as amended
   on 2026-11-26). On aarch64 Linux its `mrs` of MIDR_EL1 is an instruction that the kernel traps
-  and emulates, where AT_HWCAP says that the kernel does.
+  and emulates, where AT_HWCAP says that the kernel does. `platform.Clock` calls the function that
+  the kernel maps into the process. It makes a system call by itself where the machine's counter is
+  not for programs (decision 101).
 - **Mechanism.** No source names `std.posix`, `std.os`, `std.c`, `std.fs`, `std.net`,
   `std.Thread`, `std.Io`, `std.process`, `std.log` or `std.debug.print` (decision 2), but for
   `getauxval`, which reads memory (decision 21), in `src/platform/` alone (decisions 21 and 40 as
@@ -60,9 +62,11 @@ check lands with its step.
 
 ### INV-3: no source reads a clock or randomness
 
-- **Claim.** No code under `src/` reads the time or draws a random number.
+- **Claim.** No code under `src/` reads the time or draws a random number, but for
+  `platform.Clock.read`, which the program calls (decision 101). No other module names it.
 - **Mechanism.** No source names `std.time`, `std.Random` or `std.crypto.random` (decision 5).
-- **Check.** Lint rule `tools/lint/determinism.zig`, step 0.
+- **Check.** Lint rule `tools/lint/determinism.zig`, step 0. Lint rule `tools/lint/cpu_probe.zig`
+  refuses `platform.Clock` outside `src/platform/`, step 66.
 - **Violation.** An encoder that gives up on a slow match search after a deadline, or a hash seeded
   at random.
 
@@ -361,3 +365,35 @@ check lands with its step.
   to a compile error. Steps 43, 44 and 47.
 - **Violation.** A writer that lets a line feed or ESC through inside the quotes, so a peer's
   value starts a record of its own or sends a terminal a control sequence.
+
+### INV-23: each request that `trace` writes is one that a collector can read
+
+- **Claim.** The body that `Batch.finish` gives is a valid `ExportTraceServiceRequest` of OTLP, and
+  each `string` in it is UTF-8, whatever bytes the attributes, the names and the messages hold. The
+  request holds each span whole or not at all. Each sampled span reaches a batch once, in the order
+  of the ends, or `Tracer.dropped_spans` counts it.
+- **Mechanism.** The drain makes each string UTF-8 before it writes it. A span that does not fit
+  leaves the batch as it was. The producer stores its index with release order after the bytes of a
+  record, and the consumer loads it with acquire order (decision 100).
+- **Check.** Seeded check: a reader written apart from the encoder reads the requests of the tests
+  and of the fuzzer (`src/trace/otlp_reader_test.zig`, `src/trace/trace_fuzz_test.zig`), and
+  `zig build trace-ring-check` holds the order and the counts across threads. Step 65.
+- **Violation.** A string cut in the middle of a character, which makes a collector refuse the other
+  spans of the request.
+
+### INV-24: what `toml` says of a document comes from the document alone
+
+- **Claim.** `Parser.parse` gives the same verdict, the same place of a refusal and the same values for
+  a document, whatever the seed, the CPU's features and the bytes that the memory held before. `get`
+  finds each member that `members` gives. A document of `len` bytes that breaks no rule of TOML 1.1.0
+  fits in `Storage(len)`.
+- **Mechanism.** The seed enters the hash alone, and a search compares the bytes of the keys after it.
+  Each short path gives null for a text that it does not take, and the long path decides
+  (decision 105). A node takes 2 bytes of a document at least, and no text is longer without its
+  escapes.
+- **Check.** Seeded check: the fuzzer and 22,000 drawn documents parse each document twice, with other
+  seeds, features and old bytes, and then parse what a writer of the tests made from the values
+  (`src/encoding/toml/toml_properties_test.zig`). `zig build toml-suite -Doracles` holds the verdicts
+  and the values to toml-test. Step 70.
+- **Violation.** A member of an open table whose hash the parser does not keep, so a second definition
+  of its key passes in some documents and not in others.

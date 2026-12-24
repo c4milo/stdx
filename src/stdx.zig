@@ -38,6 +38,7 @@ pub const unicode = @import("unicode");
 pub const encoding = struct {
     pub const json = @import("json");
     pub const base64 = @import("base64");
+    pub const toml = @import("toml");
 };
 
 /// Regular expressions matched in time linear in the text: RFC 9485's grammar and RE2's forms
@@ -47,6 +48,22 @@ pub const regex = @import("regex");
 /// The records of a structured log: a level, a comptime message and fields, written in logfmt,
 /// as `std` names `std.log` (decision 91).
 pub const log = @import("log");
+
+/// OpenTelemetry spans: a thread copies each finished span into a ring of its own, and a batch
+/// encodes the spans as the body of an OTLP request (decision 100).
+pub const trace = @import("trace");
+
+/// UUIDs (RFC 9562): a new one of version 7, from the caller's clock and random bytes, and the text
+/// of any (decision 99).
+pub const uuid = @import("uuid");
+
+/// Pages of HTML from template files, which the compiler turns into the copies, branches and loops
+/// that write them (decision 102).
+pub const template = @import("template");
+
+/// Two checks for a struct that a program writes as its bytes in memory: no padding, and reserved bytes
+/// that are zero (decision 103).
+pub const bytes = @import("bytes");
 
 /// What the CPU a program runs on offers, read once when the program starts: `CpuFeatures`, which
 /// a program passes to each codec's `init` and to `crypto.init`, and the read and the set of a
@@ -89,11 +106,16 @@ test "each category names its modules" {
     try std.testing.expect(@hasDecl(compress.gzip, "Decoder"));
     try std.testing.expect(@hasDecl(encoding.json, "TextReader"));
     try std.testing.expect(@hasDecl(encoding.base64, "Encoder"));
+    try std.testing.expect(@hasDecl(encoding.toml, "Parser"));
     try std.testing.expect(@hasDecl(hash, "crc32"));
     try std.testing.expect(@hasDecl(unicode.utf8, "Validator"));
     try std.testing.expect(@hasDecl(unicode, "property"));
     try std.testing.expect(@hasDecl(regex, "Searcher"));
     try std.testing.expect(@hasDecl(log, "Logger"));
+    try std.testing.expect(@hasDecl(trace, "Tracer"));
+    try std.testing.expect(@hasDecl(uuid, "Uuid"));
+    try std.testing.expect(@hasDecl(template, "Page"));
+    try std.testing.expect(@hasDecl(bytes, "zeroed"));
     try std.testing.expect(@hasDecl(platform, "CpuFeatures"));
     try std.testing.expect(@hasDecl(testing.fuzz_input, "slices"));
     try std.testing.expect(!@hasDecl(codec, "Features"));

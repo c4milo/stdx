@@ -131,6 +131,62 @@
             .hash = "mvzr-0.3.9-ZSOky6t2AQCA7efmm5EYbPb5sOdbXa4EFsUgYbQ6hZv9",
             .lazy = true,
         },
+        // bench-template's Zig baselines of decision 102, from design §8 step 67: zt 0.2.1, at its
+        // latest commit on 2026-12-23.
+        .zt = .{
+            .url = "https://github.com/lalinsky/zt/archive/061e59dfec493d1c43e4417e8394daf6d70ddcc3.tar.gz",
+            .hash = "zt-0.2.1-oSxxLPnUAgDnCeXbjek_Rjh94dDPN3VdHkD-J_HjVmOH",
+            .lazy = true,
+        },
+        // ztl, which names no release, at its last commit that Zig 0.16 builds, of 2026-06-07.
+        .ztl = .{
+            .url = "https://github.com/karlseguin/ztl/archive/ab5782eeadf6e2d50c152a17588c2ba8bb02436f.tar.gz",
+            .hash = "ztl-0.0.0-XMYgXFcdBQAlVCTnNxQwUmKOf7Uqkw-B1xSkns62dhqo",
+            .lazy = true,
+        },
+        // zmpl 0.0.1, at its last commit that Zig 0.16 builds, of 2026-10-09.
+        .zmpl = .{
+            .url = "https://github.com/jetzig-framework/zmpl/archive/0cb5ef895b3a8b84792c2284418160bb0d0930ff.tar.gz",
+            .hash = "zmpl-0.0.1-SYFGBrWyAwALhLkr0lYAlb192HFj9wf0lFpc7iLkqkEP",
+            .lazy = true,
+        },
+        // toml-test, the test suite of the TOML project (decision 105, design §8 step 70), at its latest
+        // commit on 2026-12-24.
+        .toml_test = .{
+            .url = "https://github.com/toml-lang/toml-test/archive/96fd088448ec0f4d9f061c730ed7854399c46faf.tar.gz",
+            .hash = "N-V-__8AAOYmBQD-SjHDjqr4HxwZkZ8-RCBUvf7uHAuf9tS8",
+            .lazy = true,
+        },
+        // bench-toml's baselines and documents (decision 105). build/oracle_toml.zig fetches teptris.
+        // tomlc17, in C, at its commit of 2026-11-16.
+        .tomlc17 = .{
+            .url = "https://github.com/cktan/tomlc17/archive/93f6a3eedeaeba594cd6b8831222e1e036823142.tar.gz",
+            .hash = "N-V-__8AAMf1BAC1vdAWM6-saFtFXRcIP0hFZi7GD7hqN0gf",
+            .lazy = true,
+        },
+        // toml++, in C++, at its latest commit on 2026-12-24.
+        .tomlplusplus = .{
+            .url = "https://github.com/marzer/tomlplusplus/archive/9a9993380b01a15039342e3fa2fd177ef708b13a.tar.gz",
+            .hash = "N-V-__8AAN6xVQDQ9tTxbla8ExH6G4hXMFJ3842G6t5Rbwtk",
+            .lazy = true,
+        },
+        // z-toml 0.4.1, in Zig.
+        .z_toml = .{
+            .url = "https://github.com/eneskemalergin/z-toml/archive/53d891af838b13bbe727a0f20030aea19a1233ce.tar.gz",
+            .hash = "z_toml-0.4.1-QKon87ZJCADvMa8T85VNGDHfVD-GJ4RFPQtzFPnT8YIC",
+            .lazy = true,
+        },
+        // Documents alone: cargo builds toml-spanner, and go builds go-toml, from their own registries.
+        .toml_spanner = .{
+            .url = "https://github.com/exrok/toml-spanner/archive/c2d94d98744d7dcde8a28fbe927bc92ec212ecc4.tar.gz",
+            .hash = "N-V-__8AAKpyJgC0zV1Xzn5nc3AbyL1yY5yjGB5Ex1GXqcOK",
+            .lazy = true,
+        },
+        .go_toml = .{
+            .url = "https://github.com/pelletier/go-toml/archive/686c980c47581bf19b6119b60e9a59f2aed04170.tar.gz",
+            .hash = "N-V-__8AAPoNHABizRJE2gYy55NvvljJhapbZu9Jg8zJgYMh",
+            .lazy = true,
+        },
     },
     .paths = .{
         "build.zig",

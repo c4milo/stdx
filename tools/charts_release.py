@@ -132,7 +132,7 @@ def moved_rows(chart, name=None):
 def compared_none(drawn):
     """Whether the previous release left no report of any chart, as a release before decision 85's
     amendment of 2026-11-26 did."""
-    return all(chart.comparison == chart_change.NO_REPORTS for _, chart in drawn)
+    return all(chart.comparison in (chart_change.NO_REPORTS, chart_change.NO_REFERENCE) for _, chart in drawn)
 
 
 def summary_line(chart, previous_tag):
@@ -191,7 +191,10 @@ def notes(drawn, tag, previous_tag, same_jobs=False):
               f"the noise. [The charts and their verdicts]({PAGE}).", "",
               "| Chart | Faster | Slower | Rows |", "| --- | ---: | ---: | ---: |"]
     others = []
+    alone = [chart.title for _, chart in drawn if chart.comparison == chart_change.NO_REFERENCE]
     for _, chart in drawn:
+        if chart.comparison == chart_change.NO_REFERENCE:
+            continue
         if chart.comparison != chart_change.COMPARED:
             others.append(chart.title)
             continue
@@ -200,6 +203,8 @@ def notes(drawn, tag, previous_tag, same_jobs=False):
     if others:
         lines += ["", f"These charts mark nothing, since {previous_tag} ran them on another CPU model or with "
                   "another Zig version, or left no report of them: " + "; ".join(others) + "."]
+    if alone:
+        lines += ["", "These charts compare no two releases, since they time no work of another library: " + "; ".join(alone) + "."]
     moved = [row for name, chart in drawn for row in moved_rows(chart, name)]
     if moved:
         lines += ["", "<details>", "<summary>Rows that changed</summary>", "",
