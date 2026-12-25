@@ -336,10 +336,10 @@ Change this section when a step adds or renames a command.
   `src/codec/codec_proofs.zig` with sapo under CBMC (decision 97 as amended). `utf8.zig` and
   `codec.zig` name them as `pub const proofs`. The step roots a module of its own at each of the two
   and gives it `sapo`; the library's modules receive no package. `build/proofs.zig` lists the root
-  files. `-- <part>` proves the proofs whose names hold the part, and the run of a module that has
-  none then ends with an error. sapo's build takes `cbmc` from the path, or fetches a bundle of
-  CBMC, Kissat and Z3 for an x86-64 or arm64 Linux host or an arm64 macOS host. `tools/ci.sh` runs
-  the step only where cbmc is on the path. It is not part of `zig build test`.
+  files. `-- <part>` proves the proofs whose names hold the part, and fails where no name in any
+  module holds it. sapo's build takes `cbmc` from the path, or fetches a bundle of CBMC, Kissat and
+  Z3 for an x86-64 or arm64 Linux host or an arm64 macOS host. `tools/ci.sh` runs the step on both
+  runners. It is not part of `zig build test`.
 - Lean proofs: `zig build lean` builds `spec/lean/` with lake through pepegrillo's `lean` engine,
   then checks `src/unicode/utf8/utf8_vectors.txt`, `src/encoding/json/number_vectors.txt`,
   `src/regex/utf8_split_vectors.txt` and `src/regex/matcher_vectors.txt` are what the proved

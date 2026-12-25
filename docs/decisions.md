@@ -9368,6 +9368,8 @@ last part lists what still waits on a ruling.
     - On an x86-64 Linux machine with 4 CPUs, the 22 proofs took 84 s together. The longest one,
       `proof_read_bits`, took 30 s, and the largest peak was 293 MiB.
     - The proofs found no fault in `codec`.
+    - CI. The owner ruled on 2026-12-25 that `tools/ci.sh` runs the step on every push, on both runners.
+      sapo's build fetches CBMC for each one, so no runner installs it.
 
     **What it leaves out.**
     - Longer slices. A proof of the byte reader and writer takes up to 40 bytes, one of the bit reader
