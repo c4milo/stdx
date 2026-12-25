@@ -14,6 +14,7 @@ const root_files = [_][]const u8{
     "src/unicode/utf8/utf8.zig",
     "src/codec/codec.zig",
     "src/uuid/uuid_proofs.zig",
+    "src/rate/rate_proofs.zig",
 };
 
 /// The MiB that a proof may hold. sapo's own limit, 4096, lets fewer proofs run at once.

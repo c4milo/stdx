@@ -9800,3 +9800,38 @@ last part lists what still waits on a ruling.
        a fill for each.
      - A limit of depth. A loop needs none.
      - A writer of TOML. No program needs it yet.
+
+106. **A module `rate`: how often each network may ask a server.** The owner asked on 2026-12-25 for a
+     limit that servers share, and said yes to a move of one server's limiter into stdx. The choices
+     below are the writer's, for the owner's review.
+
+     **What it is.** A server does some work for strangers: it makes a record, or it checks a code that
+     a person types. `stdx.rate.Limiter` tells whether the network of a client may ask for more. Each
+     network has a stock of permits that fills up at an even rate, and a request takes some of them.
+
+     **What a network is.** One computer has a whole IPv6 network of 64 bits, so the limit counts that
+     and not each address. A customer often has a site of 48 bits, which holds 65,536 networks (RFC 6177
+     §2). So each site has a stock too, 8 times as large. An IPv4 address is a network of its own.
+
+     **How it works.** The table keeps one time for each network: when its stock is full again. No work
+     happens between two requests. The table has a fixed size, and 8 networks share a set. When a set has
+     no place, it forgets the network with the fullest stock. So a crowd of networks cannot make the
+     limiter refuse a new one, but it can make it forget one that asked little.
+
+     **What the caller must know.** The caller passes the time and a random seed (non-negotiable 4). The
+     loopback network has a limit too, and the caller decides whether to ask for it. A limiter belongs to
+     one thread, so a server with 8 threads lets a network have up to 8 stocks. The counts are gone after a
+     restart.
+
+     **What it does not do.** A connection costs a server work before the first request, for the keys of
+     TLS. A firewall can drop it before that, and this module cannot.
+
+     The alternatives refused:
+     - A count for each window of time. A client can use two windows' counts around the change of the
+       window.
+     - A stock with its size and the time of its last use, the token bucket. It gives the same answers
+       from two numbers in place of one.
+     - A sketch of counts, such as count-min. It takes less memory, but it can refuse a network for what
+       others asked.
+     - A lock around one table for all threads. The threads would wait for each other on each request.
+     - A key of any type in place of a network. No program needs it yet, and the site needs an address.

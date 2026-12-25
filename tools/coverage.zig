@@ -32,6 +32,7 @@ const directories = [_][]const u8{
     "src/uuid",
     "src/template",
     "src/bytes",
+    "src/rate",
 };
 
 pub fn main(init: std.process.Init) !void {
