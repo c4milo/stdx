@@ -97,8 +97,8 @@ else
   rows+=("| lean proofs | skipped: no lake | 0 s |")
   rows+=("| matcher model | skipped: no lake | 0 s |")
 fi
-# Decision 97: sapo's proofs of the `utf8` module under CBMC, where cbmc is on the path. No
-# runner installs CBMC yet.
+# Decision 97: sapo's proofs of the `utf8` and `codec` modules under CBMC, where cbmc is on the
+# path. No runner installs CBMC yet.
 if command -v cbmc >/dev/null 2>&1; then
   run_check "model checks" zig build verify
 else

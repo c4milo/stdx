@@ -9349,6 +9349,33 @@ last part lists what still waits on a ruling.
     - The tail's step back over a cut character has no code now. In its place: the last block with
       no `incomplete_octets` failed both proofs of `valid` at 32 and 35 bytes, and the two new ones.
 
+    **Amended on 2026-12-25: the module `codec` holds proofs too.** The owner asked whether stdx can be
+    proved, and chose to start with `codec`, whose types read a peer's bytes for each decoder.
+    - `src/codec/codec_proofs.zig` holds 22 proofs, and `codec.zig` names it as `pub const proofs`, as
+      `utf8.zig` does. `build/proofs.zig` roots a module of its own at `codec.zig`.
+    - Each proof starts from any state that the type can hold, makes one call, and leaves such a state.
+      So the proofs cover each run of calls, of any length, over slices inside the bounds below.
+    - `Reader` and `Writer`: each call reads or writes the next bytes, moves by their count, and changes
+      no other byte. A refused call changes nothing. An integer reads back in both byte orders.
+    - `BitReader`, `BitWriter` and `BackwardBitReader`: each bit is the one that a stream read bit by bit
+      gives, no bit is lost, and none comes twice. `store` writes what `drain` writes.
+    - `Window`: `back` and `copy_back` give the bytes that `push` and `append` wrote, across the end of the
+      ring, and no byte from before `init` (invariant 10).
+    - `Field` holds its bytes in order. `overlap` finds each shared byte. Invariant 7 implies invariant 8.
+    - Each of 29 mutations of the module failed a proof. Two of them passed the first form of the
+      proofs: one read began at the start of a call alone, and one refusal of `make_room` was taken
+      when the bits fitted. The proofs now begin in the middle of a call, and ask for the refusal's cause.
+    - On an x86-64 Linux machine with 4 CPUs, the 22 proofs took 84 s together. The longest one,
+      `proof_read_bits`, took 30 s, and the largest peak was 293 MiB.
+    - The proofs found no fault in `codec`.
+
+    **What it leaves out.**
+    - Longer slices. A proof of the byte reader and writer takes up to 40 bytes, one of the bit reader
+      12, and one of the backward reader 24. The ring has 16 bytes. The code is one text for each
+      capacity, and a ring of 32 KiB gave no result inside 4096 MiB.
+    - `prefix_code` and `match_finder`, which only the encoders use, and `IoReader` and `IoWriter`.
+    - The decoders themselves. Their tables and loops are too large for this method.
+
 98. **Two options of the `json` encoder: an indented text, and no member for a null optional.**
     Ruled by the owner on 2026-12-20. The owner asked for an option that writes an indented
     text, and then for one that leaves out a member that is null. The owner chose three points

@@ -136,7 +136,8 @@ check lands with its step.
   violation turned out to have no case.
 - **Check.** Invariant 7's runtime assertion, `codec.check_progress`, at every public call's exit;
   the split driver's bound on calls per octet; seeded check with empty calls in the split
-  schedule. Steps 3 and 5.
+  schedule. Steps 3 and 5. `proof_a_call_makes_progress` proves that invariant 7 implies this one
+  (decision 97 as amended).
 - **Violation.** A decoder that returns `needs_room` with room left, so a caller loops forever.
 
 ### INV-9: every loop over input-derived counts is bounded
@@ -194,6 +195,8 @@ check lands with its step.
   It runs through the checked path and through every fast path, across a gzip member boundary,
   and across a Zstandard frame boundary. Steps 5, 6, 7, 11 and 12. The fuzzer's frame of step 40
   is a named test: a split that ends a call between a sequence's literals and its match.
+  `proof_window_append` proves for `codec.Window` that each octet in its reach is one that `append`
+  wrote since `init`, for a ring of 16 octets (decision 97 as amended).
 - **Violation.** A distance checked against the window's size instead of the octets written since
   `init`, which lets a stream read the previous message's octets.
 
@@ -239,8 +242,9 @@ check lands with its step.
 - **Mechanism.** A module can import only what `build/modules.zig` gives it. `platform` imports
   nothing, so a module that imports it reaches no other module through it. The graph gives the
   codecs `platform`, and with it the detection, so a lint rule refuses the call. `zig build verify`
-  roots a module of its own at `utf8.zig` and gives it sapo (decision 97 as amended). That module
-  is no library module: `build/modules.zig` gives the library's `utf8` no package.
+  roots a module of its own at `utf8.zig` and one at `codec.zig`, and gives each one sapo (decision 97
+  as amended). Neither is a library module: `build/modules.zig` gives the library's `utf8` and `codec`
+  no package.
 - **Check.** Lint rule `tools/lint/module_graph.zig` pins the graph; `zig build graph-check`
   compiles fixtures that import a wrapper, another codec, `json`, `base64`, `regex`, `utf8`,
   `unicode`, a package and the oracle bindings from inside `src/compress/deflate/`, and requires each

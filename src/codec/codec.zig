@@ -16,6 +16,8 @@
 //!   64): `split`, the seeded split driver every codec's tests run their streams under (decision
 //!   15), and `io_parts`, the source and the destination the `std.Io` tests give octets and room
 //!   to in parts.
+//! - `proofs`: sapo's proofs of the types above, which only `zig build verify` compiles (decision 97 as
+//!   amended).
 //!
 //! The module imports `platform` alone, for `platform.CpuFeatures`, the CPU features the caller
 //! detects once and passes to each codec's `init` (decision 21 as amended on 2026-11-24).
@@ -52,6 +54,11 @@ pub const IoWriter = @import("io_writer.zig").IoWriter;
 pub const testing = @import("testing.zig");
 pub const match_finder = @import("match_finder.zig");
 pub const prefix_code = @import("prefix_code.zig");
+
+/// sapo's proofs of the checked readers and writers, the window and the field (decision 97 as amended on
+/// 2026-12-25). sapo's proof build alone uses a proof, and gives the module `sapo`. Code in another
+/// build that uses a proof fails to compile, since that build has no module `sapo`.
+pub const proofs = @import("codec_proofs.zig");
 
 test {
     _ = status;
