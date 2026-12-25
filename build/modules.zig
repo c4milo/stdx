@@ -83,6 +83,8 @@ pub const Modules = struct {
     template: *std.Build.Module,
     /// Two checks of bytes in memory (decision 103). Imports nothing.
     bytes: *std.Build.Module,
+    /// How often each network may ask a server for something (decision 106). Imports nothing.
+    rate: *std.Build.Module,
     /// chapulin's cryptography, through its Zig module (decision 87): null unless the build passed
     /// `.crypto = true`.
     crypto: ?*std.Build.Module,
@@ -206,6 +208,7 @@ pub fn add(b: *std.Build, settings: Settings) Modules {
     const uuid = library(b, "uuid", "uuid", settings);
     const template = library(b, "template", "template", settings);
     const bytes = library(b, "bytes", "bytes", settings);
+    const rate = library(b, "rate", "rate", settings);
 
     // chapulin's cryptography (decision 87). `log` and `stdx` import it, and no codec reaches it.
     const crypto: ?*std.Build.Module = if (settings.chapulin) |chapulin| crypto_module(b, settings, chapulin, platform) else null;
@@ -257,6 +260,7 @@ pub fn add(b: *std.Build, settings: Settings) Modules {
     stdx.addImport("uuid", uuid);
     stdx.addImport("template", template);
     stdx.addImport("bytes", bytes);
+    stdx.addImport("rate", rate);
     // The seeds' writer, for the tests of a dependent (decision 90 as amended on 2026-12-04).
     stdx.addImport("fuzz_input", fuzz_input);
 
@@ -281,6 +285,7 @@ pub fn add(b: *std.Build, settings: Settings) Modules {
         .uuid = uuid,
         .template = template,
         .bytes = bytes,
+        .rate = rate,
         .crypto = crypto,
         .stdx = stdx,
     };

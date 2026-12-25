@@ -87,9 +87,10 @@ threads, and formats that are not the four HTTP codings, but for JSON (decision 
 | `trace` | OpenTelemetry spans: a ring for each thread that makes spans, W3C's `traceparent`, and the body of an OTLP request (decision 100) | `codec`, `utf8`, `fuzz_input` | 3629; W3C Trace Context and OTLP (docs/specs/) |
 | `uuid` | UUIDs: a new one of version 7, from the time and the random bytes that the caller gives, and the text of one of any version (decision 99) | nothing | 9562 |
 | `template` | Pages of HTML from template files, which the compiler turns into the code that writes them (decision 102) | nothing | none; WHATWG HTML §13 and Mustache |
+| `rate` | How often each network may ask a server for something: a stock of permits for each IPv4 address, IPv6 network and IPv6 site, in a table of a fixed size (decision 106) | nothing | 791, 1122, 4291, 6177 |
 | `bytes` | Two checks of bytes in memory: whether each is zero, and whether a type has padding (decision 103) | nothing | none |
 | `crypto` | chapulin's Zig module under stdx's names: TLS 1.3 over TCP and QUIC, JSON Web Signatures, DNSSEC, SCRAM's calls, and the hashes, HMAC and HKDF of chapulin's key schedule, and `init`, the value of the CPU and the random source each call takes, for a dependent that passes `.crypto = true` (decision 87) | the package chapulin, `platform` | none |
-| `stdx` | The root a program imports: every module above under its category, `compress`, `hash`, `unicode`, `json`, `base64`, `toml`, `regex`, `log`, `trace`, `uuid`, `template`, `bytes`, `platform`, `codec`, `testing` and `crypto`, as `std` groups its own (decision 6 as amended) | every module above, and the build's options | none |
+| `stdx` | The root a program imports: every module above under its category, `compress`, `hash`, `unicode`, `json`, `base64`, `toml`, `regex`, `log`, `trace`, `uuid`, `template`, `bytes`, `rate`, `platform`, `codec`, `testing` and `crypto`, as `std` groups its own (decision 6 as amended) | every module above, and the build's options | none |
 
 The wrappers build on `deflate`, and `deflate` never reaches them. No codec reaches another codec,
 and none reaches `json`. `json` reaches `base64` for the letters of `TextWriter.base64` (decision
@@ -110,7 +111,7 @@ digits serves both, and `utf8` for the length of each character of a value (deci
 reaches `unicode` for the general categories, which decide whether `.text` writes a character as it
 is (decision 94). `log` reaches `crypto` for `hash.hmac` alone, the keyed hash of a masked field, and only in a build that
 has `crypto` (decision 92). No codec reaches `log`. `trace` reaches `codec` for the checked writer and `utf8` for the
-strings of its attributes (decision 100), and no module but `stdx` reaches it. `uuid` reaches nothing, and no module but `stdx` reaches it (decision 99). The same holds for `template` (decision 102) and for `bytes` (decision 103). No module reaches `regex` or `log`, and no
+strings of its attributes (decision 100), and no module but `stdx` reaches it. `uuid` reaches nothing, and no module but `stdx` reaches it (decision 99). The same holds for `template` (decision 102), for `bytes` (decision 103) and for `rate` (decision 106). No module reaches `regex` or `log`, and no
 module but `log` and `stdx` reaches `crypto`. No module reaches `stdx`. One library module receives a package:
 `crypto` receives chapulin's module, and only when a build passes `.crypto = true` (decision 87).
 pepegrillo, the oracles and the corpora are requested by `build.zig` for `tools/` and `bench/`
@@ -15691,6 +15692,21 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     The losses:
     - toml++'s benchmark, against teptris: 0.99 on the EPYC, and 0.94 on the N2;
     - a task runner's settings, against toml-spanner: 0.95 on the N2.
+
+- **Step 71: a limit for each network (decision 106).** The owner said yes to it on 2026-12-25. The
+  module `rate` holds `Limiter`, `Options` and `Network`. `zig build test-rate` proves it. One test
+  gives 100,000 drawn requests to the limiter and to a model that counts the permits, and each request
+  gets the same answer from both.
+  - Mutations, against `zig build test-rate`: 20 of 20 `CAUGHT`. Among them: a stock one permit larger or
+    one nanosecond smaller, a refused site whose network still pays, a site of 47 or of 49 bits, and a full
+    table that forgets the network that asked most. Three were `NOT CAUGHT` at first: the two sizes of the
+    site, and a new network that got what was left to the one it replaced. The tests gained a case for each.
+  - `zig build verify` proves four properties of `src/rate/rate_proofs.zig`, for each address, time, cost
+    and table: no stock gives more than it has, a refusal changes no slot, a full table refuses no new
+    network, and no address gives the number of a mark.
+  - The rules of `connections.nft` ran between two network namespaces of Linux, over IPv4. Of clients that
+    held their connections, 64 got one and 731 did not. Clients that closed theirs opened 649 in 3 seconds,
+    and the rules allow 650. No traffic over IPv6 was tested.
 
 ## 9. Performance
 

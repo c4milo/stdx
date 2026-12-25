@@ -42,6 +42,15 @@ const Record = extern struct {
     }
 };
 
+/// A network may start 600 sign-ins at once, and then 2 more in each second.
+const SignInLimiter = stdx.rate.Limiter(.{ .permits_max = 600, .permit_ns = std.time.ns_per_s / 2 });
+
+/// Whether the client at `address` may start a sign-in. `address` has 4 bytes for IPv4, or 16 for IPv6.
+fn may_sign_in(limiter: *SignInLimiter, address: []const u8, now_ns: u64) bool {
+    const network: stdx.rate.Network = .of(address);
+    return network == .loopback or limiter.take(network, 1, now_ns);
+}
+
 /// The text of a new UUID. A program reads the time and the random bytes from its system.
 fn new_uuid(unix_nanoseconds: u64, random: *const [8]u8) [36]u8 {
     const uuid: stdx.uuid.Uuid = .version_7(unix_nanoseconds, random);
@@ -379,8 +388,20 @@ fn check_zstd_and_brotli(gpa: std.mem.Allocator, features: stdx.platform.CpuFeat
     if (!std.mem.eql(u8, try unbrotli(gpa, features, brotli, &output), text)) return error.BrotliGaveOtherBytes;
 }
 
+fn check_limiter() !void {
+    // The size that the module's README states, and 8 bytes beside the table, in whole cache lines.
+    if (@sizeOf(SignInLimiter) != 128 * 1024 + 64) return error.LimiterSizeDiffers;
+    var limiter: SignInLimiter = undefined;
+    limiter.init(1);
+    for (0..600) |_| if (!may_sign_in(&limiter, &.{ 192, 0, 2, 1 }, 1)) return error.SignInRefused;
+    if (may_sign_in(&limiter, &.{ 192, 0, 2, 1 }, 1)) return error.SignInTaken;
+    if (!may_sign_in(&limiter, &.{ 192, 0, 2, 2 }, 1)) return error.SignInRefused;
+    for (0..601) |_| if (!may_sign_in(&limiter, &.{ 127, 0, 0, 1 }, 1)) return error.SignInRefused;
+}
+
 fn check_data(features: stdx.platform.CpuFeatures) !void {
     if (!std.mem.eql(u8, &new_uuid(std.time.ns_per_ms, &@splat(0)), first_uuid)) return error.UuidDiffers;
+    try check_limiter();
     if (!(Record{ .id = 1, .len = 2, .reserved = @splat(0) }).valid()) return error.RecordRefused;
     if ((Record{ .id = 1, .len = 2, .reserved = .{ 0, 0, 0, 1 } }).valid()) return error.RecordTaken;
     if (crc32_of(features, "123456789") != crc32_of_digits) return error.Crc32Differs;

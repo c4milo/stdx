@@ -1,0 +1,41 @@
+# Limits how fast each address opens connections to a server, and how many it holds (decision 106).
+# The kernel drops the others, before they cost the server the keys of TLS.
+#
+# Usage: nft --define port=443 --file connections.nft. For more ports, port="{ 443, 5432 }".
+#
+# Each IPv4 address and each IPv6 network of 64 bits opens 500 at once, and then 50 more in each
+# second. Each IPv4 address holds 64 connections of TCP. For UDP, a connection is a new pair of
+# addresses and ports, as QUIC opens one.
+
+table inet connections
+delete table inet connections
+
+table inet connections {
+  set new_ipv4 {
+    type ipv4_addr
+    size 65535
+    flags dynamic,timeout
+    timeout 1m
+  }
+  set new_ipv6 {
+    type ipv6_addr
+    size 65535
+    flags dynamic,timeout
+    timeout 1m
+  }
+  set holders {
+    type ipv4_addr
+    size 65535
+    flags dynamic
+  }
+  chain input {
+    type filter hook input priority filter; policy accept;
+    iifname "lo" accept
+    meta l4proto { tcp, udp } th dport $port ct state new jump limit_new
+    tcp dport $port ct state new add @holders { ip saddr ct count over 64 } reject with tcp reset
+  }
+  chain limit_new {
+    update @new_ipv4 { ip saddr limit rate over 50/second burst 500 packets } drop
+    update @new_ipv6 { ip6 saddr and ffff:ffff:ffff:ffff:: limit rate over 50/second burst 500 packets } drop
+  }
+}
