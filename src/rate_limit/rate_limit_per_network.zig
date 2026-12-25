@@ -7,7 +7,7 @@
 const std = @import("std");
 const assert = std.debug.assert;
 const constants = @import("constants.zig");
-const Network = @import("rate_network.zig").Network;
+const Network = @import("rate_limit_network.zig").Network;
 
 pub const Options = struct {
     /// The networks that the table remembers: a power of two, and 16 or more. An IPv6 site takes one
@@ -27,7 +27,7 @@ const Slot = struct {
 };
 
 /// A limiter for one thread. It takes 16 bytes for each network, and no call allocates or waits.
-pub fn Limiter(comptime options: Options) type {
+pub fn PerNetwork(comptime options: Options) type {
     comptime {
         assert(std.math.isPowerOfTwo(options.networks_max) and options.networks_max > constants.ways);
         assert(options.permits_max > 0 and options.permit_ns > 0);
@@ -110,5 +110,5 @@ fn full_after(slot: *const Slot, network: Network, cost_ns: u64, stock_ns: u64, 
 }
 
 test {
-    _ = @import("rate_limiter_test.zig");
+    _ = @import("rate_limit_per_network_test.zig");
 }

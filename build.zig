@@ -139,7 +139,7 @@ pub fn build(b: *std.Build) void {
         .{ .name = "uuid", .module = graph.uuid },
         .{ .name = "template", .module = graph.template },
         .{ .name = "bytes", .module = graph.bytes },
-        .{ .name = "rate", .module = graph.rate },
+        .{ .name = "rate_limit", .module = graph.rate_limit },
         .{ .name = "unicode", .module = graph.unicode },
         .{ .name = "stdx", .module = graph.stdx },
     };

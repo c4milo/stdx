@@ -72,7 +72,7 @@ const passing_build: [:0]const u8 =
     \\    const uuid = library(b, "uuid", target, optimize);
     \\    const template = library(b, "template", target, optimize);
     \\    const bytes = library(b, "bytes", target, optimize);
-    \\    const rate = library(b, "rate", target, optimize);
+    \\    const rate_limit = library(b, "rate_limit", target, optimize);
     \\    const crypto = library(b, "crypto", target, optimize);
     \\    crypto.addImport("chapulin", chapulin);
     \\    crypto.addImport("platform", platform);
@@ -110,7 +110,7 @@ const passing_build: [:0]const u8 =
     \\    stdx.addImport("uuid", uuid);
     \\    stdx.addImport("template", template);
     \\    stdx.addImport("bytes", bytes);
-    \\    stdx.addImport("rate", rate);
+    \\    stdx.addImport("rate_limit", rate_limit);
     \\    stdx.addImport("fuzz_input", fuzz_input);
     \\    stdx.addImport("stdx_options", stdx_options);
     \\    stdx.addImport("crypto", crypto);
@@ -370,7 +370,7 @@ test "the expected graph is design §3's table" {
         .{ "stdx", "uuid" },
         .{ "stdx", "template" },
         .{ "stdx", "bytes" },
-        .{ "stdx", "rate" },
+        .{ "stdx", "rate_limit" },
         .{ "stdx", "toml" },
         .{ "toml", "utf8" },
         .{ "toml", "platform" },

@@ -1,8 +1,8 @@
 //! The tests of the limiter.
 const std = @import("std");
 const constants = @import("constants.zig");
-const rate_limiter = @import("rate_limiter.zig");
-const Network = @import("rate_network.zig").Network;
+const rate_limit_per_network = @import("rate_limit_per_network.zig");
+const Network = @import("rate_limit_network.zig").Network;
 
 const testing = std.testing;
 const second = 1_000_000_000;
@@ -10,10 +10,10 @@ const second = 1_000_000_000;
 const permit_ns: u64 = 500_000_000;
 const permits_max = 60;
 const networks_max = 1024;
-const options: rate_limiter.Options = .{ .networks_max = networks_max, .permits_max = permits_max, .permit_ns = permit_ns };
-const Limiter = rate_limiter.Limiter(options);
+const options: rate_limit_per_network.Options = .{ .networks_max = networks_max, .permits_max = permits_max, .permit_ns = permit_ns };
+const Limiter = rate_limit_per_network.PerNetwork(options);
 /// It has two sets, so many networks share one with their site.
-const SmallLimiter = rate_limiter.Limiter(.{ .networks_max = networks_small, .permits_max = permits_max, .permit_ns = permit_ns });
+const SmallLimiter = rate_limit_per_network.PerNetwork(.{ .networks_max = networks_small, .permits_max = permits_max, .permit_ns = permit_ns });
 const networks_small = 16;
 const seed = 0x9e37_79b9_7f4a_7c15;
 
@@ -105,12 +105,12 @@ test "the networks of one site do not take the place of the site" {
 }
 
 test "the slowest and the fastest limits stay within 64 bits" {
-    var slow: rate_limiter.Limiter(.{ .networks_max = 16, .permits_max = 2, .permit_ns = constants.fill_ns_max / 2 - constants.site_share }) = undefined;
+    var slow: rate_limit_per_network.PerNetwork(.{ .networks_max = 16, .permits_max = 2, .permit_ns = constants.fill_ns_max / 2 - constants.site_share }) = undefined;
     slow.init(seed);
     const last = constants.fill_ns_max;
     try testing.expect(slow.take(ipv4(1), 2, last));
     try testing.expect(!slow.take(ipv4(1), 1, last));
-    var fast: rate_limiter.Limiter(.{ .networks_max = 16, .permits_max = 1, .permit_ns = 1 }) = undefined;
+    var fast: rate_limit_per_network.PerNetwork(.{ .networks_max = 16, .permits_max = 1, .permit_ns = 1 }) = undefined;
     fast.init(seed);
     // A permit takes 8 ns at least, so that a site can give an eighth of it.
     try testing.expect(fast.take(ipv6(7, 1), 1, 100));

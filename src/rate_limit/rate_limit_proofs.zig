@@ -1,17 +1,17 @@
-//! Proofs of `rate` with sapo under CBMC (decision 97 as amended): each holds for every address,
+//! Proofs of `rate_limit` with sapo under CBMC (decision 97 as amended): each holds for every address,
 //! every time, every cost and every table that a limiter can hold. Only `zig build verify` compiles
 //! this file. The limiter here has two sets, which is the smallest table.
 const std = @import("std");
 const sapo = @import("sapo");
 const constants = @import("constants.zig");
-const rate = @import("rate.zig");
-const Network = rate.Network;
+const rate_limit = @import("rate_limit.zig");
+const Network = rate_limit.Network;
 
 const permits_max = 600;
 const permit_ns = 500_000_000;
 const stock_ns = permits_max * permit_ns;
 const networks_max = 16;
-const Limiter = rate.Limiter(.{ .networks_max = networks_max, .permits_max = permits_max, .permit_ns = permit_ns });
+const Limiter = rate_limit.PerNetwork(.{ .networks_max = networks_max, .permits_max = permits_max, .permit_ns = permit_ns });
 
 /// The last time that a caller may pass: 146 years.
 const last_ns = constants.fill_ns_max;

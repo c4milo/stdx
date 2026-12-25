@@ -115,7 +115,7 @@ if command -v valgrind >/dev/null 2>&1 && [[ "$(uname -sm)" == "Linux aarch64" ]
 else
   rows+=("| instructions | skipped: not valgrind on aarch64 Linux | 0 s |")
 fi
-# Decision 106: the firewall rules of src/rate/connections.nft, with real connections between two
+# Decision 106: the firewall rules of src/rate_limit/connections.nft, with real connections between two
 # network namespaces, where Linux, nft and the rights of root are there.
 if command -v nft >/dev/null 2>&1 && sudo --non-interactive true 2>/dev/null; then
   run_check "connection limits" sudo tools/connections_check.sh
