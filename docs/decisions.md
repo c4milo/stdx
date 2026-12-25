@@ -9378,6 +9378,34 @@ last part lists what still waits on a ruling.
     - `prefix_code` and `match_finder`, which only the encoders use, and `IoReader` and `IoWriter`.
     - The decoders themselves. Their tables and loops are too large for this method.
 
+    **Amended on 2026-12-25: `uuid`, `zlib` and `gzip` hold proofs too.** The owner chose them as the
+    step after `codec`.
+    - `src/uuid/uuid_proofs.zig` holds 4 proofs, for each UUID, time and random byte. `write_text` puts
+      each digit at its place. `parse` takes the texts of RFC 9562 §4 and no other, and names the cause of
+      the first wrong place. `version_7` holds the time, the fraction and 62 of the random bits.
+    - `src/compress/gzip/gzip_proofs.zig` holds 7 proofs, one for each part of a member, and
+      `src/compress/zlib/zlib_proofs.zig` holds 3. Each makes one call for one part, from any place in
+      it, so the proofs hold for each split of a stream into calls. Each part is taken or refused as RFC
+      1952 and RFC 1950 say, the bytes after it stay, and the checksums cover each byte once.
+    - The proofs name the RFCs' numbers again, and do not read `constants.zig`. So a wrong constant
+      there fails a proof.
+    - The state holds the decoder of `deflate`, whose window and tables CBMC copies at each write. A
+      proof of one header gave no result in 100 s. So `build/proofs.zig` gives the two modules
+      `src/compress/deflate/deflate_stand_in.zig` in place of `deflate`, and stubs take the place of
+      the checksums. A call of the whole `decode` was too slow with the stand-in too. So the proofs call
+      the private function of each part, with `sapo.private`.
+    - Each of 46 mutations failed a proof: 13 of `uuid`, 22 of `gzip` and 11 of `zlib`.
+    - On an x86-64 Linux machine with 4 CPUs, the longest proof, `proof_version_7`, took 44 s with Z3.
+      Each proof of a container took 25 s or less. The largest peak was 704 MiB, of `proof_parse`.
+    - The proofs found no fault.
+
+    **What it leaves out.**
+    - That a later UUID is greater, as `version_7` promises for 245 ns. It follows from the proof of the
+      fraction by arithmetic: 245 ns are more than one part of 244.14 ns. CBMC gave no result in 100 s.
+    - The checksums and the DEFLATE decoder, which the stand-in and the stubs replace, and the loop
+      over the parts, `run`.
+    - The encoders.
+
 98. **Two options of the `json` encoder: an indented text, and no member for a null optional.**
     Ruled by the owner on 2026-12-20. The owner asked for an option that writes an indented
     text, and then for one that leaves out a member that is null. The owner chose three points

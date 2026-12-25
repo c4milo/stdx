@@ -219,7 +219,7 @@ pub fn build(b: *std.Build) void {
     _ = checkfree.add(b, tool_module(b, pepegrillo, "tools/checkfree.zig"));
     add_commit_lint_step(b, pepegrillo, install_step);
     lean.add(b, tool_module(b, pepegrillo, "tools/lean.zig"));
-    proofs.add(b, @This());
+    proofs.add(b, @This(), graph);
     _ = coverage.add(b, tool_module(b, pepegrillo, "tools/coverage.zig"));
     add_hooks_step(b);
 

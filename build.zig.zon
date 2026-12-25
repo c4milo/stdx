@@ -24,8 +24,8 @@
             .hash = "pepegrillo-0.0.0-axiFUEFqDgBkJJc0ScqKwmW_QoS4Y_mnOG3TGszrjpoB",
             .lazy = true,
         },
-        // The model checker of decision 97, which proves the `utf8` module's checks and the
-        // types of `codec` under CBMC. Developer tooling only, never linked into the library. Lazy, and
+        // The model checker of decision 97, which proves the files `<name>_proofs.zig` of
+        // `src/` under CBMC. Developer tooling only, never linked into the library. Lazy, and
         // requested only when stdx is the root build, as pepegrillo is.
         .sapo = .{
             .url = "git+https://github.com/c4milo/sapo#9f2c4ec4db91966a0dfb064850f7301ec9763b80",

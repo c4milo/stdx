@@ -206,7 +206,8 @@ check lands with its step.
   been compared.
 - **Mechanism.** The container reads its trailer before it changes status (decision 15).
 - **Check.** Runtime assertion at `done`; seeded check with corrupted checksums and sizes.
-  Step 6.
+  Step 6. `proof_trailer` of `zlib` and of `gzip` prove it for each trailer, checksum and length, over
+  each split into calls (decision 97 as amended).
 - **Violation.** A gzip decoder that reports `done` at the last DEFLATE block and checks CRC32 on
   the next call, which a caller that stops at `done` never makes.
 
@@ -242,8 +243,8 @@ check lands with its step.
 - **Mechanism.** A module can import only what `build/modules.zig` gives it. `platform` imports
   nothing, so a module that imports it reaches no other module through it. The graph gives the
   codecs `platform`, and with it the detection, so a lint rule refuses the call. `zig build verify`
-  roots a module of its own at `utf8.zig` and one at `codec.zig`, and gives each one sapo (decision 97
-  as amended). Neither is a library module: `build/modules.zig` gives the library's `utf8` and `codec`
+  makes modules of its own over the files that `build/proofs.zig` lists, and gives each one sapo
+  (decision 97 as amended). None is a library module: `build/modules.zig` gives the library's modules
   no package.
 - **Check.** Lint rule `tools/lint/module_graph.zig` pins the graph; `zig build graph-check`
   compiles fixtures that import a wrapper, another codec, `json`, `base64`, `regex`, `utf8`,

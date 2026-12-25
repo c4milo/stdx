@@ -110,6 +110,9 @@ pub const Uuid = struct {
     }
 };
 
+/// The proofs that `zig build verify` runs with sapo (decision 97 as amended). Nothing else reads it.
+pub const proofs = @import("uuid_proofs.zig");
+
 const digit_base = 16;
 
 /// The two bits that say a UUID has the layout of RFC 9562 (§4.1).
