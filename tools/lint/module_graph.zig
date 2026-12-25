@@ -98,9 +98,9 @@ pub const expected_graph = [_]Module{
     .{ .name = "uuid", .imports = &.{} },
     .{ .name = "template", .imports = &.{} },
     .{ .name = "bytes", .imports = &.{} },
-    .{ .name = "rate", .imports = &.{} },
+    .{ .name = "rate_limit", .imports = &.{} },
     .{ .name = "crypto", .imports = &.{ "chapulin", "platform" } },
-    .{ .name = "stdx", .imports = &.{ "codec", "hash", "deflate", "zlib", "gzip", "zstd", "brotli", "utf8", "unicode", "json", "base64", "toml", "platform", "regex", "log", "trace", "uuid", "template", "bytes", "rate", "fuzz_input", "stdx_options", "crypto" }, .directory = "" },
+    .{ .name = "stdx", .imports = &.{ "codec", "hash", "deflate", "zlib", "gzip", "zstd", "brotli", "utf8", "unicode", "json", "base64", "toml", "platform", "regex", "log", "trace", "uuid", "template", "bytes", "rate_limit", "fuzz_input", "stdx_options", "crypto" }, .directory = "" },
 };
 
 /// Longest path the rule builds for the file it reads beside build/modules.zig.

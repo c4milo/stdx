@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# connections_check.sh: src/rate/connections.nft limits real connections as its header says
+# connections_check.sh: src/rate_limit/connections.nft limits real connections as its header says
 # (decision 106). Two network namespaces of Linux hold a server and its clients, so the rules of the
 # computer itself do not change. IPv6 is checked where the kernel has it.
 #
@@ -8,7 +8,7 @@
 
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
-readonly rules="$here/../src/rate/connections.nft"
+readonly rules="$here/../src/rate_limit/connections.nft"
 readonly server="connections-server-$$" client="connections-client-$$"
 
 server_pid=""

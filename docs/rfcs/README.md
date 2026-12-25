@@ -27,7 +27,7 @@ cd docs/rfcs && shasum -a 256 -c SHA256SUMS
   for CRC-32C in the `hash` module (decision 96).
 - RFC 9562 was downloaded on 2026-12-23 from `https://www.rfc-editor.org/rfc/rfc9562.txt`, for
   the `uuid` module (decision 99).
-- RFC 4291 was copied on 2026-12-25 from cocuyo's `docs/rfcs/`, for the `rate` module (decision 106).
+- RFC 4291 was copied on 2026-12-25 from cocuyo's `docs/rfcs/`, for the `rate_limit` module (decision 106).
   Its SHA-256 sum equals the one in cocuyo's `docs/rfcs/SHA256SUMS`.
 
 ## Later revisions

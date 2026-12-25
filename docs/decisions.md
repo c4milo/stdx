@@ -9801,12 +9801,12 @@ last part lists what still waits on a ruling.
      - A limit of depth. A loop needs none.
      - A writer of TOML. No program needs it yet.
 
-106. **A module `rate`: how often each network may ask a server.** The owner asked on 2026-12-25 for a
+106. **A module `rate_limit`: how often each network may ask a server.** The owner asked on 2026-12-25 for a
      limit that servers share, and said yes to a move of one server's limiter into stdx. The choices
      below are the writer's, for the owner's review.
 
      **What it is.** A server does some work for strangers: it makes a record, or it checks a code that
-     a person types. `stdx.rate.Limiter` tells whether the network of a client may ask for more. Each
+     a person types. `stdx.rate_limit.PerNetwork` tells whether the network of a client may ask for more. Each
      network has a stock of permits that fills up at an even rate, and a request takes some of them.
 
      **What a network is.** One computer has a whole IPv6 network of 64 bits, so the limit counts that

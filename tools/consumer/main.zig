@@ -43,11 +43,11 @@ const Record = extern struct {
 };
 
 /// A network may start 600 sign-ins at once, and then 2 more in each second.
-const SignInLimiter = stdx.rate.Limiter(.{ .permits_max = 600, .permit_ns = std.time.ns_per_s / 2 });
+const SignInLimit = stdx.rate_limit.PerNetwork(.{ .permits_max = 600, .permit_ns = std.time.ns_per_s / 2 });
 
 /// Whether the client at `address` may start a sign-in. `address` has 4 bytes for IPv4, or 16 for IPv6.
-fn may_sign_in(limiter: *SignInLimiter, address: []const u8, now_ns: u64) bool {
-    const network: stdx.rate.Network = .of(address);
+fn may_sign_in(limiter: *SignInLimit, address: []const u8, now_ns: u64) bool {
+    const network: stdx.rate_limit.Network = .of(address);
     return network == .loopback or limiter.take(network, 1, now_ns);
 }
 
@@ -390,8 +390,8 @@ fn check_zstd_and_brotli(gpa: std.mem.Allocator, features: stdx.platform.CpuFeat
 
 fn check_limiter() !void {
     // The size that the module's README states, and 8 bytes beside the table, in whole cache lines.
-    if (@sizeOf(SignInLimiter) != 128 * 1024 + 64) return error.LimiterSizeDiffers;
-    var limiter: SignInLimiter = undefined;
+    if (@sizeOf(SignInLimit) != 128 * 1024 + 64) return error.LimiterSizeDiffers;
+    var limiter: SignInLimit = undefined;
     limiter.init(1);
     for (0..600) |_| if (!may_sign_in(&limiter, &.{ 192, 0, 2, 1 }, 1)) return error.SignInRefused;
     if (may_sign_in(&limiter, &.{ 192, 0, 2, 1 }, 1)) return error.SignInTaken;
