@@ -37,4 +37,33 @@ pub fn main(init: std.process.Init) !void {
     try crypto.hash.sha256(&digest, "abc");
     const hex = std.fmt.bytesToHex(digest, .lower);
     if (!std.mem.eql(u8, &hex, abc_digest)) return error.WrongDigest;
+
+    try ask_for_certificate(crypto);
+}
+
+/// Makes a key, writes the request for its certificate, and keeps the key's file encrypted.
+fn ask_for_certificate(crypto: stdx.crypto.Context) !void {
+    const certificate_request = stdx.crypto.certificate_request;
+    const xchacha20 = stdx.crypto.xchacha20;
+    var storage_key: [xchacha20.key_len]u8 = undefined;
+    crypto.random.bytes(&storage_key);
+
+    // A new P-256 key, and the request that an authority takes, in DER.
+    var key: certificate_request.Key = .{};
+    defer key.wipe();
+    try crypto.certificate_request.generate_key(&key);
+    const names = [_][]const u8{ "example.com", "*.example.com" };
+    var der: [certificate_request.request_len_max(24, 2)]u8 = undefined;
+    const request = try crypto.certificate_request.write(&der, &.{ .private_key = &key.private_key, .names = &names });
+
+    // The key's PEM file, encrypted where it lies. The program stores the nonce and the tag beside it.
+    var file: [certificate_request.key_pem_len]u8 = undefined;
+    try crypto.certificate_request.key_to_pem(&key.private_key, &file);
+    var nonce: [xchacha20.nonce_len]u8 = undefined;
+    var tag: [xchacha20.tag_len]u8 = undefined;
+    try crypto.xchacha20.seal(&nonce, &file, &tag, &.{ .key = &storage_key, .aad = "example.com", .plaintext = &file });
+    // The same file, back in clear. error.Auth when any byte of it changed.
+    try crypto.xchacha20.open(&file, &.{ .key = &storage_key, .nonce = &nonce, .aad = "example.com", .ciphertext = &file, .tag = &tag });
+
+    if (request.len == 0 or !std.mem.startsWith(u8, &file, "-----BEGIN PRIVATE KEY-----")) return error.WrongRequest;
 }

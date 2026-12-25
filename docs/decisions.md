@@ -7947,6 +7947,33 @@ last part lists what still waits on a ruling.
           chapulin's kernel in stdx's API.
         - `avx512_ifma` set and `avx512` clear by default, for the first record's cost. Most
           records follow another record, and the kernel takes 0.36 to 0.68 of their time.
+    - Amended a sixteenth time on 2026-12-25: stdx pins chapulin's main, whose calls outside a
+      session take the CPU (design §8 step 72). chapulin's decision 330 gives each of them the
+      description that a session takes, so that each hash runs where a session's would.
+      - `scram` and `dnssec` become struct types with a field in the value, as the tenth amendment
+        made `hash` and `jws`. `jws.verify` becomes a method for the same reason.
+      - A call that starts something takes the value: `dnssec.Hash.init` and `init_digest`. So do
+        `quic.token_mint` and `quic.token_check`, because `quic` has no field.
+      - The alternative refused: the old functions kept, over a description that states nothing.
+        They would run the slow paths, and no program would learn of the fast ones.
+    - Amended a seventeenth time on 2026-12-25: `xchacha20` and `certificate_request` (design §8
+      step 73). The owner ruled that day that chapulin and stdx fill both gaps. Before it, a program
+      that encrypted a stored key called `std.crypto`, and none could ask for a certificate.
+      - A seal draws its nonce from the value's random source and gives it to the caller. chapulin's
+        call takes a nonce. A nonce used twice under one key gives away both messages, and here no
+        program can choose one.
+      - `certificate_request` draws the bytes of each key and each signature, and wipes them.
+      - `key_from_pem` reads a key that has no certificate yet. `tls.init_from_pem` still asks for the
+        certificate, so a server cannot skip the check that the two match.
+      - stdx asks for `X509_FIELDS=on` too, which the thirteenth amendment refused because no program
+        read a certificate's fields. A program that renews a certificate reads its serial number,
+        its dates and its authority's key identifier (RFC 9773 §4.1). The TCP object alone holds the
+        readers.
+      - The alternatives refused:
+        - A seal that takes a nonce too. No program needs it, and it is the one way to misuse the
+          cipher.
+        - The nonce, the ciphertext and the tag in one buffer. That is a file format, which the
+          program owns.
     - **owner** Still open (https://github.com/c4milo/stdx/issues/42): AEGIS, which stompy's
       checksum runs on through `std.crypto`, and which chapulin does not hold: chapulin adds it, or
       stompy keeps Zig's.

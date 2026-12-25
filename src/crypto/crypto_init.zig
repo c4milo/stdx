@@ -4,7 +4,8 @@
 //! the hashes as `crypto.hash.sha256(...)` and signs as `crypto.jws.sign(...)`, and passes the value
 //! to a session's `init`, as it passes an allocator.
 //!
-//! `init` maps the features to chapulin's descriptions of the CPU once, so a call does no mapping.
+//! `init` maps the features to chapulin's descriptions of the CPU once, so a call of `hash` does no
+//! mapping. Each other call maps them again, which costs little beside its own work.
 //! On arm64 a call reads the calling thread's PSTATE.DIT, one `mrs`, and takes the description that
 //! states the timing or the one that does not. No program names chapulin's description.
 //!
@@ -17,13 +18,25 @@ const chapulin = @import("chapulin");
 const platform = @import("platform");
 const hash_file = @import("crypto_hash.zig");
 const jws_file = @import("crypto_jws.zig");
+const scram_file = @import("crypto_scram.zig");
+const dnssec_file = @import("crypto_dnssec.zig");
+const xchacha20_file = @import("crypto_xchacha20.zig");
+const certificate_request_file = @import("crypto_certificate_request.zig");
 
 /// What `init` returns, which a program calls through.
 pub const Context = struct {
     /// chapulin's hashes, HMAC and HKDF: `crypto.hash.sha256(&digest, bytes)`.
     hash: hash_file,
-    /// JSON Web Signatures: `crypto.jws.sign(&out, key, input)`.
+    /// JSON Web Signatures: `crypto.jws.verify(&options)` and `crypto.jws.sign(&out, key, input)`.
     jws: jws_file,
+    /// SCRAM's PBKDF2 and channel binding: `crypto.scram.pbkdf2_hmac_sha256(&key, &options)`.
+    scram: scram_file,
+    /// The check of an RRSIG: `crypto.dnssec.verify(algorithm, key, digest, sig)`.
+    dnssec: dnssec_file,
+    /// XChaCha20-Poly1305 for stored data: `crypto.xchacha20.seal(...)`.
+    xchacha20: xchacha20_file,
+    /// New P-256 keys and requests for their certificates: `crypto.certificate_request.write(...)`.
+    certificate_request: certificate_request_file,
     /// The program's one `stdx.platform.CpuFeatures.detect()`, which its codecs take too.
     features: platform.CpuFeatures,
     /// A cryptographically secure random source. chapulin draws each session's secrets and each
@@ -89,6 +102,10 @@ pub fn init(features: platform.CpuFeatures, random: chapulin.tcp.RandomSource) C
     const context: Context = .{
         .hash = .{ .description = tcp },
         .jws = .{ .description = tcp, .random = random },
+        .scram = .{ .description = tcp },
+        .dnssec = .{ .description = tcp },
+        .xchacha20 = .{ .description = tcp, .random = random },
+        .certificate_request = .{ .description = tcp, .random = random },
         .features = features,
         .random = random,
         .tcp_description = tcp,

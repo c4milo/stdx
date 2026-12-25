@@ -37,12 +37,14 @@ const Setting = enum { on, off };
 /// - `ROLE=both TRUST=webpki`: a client and a server, and the one client trust mode that compiles
 ///   ALPN in, which HTTP/2 over TLS needs (RFC 9113 §3.1).
 /// - `EXPORTER=on` and `TX_RECORD=16384`, a record of TLS's largest plaintext (RFC 9846 §5.1), and
-///   `DNSSEC`, `JWS`, `SCRAM` and `HASH` on a host target, reach the TCP object alone.
+///   `DNSSEC`, `JWS`, `SCRAM`, `HASH`, `XCHACHA20`, `CERTIFICATE_REQUEST` and `X509_FIELDS` on a host
+///   target, reach the TCP object alone.
 /// - `SUITE=aesgcm` on a host target, which adds RFC 9846 §9.1's mandatory
 ///   TLS_AES_128_GCM_SHA256. chapulin refuses it over its software AES, so another target takes
 ///   `SUITE=chacha`.
 pub fn chapulin(b: *std.Build, target: std.Build.ResolvedTarget, wanted: Options) ?*std.Build.Module {
     if (!wanted.enabled) return null;
+    const on_host = host_setting(target);
     const dependency = b.lazyDependency("chapulin", .{
         .target = target,
         .RAND = .session,
@@ -53,10 +55,13 @@ pub fn chapulin(b: *std.Build, target: std.Build.ResolvedTarget, wanted: Options
         .SUITE = if (host_object(target)) Suite.aesgcm else Suite.chacha,
         .TX_RECORD = "16384",
         .KEYLOG = if (wanted.keylog) Setting.on else Setting.off,
-        .DNSSEC = host_setting(target),
-        .JWS = host_setting(target),
-        .SCRAM = host_setting(target),
-        .HASH = host_setting(target),
+        .DNSSEC = on_host,
+        .JWS = on_host,
+        .SCRAM = on_host,
+        .HASH = on_host,
+        .XCHACHA20 = on_host,
+        .CERTIFICATE_REQUEST = on_host,
+        .X509_FIELDS = on_host,
     }) orelse return null;
     return dependency.module("chapulin");
 }
