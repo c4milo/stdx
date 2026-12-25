@@ -9810,13 +9810,14 @@ last part lists what still waits on a ruling.
      network has a stock of permits that fills up at an even rate, and a request takes some of them.
 
      **What a network is.** One computer has a whole IPv6 network of 64 bits, so the limit counts that
-     and not each address. A customer often has a site of 48 bits, which holds 65,536 networks (RFC 6177
+     and not each address. A customer can have a site of 48 bits, which holds 65,536 networks (RFC 6177
      §2). So each site has a stock too, 8 times as large. An IPv4 address is a network of its own.
 
      **How it works.** The table keeps one time for each network: when its stock is full again. No work
      happens between two requests. The table has a fixed size, and 8 networks share a set. When a set has
-     no place, it forgets the network with the fullest stock. So a crowd of networks cannot make the
-     limiter refuse a new one, but it can make it forget one that asked little.
+     no place, it forgets the network with the fullest stock. So many networks cannot make the limiter
+     refuse a new one, but they can make it forget one that asked little. A network and its site can share
+     a set. Then neither takes the place of the other, or both would start again at each request.
 
      **What the caller must know.** The caller passes the time and a random seed (non-negotiable 4). The
      loopback network has a limit too, and the caller decides whether to ask for it. A limiter belongs to
@@ -9824,7 +9825,8 @@ last part lists what still waits on a ruling.
      restart.
 
      **What it does not do.** A connection costs a server work before the first request, for the keys of
-     TLS. A firewall can drop it before that, and this module cannot.
+     TLS. A firewall can drop it before that, and this module cannot. `connections.nft` holds rules for the
+     firewall of Linux, and `tools/connections_check.sh` checks them with real connections.
 
      The alternatives refused:
      - A count for each window of time. A client can use two windows' counts around the change of the
@@ -9834,4 +9836,5 @@ last part lists what still waits on a ruling.
      - A sketch of counts, such as count-min. It takes less memory, but it can refuse a network for what
        others asked.
      - A lock around one table for all threads. The threads would wait for each other on each request.
+     - A wait time in place of false, for the field `Retry-After` of HTTP. No program sends it yet.
      - A key of any type in place of a network. No program needs it yet, and the site needs an address.

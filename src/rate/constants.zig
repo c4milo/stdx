@@ -26,8 +26,8 @@ pub const multicast_first = 0xff;
 /// the number of no network.
 pub const site_first = 0xfffe;
 
-/// The bits of an IPv6 network after the 48 that name its site. A site often gets a prefix of 48
-/// bits (RFC 6177 §2).
+/// The bits of an IPv6 network after the 48 that name its site. One customer gets many networks, and
+/// up to all those with one prefix of 48 bits (RFC 6177 §2).
 pub const subnet_bits = 16;
 
 /// How many times the stock of a network its IPv6 site has. A site has 65,536 networks, so a limit

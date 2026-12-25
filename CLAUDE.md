@@ -333,7 +333,7 @@ Change this section when a step adds or renames a command.
   as amended). The file-length and magic-numbers rules leave the file out by its basename, and
   the file-length rule leaves out `bench/regex/regex_rebar.zig` the same way.
 - Model checks: `zig build verify` proves the files `<name>_proofs.zig` of `utf8`, `codec`, `uuid`,
-  `zlib` and `gzip` with sapo under CBMC (decision 97 as amended). `utf8.zig` and `codec.zig`
+  `rate`, `zlib` and `gzip` with sapo under CBMC (decision 97 as amended). `utf8.zig` and `codec.zig`
   name theirs as `pub const proofs`. The proofs of `zlib` and `gzip` read private functions
   of their module, with `src/compress/deflate/deflate_stand_in.zig` in place of `deflate`. The step
   makes modules of its own and gives them `sapo`; the library's modules receive no package.
@@ -702,6 +702,10 @@ Change this section when a step adds or renames a command.
   `zig-pkg` through `--system` for chapulin. It requires the README to link each module's README,
   and each module that the module `stdx` names to have one (decision 88). The nested build writes
   no `zig-pkg` into `tools/`.
+- Connection limits: `sudo tools/connections_check.sh` loads `src/rate/connections.nft` in a network
+  namespace of Linux and opens real connections to it from another one (decision 106). The counts must be
+  those that the file states, over IPv4, and over IPv6 where the kernel has it. `tools/ci.sh` runs it
+  where nft and `sudo` are.
 - Coverage: `zig build coverage` builds every module's tests in Debug with LLVM and runs them under
   kcov 43 through pepegrillo's coverage engine (`tools/coverage.zig`), then prints each module's
   share of lines run and the total. It needs Linux and kcov. The `coverage` job of

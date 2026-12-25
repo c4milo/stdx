@@ -7,19 +7,18 @@ const constants = @import("constants.zig");
 /// has all the addresses of its IPv6 network, so a limit for each of them would be none.
 pub const Network = enum(u64) {
     /// The computer that the program runs on. A program that puts a proxy on the same computer sees
-    /// each client as this network.
-    loopback = std.math.maxInt(u64) - 1,
-    /// No network. `of` never gives it, because it starts as a multicast address does, and no
-    /// packet comes from one (RFC 4291 §2.7).
-    none = std.math.maxInt(u64),
+    /// each client as this network. The number starts as a multicast address does, and no packet
+    /// comes from one (RFC 4291 §2.7).
+    loopback = std.math.maxInt(u64),
     /// An IPv4 address has zeros in the first half of its number. So has the prefix `::/32` of
-    /// IPv6, which no client on the internet has (RFC 4291 §2.4).
+    /// IPv6, which no client on the internet has: `::/8` is reserved (RFC 4291 §4).
     _,
 
     const site_mark: u64 = constants.site_first << @bitSizeOf(u64) - @bitSizeOf(u16);
     const first_byte_shift = @bitSizeOf(u64) - @bitSizeOf(u8);
 
-    /// `address` has the 4 bytes of an IPv4 address or the 16 of an IPv6 one, first byte first.
+    /// `address` has the 4 bytes of an IPv4 address or the 16 of an IPv6 one, first byte first. A
+    /// client whose address nobody knows has no network, so the caller looks at that first.
     pub fn of(address: []const u8) Network {
         if (address.len == constants.ipv4_len) return of_ipv4(address[0..constants.ipv4_len]);
         assert(address.len == constants.ipv6_len);
@@ -48,7 +47,7 @@ pub const Network = enum(u64) {
     /// same.
     const multicast: Network = @enumFromInt(constants.multicast_first << first_byte_shift);
 
-    /// The first 48 bits of an IPv6 network, which one customer often has whole (RFC 6177 §2). Any
+    /// The first 48 bits of an IPv6 network, which one customer can have whole (RFC 6177 §2). Any
     /// other network is its own site.
     pub fn site(network: Network) Network {
         const number = @intFromEnum(network);
