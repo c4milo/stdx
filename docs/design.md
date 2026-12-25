@@ -89,7 +89,7 @@ threads, and formats that are not the four HTTP codings, but for JSON (decision 
 | `template` | Pages of HTML from template files, which the compiler turns into the code that writes them (decision 102) | nothing | none; WHATWG HTML §13 and Mustache |
 | `rate_limit` | How often each network may ask a server for something: a stock of permits for each IPv4 address, IPv6 network and IPv6 site, in a table of a fixed size (decision 106) | nothing | 791, 1122, 4291, 6177 |
 | `bytes` | Two checks of bytes in memory: whether each is zero, and whether a type has padding (decision 103) | nothing | none |
-| `crypto` | chapulin's Zig module under stdx's names: TLS 1.3 over TCP and QUIC, JSON Web Signatures, DNSSEC, SCRAM's calls, and the hashes, HMAC and HKDF of chapulin's key schedule, and `init`, the value of the CPU and the random source each call takes, for a dependent that passes `.crypto = true` (decision 87) | the package chapulin, `platform` | none |
+| `crypto` | chapulin's Zig module under stdx's names: TLS 1.3 over TCP and QUIC, JSON Web Signatures, DNSSEC, SCRAM's calls, the hashes, HMAC and HKDF of chapulin's key schedule, XChaCha20-Poly1305, and P-256 keys with their certificate requests, and `init`, the value of the CPU and the random source each call takes, for a dependent that passes `.crypto = true` (decision 87) | the package chapulin, `platform` | none |
 | `stdx` | The root a program imports: every module above under its category, `compress`, `hash`, `unicode`, `json`, `base64`, `toml`, `regex`, `log`, `trace`, `uuid`, `template`, `bytes`, `rate_limit`, `platform`, `codec`, `testing` and `crypto`, as `std` groups its own (decision 6 as amended) | every module above, and the build's options | none |
 
 The wrappers build on `deflate`, and `deflate` never reaches them. No codec reaches another codec,
@@ -15712,6 +15712,35 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     namespaces. On Ubuntu's Linux on x86-64 and aarch64, a client held 64 and opened 500 at once, over IPv4
     and over IPv6. The networks of one IPv6 site stopped at the limit of the site. The two rules for IPv4
     were left out in turn, and the check failed each time: `CAUGHT`.
+
+- **Step 72: chapulin's main, whose DNSSEC, JWS, SCRAM and Retry token calls take the CPU (decision 87
+  as amended a sixteenth time).** stdx pins chapulin at `3d792714`. The changed calls:
+  - `crypto.jws.verify(&options)`, `crypto.dnssec.verify(...)`, `crypto.scram.pbkdf2_hmac_sha256(...)` and
+    `crypto.scram.tls_server_end_point(...)` are methods of the value's fields. They were functions of the
+    namespaces.
+  - `dnssec.Hash.init`, `dnssec.Hash.init_digest`, `quic.token_mint` and `quic.token_check` take the value
+    first.
+  - `scram.sha256` and `scram.hmac_sha256` are gone, because chapulin's `scram` dropped them.
+    `crypto.hash.sha256` and `crypto.hash.hmac` do their work.
+  - A client's trust anchors are one `tls.Anchors` that every session borrows (chapulin's decision 324).
+    A server that names a CA key or pins of its clients needs a session type with `.client_auth = true`.
+  **Check:**
+  - `zig build test-crypto` checks a signature through `jws` and through `dnssec`, PBKDF2 against RFC 7914
+    §11, a certificate's channel binding, and a Retry token at its address, at another, and too late.
+  - Step 73 gives the mutations of both steps.
+
+- **Step 73: encryption for stored data, and requests for certificates (decision 87 as amended a
+  seventeenth time).** New public names: `stdx.crypto.xchacha20` and `stdx.crypto.certificate_request`, with
+  a field of each in the value. `build/crypto.zig` asks for `XCHACHA20=on`, `CERTIFICATE_REQUEST=on`
+  and `X509_FIELDS=on` on a host target, so `tls.x509` now reads a certificate's fields.
+  **Check:**
+  - `zig build test-crypto` holds a seal to std's XChaCha20-Poly1305 under the nonce it drew, opens it, and
+    refuses another name and another length. It makes a key, reads the key's file back, and finds the key
+    and each name in the request.
+  - `zig build readme-check` runs both in a program that depends on stdx.
+  - Mutations, for this step and step 72, against `zig build test-crypto`: 11 of 11 `CAUGHT`. Among them: a
+    nonce of zeros, a seal without its `aad`, a constant noise, one name of a request left out, half of a
+    DNSSEC hash's bytes, a token's two times swapped, and each of the two settings of the build left out.
 
 ## 9. Performance
 

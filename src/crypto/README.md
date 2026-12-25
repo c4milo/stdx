@@ -1,9 +1,9 @@
 # stdx.crypto
 
 `stdx.crypto` is [chapulin](https://github.com/c4milo/chapulin)'s cryptography: TLS 1.3 over TCP
-and under QUIC, JSON Web Signatures, DNSSEC, SCRAM's calls, and the hashes, HMAC and HKDF of
-chapulin's key schedule. stdx writes no cryptography of
-its own ([decision 87](../../docs/decisions.md)). chapulin holds every cipher, signature, hash and
+and under QUIC, JSON Web Signatures, DNSSEC, SCRAM's calls, the hashes, HMAC and HKDF of
+chapulin's key schedule, encryption for stored data, and P-256 keys with the requests for their
+certificates. stdx writes no cryptography of its own ([decision 87](../../docs/decisions.md)). chapulin holds every cipher, signature, hash and
 MAC, and its proofs and constant-time checks cover them.
 
 ## Use
@@ -56,8 +56,8 @@ const crypto = stdx.crypto.init(features, secure.random());
 
 Each draw is a system call. stdx makes none itself (non-negotiable 1), so the program owns them.
 It is a value and not a global, so no call runs before it exists, and no two threads race to set
-it. A program calls chapulin's hashes through it, and signs with `crypto.jws.sign(&out, key,
-input)`:
+it. A program calls chapulin's hashes through it, signs with `crypto.jws.sign(&out, key, input)`, and
+checks a signature with `crypto.jws.verify(&options)`:
 
 ```zig
 var digest: [stdx.crypto.hash.sha256_len]u8 = undefined;
@@ -65,12 +65,40 @@ try crypto.hash.sha256(&digest, "abc");
 ```
 
 A program passes the value where a call starts something: a session's `init`, a hash stream's
-`stdx.crypto.hash.Sha256.init(crypto)` and a key reader's `tls.init_from_pem(crypto, ...)`, as it
-passes an allocator.
+`stdx.crypto.hash.Sha256.init(crypto)`, a DNSSEC hash's `stdx.crypto.dnssec.Hash.init(crypto, ...)`,
+a key reader's `tls.init_from_pem(crypto, ...)` and a Retry token's `quic.token_mint(crypto, ...)`,
+as it passes an allocator.
 
-`init` computes chapulin's descriptions of the CPU once, so a call does no mapping: a hash of
-"abc" spends 22 instructions outside chapulin's own code, where stdx spent 57 when it mapped the
-features at each call (design §8 step 33).
+A program that needs a certificate makes a key and a PKCS #10 request for it. Both draw from the
+value's random source:
+
+```zig
+// A new P-256 key, and the request that an authority takes, in DER.
+var key: certificate_request.Key = .{};
+defer key.wipe();
+try crypto.certificate_request.generate_key(&key);
+const names = [_][]const u8{ "example.com", "*.example.com" };
+var der: [certificate_request.request_len_max(24, 2)]u8 = undefined;
+const request = try crypto.certificate_request.write(&der, &.{ .private_key = &key.private_key, .names = &names });
+```
+
+A program that stores a secret encrypts it first. Each seal draws a new nonce, so no program uses one
+twice, and `aad` binds the secret to its name:
+
+```zig
+// The key's PEM file, encrypted where it lies. The program stores the nonce and the tag beside it.
+var file: [certificate_request.key_pem_len]u8 = undefined;
+try crypto.certificate_request.key_to_pem(&key.private_key, &file);
+var nonce: [xchacha20.nonce_len]u8 = undefined;
+var tag: [xchacha20.tag_len]u8 = undefined;
+try crypto.xchacha20.seal(&nonce, &file, &tag, &.{ .key = &storage_key, .aad = "example.com", .plaintext = &file });
+// The same file, back in clear. error.Auth when any byte of it changed.
+try crypto.xchacha20.open(&file, &.{ .key = &storage_key, .nonce = &nonce, .aad = "example.com", .ciphertext = &file, .tag = &tag });
+```
+
+`init` computes chapulin's descriptions of the CPU once, so a call of `hash` does no mapping:
+a hash of "abc" spends 22 instructions outside chapulin's own code, where stdx spent 57 when it mapped
+the features at each call (design §8 step 33). Each other call maps them again, about 38 instructions.
 
 The sessions and their options are stdx's. `tls.ClientOptions` and `tls.ServerOptions` hold every
 field of chapulin's options but `cpu` and `random`, which stdx fills from the value. A session
@@ -147,12 +175,14 @@ the object it comes from.
 
 | Name | What it is | chapulin's name |
 | --- | --- | --- |
-| `tls` | TLS 1.3 over TCP: `tls.Client` and `tls.Server`, stdx's sessions over chapulin's, and stdx's options, the readers of PEM keys, chains, anchors and CRLs, and the values a session negotiates. Each session's `init`, `ServerOptions.check` and `init_from_pem` take the `Context` | `tcp`, with its sessions in `tcp.tcp` |
+| `tls` | TLS 1.3 over TCP: `tls.Client` and `tls.Server`, stdx's sessions over chapulin's, and stdx's options, the readers of PEM keys, chains, anchors and CRLs, the readers of a certificate's fields in `tls.x509`, and the values a session negotiates. Each session's `init`, `ServerOptions.check` and `init_from_pem` take the `Context` | `tcp`, with its sessions in `tcp.tcp` |
 | `quic` | TLS 1.3 under QUIC: `quic.Client` and `quic.Server`, stdx's sessions over chapulin's, the handshake and packet protection a QUIC stack drives, and the QUIC object's own options and keys, which take the `Context` as `tls`'s do | `quic`, with its sessions in `quic.quic` |
-| `jws` | JSON Web Signatures: RS256, ES256 and EdDSA, and base64url ([RFC 7515](https://www.rfc-editor.org/rfc/rfc7515)). The value's field `jws` signs, as `crypto.jws.sign` | `tcp.jws` |
-| `dnssec` | The check of an RRSIG, and the digests of NSEC3 and DS records ([RFC 4034](https://www.rfc-editor.org/rfc/rfc4034)) | `tcp.dnssec` |
-| `scram` | SHA-256, HMAC-SHA-256, PBKDF2, a compare in constant time, and RFC 5929's tls-server-end-point ([RFC 7677](https://www.rfc-editor.org/rfc/rfc7677)) | `tcp.scram` |
+| `jws` | JSON Web Signatures: RS256, ES256 and EdDSA, and base64url ([RFC 7515](https://www.rfc-editor.org/rfc/rfc7515)). The value's field `jws` checks and signs, as `crypto.jws.verify` and `crypto.jws.sign` | `tcp.jws` |
+| `dnssec` | The check of an RRSIG, and the digests of NSEC3 and DS records ([RFC 4034](https://www.rfc-editor.org/rfc/rfc4034)). The value's field `dnssec` checks, as `crypto.dnssec.verify`, and a hash's `init` takes the value | `tcp.dnssec` |
+| `scram` | PBKDF2, a compare in constant time, base 64, and RFC 5929's tls-server-end-point ([RFC 7677](https://www.rfc-editor.org/rfc/rfc7677)). SCRAM's H() and HMAC() are `hash`'s. The value's field `scram` calls them, as `crypto.scram.pbkdf2_hmac_sha256` | `tcp.scram` |
 | `hash` | SHA-256, SHA-384, SHA-512 and SHA-512/256 as a stream and over a whole input, SHA3-256 and SHA3-512, SHAKE128 and SHAKE256, HMAC over the three SHA-2 hashes, and HKDF's Extract and Expand ([RFC 5869](https://www.rfc-editor.org/rfc/rfc5869)). The value's field `hash` calls them, as `crypto.hash.sha256`, and a stream's `init` takes the value | `tcp.hash` |
+| `xchacha20` | XChaCha20-Poly1305 for data a program stores ([draft-irtf-cfrg-xchacha](https://datatracker.ietf.org/doc/html/draft-irtf-cfrg-xchacha-03)). The value's field `xchacha20` seals, under a nonce that it draws, and opens | `tcp.xchacha20` |
+| `certificate_request` | A new P-256 key, its PEM file, and a request for its certificate ([RFC 2986](https://www.rfc-editor.org/rfc/rfc2986)). The value's field `certificate_request` calls them | `tcp.certificate_request` |
 | `init` and `Context` | The value a program makes once from its CPU features, [`stdx.platform.CpuFeatures`](../platform/README.md), and its random source | none: stdx's own |
 
 A QUIC session takes the QUIC object's types: `quic.ClientOptions`, never `tls.ClientOptions`.
@@ -168,8 +198,8 @@ A QUIC session takes the QUIC object's types: `quic.ClientOptions`, never `tls.C
 
 ## Limits
 
-- chapulin builds `jws`, `dnssec`, `scram` and `hash` for an arm64 target with NEON or an x86-64
-  target with SSE2 alone. On any other target each names that in a compile error, and TLS runs
+- chapulin builds `jws`, `dnssec`, `scram`, `hash`, `xchacha20` and `certificate_request` for an
+  arm64 target with NEON or an x86-64 target with SSE2 alone. On any other target each names that in a compile error, and TLS runs
   TLS_CHACHA20_POLY1305_SHA256 alone.
 - chapulin's module defines `ch_assert_fail`, the hook its C calls on a failed assertion. The root
   `stdx` references the module in a build with `.crypto = true`. So every program over that build

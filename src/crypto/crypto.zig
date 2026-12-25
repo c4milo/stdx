@@ -8,9 +8,9 @@
 //! `tls` holds the TCP object's sessions and types, and `quic` the QUIC object's, each in one flat
 //! namespace. chapulin's docs/zig.md describes each name, under the object `tcp` or `quic` and its
 //! sessions `tcp.tcp` or `quic.quic`. The calls of the TCP object that are not TLS stand beside
-//! them: `jws`, `dnssec` and `scram`. chapulin builds those three for an arm64 target with
-//! NEON or an x86-64 target with SSE2 alone, and on any other target each names that in a compile
-//! error.
+//! them: `jws`, `dnssec`, `scram`, `hash`, `xchacha20` and `certificate_request`. chapulin builds
+//! those for an arm64 target with NEON or an x86-64 target with SSE2 alone, and on any other target
+//! each names that in a compile error.
 //!
 //! chapulin's module defines `ch_assert_fail`, the hook its C calls on a failed assertion. A
 //! program that reports one its own way declares `pub fn chapulinAssertFail(condition:
@@ -84,8 +84,8 @@ pub const tls = struct {
     pub const hook_context = chapulin.tcp.hook_context;
     pub const ChooseAlpn = chapulin.tcp.ChooseAlpn;
     pub const AlpnOffer = chapulin.tcp.AlpnOffer;
-    /// The readers of a certificate's fields. They need an object built with X509_FIELDS=on,
-    /// which stdx does not ask chapulin for, so each names that in a compile error.
+    /// The readers of a certificate's fields: its names, dates, serial number, key and extensions
+    /// (RFC 5280). They judge nothing, and allocate nothing.
     pub const x509 = chapulin.tcp.x509;
 
     /// Reads a PEM key into `key`, an `*EcdsaP256Key`, `*RsaKey` or `*MlDsa87Key`, checked
@@ -119,8 +119,6 @@ pub const quic = struct {
     pub const TokenCheck = chapulin.quic.quic.TokenCheck;
     pub const TokenMintError = chapulin.quic.quic.TokenMintError;
     pub const retry_tag = chapulin.quic.quic.retry_tag;
-    pub const token_mint = chapulin.quic.quic.token_mint;
-    pub const token_check = chapulin.quic.quic.token_check;
     pub const InitError = chapulin.quic.quic.InitError;
     pub const CryptoInError = chapulin.quic.quic.CryptoInError;
     pub const ServerCryptoInError = chapulin.quic.quic.ServerCryptoInError;
@@ -166,9 +164,20 @@ pub const quic = struct {
     pub const hook_context = chapulin.quic.hook_context;
     pub const ChooseAlpn = chapulin.quic.ChooseAlpn;
     pub const AlpnOffer = chapulin.quic.AlpnOffer;
-    /// The readers of a certificate's fields. They need an object built with X509_FIELDS=on,
-    /// which stdx does not ask chapulin for, so each names that in a compile error.
+    /// The readers of a certificate's fields. chapulin builds them in the TCP object alone, so each
+    /// names that in a compile error here: a program reads a certificate through `tls.x509`.
     pub const x509 = chapulin.quic.x509;
+
+    /// Writes a Retry token for `address` to `out` and returns its length (RFC 9000 §8.1.2), under
+    /// `key`, which every server of the address shares. chapulin's docs/zig.md names each argument.
+    pub fn token_mint(context: Context, key: *const [c.CH_QUIC_TOKEN_KEY_LEN]u8, version: Version, address: []const u8, ids: *const RetryConnectionIds, issued_seconds: u64, out: []u8) TokenMintError!usize {
+        return chapulin.quic.quic.token_mint(init_file.quic_cpu(context), key, version, address, ids, issued_seconds, out);
+    }
+
+    /// What a token in a client's Initial packet says: the IDs `token_mint` took, or why not.
+    pub fn token_check(context: Context, key: *const [c.CH_QUIC_TOKEN_KEY_LEN]u8, version: Version, token: []const u8, address: []const u8, now_seconds: u64, lifetime_seconds: u64) error{Invalid}!TokenCheck {
+        return chapulin.quic.quic.token_check(init_file.quic_cpu(context), key, version, token, address, now_seconds, lifetime_seconds);
+    }
 
     /// Reads a PEM key into `key`, the QUIC object's `*EcdsaP256Key`, `*RsaKey` or `*MlDsa87Key`.
     pub fn init_from_pem(context: Context, key: anytype, pem: []const u8, leaf: []const u8) error{Invalid}!void {
@@ -178,20 +187,28 @@ pub const quic = struct {
 
 /// JSON Web Signatures: RS256, ES256 and EdDSA checks and signatures, and base64url
 /// (RFC 7515, RFC 7518 §3.1, RFC 8037 §3.1). The type is also the value's field `jws`: a program
-/// signs with `crypto.jws.sign(&out, key, input)`.
+/// checks one with `crypto.jws.verify(&options)` and signs with `crypto.jws.sign(&out, key, input)`.
 pub const jws = jws_file;
 /// DNSSEC: the check of an RRSIG over a record set, and the digests of NSEC3 and DS records
-/// (RFC 4034, RFC 5155).
-pub const dnssec = chapulin.tcp.dnssec;
-/// SCRAM's calls (RFC 5802, RFC 7677): SHA-256, HMAC-SHA-256, PBKDF2, a compare in constant time,
-/// base 64 and RFC 5929's tls-server-end-point.
-pub const scram = chapulin.tcp.scram;
+/// (RFC 4034, RFC 5155). The type is also the value's field `dnssec`: a program calls
+/// `crypto.dnssec.verify(...)`, and a hash starts with `dnssec.Hash.init(crypto, ...)`.
+pub const dnssec = @import("crypto_dnssec.zig");
+/// SCRAM's calls (RFC 5802, RFC 7677) that `hash` does not hold: PBKDF2, a compare in constant time,
+/// base 64 and RFC 5929's tls-server-end-point. The type is also the value's field `scram`: a
+/// program calls `crypto.scram.pbkdf2_hmac_sha256(&key, &options)`.
+pub const scram = @import("crypto_scram.zig");
 /// The hashes, HMAC and HKDF of chapulin's key schedule: SHA-256, SHA-384, SHA-512 and SHA-512/256
 /// as a stream and over a whole input (FIPS 180-4), SHA3-256 and SHA3-512, SHAKE128 and SHAKE256 (FIPS 202),
 /// HMAC over the three SHA-2 hashes (RFC 2104), and HKDF's Extract and Expand (RFC 5869). The type
 /// is also the value's field `hash`: a program calls `crypto.hash.sha256(&digest, bytes)`, and a
 /// stream starts with `hash.Sha256.init(crypto)`.
 pub const hash = @import("crypto_hash.zig");
+/// XChaCha20-Poly1305 for data a program stores, under a nonce each seal draws. The type is also the
+/// value's field `xchacha20`: a program calls `crypto.xchacha20.seal(...)`.
+pub const xchacha20 = @import("crypto_xchacha20.zig");
+/// What a program needs to ask an authority for a P-256 certificate: a new key pair, its PEM file
+/// and a PKCS #10 request (RFC 2986). The type is also the value's field `certificate_request`.
+pub const certificate_request = @import("crypto_certificate_request.zig");
 
 /// The value a program makes once, when it starts, from its `stdx.platform.CpuFeatures` and its
 /// random source, and calls through (decision 87 as amended on 2026-11-25 and 2026-11-26). `init`
@@ -220,7 +237,7 @@ const platform = @import("platform");
 /// two session modules, which each namespace flattens, the calls `stdx.crypto` names once, the
 /// API's own test helper, and chapulin's description of the CPU, which stdx maps from
 /// `CpuFeatures` and no program names.
-const left_out = [_][]const u8{ "tcp", "quic", "jws", "dnssec", "scram", "hash", "testing", "Cpu", "cpu_bits", "SignOptions" };
+const left_out = [_][]const u8{ "tcp", "quic", "jws", "dnssec", "scram", "hash", "xchacha20", "certificate_request", "testing", "Cpu", "cpu_bits", "SignOptions" };
 
 fn left_out_name(name: []const u8) bool {
     for (left_out) |out| {
@@ -246,6 +263,39 @@ test "tls and quic name every public name of chapulin's two objects" {
     try std.testing.expectEqualStrings("", first_missing(quic, chapulin.quic.quic));
     try std.testing.expectEqualStrings("", first_missing(jws, chapulin.tcp.jws));
     try std.testing.expectEqualStrings("", first_missing(hash, chapulin.tcp.hash));
+    try std.testing.expectEqualStrings("", first_missing(scram, chapulin.tcp.scram));
+    try std.testing.expectEqualStrings("", first_missing(dnssec, chapulin.tcp.dnssec));
+    try std.testing.expectEqualStrings("", first_missing(xchacha20, chapulin.tcp.xchacha20));
+    // `certificate_request` names `room` as `request_len_max`, and draws the two lengths of random bytes itself.
+    const request = chapulin.tcp.certificate_request;
+    inline for (@typeInfo(request).@"struct".decls) |decl| {
+        const other_name = for ([_][]const u8{ "room", "key_random_len", "noise_len" }) |name| {
+            if (std.mem.eql(u8, name, decl.name)) break true;
+        } else false;
+        if (!other_name and !@hasDecl(certificate_request, decl.name)) return error.TestUnexpectedResult;
+    }
+}
+
+test "a certificate's names, dates and serial number are read" {
+    const support = @import("crypto_session_test_support.zig");
+    var counter: support.Counter = .{};
+    var identity: support.Identity = .{};
+    try identity.load(counter.context());
+    const fields = try tls.x509.Fields.read(identity.chain.leaf());
+    try std.testing.expect(fields.serial.len > 0);
+    const from = try tls.x509.Time.read(fields.not_before);
+    const until = try tls.x509.Time.read(fields.not_after);
+    try std.testing.expect(until.year > from.year);
+    var extensions = fields.extensions;
+    var names: usize = 0;
+    const subject_alt_name = [_]u8{ 0x55, 0x1d, 0x11 };
+    while (try extensions.next()) |extension| {
+        if (!std.mem.eql(u8, extension.id, &subject_alt_name)) continue;
+        var general = try tls.x509.GeneralNames.open(extension.value);
+        try std.testing.expectEqualStrings("localhost", (try general.next()).?.value);
+        names += 1;
+    }
+    try std.testing.expectEqual(@as(usize, 1), names);
 }
 
 test "no namespace names chapulin's description of the CPU" {
@@ -262,6 +312,10 @@ test {
     _ = tls_session;
     _ = quic_session;
     _ = hash;
+    _ = scram;
+    _ = dnssec;
+    _ = xchacha20;
+    _ = certificate_request;
     _ = @import("crypto_session_test.zig");
     _ = @import("crypto_session_client_auth_test.zig");
 }
@@ -304,7 +358,7 @@ test "the module names each part of chapulin's API" {
     try std.testing.expect(@hasDecl(quic, "Server"));
     try std.testing.expect(@hasDecl(jws, "verify"));
     try std.testing.expect(@hasDecl(dnssec, "verify"));
-    try std.testing.expect(@hasDecl(scram, "sha256"));
+    try std.testing.expect(@hasDecl(scram, "pbkdf2_hmac_sha256"));
     try std.testing.expect(@hasDecl(hash, "Sha256"));
     try std.testing.expect(@typeInfo(Context) == .@"struct");
 }
@@ -336,11 +390,5 @@ test "chapulin takes the description stdx maps from this host's features" {
     stream.update("a");
     stream.update("bc");
     stream.final(&digest);
-    try std.testing.expectEqualSlices(u8, &(try abc_sha256()), &digest);
-}
-
-test "SHA-256 of abc is RFC 6234's" {
-    var digest: [scram.sha256_len]u8 = undefined;
-    scram.sha256(&digest, "abc");
     try std.testing.expectEqualSlices(u8, &(try abc_sha256()), &digest);
 }

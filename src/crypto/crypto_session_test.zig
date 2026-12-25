@@ -302,3 +302,16 @@ fn expect_refused_packet(sealer: anytype, pn: u8) !void {
     const sealed = sealer.seal(.application, sealer.negotiated_version(), pn, packet_number_len, &header, "one packet", &packet);
     try testing.expectError(error.Invalid, sealed);
 }
+
+test "a Retry token gives its connection IDs back to the address it names alone" {
+    var counter: Counter = .{};
+    const context = counter.context();
+    const key = [_]u8{0x7e} ** quic.c.CH_QUIC_TOKEN_KEY_LEN;
+    const ids = try quic.RetryConnectionIds.init("the first", "the server's");
+    var token: [256]u8 = undefined;
+    const len = try quic.token_mint(context, &key, .v1, "an address", &ids, 1000, &token);
+    const checked = try quic.token_check(context, &key, .v1, token[0..len], "an address", 1001, 10);
+    try testing.expectEqualStrings("the first", checked.retry.original_dcid[0..checked.retry.original_dcid_len]);
+    try testing.expect(try quic.token_check(context, &key, .v1, token[0..len], "another", 1001, 10) == .invalid);
+    try testing.expect(try quic.token_check(context, &key, .v1, token[0..len], "an address", 1011, 10) == .invalid);
+}

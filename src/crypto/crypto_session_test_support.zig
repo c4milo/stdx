@@ -101,7 +101,7 @@ pub const cookie_key = [_]u8{cookie_byte} ** tls.c.CH_SRV_COOKIE_KEY_LEN;
 /// connected session answers at the address its `init` got alone, so a test makes one `Pair`
 /// and passes its address.
 pub const Pair = struct {
-    server: tls.Server(.{}) = undefined,
+    server: tls.Server(.{ .client_auth = true }) = undefined,
     client: tls.Client(.{}) = undefined,
     server_handshake: [handshake_len]u8 = undefined,
     client_handshake: [handshake_len]u8 = undefined,

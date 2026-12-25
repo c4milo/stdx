@@ -100,7 +100,7 @@ test "a QUIC server that asks for a certificate reads the client's through stdx'
         .quic_version = .v1,
         .ecdsa_p256 = .{ .chain = identity.chain.certs, .public_key = &identity.key.public_key, .private_key = &identity.key.private_key },
     };
-    var server: quic.Server(support.receive_len, .{}) = undefined;
+    var server: quic.Server(support.receive_len, .{ .client_auth = true }) = undefined;
     var client: quic.Client(support.receive_len, .{}) = undefined;
     var sni_buf: [support.server_name_len_max]u8 = undefined;
     var client_peer: [64]u8 = undefined;
