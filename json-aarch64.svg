@@ -1,0 +1,278 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 843" width="900" height="843" role="img" aria-labelledby="t d">
+<title id="t">stdx's JSON against its baselines, on Neoverse-N2</title>
+<desc id="d">JSON decoding, in multiples of simdjson's speed: ahead on 8, level on 1, behind on 0 of 9 rows (of 63 workloads, 0 behind); 1.02 to 5.33. JSON encoding, in multiples of simdjson's speed: ahead on 7, level on 0, behind on 1 of 8 rows (of 62 workloads, 1 behind); 0.76 to 10.92. TextWriter's methods, in multiples of serde_json's speed: ahead on 8, level on 0, behind on 0 of 8 rows (of 62 workloads, 0 behind); 1.27 to 15.93.</desc>
+<style>
+svg { --surface:#fcfcfb; --ink:#0b0b0b; --ink2:#52514e; --muted:#8a8984; --grid:#e4e3df; --stdx:#2a78d6; --lose:#d4552b; --tie:#a3a29c; --m0:#1c9e77; --m1:#9467bd; --m2:#b8860b; --m3:#8a8984; }
+@media (prefers-color-scheme: dark) {
+  svg { --surface:#1a1a19; --ink:#f0efec; --ink2:#c3c2b7; --muted:#8f8e86; --grid:#33332f; --stdx:#3987e5; --lose:#e0663b; --tie:#6b6a64; --m0:#2bb38b; --m1:#a982cf; --m2:#d4a62a; --m3:#8f8e86; }
+}
+text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--ink); }
+.title { font-size: 17px; font-weight: 600; } .sub { font-size: 12.5px; fill: var(--ink2); }
+.panel { font-size: 13.5px; font-weight: 600; } .row { font-size: 11.5px; fill: var(--ink2); }
+.val { font-size: 10.5px; font-weight: 600; } .tick { font-size: 10.5px; fill: var(--muted); }
+.legend { font-size: 12px; fill: var(--ink2); }
+.better { fill: #1a7f37; } .worse { fill: #cf222e; }
+@media (prefers-color-scheme: dark) { .better { fill: #3fb950; } .worse { fill: #f85149; } }
+.was { stroke: var(--ink2); stroke-width: 1.5; stroke-dasharray: 2 2; }
+</style>
+<rect width="900" height="843" fill="var(--surface)"/>
+<text class="title" x="16" y="26">stdx's JSON against its baselines, on Neoverse-N2</text>
+<text class="sub" x="16" y="46">stdx v0.14.0, commit 30877fcf</text>
+<text class="sub" x="16" y="62">One job of run 51794278127. The line at 1 is the baseline each panel's title names; the axis is logarithmic.</text>
+<text class="panel" x="16" y="96">JSON decoding, in multiples of simdjson's speed</text>
+<text class="sub" x="16" y="113">ahead on 8, level on 1, behind on 0 of 9 rows (of 63 workloads, 0 behind); 1.02 to 5.33</text>
+<line x1="270.0" y1="126" x2="270.0" y2="279" stroke="var(--grid)"/>
+<text class="tick" x="270.0" y="292" text-anchor="middle">0.25</text>
+<line x1="411.5" y1="126" x2="411.5" y2="279" stroke="var(--grid)"/>
+<text class="tick" x="411.5" y="292" text-anchor="middle">0.5</text>
+<line x1="494.3" y1="126" x2="494.3" y2="279" stroke="var(--grid)"/>
+<text class="tick" x="494.3" y="292" text-anchor="middle">0.75</text>
+<line x1="553.0" y1="126" x2="553.0" y2="279" stroke="var(--grid)"/>
+<text class="tick" x="553.0" y="292" text-anchor="middle">1</text>
+<line x1="635.8" y1="126" x2="635.8" y2="279" stroke="var(--grid)"/>
+<text class="tick" x="635.8" y="292" text-anchor="middle">1.5</text>
+<line x1="694.5" y1="126" x2="694.5" y2="279" stroke="var(--grid)"/>
+<text class="tick" x="694.5" y="292" text-anchor="middle">2</text>
+<line x1="777.3" y1="126" x2="777.3" y2="279" stroke="var(--grid)"/>
+<text class="tick" x="777.3" y="292" text-anchor="middle">3</text>
+<line x1="836.0" y1="126" x2="836.0" y2="279" stroke="var(--grid)"/>
+<text class="tick" x="836.0" y="292" text-anchor="middle">4</text>
+<text class="row" x="262" y="138.5" text-anchor="end">CLDR supplemental, 34 texts</text>
+<rect x="553.0" y="129.0" width="43.5" height="11" rx="2" fill="var(--stdx)"/>
+<line x1="594.7" y1="134.5" x2="598.4" y2="134.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="594.7" y1="131.5" x2="594.7" y2="137.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="598.4" y1="131.5" x2="598.4" y2="137.5" stroke="var(--ink)" stroke-width="1.2"/>
+<path d="M575.4,130.3 L579.6,138.1 L571.2,138.1 Z" fill="var(--m0)" stroke="var(--surface)" stroke-width="1.5"/>
+<rect x="327.9" y="130.9" width="7.2" height="7.2" fill="var(--m1)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="606.5" y="138.5">1.24</text>
+<text class="row" x="262" y="155.5" text-anchor="end">qlog records, JSON text sequence</text>
+<rect x="553.0" y="146.0" width="25.7" height="11" rx="2" fill="var(--stdx)"/>
+<line x1="576.8" y1="151.5" x2="580.7" y2="151.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="576.8" y1="148.5" x2="576.8" y2="154.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="580.7" y1="148.5" x2="580.7" y2="154.5" stroke="var(--ink)" stroke-width="1.2"/>
+<path d="M583.4,147.3 L587.6,155.1 L579.2,155.1 Z" fill="var(--m0)" stroke="var(--surface)" stroke-width="1.5"/>
+<rect x="309.9" y="147.9" width="7.2" height="7.2" fill="var(--m1)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="588.7" y="155.5">1.13</text>
+<text class="row" x="262" y="172.5" text-anchor="end">messages: 11 string members</text>
+<rect x="553.0" y="163.0" width="3.4" height="11" rx="2" fill="var(--tie)"/>
+<line x1="555.8" y1="168.5" x2="557.0" y2="168.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="555.8" y1="165.5" x2="555.8" y2="171.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="557.0" y1="165.5" x2="557.0" y2="171.5" stroke="var(--ink)" stroke-width="1.2"/>
+<path d="M538.9,164.3 L543.1,172.1 L534.7,172.1 Z" fill="var(--m0)" stroke="var(--surface)" stroke-width="1.5"/>
+<rect x="313.6" y="164.9" width="7.2" height="7.2" fill="var(--m1)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="566.4" y="172.5">1.02</text>
+<text class="row" x="262" y="189.5" text-anchor="end">messages: 50 nested objects</text>
+<rect x="553.0" y="180.0" width="31.1" height="11" rx="2" fill="var(--stdx)"/>
+<line x1="581.7" y1="185.5" x2="586.6" y2="185.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="581.7" y1="182.5" x2="581.7" y2="188.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="586.6" y1="182.5" x2="586.6" y2="188.5" stroke="var(--ink)" stroke-width="1.2"/>
+<path d="M576.5,181.3 L580.7,189.1 L572.3,189.1 Z" fill="var(--m0)" stroke="var(--surface)" stroke-width="1.5"/>
+<rect x="319.0" y="181.9" width="7.2" height="7.2" fill="var(--m1)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="594.1" y="189.5">1.16</text>
+<text class="row" x="262" y="206.5" text-anchor="end">messages: a tree of 341 objects</text>
+<rect x="553.0" y="197.0" width="52.7" height="11" rx="2" fill="var(--stdx)"/>
+<line x1="605.2" y1="202.5" x2="606.1" y2="202.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="605.2" y1="199.5" x2="605.2" y2="205.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="606.1" y1="199.5" x2="606.1" y2="205.5" stroke="var(--ink)" stroke-width="1.2"/>
+<path d="M560.9,198.3 L565.1,206.1 L556.7,206.1 Z" fill="var(--m0)" stroke="var(--surface)" stroke-width="1.5"/>
+<rect x="296.6" y="198.9" width="7.2" height="7.2" fill="var(--m1)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="615.7" y="206.5">1.29</text>
+<text class="row" x="262" y="223.5" text-anchor="end">corpus texts as strings (17) †</text>
+<line x1="613.2" y1="219.5" x2="836.0" y2="219.5" stroke="var(--ink2)" stroke-width="1.2"/>
+<rect x="553.0" y="214.0" width="116.0" height="11" rx="2" fill="var(--stdx)"/>
+<path d="M548.5,215.3 L552.7,223.1 L544.3,223.1 Z" fill="var(--m0)" stroke="var(--surface)" stroke-width="1.5"/>
+<rect x="266.4" y="215.9" width="7.2" height="7.2" fill="var(--m1)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="841.0" y="223.5">1.76</text>
+<text class="row" x="262" y="240.5" text-anchor="end">string: dickens as Cyrillic and CJK</text>
+<rect x="553.0" y="231.0" width="94.6" height="11" rx="2" fill="var(--stdx)"/>
+<line x1="646.4" y1="236.5" x2="648.7" y2="236.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="646.4" y1="233.5" x2="646.4" y2="239.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="648.7" y1="233.5" x2="648.7" y2="239.5" stroke="var(--ink)" stroke-width="1.2"/>
+<path d="M391.5,232.3 L395.7,240.1 L387.3,240.1 Z" fill="var(--m0)" stroke="var(--surface)" stroke-width="1.5"/>
+<rect x="266.4" y="232.9" width="7.2" height="7.2" fill="var(--m1)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="657.6" y="240.5">1.59</text>
+<text class="row" x="262" y="257.5" text-anchor="end">string: dickens as Cyrillic and CJK, as \u escapes</text>
+<rect x="553.0" y="248.0" width="56.3" height="11" rx="2" fill="var(--stdx)"/>
+<line x1="605.1" y1="253.5" x2="613.4" y2="253.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="605.1" y1="250.5" x2="605.1" y2="256.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="613.4" y1="250.5" x2="613.4" y2="256.5" stroke="var(--ink)" stroke-width="1.2"/>
+<path d="M587.5,249.3 L591.7,257.1 L583.3,257.1 Z" fill="var(--m0)" stroke="var(--surface)" stroke-width="1.5"/>
+<rect x="266.4" y="249.9" width="7.2" height="7.2" fill="var(--m1)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="619.3" y="257.5">1.32</text>
+<text class="row" x="262" y="274.5" text-anchor="end">hex strings (39) †</text>
+<line x1="836.0" y1="270.5" x2="836.0" y2="270.5" stroke="var(--ink2)" stroke-width="1.2"/>
+<rect x="553.0" y="265.0" width="283.0" height="11" rx="2" fill="var(--stdx)"/>
+<path d="M841.0,270.5 L836.0,265.0 L836.0,276.0 Z" fill="var(--stdx)"/>
+<path d="M534.0,266.3 L538.2,274.1 L529.8,274.1 Z" fill="var(--m0)" stroke="var(--surface)" stroke-width="1.5"/>
+<rect x="266.4" y="266.9" width="7.2" height="7.2" fill="var(--m1)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="846.0" y="274.5">5.20</text>
+<line x1="553.0" y1="122" x2="553.0" y2="279" stroke="var(--ink)" stroke-width="1.5"/>
+<line x1="274" y1="299" x2="274" y2="311" stroke="var(--ink)" stroke-width="1.5"/><text class="legend" x="282" y="309">simdjson 5.4.1, at 1</text>
+<path d="M440.0,300.8 L444.2,308.6 L435.8,308.6 Z" fill="var(--m0)" stroke="var(--surface)" stroke-width="1.5"/><text class="legend" x="448" y="309">yyjson 0.13.0</text>
+<rect x="553.4" y="301.4" width="7.2" height="7.2" fill="var(--m1)" stroke="var(--surface)" stroke-width="1.5"/><text class="legend" x="565" y="309">std.json 0.16.0</text>
+<text class="panel" x="16" y="341">JSON encoding, in multiples of simdjson's speed</text>
+<text class="sub" x="16" y="358">ahead on 7, level on 0, behind on 1 of 8 rows (of 62 workloads, 1 behind); 0.76 to 10.92</text>
+<line x1="270.0" y1="371" x2="270.0" y2="507" stroke="var(--grid)"/>
+<text class="tick" x="270.0" y="520" text-anchor="middle">0.25</text>
+<line x1="411.5" y1="371" x2="411.5" y2="507" stroke="var(--grid)"/>
+<text class="tick" x="411.5" y="520" text-anchor="middle">0.5</text>
+<line x1="494.3" y1="371" x2="494.3" y2="507" stroke="var(--grid)"/>
+<text class="tick" x="494.3" y="520" text-anchor="middle">0.75</text>
+<line x1="553.0" y1="371" x2="553.0" y2="507" stroke="var(--grid)"/>
+<text class="tick" x="553.0" y="520" text-anchor="middle">1</text>
+<line x1="635.8" y1="371" x2="635.8" y2="507" stroke="var(--grid)"/>
+<text class="tick" x="635.8" y="520" text-anchor="middle">1.5</text>
+<line x1="694.5" y1="371" x2="694.5" y2="507" stroke="var(--grid)"/>
+<text class="tick" x="694.5" y="520" text-anchor="middle">2</text>
+<line x1="777.3" y1="371" x2="777.3" y2="507" stroke="var(--grid)"/>
+<text class="tick" x="777.3" y="520" text-anchor="middle">3</text>
+<line x1="836.0" y1="371" x2="836.0" y2="507" stroke="var(--grid)"/>
+<text class="tick" x="836.0" y="520" text-anchor="middle">4</text>
+<text class="row" x="262" y="383.5" text-anchor="end">CLDR supplemental, 34 texts</text>
+<rect x="553.0" y="374.0" width="37.2" height="11" rx="2" fill="var(--stdx)"/>
+<line x1="588.9" y1="379.5" x2="591.5" y2="379.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="588.9" y1="376.5" x2="588.9" y2="382.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="591.5" y1="376.5" x2="591.5" y2="382.5" stroke="var(--ink)" stroke-width="1.2"/>
+<path d="M517.6,375.3 L521.8,383.1 L513.4,383.1 Z" fill="var(--m0)" stroke="var(--surface)" stroke-width="1.5"/>
+<rect x="317.5" y="375.9" width="7.2" height="7.2" fill="var(--m1)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="600.2" y="383.5">1.20</text>
+<text class="row" x="262" y="400.5" text-anchor="end">qlog records, JSON text sequence</text>
+<rect x="553.0" y="391.0" width="31.4" height="11" rx="2" fill="var(--stdx)"/>
+<line x1="578.1" y1="396.5" x2="590.4" y2="396.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="578.1" y1="393.5" x2="578.1" y2="399.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="590.4" y1="393.5" x2="590.4" y2="399.5" stroke="var(--ink)" stroke-width="1.2"/>
+<path d="M494.0,392.3 L498.2,400.1 L489.8,400.1 Z" fill="var(--m0)" stroke="var(--surface)" stroke-width="1.5"/>
+<rect x="330.8" y="392.9" width="7.2" height="7.2" fill="var(--m1)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="595.4" y="400.5">1.17</text>
+<text class="row" x="262" y="417.5" text-anchor="end">messages: 11 string members</text>
+<rect x="553.0" y="408.0" width="44.8" height="11" rx="2" fill="var(--stdx)"/>
+<line x1="590.8" y1="413.5" x2="604.6" y2="413.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="590.8" y1="410.5" x2="590.8" y2="416.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="604.6" y1="410.5" x2="604.6" y2="416.5" stroke="var(--ink)" stroke-width="1.2"/>
+<path d="M513.2,409.3 L517.4,417.1 L509.0,417.1 Z" fill="var(--m0)" stroke="var(--surface)" stroke-width="1.5"/>
+<rect x="345.0" y="409.9" width="7.2" height="7.2" fill="var(--m1)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="609.6" y="417.5">1.25</text>
+<text class="row" x="262" y="434.5" text-anchor="end">messages: 50 nested objects</text>
+<rect x="553.0" y="425.0" width="34.8" height="11" rx="2" fill="var(--stdx)"/>
+<line x1="574.0" y1="430.5" x2="600.7" y2="430.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="574.0" y1="427.5" x2="574.0" y2="433.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="600.7" y1="427.5" x2="600.7" y2="433.5" stroke="var(--ink)" stroke-width="1.2"/>
+<path d="M533.0,426.3 L537.2,434.1 L528.8,434.1 Z" fill="var(--m0)" stroke="var(--surface)" stroke-width="1.5"/>
+<rect x="348.9" y="426.9" width="7.2" height="7.2" fill="var(--m1)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="605.7" y="434.5">1.19</text>
+<text class="row" x="262" y="451.5" text-anchor="end">messages: a tree of 341 objects</text>
+<rect x="496.5" y="442.0" width="56.5" height="11" rx="2" fill="var(--lose)"/>
+<line x1="451.5" y1="447.5" x2="533.3" y2="447.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="451.5" y1="444.5" x2="451.5" y2="450.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="533.3" y1="444.5" x2="533.3" y2="450.5" stroke="var(--ink)" stroke-width="1.2"/>
+<path d="M503.5,443.3 L507.7,451.1 L499.3,451.1 Z" fill="var(--m0)" stroke="var(--surface)" stroke-width="1.5"/>
+<rect x="358.1" y="443.9" width="7.2" height="7.2" fill="var(--m1)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="558.0" y="451.5">0.76</text>
+<text class="row" x="262" y="468.5" text-anchor="end">corpus texts as strings (17) †</text>
+<line x1="652.6" y1="464.5" x2="800.2" y2="464.5" stroke="var(--ink2)" stroke-width="1.2"/>
+<rect x="553.0" y="459.0" width="171.1" height="11" rx="2" fill="var(--stdx)"/>
+<path d="M565.1,460.3 L569.3,468.1 L560.9,468.1 Z" fill="var(--m0)" stroke="var(--surface)" stroke-width="1.5"/>
+<rect x="266.4" y="460.9" width="7.2" height="7.2" fill="var(--m1)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="805.2" y="468.5">2.31</text>
+<text class="row" x="262" y="485.5" text-anchor="end">string: dickens as Cyrillic and CJK</text>
+<rect x="553.0" y="476.0" width="54.7" height="11" rx="2" fill="var(--stdx)"/>
+<line x1="607.0" y1="481.5" x2="608.4" y2="481.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="607.0" y1="478.5" x2="607.0" y2="484.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="608.4" y1="478.5" x2="608.4" y2="484.5" stroke="var(--ink)" stroke-width="1.2"/>
+<path d="M270.0,477.3 L274.2,485.1 L265.8,485.1 Z" fill="var(--m0)" stroke="var(--surface)" stroke-width="1.5"/>
+<rect x="266.4" y="477.9" width="7.2" height="7.2" fill="var(--m1)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="617.7" y="485.5">1.31</text>
+<text class="row" x="262" y="502.5" text-anchor="end">hex strings (39) †</text>
+<line x1="836.0" y1="498.5" x2="836.0" y2="498.5" stroke="var(--ink2)" stroke-width="1.2"/>
+<rect x="553.0" y="493.0" width="283.0" height="11" rx="2" fill="var(--stdx)"/>
+<path d="M841.0,498.5 L836.0,493.0 L836.0,504.0 Z" fill="var(--stdx)"/>
+<path d="M491.3,494.3 L495.5,502.1 L487.1,502.1 Z" fill="var(--m0)" stroke="var(--surface)" stroke-width="1.5"/>
+<rect x="336.4" y="494.9" width="7.2" height="7.2" fill="var(--m1)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="846.0" y="502.5">10.69</text>
+<line x1="553.0" y1="367" x2="553.0" y2="507" stroke="var(--ink)" stroke-width="1.5"/>
+<line x1="274" y1="527" x2="274" y2="539" stroke="var(--ink)" stroke-width="1.5"/><text class="legend" x="282" y="537">simdjson 5.4.1, at 1</text>
+<path d="M440.0,528.8 L444.2,536.6 L435.8,536.6 Z" fill="var(--m0)" stroke="var(--surface)" stroke-width="1.5"/><text class="legend" x="448" y="537">yyjson 0.13.0</text>
+<rect x="553.4" y="529.4" width="7.2" height="7.2" fill="var(--m1)" stroke="var(--surface)" stroke-width="1.5"/><text class="legend" x="565" y="537">std.json 0.16.0</text>
+<text class="panel" x="16" y="569">TextWriter's methods, in multiples of serde_json's speed</text>
+<text class="sub" x="16" y="586">ahead on 8, level on 0, behind on 0 of 8 rows (of 62 workloads, 0 behind); 1.27 to 15.93</text>
+<line x1="270.0" y1="599" x2="270.0" y2="735" stroke="var(--grid)"/>
+<text class="tick" x="270.0" y="748" text-anchor="middle">0.25</text>
+<line x1="411.5" y1="599" x2="411.5" y2="735" stroke="var(--grid)"/>
+<text class="tick" x="411.5" y="748" text-anchor="middle">0.5</text>
+<line x1="494.3" y1="599" x2="494.3" y2="735" stroke="var(--grid)"/>
+<text class="tick" x="494.3" y="748" text-anchor="middle">0.75</text>
+<line x1="553.0" y1="599" x2="553.0" y2="735" stroke="var(--grid)"/>
+<text class="tick" x="553.0" y="748" text-anchor="middle">1</text>
+<line x1="635.8" y1="599" x2="635.8" y2="735" stroke="var(--grid)"/>
+<text class="tick" x="635.8" y="748" text-anchor="middle">1.5</text>
+<line x1="694.5" y1="599" x2="694.5" y2="735" stroke="var(--grid)"/>
+<text class="tick" x="694.5" y="748" text-anchor="middle">2</text>
+<line x1="777.3" y1="599" x2="777.3" y2="735" stroke="var(--grid)"/>
+<text class="tick" x="777.3" y="748" text-anchor="middle">3</text>
+<line x1="836.0" y1="599" x2="836.0" y2="735" stroke="var(--grid)"/>
+<text class="tick" x="836.0" y="748" text-anchor="middle">4</text>
+<text class="row" x="262" y="611.5" text-anchor="end">CLDR supplemental, 34 texts</text>
+<rect x="553.0" y="602.0" width="200.8" height="11" rx="2" fill="var(--stdx)"/>
+<line x1="752.8" y1="607.5" x2="754.8" y2="607.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="752.8" y1="604.5" x2="752.8" y2="610.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="754.8" y1="604.5" x2="754.8" y2="610.5" stroke="var(--ink)" stroke-width="1.2"/>
+<path d="M510.7,611.7 L514.9,603.9 L506.5,603.9 Z" fill="var(--m2)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="763.8" y="611.5">2.67</text>
+<text class="row" x="262" y="628.5" text-anchor="end">qlog records, JSON text sequence</text>
+<rect x="553.0" y="619.0" width="134.7" height="11" rx="2" fill="var(--stdx)"/>
+<line x1="682.3" y1="624.5" x2="693.0" y2="624.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="682.3" y1="621.5" x2="682.3" y2="627.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="693.0" y1="621.5" x2="693.0" y2="627.5" stroke="var(--ink)" stroke-width="1.2"/>
+<path d="M415.8,628.7 L420.0,620.9 L411.6,620.9 Z" fill="var(--m2)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="698.0" y="628.5">1.93</text>
+<text class="row" x="262" y="645.5" text-anchor="end">messages: 11 string members</text>
+<rect x="553.0" y="636.0" width="199.0" height="11" rx="2" fill="var(--stdx)"/>
+<line x1="735.3" y1="641.5" x2="767.3" y2="641.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="735.3" y1="638.5" x2="735.3" y2="644.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="767.3" y1="638.5" x2="767.3" y2="644.5" stroke="var(--ink)" stroke-width="1.2"/>
+<path d="M488.6,645.7 L492.8,637.9 L484.4,637.9 Z" fill="var(--m2)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="772.3" y="645.5">2.65</text>
+<text class="row" x="262" y="662.5" text-anchor="end">messages: 50 nested objects</text>
+<rect x="553.0" y="653.0" width="149.2" height="11" rx="2" fill="var(--stdx)"/>
+<line x1="679.7" y1="658.5" x2="722.4" y2="658.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="679.7" y1="655.5" x2="679.7" y2="661.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="722.4" y1="655.5" x2="722.4" y2="661.5" stroke="var(--ink)" stroke-width="1.2"/>
+<path d="M460.5,662.7 L464.7,654.9 L456.3,654.9 Z" fill="var(--m2)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="727.4" y="662.5">2.08</text>
+<text class="row" x="262" y="679.5" text-anchor="end">messages: a tree of 341 objects</text>
+<rect x="553.0" y="670.0" width="49.0" height="11" rx="2" fill="var(--stdx)"/>
+<line x1="554.7" y1="675.5" x2="640.3" y2="675.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="554.7" y1="672.5" x2="554.7" y2="678.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="640.3" y1="672.5" x2="640.3" y2="678.5" stroke="var(--ink)" stroke-width="1.2"/>
+<path d="M395.5,679.7 L399.7,671.9 L391.3,671.9 Z" fill="var(--m2)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="645.3" y="679.5">1.27</text>
+<text class="row" x="262" y="696.5" text-anchor="end">corpus texts as strings (17) †</text>
+<line x1="721.4" y1="692.5" x2="836.0" y2="692.5" stroke="var(--ink2)" stroke-width="1.2"/>
+<rect x="553.0" y="687.0" width="252.0" height="11" rx="2" fill="var(--stdx)"/>
+<path d="M456.2,696.7 L460.4,688.9 L452.0,688.9 Z" fill="var(--m2)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="841.0" y="696.5">3.44</text>
+<text class="row" x="262" y="713.5" text-anchor="end">string: dickens as Cyrillic and CJK</text>
+<rect x="553.0" y="704.0" width="283.0" height="11" rx="2" fill="var(--stdx)"/>
+<path d="M841.0,709.5 L836.0,704.0 L836.0,715.0 Z" fill="var(--stdx)"/>
+<line x1="836.0" y1="709.5" x2="836.0" y2="709.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="836.0" y1="706.5" x2="836.0" y2="712.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="836.0" y1="706.5" x2="836.0" y2="712.5" stroke="var(--ink)" stroke-width="1.2"/>
+<path d="M444.3,713.7 L448.5,705.9 L440.1,705.9 Z" fill="var(--m2)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="846.0" y="713.5">5.41</text>
+<text class="row" x="262" y="730.5" text-anchor="end">hex strings (39) †</text>
+<line x1="836.0" y1="726.5" x2="836.0" y2="726.5" stroke="var(--ink2)" stroke-width="1.2"/>
+<rect x="553.0" y="721.0" width="283.0" height="11" rx="2" fill="var(--stdx)"/>
+<path d="M841.0,726.5 L836.0,721.0 L836.0,732.0 Z" fill="var(--stdx)"/>
+<path d="M492.3,730.7 L496.5,722.9 L488.1,722.9 Z" fill="var(--m2)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="846.0" y="730.5">15.82</text>
+<line x1="553.0" y1="595" x2="553.0" y2="735" stroke="var(--ink)" stroke-width="1.5"/>
+<line x1="274" y1="755" x2="274" y2="767" stroke="var(--ink)" stroke-width="1.5"/><text class="legend" x="282" y="765">serde_json 1.0.157, rustc 1.100.0, at 1</text>
+<path d="M573.0,765.2 L577.2,757.4 L568.8,757.4 Z" fill="var(--m2)" stroke="var(--surface)" stroke-width="1.5"/><text class="legend" x="581" y="765">Go jsontext 1.27.3</text>
+<text class="legend" x="16" y="790">A bar is stdx:</text>
+<rect x="104" y="781" width="12" height="10" rx="2" fill="var(--stdx)"/><text class="legend" x="121" y="790">ahead</text>
+<rect x="162" y="781" width="12" height="10" rx="2" fill="var(--tie)"/><text class="legend" x="179" y="790">level, inside 5% or the noise</text>
+<rect x="358" y="781" width="12" height="10" rx="2" fill="var(--lose)"/><text class="legend" x="375" y="790">behind</text>
+<text class="legend" x="436" y="790">|—| the two cells' spread</text>
+<text class="legend" x="16" y="808">† the benchmark repeats this file of 256 KiB or less, so the branch predictor learns it (decision 45)</text>
+<text class="legend" x="16" y="826">v0.13.0 ran this chart on another CPU model, so it marks no change since v0.13.0.</text>
+</svg>

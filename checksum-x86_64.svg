@@ -1,0 +1,166 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 604" width="900" height="604" role="img" aria-labelledby="t d">
+<title id="t">stdx's checksums against its baselines, on Intel(R) Xeon(R) 6975P-C</title>
+<desc id="d">CRC-32 by octets a call, the path the CPU runs, in multiples of libdeflate's speed: ahead on 0, level on 0, behind on 4 of 4 sizes; 0.76 to 0.95. Adler-32 by octets a call, the path the CPU runs, in multiples of libdeflate's speed: ahead on 0, level on 1, behind on 3 of 4 sizes; 0.55 to 0.97. XXH64 by octets a call, the path the CPU runs, in multiples of libzstd's speed: ahead on 0, level on 3, behind on 1 of 4 sizes; 0.84 to 1.01.</desc>
+<style>
+svg { --surface:#fcfcfb; --ink:#0b0b0b; --ink2:#52514e; --muted:#8a8984; --grid:#e4e3df; --stdx:#2a78d6; --lose:#d4552b; --tie:#a3a29c; --m0:#1c9e77; --m1:#9467bd; --m2:#b8860b; --m3:#8a8984; }
+@media (prefers-color-scheme: dark) {
+  svg { --surface:#1a1a19; --ink:#f0efec; --ink2:#c3c2b7; --muted:#8f8e86; --grid:#33332f; --stdx:#3987e5; --lose:#e0663b; --tie:#6b6a64; --m0:#2bb38b; --m1:#a982cf; --m2:#d4a62a; --m3:#8f8e86; }
+}
+text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--ink); }
+.title { font-size: 17px; font-weight: 600; } .sub { font-size: 12.5px; fill: var(--ink2); }
+.panel { font-size: 13.5px; font-weight: 600; } .row { font-size: 11.5px; fill: var(--ink2); }
+.val { font-size: 10.5px; font-weight: 600; } .tick { font-size: 10.5px; fill: var(--muted); }
+.legend { font-size: 12px; fill: var(--ink2); }
+.better { fill: #1a7f37; } .worse { fill: #cf222e; }
+@media (prefers-color-scheme: dark) { .better { fill: #3fb950; } .worse { fill: #f85149; } }
+.was { stroke: var(--ink2); stroke-width: 1.5; stroke-dasharray: 2 2; }
+</style>
+<rect width="900" height="604" fill="var(--surface)"/>
+<text class="title" x="16" y="26">stdx's checksums against its baselines, on Intel(R) Xeon(R) 6975P-C</text>
+<text class="sub" x="16" y="46">stdx v0.14.0, commit 30877fcf</text>
+<text class="sub" x="16" y="62">One job of run 51794278127. The line at 1 is the baseline each panel's title names; the axis is logarithmic.</text>
+<text class="panel" x="16" y="96">CRC-32 by octets a call, the path the CPU runs, in multiples of libdeflate's speed</text>
+<text class="sub" x="16" y="113">ahead on 0, level on 0, behind on 4 of 4 sizes; 0.76 to 0.95</text>
+<line x1="270.0" y1="126" x2="270.0" y2="194" stroke="var(--grid)"/>
+<text class="tick" x="270.0" y="207" text-anchor="middle">0.25</text>
+<line x1="513.8" y1="126" x2="513.8" y2="194" stroke="var(--grid)"/>
+<text class="tick" x="513.8" y="207" text-anchor="middle">0.5</text>
+<line x1="656.4" y1="126" x2="656.4" y2="194" stroke="var(--grid)"/>
+<text class="tick" x="656.4" y="207" text-anchor="middle">0.75</text>
+<line x1="757.5" y1="126" x2="757.5" y2="194" stroke="var(--grid)"/>
+<text class="tick" x="757.5" y="207" text-anchor="middle">1</text>
+<text class="row" x="262" y="138.5" text-anchor="end">64 octets</text>
+<rect x="669.9" y="129.0" width="87.7" height="11" rx="2" fill="var(--lose)"/>
+<line x1="662.3" y1="134.5" x2="677.3" y2="134.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="662.3" y1="131.5" x2="662.3" y2="137.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="677.3" y1="131.5" x2="677.3" y2="137.5" stroke="var(--ink)" stroke-width="1.2"/>
+<path d="M289.8,130.3 L294.0,138.1 L285.6,138.1 Z" fill="var(--m0)" stroke="var(--surface)" stroke-width="1.5"/>
+<rect x="266.4" y="130.9" width="7.2" height="7.2" fill="var(--m1)" stroke="var(--surface)" stroke-width="1.5"/>
+<path d="M270.0,138.7 L274.2,130.9 L265.8,130.9 Z" fill="var(--m2)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="762.5" y="138.5">0.78</text>
+<text class="row" x="262" y="155.5" text-anchor="end">1,024 octets</text>
+<rect x="682.2" y="146.0" width="75.3" height="11" rx="2" fill="var(--lose)"/>
+<line x1="667.8" y1="151.5" x2="696.1" y2="151.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="667.8" y1="148.5" x2="667.8" y2="154.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="696.1" y1="148.5" x2="696.1" y2="154.5" stroke="var(--ink)" stroke-width="1.2"/>
+<path d="M467.8,147.3 L472.0,155.1 L463.6,155.1 Z" fill="var(--m0)" stroke="var(--surface)" stroke-width="1.5"/>
+<rect x="266.4" y="147.9" width="7.2" height="7.2" fill="var(--m1)" stroke="var(--surface)" stroke-width="1.5"/>
+<path d="M270.0,155.7 L274.2,147.9 L265.8,147.9 Z" fill="var(--m2)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="762.5" y="155.5">0.81</text>
+<text class="row" x="262" y="172.5" text-anchor="end">16,384 octets</text>
+<rect x="740.1" y="163.0" width="17.5" height="11" rx="2" fill="var(--lose)"/>
+<line x1="737.8" y1="168.5" x2="742.3" y2="168.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="737.8" y1="165.5" x2="737.8" y2="171.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="742.3" y1="165.5" x2="742.3" y2="171.5" stroke="var(--ink)" stroke-width="1.2"/>
+<path d="M726.7,164.3 L730.9,172.1 L722.5,172.1 Z" fill="var(--m0)" stroke="var(--surface)" stroke-width="1.5"/>
+<rect x="266.4" y="164.9" width="7.2" height="7.2" fill="var(--m1)" stroke="var(--surface)" stroke-width="1.5"/>
+<path d="M270.0,172.7 L274.2,164.9 L265.8,164.9 Z" fill="var(--m2)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="762.5" y="172.5">0.95</text>
+<text class="row" x="262" y="189.5" text-anchor="end">1,048,576 octets</text>
+<rect x="659.2" y="180.0" width="98.4" height="11" rx="2" fill="var(--lose)"/>
+<line x1="655.9" y1="185.5" x2="662.4" y2="185.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="655.9" y1="182.5" x2="655.9" y2="188.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="662.4" y1="182.5" x2="662.4" y2="188.5" stroke="var(--ink)" stroke-width="1.2"/>
+<path d="M661.5,181.3 L665.7,189.1 L657.3,189.1 Z" fill="var(--m0)" stroke="var(--surface)" stroke-width="1.5"/>
+<rect x="266.4" y="181.9" width="7.2" height="7.2" fill="var(--m1)" stroke="var(--surface)" stroke-width="1.5"/>
+<path d="M270.0,189.7 L274.2,181.9 L265.8,181.9 Z" fill="var(--m2)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="762.5" y="189.5">0.76</text>
+<line x1="757.5" y1="122" x2="757.5" y2="194" stroke="var(--ink)" stroke-width="1.5"/>
+<line x1="274" y1="214" x2="274" y2="226" stroke="var(--ink)" stroke-width="1.5"/><text class="legend" x="282" y="224">libdeflate 1.26, at 1</text>
+<path d="M447.0,215.8 L451.2,223.6 L442.8,223.6 Z" fill="var(--m0)" stroke="var(--surface)" stroke-width="1.5"/><text class="legend" x="455" y="224">zlib-ng 2.3.3</text>
+<rect x="560.4" y="216.4" width="7.2" height="7.2" fill="var(--m1)" stroke="var(--surface)" stroke-width="1.5"/><text class="legend" x="572" y="224">Wuffs 7411f48</text>
+<path d="M681.0,224.2 L685.2,216.4 L676.8,216.4 Z" fill="var(--m2)" stroke="var(--surface)" stroke-width="1.5"/><text class="legend" x="689" y="224">zlib 1.3.2</text>
+<text class="panel" x="16" y="256">Adler-32 by octets a call, the path the CPU runs, in multiples of libdeflate's speed</text>
+<text class="sub" x="16" y="273">ahead on 0, level on 1, behind on 3 of 4 sizes; 0.55 to 0.97</text>
+<line x1="270.0" y1="286" x2="270.0" y2="354" stroke="var(--grid)"/>
+<text class="tick" x="270.0" y="367" text-anchor="middle">0.25</text>
+<line x1="513.8" y1="286" x2="513.8" y2="354" stroke="var(--grid)"/>
+<text class="tick" x="513.8" y="367" text-anchor="middle">0.5</text>
+<line x1="656.4" y1="286" x2="656.4" y2="354" stroke="var(--grid)"/>
+<text class="tick" x="656.4" y="367" text-anchor="middle">0.75</text>
+<line x1="757.5" y1="286" x2="757.5" y2="354" stroke="var(--grid)"/>
+<text class="tick" x="757.5" y="367" text-anchor="middle">1</text>
+<text class="row" x="262" y="298.5" text-anchor="end">64 octets</text>
+<rect x="544.8" y="289.0" width="212.7" height="11" rx="2" fill="var(--lose)"/>
+<line x1="543.5" y1="294.5" x2="546.1" y2="294.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="543.5" y1="291.5" x2="543.5" y2="297.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="546.1" y1="291.5" x2="546.1" y2="297.5" stroke="var(--ink)" stroke-width="1.2"/>
+<path d="M780.4,290.3 L784.6,298.1 L776.2,298.1 Z" fill="var(--m0)" stroke="var(--surface)" stroke-width="1.5"/>
+<rect x="266.4" y="290.9" width="7.2" height="7.2" fill="var(--m1)" stroke="var(--surface)" stroke-width="1.5"/>
+<path d="M417.5,298.7 L421.7,290.9 L413.3,290.9 Z" fill="var(--m2)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="762.5" y="298.5">0.55</text>
+<text class="row" x="262" y="315.5" text-anchor="end">1,024 octets</text>
+<rect x="589.0" y="306.0" width="168.5" height="11" rx="2" fill="var(--lose)"/>
+<line x1="582.5" y1="311.5" x2="595.5" y2="311.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="582.5" y1="308.5" x2="582.5" y2="314.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="595.5" y1="308.5" x2="595.5" y2="314.5" stroke="var(--ink)" stroke-width="1.2"/>
+<path d="M743.6,307.3 L747.8,315.1 L739.4,315.1 Z" fill="var(--m0)" stroke="var(--surface)" stroke-width="1.5"/>
+<rect x="266.4" y="307.9" width="7.2" height="7.2" fill="var(--m1)" stroke="var(--surface)" stroke-width="1.5"/>
+<path d="M270.0,315.7 L274.2,307.9 L265.8,307.9 Z" fill="var(--m2)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="762.5" y="315.5">0.62</text>
+<text class="row" x="262" y="332.5" text-anchor="end">16,384 octets</text>
+<rect x="746.6" y="323.0" width="10.9" height="11" rx="2" fill="var(--tie)"/>
+<line x1="743.1" y1="328.5" x2="750.1" y2="328.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="743.1" y1="325.5" x2="743.1" y2="331.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="750.1" y1="325.5" x2="750.1" y2="331.5" stroke="var(--ink)" stroke-width="1.2"/>
+<path d="M649.4,324.3 L653.6,332.1 L645.2,332.1 Z" fill="var(--m0)" stroke="var(--surface)" stroke-width="1.5"/>
+<rect x="266.4" y="324.9" width="7.2" height="7.2" fill="var(--m1)" stroke="var(--surface)" stroke-width="1.5"/>
+<path d="M270.0,332.7 L274.2,324.9 L265.8,324.9 Z" fill="var(--m2)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="762.5" y="332.5">0.97</text>
+<text class="row" x="262" y="349.5" text-anchor="end">1,048,576 octets</text>
+<rect x="646.4" y="340.0" width="111.2" height="11" rx="2" fill="var(--lose)"/>
+<line x1="643.8" y1="345.5" x2="648.9" y2="345.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="643.8" y1="342.5" x2="643.8" y2="348.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="648.9" y1="342.5" x2="648.9" y2="348.5" stroke="var(--ink)" stroke-width="1.2"/>
+<path d="M592.5,341.3 L596.7,349.1 L588.3,349.1 Z" fill="var(--m0)" stroke="var(--surface)" stroke-width="1.5"/>
+<rect x="266.4" y="341.9" width="7.2" height="7.2" fill="var(--m1)" stroke="var(--surface)" stroke-width="1.5"/>
+<path d="M270.0,349.7 L274.2,341.9 L265.8,341.9 Z" fill="var(--m2)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="762.5" y="349.5">0.73</text>
+<line x1="757.5" y1="282" x2="757.5" y2="354" stroke="var(--ink)" stroke-width="1.5"/>
+<line x1="274" y1="374" x2="274" y2="386" stroke="var(--ink)" stroke-width="1.5"/><text class="legend" x="282" y="384">libdeflate 1.26, at 1</text>
+<path d="M447.0,375.8 L451.2,383.6 L442.8,383.6 Z" fill="var(--m0)" stroke="var(--surface)" stroke-width="1.5"/><text class="legend" x="455" y="384">zlib-ng 2.3.3</text>
+<rect x="560.4" y="376.4" width="7.2" height="7.2" fill="var(--m1)" stroke="var(--surface)" stroke-width="1.5"/><text class="legend" x="572" y="384">Wuffs 7411f48</text>
+<path d="M681.0,384.2 L685.2,376.4 L676.8,376.4 Z" fill="var(--m2)" stroke="var(--surface)" stroke-width="1.5"/><text class="legend" x="689" y="384">zlib 1.3.2</text>
+<text class="panel" x="16" y="416">XXH64 by octets a call, the path the CPU runs, in multiples of libzstd's speed</text>
+<text class="sub" x="16" y="433">ahead on 0, level on 3, behind on 1 of 4 sizes; 0.84 to 1.01</text>
+<line x1="270.0" y1="446" x2="270.0" y2="514" stroke="var(--grid)"/>
+<text class="tick" x="270.0" y="527" text-anchor="middle">0.25</text>
+<line x1="513.8" y1="446" x2="513.8" y2="514" stroke="var(--grid)"/>
+<text class="tick" x="513.8" y="527" text-anchor="middle">0.5</text>
+<line x1="656.4" y1="446" x2="656.4" y2="514" stroke="var(--grid)"/>
+<text class="tick" x="656.4" y="527" text-anchor="middle">0.75</text>
+<line x1="757.5" y1="446" x2="757.5" y2="514" stroke="var(--grid)"/>
+<text class="tick" x="757.5" y="527" text-anchor="middle">1</text>
+<text class="row" x="262" y="458.5" text-anchor="end">64 octets</text>
+<rect x="698.1" y="449.0" width="59.4" height="11" rx="2" fill="var(--lose)"/>
+<line x1="696.3" y1="454.5" x2="699.9" y2="454.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="696.3" y1="451.5" x2="696.3" y2="457.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="699.9" y1="451.5" x2="699.9" y2="457.5" stroke="var(--ink)" stroke-width="1.2"/>
+<text class="val" x="762.5" y="458.5">0.84</text>
+<text class="row" x="262" y="475.5" text-anchor="end">1,024 octets</text>
+<rect x="749.6" y="466.0" width="7.9" height="11" rx="2" fill="var(--tie)"/>
+<line x1="743.3" y1="471.5" x2="755.8" y2="471.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="743.3" y1="468.5" x2="743.3" y2="474.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="755.8" y1="468.5" x2="755.8" y2="474.5" stroke="var(--ink)" stroke-width="1.2"/>
+<text class="val" x="762.5" y="475.5">0.98</text>
+<text class="row" x="262" y="492.5" text-anchor="end">16,384 octets</text>
+<rect x="757.5" y="483.0" width="2.8" height="11" rx="2" fill="var(--tie)"/>
+<line x1="758.2" y1="488.5" x2="762.3" y2="488.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="758.2" y1="485.5" x2="758.2" y2="491.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="762.3" y1="485.5" x2="762.3" y2="491.5" stroke="var(--ink)" stroke-width="1.2"/>
+<text class="val" x="770.3" y="492.5">1.01</text>
+<text class="row" x="262" y="509.5" text-anchor="end">1,048,576 octets</text>
+<rect x="757.5" y="500.0" width="1.5" height="11" rx="2" fill="var(--tie)"/>
+<line x1="754.6" y1="505.5" x2="760.4" y2="505.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="754.6" y1="502.5" x2="754.6" y2="508.5" stroke="var(--ink)" stroke-width="1.2"/>
+<line x1="760.4" y1="502.5" x2="760.4" y2="508.5" stroke="var(--ink)" stroke-width="1.2"/>
+<text class="val" x="767.5" y="509.5">1.00</text>
+<line x1="757.5" y1="442" x2="757.5" y2="514" stroke="var(--ink)" stroke-width="1.5"/>
+<line x1="274" y1="534" x2="274" y2="546" stroke="var(--ink)" stroke-width="1.5"/><text class="legend" x="282" y="544">libzstd 1.5.7, at 1</text>
+<text class="legend" x="16" y="569">A bar is stdx:</text>
+<rect x="104" y="560" width="12" height="10" rx="2" fill="var(--stdx)"/><text class="legend" x="121" y="569">ahead</text>
+<rect x="162" y="560" width="12" height="10" rx="2" fill="var(--tie)"/><text class="legend" x="179" y="569">level, inside 5% or the noise</text>
+<rect x="358" y="560" width="12" height="10" rx="2" fill="var(--lose)"/><text class="legend" x="375" y="569">behind</text>
+<text class="legend" x="436" y="569">|—| the two cells' spread</text>
+<text class="legend" x="16" y="587">v0.13.0 ran this chart on another CPU model, so it marks no change since v0.13.0.</text>
+</svg>

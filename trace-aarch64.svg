@@ -1,0 +1,154 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 580" width="900" height="580" role="img" aria-labelledby="t d">
+<title id="t">What one span of stdx's trace costs, on Neoverse-N2</title>
+<desc id="d">One span, ns: a dot further left is better: a child span with 4 attributes takes 16.3 ns, and 84.6 ns with the two reads of the clock that it needs.</desc>
+<style>
+svg { --surface:#fcfcfb; --ink:#0b0b0b; --ink2:#52514e; --muted:#8a8984; --grid:#e4e3df; --stdx:#2a78d6; --lose:#d4552b; --tie:#a3a29c; --m0:#1c9e77; --m1:#9467bd; --m2:#b8860b; --m3:#8a8984; }
+@media (prefers-color-scheme: dark) {
+  svg { --surface:#1a1a19; --ink:#f0efec; --ink2:#c3c2b7; --muted:#8f8e86; --grid:#33332f; --stdx:#3987e5; --lose:#e0663b; --tie:#6b6a64; --m0:#2bb38b; --m1:#a982cf; --m2:#d4a62a; --m3:#8f8e86; }
+}
+text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--ink); }
+.title { font-size: 17px; font-weight: 600; } .sub { font-size: 12.5px; fill: var(--ink2); }
+.panel { font-size: 13.5px; font-weight: 600; } .row { font-size: 11.5px; fill: var(--ink2); }
+.val { font-size: 10.5px; font-weight: 600; } .tick { font-size: 10.5px; fill: var(--muted); }
+.legend { font-size: 12px; fill: var(--ink2); }
+.better { fill: #1a7f37; } .worse { fill: #cf222e; }
+@media (prefers-color-scheme: dark) { .better { fill: #3fb950; } .worse { fill: #f85149; } }
+.was { stroke: var(--ink2); stroke-width: 1.5; stroke-dasharray: 2 2; }
+</style>
+<rect width="900" height="580" fill="var(--surface)"/>
+<text class="title" x="16" y="26">What one span of stdx's trace costs, on Neoverse-N2</text>
+<text class="sub" x="16" y="46">stdx v0.14.0, commit 30877fcf</text>
+<text class="sub" x="16" y="62">The median of 5 jobs, in run 51794278127.</text>
+<text class="sub" x="16" y="78">The spans follow one another with nothing between them, their memory is in the cache, and none drops.</text>
+<text class="panel" x="16" y="110">One span, ns: a dot further left is better</text>
+<text class="sub" x="16" y="127">a child span with 4 attributes takes 16.3 ns, and 84.6 ns with the two reads of the clock that it needs</text>
+<line x1="240.0" y1="160" x2="240.0" y2="448" stroke="var(--grid)"/>
+<text class="tick" x="240.0" y="461" text-anchor="middle">2</text>
+<line x1="324.0" y1="160" x2="324.0" y2="448" stroke="var(--grid)"/>
+<text class="tick" x="324.0" y="461" text-anchor="middle">5</text>
+<line x1="387.6" y1="160" x2="387.6" y2="448" stroke="var(--grid)"/>
+<text class="tick" x="387.6" y="461" text-anchor="middle">10</text>
+<line x1="451.2" y1="160" x2="451.2" y2="448" stroke="var(--grid)"/>
+<text class="tick" x="451.2" y="461" text-anchor="middle">20</text>
+<line x1="535.2" y1="160" x2="535.2" y2="448" stroke="var(--grid)"/>
+<text class="tick" x="535.2" y="461" text-anchor="middle">50</text>
+<line x1="598.8" y1="160" x2="598.8" y2="448" stroke="var(--grid)"/>
+<text class="tick" x="598.8" y="461" text-anchor="middle">100</text>
+<line x1="662.4" y1="160" x2="662.4" y2="448" stroke="var(--grid)"/>
+<text class="tick" x="662.4" y="461" text-anchor="middle">200</text>
+<line x1="746.4" y1="160" x2="746.4" y2="448" stroke="var(--grid)"/>
+<text class="tick" x="746.4" y="461" text-anchor="middle">500</text>
+<line x1="810.0" y1="160" x2="810.0" y2="448" stroke="var(--grid)"/>
+<text class="tick" x="810.0" y="461" text-anchor="middle">1,000</text>
+<text class="legend" x="16" y="152" font-weight="600">A span, without the clock that your program reads</text>
+<text class="row" x="232" y="176.0" text-anchor="end">a span that is not sampled</text>
+<line x1="240" y1="172.0" x2="810" y2="172.0" stroke="var(--grid)" stroke-dasharray="1 3"/>
+<line x1="310.2" y1="172.0" x2="318.4" y2="172.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="310.2" y1="168.0" x2="310.2" y2="176.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="318.4" y1="168.0" x2="318.4" y2="176.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="318.4" y1="168.0" x2="318.4" y2="176.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="310.2" y1="168.0" x2="310.2" y2="176.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="310.2" y1="168.0" x2="310.2" y2="176.0" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="310.2" cy="172.0" r="5" fill="var(--stdx)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="324.4" y="176.0">4.3 ns</text>
+<text class="row" x="232" y="200.0" text-anchor="end">a child span</text>
+<line x1="240" y1="196.0" x2="810" y2="196.0" stroke="var(--grid)" stroke-dasharray="1 3"/>
+<line x1="396.4" y1="196.0" x2="398.8" y2="196.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="398.0" y1="192.0" x2="398.0" y2="200.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="398.8" y1="192.0" x2="398.8" y2="200.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="398.8" y1="192.0" x2="398.8" y2="200.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="396.4" y1="192.0" x2="396.4" y2="200.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="396.4" y1="192.0" x2="396.4" y2="200.0" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="398.0" cy="196.0" r="5" fill="var(--stdx)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="409.0" y="200.0">11.2 ns</text>
+<text class="row" x="232" y="224.0" text-anchor="end">a span that starts a trace</text>
+<line x1="240" y1="220.0" x2="810" y2="220.0" stroke="var(--grid)" stroke-dasharray="1 3"/>
+<line x1="404.3" y1="220.0" x2="415.1" y2="220.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="405.1" y1="216.0" x2="405.1" y2="224.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="404.3" y1="216.0" x2="404.3" y2="224.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="404.3" y1="216.0" x2="404.3" y2="224.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="404.3" y1="216.0" x2="404.3" y2="224.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="415.1" y1="216.0" x2="415.1" y2="224.0" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="404.3" cy="220.0" r="5" fill="var(--stdx)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="421.1" y="224.0">12.0 ns</text>
+<text class="row" x="232" y="248.0" text-anchor="end">a child span with 4 attributes</text>
+<line x1="240" y1="244.0" x2="810" y2="244.0" stroke="var(--grid)" stroke-dasharray="1 3"/>
+<line x1="431.9" y1="244.0" x2="437.4" y2="244.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="432.4" y1="240.0" x2="432.4" y2="248.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="436.8" y1="240.0" x2="436.8" y2="248.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="437.4" y1="240.0" x2="437.4" y2="248.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="431.9" y1="240.0" x2="431.9" y2="248.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="431.9" y1="240.0" x2="431.9" y2="248.0" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="432.4" cy="244.0" r="5" fill="var(--stdx)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="443.4" y="248.0">16.3 ns</text>
+<text class="legend" x="16" y="272" font-weight="600">The clock, read at the start and at the end</text>
+<text class="row" x="232" y="296.0" text-anchor="end">that span and the clock, with libc</text>
+<line x1="240" y1="292.0" x2="810" y2="292.0" stroke="var(--grid)" stroke-dasharray="1 3"/>
+<line x1="582.8" y1="292.0" x2="583.6" y2="292.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="583.6" y1="288.0" x2="583.6" y2="296.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="583.6" y1="288.0" x2="583.6" y2="296.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="582.8" y1="288.0" x2="582.8" y2="296.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="582.9" y1="288.0" x2="582.9" y2="296.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="583.5" y1="288.0" x2="583.5" y2="296.0" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="583.5" cy="292.0" r="5" fill="var(--stdx)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="594.5" y="296.0">84.6 ns</text>
+<text class="row" x="232" y="320.0" text-anchor="end">the clock alone, with libc</text>
+<line x1="240" y1="316.0" x2="810" y2="316.0" stroke="var(--grid)" stroke-dasharray="1 3"/>
+<line x1="569.4" y1="316.0" x2="569.8" y2="316.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="569.4" y1="312.0" x2="569.4" y2="320.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="569.6" y1="312.0" x2="569.6" y2="320.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="569.7" y1="312.0" x2="569.7" y2="320.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="569.8" y1="312.0" x2="569.8" y2="320.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="569.6" y1="312.0" x2="569.6" y2="320.0" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="569.6" cy="316.0" r="5" fill="var(--tie)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="580.6" y="320.0">72.7 ns</text>
+<text class="row" x="232" y="344.0" text-anchor="end">the clock alone, without libc</text>
+<line x1="240" y1="340.0" x2="810" y2="340.0" stroke="var(--grid)" stroke-dasharray="1 3"/>
+<line x1="741.2" y1="340.0" x2="741.5" y2="340.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="741.5" y1="336.0" x2="741.5" y2="344.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="741.2" y1="336.0" x2="741.2" y2="344.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="741.4" y1="336.0" x2="741.4" y2="344.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="741.4" y1="336.0" x2="741.4" y2="344.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="741.3" y1="336.0" x2="741.3" y2="344.0" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="741.4" cy="340.0" r="5" fill="var(--tie)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="752.4" y="344.0">473.6 ns</text>
+<text class="legend" x="16" y="368" font-weight="600">Other work</text>
+<text class="row" x="232" y="392.0" text-anchor="end">a log record with 4 fields</text>
+<line x1="240" y1="388.0" x2="810" y2="388.0" stroke="var(--grid)" stroke-dasharray="1 3"/>
+<line x1="343.8" y1="388.0" x2="354.9" y2="388.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="343.8" y1="384.0" x2="343.8" y2="392.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="349.5" y1="384.0" x2="349.5" y2="392.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="348.1" y1="384.0" x2="348.1" y2="392.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="354.9" y1="384.0" x2="354.9" y2="392.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="345.2" y1="384.0" x2="345.2" y2="392.0" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="348.1" cy="388.0" r="5" fill="var(--tie)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="360.9" y="392.0">6.5 ns</text>
+<text class="row" x="232" y="416.0" text-anchor="end">encode a child span</text>
+<line x1="240" y1="412.0" x2="810" y2="412.0" stroke="var(--grid)" stroke-dasharray="1 3"/>
+<line x1="451.2" y1="412.0" x2="452.6" y2="412.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="452.6" y1="408.0" x2="452.6" y2="416.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="451.2" y1="408.0" x2="451.2" y2="416.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="451.2" y1="408.0" x2="451.2" y2="416.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="451.6" y1="408.0" x2="451.6" y2="416.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="452.1" y1="408.0" x2="452.1" y2="416.0" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="451.6" cy="412.0" r="5" fill="var(--tie)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="462.6" y="416.0">20.1 ns</text>
+<text class="row" x="232" y="440.0" text-anchor="end">encode one with 4 attributes</text>
+<line x1="240" y1="436.0" x2="810" y2="436.0" stroke="var(--grid)" stroke-dasharray="1 3"/>
+<line x1="561.8" y1="436.0" x2="563.0" y2="436.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="562.9" y1="432.0" x2="562.9" y2="440.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="562.1" y1="432.0" x2="562.1" y2="440.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="563.0" y1="432.0" x2="563.0" y2="440.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="561.8" y1="432.0" x2="561.8" y2="440.0" stroke="var(--ink)" stroke-width="1.2"/>
+<line class="job" x1="562.6" y1="432.0" x2="562.6" y2="440.0" stroke="var(--ink)" stroke-width="1.2"/>
+<circle cx="562.6" cy="436.0" r="5" fill="var(--tie)" stroke="var(--surface)" stroke-width="1.5"/>
+<text class="val" x="573.6" y="440.0">67.4 ns</text>
+<circle cx="22" cy="483" r="5" fill="var(--stdx)"/>
+<text class="legend" x="33" y="487">a span, on the thread that makes it</text>
+<circle cx="306" cy="483" r="5" fill="var(--tie)"/>
+<text class="legend" x="317" y="487">other work, to compare</text>
+<text class="legend" x="16" y="505">Each tick is one job, on a machine of its own, and a dot hides the ticks close to it. The axis is logarithmic.</text>
+<text class="legend" x="16" y="523">Without libc, Zig 0.16's std reads the clock with a system call where the kernel's vDSO has no DT_HASH, as on arm64.</text>
+<text class="legend" x="16" y="541">The log record holds the same 4 values. Another thread encodes the spans as an OpenTelemetry request.</text>
+<text class="legend" x="16" y="559">This chart times no work of another library, so it marks no change since v0.13.0.</text>
+</svg>
