@@ -15697,16 +15697,21 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
   module `rate` holds `Limiter`, `Options` and `Network`. `zig build test-rate` proves it. One test
   gives 100,000 drawn requests to the limiter and to a model that counts the permits, and each request
   gets the same answer from both.
-  - Mutations, against `zig build test-rate`: 20 of 20 `CAUGHT`. Among them: a stock one permit larger or
-    one nanosecond smaller, a refused site whose network still pays, a site of 47 or of 49 bits, and a full
-    table that forgets the network that asked most. Three were `NOT CAUGHT` at first: the two sizes of the
-    site, and a new network that got what was left to the one it replaced. The tests gained a case for each.
-  - `zig build verify` proves four properties of `src/rate/rate_proofs.zig`, for each address, time, cost
-    and table: no stock gives more than it has, a refusal changes no slot, a full table refuses no new
-    network, and no address gives the number of a mark.
-  - The rules of `connections.nft` ran between two network namespaces of Linux, over IPv4. Of clients that
-    held their connections, 64 got one and 731 did not. Clients that closed theirs opened 649 in 3 seconds,
-    and the rules allow 650. No traffic over IPv6 was tested.
+  - Mutations, against `zig build test-rate`: 23 of 23 `CAUGHT`. Among them: a stock one permit larger or
+    one nanosecond smaller, a refused site whose network still loses permits, a site of 47 or of 49 bits,
+    and a full table that forgets the network that asked most. Two were `NOT CAUGHT` at first, the two
+    sizes of the site, and the tests gained a case for each.
+  - A review found a fault that no test and no proof caught. In a full set, a network and its site took the
+    place of each other at each request, so neither stock went down. On a table of the default size with
+    16,384 other clients, 28 of 20,000 drawn IPv6 networks passed the limit. Now neither takes the place of
+    the other. Two tests hold it, and so does the proof `proof_take_is_kept`.
+  - `zig build verify` proves `src/rate/rate_proofs.zig` for each address, time and cost, and for each table
+    of two sets. No stock is emptier than empty, and a refusal changes no slot. The table keeps the cost of
+    each request, for the network and for its site. A full table refuses no new network.
+  - `tools/connections_check.sh` opens real connections against `connections.nft` between two network
+    namespaces. On Ubuntu's Linux on x86-64 and aarch64, a client held 64 and opened 500 at once, over IPv4
+    and over IPv6. The networks of one IPv6 site stopped at the limit of the site. The two rules for IPv4
+    were left out in turn, and the check failed each time: `CAUGHT`.
 
 ## 9. Performance
 

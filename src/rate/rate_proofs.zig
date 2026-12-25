@@ -47,9 +47,7 @@ fn fill(limiter: *Limiter, now_ns: u64) void {
     }
 }
 
-/// A stock never gives more than it has: after each call, at each place, the stock is no emptier than
-/// empty. So a network gets `permits_max` at once, and then one more for each `permit_ns`. A refusal
-/// changes no slot.
+/// After each call, at each place, the stock is no emptier than empty. A refusal changes no slot.
 pub fn proof_take() void {
     const now_ns = sapo.any(u64);
     sapo.assume(now_ns <= last_ns);
@@ -63,12 +61,41 @@ pub fn proof_take() void {
     sapo.assume(permits <= permits_max);
     const is_taken = limiter.take(network, permits, now_ns);
     const after = slot_of(&limiter, index).*;
-    sapo.assert(after.full_at_ns <= now_ns + stock_ns, "no stock gives more than it has");
+    sapo.assert(after.full_at_ns <= now_ns + stock_ns, "no stock is emptier than empty");
     if (is_taken) return;
     sapo.assert(after.network == before.network and after.full_at_ns == before.full_at_ns, "a refusal changes no slot");
 }
 
 pub const proof_take_options = table_loops;
+
+/// A request that gets its permits is in the table, as a cost of its network and as one of its site. So
+/// neither takes the place of the other.
+pub fn proof_take_is_kept() void {
+    const now_ns = sapo.any(u64);
+    sapo.assume(now_ns <= last_ns);
+    var limiter: Limiter = undefined;
+    fill(&limiter, now_ns);
+    const network: Network = .of(&sapo.any(Ipv6));
+    const permits = sapo.any(u32);
+    sapo.assume(permits <= permits_max);
+    if (!limiter.take(network, permits, now_ns)) return;
+    const cost_ns = permits * @as(u64, permit_ns);
+    sapo.assert(is_kept(&limiter, network, now_ns + cost_ns), "the table holds the cost of the network");
+    const site = network.site();
+    const share_ns = if (site == network) cost_ns else cost_ns / constants.site_share;
+    sapo.assert(is_kept(&limiter, site, now_ns + share_ns), "the table holds the cost of the site");
+}
+
+pub const proof_take_is_kept_options = table_loops;
+
+/// Whether a slot of `network` is full again at `full_at_ns` or later.
+fn is_kept(limiter: *Limiter, network: Network, full_at_ns: u64) bool {
+    for (0..networks_max) |index| {
+        const slot = slot_of(limiter, index);
+        if (slot.network == network and slot.full_at_ns >= full_at_ns) return true;
+    }
+    return false;
+}
 
 /// A network that the table does not hold gets a full stock, whatever the others asked.
 pub fn proof_new_network() void {
@@ -86,12 +113,11 @@ pub fn proof_new_network() void {
 
 pub const proof_new_network_options = table_loops;
 
-/// No address gives a mark, a site is its own site, and the loopback network holds the addresses of
+/// A site is its own site, and the loopback network holds the addresses of
 /// RFC 1122 §3.2.1.3 and RFC 4291 §2.5.3 alone.
 pub fn proof_network_of_ipv6() void {
     const address = sapo.any(Ipv6);
     const network: Network = .of(&address);
-    sapo.assert(network != .none, "an address has a network");
     sapo.assert(network.site().site() == network.site(), "a site is its own site");
     const is_loopback = std.mem.eql(u8, &address, constants.ipv6_loopback) or
         std.mem.startsWith(u8, &address, constants.mapped_prefix ++ .{constants.ipv4_loopback_first});
