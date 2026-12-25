@@ -9380,13 +9380,15 @@ last part lists what still waits on a ruling.
 
     **Amended on 2026-12-25: `uuid`, `zlib` and `gzip` hold proofs too.** The owner chose them as the
     step after `codec`.
-    - `src/uuid/uuid_proofs.zig` holds 4 proofs, for each UUID, time and random byte. `write_text` puts
+    - `src/uuid/uuid_proofs.zig` holds 5 proofs, for each UUID, time and random byte. `write_text` puts
       each digit at its place. `parse` takes the texts of RFC 9562 §4 and no other, and names the cause of
       the first wrong place. `version_7` holds the time, the fraction and 62 of the random bits.
     - `src/compress/gzip/gzip_proofs.zig` holds 7 proofs, one for each part of a member, and
       `src/compress/zlib/zlib_proofs.zig` holds 3. Each makes one call for one part, from any place in
-      it, so the proofs hold for each split of a stream into calls. Each part is taken or refused as RFC
-      1952 and RFC 1950 say, the bytes after it stay, and the checksums cover each byte once.
+      it and in the call's input. A call that waits for input keeps the bytes of the part and each number
+      that the next call reads. So the proofs hold for each split of a stream into calls. Each part is
+      taken or refused as RFC 1952 and RFC 1950 say, the bytes after it stay, and the checksums cover
+      each byte once.
     - The proofs name the RFCs' numbers again, and do not read `constants.zig`. So a wrong constant
       there fails a proof.
     - The state holds the decoder of `deflate`, whose window and tables CBMC copies at each write. A
@@ -9394,9 +9396,18 @@ last part lists what still waits on a ruling.
       `src/compress/deflate/deflate_stand_in.zig` in place of `deflate`, and stubs take the place of
       the checksums. A call of the whole `decode` was too slow with the stand-in too. So the proofs call
       the private function of each part, with `sapo.private`.
-    - Each of 46 mutations failed a proof: 13 of `uuid`, 22 of `gzip` and 11 of `zlib`.
-    - On an x86-64 Linux machine with 4 CPUs, the longest proof, `proof_version_7`, took 44 s with Z3.
-      Each proof of a container took 25 s or less. The largest peak was 704 MiB, of `proof_parse`.
+    - `Field.fill` copies a piece of free length. Under `.copy_len_max` sapo copies it byte by byte. The
+      proof of gzip's fixed header went from 58 s and 903 MiB to 15 s and 193 MiB.
+    - A review of the first form found faults that no proof caught: a call that lost the bytes of a part
+      before the next call, an input read from its start again, a wrong output for the DEFLATE decoder,
+      and a wrong constant. The proofs now check each one. Each of 78 mutations failed a proof: 20 of
+      `uuid`, 39 of `gzip` and 19 of `zlib`. Z3 gave no result for a unit wrong by one nanosecond, so
+      `proof_unit` holds the unit apart.
+    - On an x86-64 Linux machine with 4 CPUs, the 45 proofs of the step took about 255 s. Of the 15 new ones,
+      the longest, `proof_parse`, took 34 s and held 467 MiB. `build/proofs.zig` gives each proof
+      1024 MiB, so that four run at once.
+    - `proof_version_7` needs Z3: CaDiCaL, Kissat and MiniSat gave no result in 80 s. A host with a cbmc
+      of its own needs z3 on the path too.
     - The proofs found no fault.
 
     **What it leaves out.**

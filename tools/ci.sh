@@ -97,8 +97,9 @@ else
   rows+=("| lean proofs | skipped: no lake | 0 s |")
   rows+=("| matcher model | skipped: no lake | 0 s |")
 fi
-# Decision 97: sapo's proofs of `utf8`, `codec`, `uuid`, `zlib` and `gzip` under CBMC. sapo's build
-# takes cbmc from the path, or else from the bundle for the host that fetch_packages.sh fetched.
+# Decision 97: sapo's proofs that build/proofs.zig lists, under CBMC. sapo's build takes cbmc from the
+# path, or else from the bundle for the host that fetch_packages.sh fetched. A host with a cbmc of its
+# own needs z3 on the path too.
 run_check "model checks" zig build verify
 # Decisions 91 and 102: each case of the hot paths of log and template at the instructions of one
 # call, under cachegrind, where valgrind is on the path of an aarch64 Linux host. The two baselines,
