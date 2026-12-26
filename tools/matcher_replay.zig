@@ -188,7 +188,7 @@ pub const Replay = struct {
     slots: ?u32 = null,
     groups: usize = 0,
     /// True after a `find` line of a program with a `slots` line, until its `groups` line.
-    groups_owed: bool = false,
+    groups_pending: bool = false,
     /// The `groups` lines of more than one group whose program the first searcher holds as
     /// one-pass (claim R6), and the others.
     groups_by_one_thread: usize = 0,
@@ -220,7 +220,7 @@ pub const Replay = struct {
         const word = try take(&tokens);
         // A `find` line of a program that names its slots has its `groups` line after it, or a
         // line that says a check of the Lean side failed.
-        if (replay.groups_owed and !std.mem.eql(u8, word, "groups") and !std.mem.eql(u8, word, "differs")) return error.GroupsMissing;
+        if (replay.groups_pending and !std.mem.eql(u8, word, "groups") and !std.mem.eql(u8, word, "differs")) return error.GroupsMissing;
         if (std.mem.eql(u8, word, "pattern")) return replay.set_pattern(try take(&tokens));
         if (std.mem.eql(u8, word, "program")) return replay.begin(&tokens);
         if (std.mem.eql(u8, word, "claim")) return replay.set_claim(&tokens);
@@ -296,7 +296,7 @@ pub const Replay = struct {
         const wanted = try matcher_replay_groups.read(tokens, &buffer);
         const text = replay.text[0..replay.text_len];
         replay.groups += 1;
-        replay.groups_owed = false;
+        replay.groups_pending = false;
         if (replay.groups_cause(text, low, wanted)) |cause| return cause;
         if (replay.program.group_count == 1 or wanted == null) return;
         const one_thread = replay.searchers[0].one_pass == .yes or replay.searchers[0].one_pass == .at_text;
@@ -393,7 +393,7 @@ pub const Replay = struct {
         };
         const text = replay.text[0..replay.text_len];
         replay.finds += 1;
-        replay.groups_owed = replay.compiled and replay.slots != null;
+        replay.groups_pending = replay.compiled and replay.slots != null;
         if (replay.compiled) replay.matcher.configure(.{ .captures = .span });
         try expect_matcher(replay.matcher.find(text, low), expected);
         if (replay.compiled) try replay.expect_searchers(text, low, expected);
@@ -441,7 +441,7 @@ pub fn replay_text(replay: *Replay, text: []const u8) ?Failure {
         if (line[0] == '#') continue;
         replay.feed(line) catch |cause| return .{ .number = line_number, .line = line, .cause = cause };
     }
-    if (replay.groups_owed) return .{ .number = line_number, .line = "", .cause = error.GroupsMissing };
+    if (replay.groups_pending) return .{ .number = line_number, .line = "", .cause = error.GroupsMissing };
     return null;
 }
 

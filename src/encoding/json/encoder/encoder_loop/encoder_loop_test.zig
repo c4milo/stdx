@@ -1,6 +1,6 @@
 //! Claim J11's property: in a batch, the token loop writes items as `encoder_file.run` writes them,
 //! or leaves them to it. Two encoders, one with the loop on and one with it off, encode the same
-//! items in batches with the same counts of items and the same room, and every batch must give the
+//! items in batches with the same counts of items and the same space, and every batch must give the
 //! same counts, octets and error, and leave the same state.
 
 const std = @import("std");
@@ -71,13 +71,13 @@ const Lockstep = struct {
     taken: usize = 0,
     written: usize = 0,
 
-    /// Makes one batch on each encoder with `count` items and `room_len` octets of room. Returns
+    /// Makes one batch on each encoder with `count` items and `space_len` octets of space. Returns
     /// true once the text ended or both refused.
-    fn call(self: *Lockstep, comptime pair: Pair, items: []const encoder_test.Item, count: usize, room_len: usize) !bool {
+    fn call(self: *Lockstep, comptime pair: Pair, items: []const encoder_test.Item, count: usize, space_len: usize) !bool {
         for (self.call_items[0..count], items[self.index..][0..count]) |*call_item, item| call_item.* = .{ .token = item.token, .octets = item.octets };
         self.call_items[0].octets = self.call_items[0].octets[self.taken..];
-        const looped = self.looped.encode_batch_with(pair.looped, self.call_items[0..count], self.looped_output[self.written..][0..room_len]);
-        const checked = self.checked.encode_batch_with(pair.checked, self.call_items[0..count], self.checked_output[self.written..][0..room_len]) catch |err| {
+        const looped = self.looped.encode_batch_with(pair.looped, self.call_items[0..count], self.looped_output[self.written..][0..space_len]);
+        const checked = self.checked.encode_batch_with(pair.checked, self.call_items[0..count], self.checked_output[self.written..][0..space_len]) catch |err| {
             try testing.expectError(err, looped);
             return true;
         };
@@ -95,8 +95,8 @@ const Lockstep = struct {
     }
 };
 
-/// Encodes `items` in lockstep, all of the rest a call with all the room left when `seed` is null,
-/// and else as many items and as much room as its schedule draws.
+/// Encodes `items` in lockstep, all of the rest a call with all the space left when `seed` is null,
+/// and else as many items and as much space as its schedule draws.
 fn expect_lockstep(comptime pair: Pair, framing: Framing, items: []const encoder_test.Item, seed: ?u64) !void {
     var lockstep: Lockstep = .{ .looped = undefined, .checked = undefined };
     lockstep.looped.init(framing, .required, .minified, platform.CpuFeatures.detect());
@@ -106,9 +106,9 @@ fn expect_lockstep(comptime pair: Pair, framing: Framing, items: []const encoder
     for (0..calls_max) |_| {
         const left = items.len - lockstep.index;
         const count = if (seed == null) left else @max(1, schedule.piece_len(left));
-        const room_left = text_len_max - lockstep.written;
-        const room_len = if (seed == null) room_left else schedule.piece_len(room_left);
-        if (try lockstep.call(pair, items, count, room_len)) return;
+        const space_left = text_len_max - lockstep.written;
+        const space_len = if (seed == null) space_left else schedule.piece_len(space_left);
+        if (try lockstep.call(pair, items, count, space_len)) return;
     }
     return error.TestNoProgress;
 }
@@ -143,7 +143,7 @@ test "the loop writes every item of a record in one call, into an output of just
         var encoder: Encoder = undefined;
         encoder.init(framing, .required, .minified, platform.CpuFeatures.detect());
         const expected = if (framing == .text) "{\"ab\":42,\"list\":[true]}" else "\x1e{\"ab\":42,\"list\":[true]}\n";
-        // An output of exactly the record's octets, so the room each item takes is exact too.
+        // An output of exactly the record's octets, so the space each item takes is exact too.
         var output: [text_len_max]u8 = undefined;
         var written: usize = 0;
         try testing.expectEqual(items.len, token_loop.take(&encoder, claims.vector, &items, output[0..expected.len], &written));
@@ -234,13 +234,13 @@ test "the loop writes a string that ends a text into an output of just its octet
             var whole: Encoder = undefined;
             whole.init(framing, .required, .minified, platform.CpuFeatures.detect());
             const expected_len = (try whole.encode_batch_with(with_loop(claims.vector, false), &items, &expected)).written;
-            for ([_]usize{ expected_len, expected_len - 1 }) |room_len| {
+            for ([_]usize{ expected_len, expected_len - 1 }) |space_len| {
                 var encoder: Encoder = undefined;
                 encoder.init(framing, .required, .minified, platform.CpuFeatures.detect());
                 var output: [text_len_max]u8 = undefined;
                 var written: usize = 0;
-                const taken = token_loop.take(&encoder, claims.vector, &items, output[0..room_len], &written);
-                try testing.expectEqual(@intFromBool(room_len == expected_len), taken);
+                const taken = token_loop.take(&encoder, claims.vector, &items, output[0..space_len], &written);
+                try testing.expectEqual(@intFromBool(space_len == expected_len), taken);
                 try testing.expectEqualSlices(u8, expected[0 .. taken * expected_len], output[0..written]);
             }
         }

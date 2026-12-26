@@ -89,9 +89,9 @@ test "a Smith reads slices and integers in the order an entry joins them" {
 }
 
 test "slice_into writes at run time the entry slice writes at compile time" {
-    var room: [slice_len_len + 8]u8 = undefined;
+    var space: [slice_len_len + 8]u8 = undefined;
     var bytes: [5]u8 = "\x1f\x8b\x08\x00\xff".*;
-    const entry = slice_into(&room, &bytes);
+    const entry = slice_into(&space, &bytes);
     try testing.expectEqualSlices(u8, slice("\x1f\x8b\x08\x00\xff"), entry);
     var buffer: [16]u8 = undefined;
     var smith: testing.Smith = .{ .in = entry };

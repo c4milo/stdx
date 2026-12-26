@@ -262,17 +262,17 @@ test "a class whose reverse root would hold too many transitions takes its alter
 
 /// Storage under the sequences of `\p{Greek}`, and storage that holds them and too few
 /// instructions past them for the class's automaton.
-const no_sort_room = 16;
-const little_room = 64;
+const no_sort_space = 16;
+const little_space = 64;
 
 /// The instructions a program holds before the class, which the class must leave as they are.
 const written_before = 40;
 
-test "a reverse class with too little room past its program takes its alternatives" {
+test "a reverse class with too little space past its program takes its alternatives" {
     const greek = unicode.property("Greek").?;
-    var storage: [little_room]Instruction = undefined;
-    for ([_]usize{ no_sort_room, little_room }) |room| {
-        var builder: Builder = .{ .instructions = storage[0..room], .direction = .reverse };
+    var storage: [little_space]Instruction = undefined;
+    for ([_]usize{ no_sort_space, little_space }) |space| {
+        var builder: Builder = .{ .instructions = storage[0..space], .direction = .reverse };
         try testing.expectEqual(null, try compact.class(&builder, greek));
         try testing.expectEqual(0, builder.len);
         try testing.expectEqual(0, builder.held);
@@ -338,11 +338,11 @@ test "a class of utf8_compact_ranges_min ranges or more, one past U+007F, is one
 
 test "a reverse class whose program would reach its sorted sequences takes its alternatives" {
     const greek = unicode.property("Greek").?;
-    var roomy: Built = .{};
-    try build(&roomy, greek, .reverse, false);
-    // Room for the program and one more instruction, under the room its sequences take besides.
+    var ample: Built = .{};
+    try build(&ample, greek, .reverse, false);
+    // Space for the program and one more instruction, under the space its sequences take besides.
     var storage: [storage_len]Instruction = undefined;
-    var builder: Builder = .{ .instructions = storage[0 .. roomy.len + 1], .direction = .reverse };
+    var builder: Builder = .{ .instructions = storage[0 .. ample.len + 1], .direction = .reverse };
     try testing.expectEqual(null, try compact.class(&builder, greek));
     try testing.expectEqual(0, builder.len);
 }

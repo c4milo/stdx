@@ -5,8 +5,8 @@
 
 const std = @import("std");
 
-extern fn go_regexp_find(slot: usize, pattern: [*]const u8, pattern_len: usize, text: [*]const u8, text_len: usize, offsets: [*]c_longlong, room: usize) c_longlong;
-extern fn go_bzip2_decode(input: [*]const u8, len: usize, output: [*]u8, room: usize) c_longlong;
+extern fn go_regexp_find(slot: usize, pattern: [*]const u8, pattern_len: usize, text: [*]const u8, text_len: usize, offsets: [*]c_longlong, space: usize) c_longlong;
+extern fn go_bzip2_decode(input: [*]const u8, len: usize, output: [*]u8, space: usize) c_longlong;
 
 /// What go_regexp_find returns where it returns no count of groups.
 const find_refused = -1;
@@ -21,7 +21,7 @@ pub const Found = union(enum) {
     /// The groups of the leftmost-first match, the whole match first: their count. Each has a
     /// start and an end in the caller's `offsets`, -1 twice where a group took no part.
     groups: usize,
-    /// The match has more groups than the caller's room holds.
+    /// The match has more groups than the caller's space holds.
     groups_too_many,
 };
 
@@ -33,8 +33,8 @@ pub const slots_max = 64;
 /// no two threads call with one slot.
 pub fn find(slot: usize, pattern: []const u8, text: []const u8, offsets: []i64) Found {
     std.debug.assert(slot < slots_max);
-    const room = offsets.len / 2;
-    const groups = go_regexp_find(slot, pattern.ptr, pattern.len, text.ptr, text.len, @ptrCast(offsets.ptr), room);
+    const space = offsets.len / 2;
+    const groups = go_regexp_find(slot, pattern.ptr, pattern.len, text.ptr, text.len, @ptrCast(offsets.ptr), space);
     return switch (groups) {
         find_refused => .refused,
         find_groups_too_many => .groups_too_many,

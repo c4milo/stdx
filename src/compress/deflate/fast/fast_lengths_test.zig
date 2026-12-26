@@ -24,7 +24,7 @@ const code_seeds = 400;
 const header_seeds = 600;
 
 /// The zero octets after a header, two margins, so the loops' margin holds to its end, and the
-/// room a decode writes into: a drawn header's codes may decode the padding to a few octets.
+/// space a decode writes into: a drawn header's codes may decode the padding to a few octets.
 const padding_margins = 2;
 pub const padding_len = padding_margins * fast_lengths.input_slack;
 pub const output_len = 4096;
@@ -260,7 +260,7 @@ fn repeats_code() CodeLengths {
 
 test "a repeat of the previous length in the array's last octets is left to the checked steps" {
     // 318 lengths, the most: zeros, then 8 once and three more of it by a repeat, as the last
-    // four. One store of eight octets has no room there. The zeros before them come as 1 to 4
+    // four. One store of eight octets has no space there. The zeros before them come as 1 to 4
     // short runs and a long one, so the loop meets the repeat with its buffer at several fills.
     for (1..5) |short_runs| {
         var header = Header.init(repeats_code(), constants.literal_length_used, constants.distance_alphabet_len);

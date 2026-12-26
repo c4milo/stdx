@@ -120,10 +120,10 @@ fn expect_round_trip(table: *const Table, cells: []const fse.Entry, message: []c
     for (0..message.len - 1) |_| {
         index -= 1;
         const bits = table.step(&state, message[index]);
-        try testing.expect(writer.make_room(bits.count));
+        try testing.expect(writer.make_space(bits.count));
         writer.put(bits.value, bits.count);
     }
-    try testing.expect(writer.make_room(table.accuracy_log + 1));
+    try testing.expect(writer.make_space(table.accuracy_log + 1));
     writer.put(table.final_value(state), table.accuracy_log);
     writer.put(1, 1);
     writer.put(0, writer.bits_to_octet());

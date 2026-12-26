@@ -48,7 +48,7 @@ const Written = struct { entry: u32, first: u32, last: u32 };
 
 /// The trie of `pattern`, read in the builder's direction, or null where the pattern is not an
 /// alternation of more than `literal_set_max` literals, the flags start under `(?i)`, a node has
-/// no order for its end, or the storage past the program has no room for the sorted literals.
+/// no order for its end, or the storage past the program has no space for the sorted literals.
 /// The caller then compiles the pattern as the parser reads it.
 pub fn alternation(builder: *Builder, pattern: []const u8, case_insensitive: bool) errors.Error!?Fragment {
     if (case_insensitive or !scan_file.may_be_alternation(pattern)) return null;
@@ -87,7 +87,7 @@ fn build(builder: *Builder, pattern: []const u8, shape: Shape) errors.Error!?Fra
     };
     @memset(compiler.slots, .{});
     const built = compiler.run(octets, entries) catch |err| switch (err) {
-        // Below the sorted literals the program has less room than the parser's may need.
+        // Below the sorted literals the program has less space than the parser's may need.
         error.NoSpaceLeft => null,
         else => return err,
     };

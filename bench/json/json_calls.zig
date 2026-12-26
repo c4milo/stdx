@@ -25,7 +25,7 @@ pub const Calls = enum { batch, one_token, methods, items };
 
 /// What a decode needs besides the workload: the output its tokens' octets go to, the slots a
 /// batch fills, and the caller's features.
-pub const DecodeRoom = struct {
+pub const DecodeSpace = struct {
     output: []u8,
     slots: []json.Decoder.Slot,
     features: platform.CpuFeatures,
@@ -44,39 +44,39 @@ pub fn Decode(comptime claims: json.Claims, comptime calls: Calls) type {
     return struct {
         const Self = @This();
         workload: *const Workload,
-        room: DecodeRoom,
+        space: DecodeSpace,
 
         pub fn run_once(context: *const anyopaque) void {
             const self: *const Self = @ptrCast(@alignCast(context));
-            std.mem.doNotOptimizeAway(decode(claims, calls, self.workload, self.room));
+            std.mem.doNotOptimizeAway(decode(claims, calls, self.workload, self.space));
         }
     };
 }
 
 /// Decodes every text of `workload` and returns the tally of its tokens.
-pub fn decode(comptime claims: json.Claims, comptime calls: Calls, workload: *const Workload, room: DecodeRoom) abi.Tally {
+pub fn decode(comptime claims: json.Claims, comptime calls: Calls, workload: *const Workload, space: DecodeSpace) abi.Tally {
     var tally: abi.Tally = .{};
     if (calls == .methods) {
-        for (workload.texts) |text| decode_methods(workload.framing, text, room, &tally);
+        for (workload.texts) |text| decode_methods(workload.framing, text, space, &tally);
         return tally;
     }
     if (calls == .items) {
-        for (workload.texts) |text| decode_items(workload.framing, text, room, &tally);
+        for (workload.texts) |text| decode_items(workload.framing, text, space, &tally);
         return tally;
     }
     // One decoder for every text, as a caller keeps one: declared for each, a safe build filled
     // all of its octets for each text before `init` wrote them.
     var decoder: json.Decoder = undefined;
     for (workload.texts) |text| {
-        decoder.init(workload.framing, room.features);
-        if (calls == .batch) decode_batches(claims, &decoder, text, room, &tally) else decode_tokens(claims, &decoder, text, room.output, &tally);
+        decoder.init(workload.framing, space.features);
+        if (calls == .batch) decode_batches(claims, &decoder, text, space, &tally) else decode_tokens(claims, &decoder, text, space.output, &tally);
     }
     return tally;
 }
 
 /// One text, or one text of a sequence with its separators, through `TextReader.next`.
-inline fn decode_methods(framing: json.Framing, text: []const u8, room: DecodeRoom, tally: *abi.Tally) void {
-    var reader = json.TextReader.init(text, room.output, framing, room.features);
+inline fn decode_methods(framing: json.Framing, text: []const u8, space: DecodeSpace, tally: *abi.Tally) void {
+    var reader = json.TextReader.init(text, space.output, framing, space.features);
     while (reader.next_text()) {
         for (0..text.len + 1) |_| {
             const item = (reader.next() catch unreachable) orelse break;
@@ -99,8 +99,8 @@ inline fn decode_methods(framing: json.Framing, text: []const u8, room: DecodeRo
 
 /// One text, or one text of a sequence with its separators, through `TextReader.next_items`: a
 /// slice of tokens a call, and a loop over each slice.
-inline fn decode_items(framing: json.Framing, text: []const u8, room: DecodeRoom, tally: *abi.Tally) void {
-    var reader = json.TextReader.init(text, room.output, framing, room.features);
+inline fn decode_items(framing: json.Framing, text: []const u8, space: DecodeSpace, tally: *abi.Tally) void {
+    var reader = json.TextReader.init(text, space.output, framing, space.features);
     // `next_text` inline by name: with a second caller left to the compiler, `decode_methods`
     // paid a call a text that main's program does not.
     while (@call(.always_inline, json.TextReader.next_text, .{&reader})) {
@@ -129,16 +129,16 @@ inline fn count_item(tally: *abi.Tally, item: *const json.TextReader.Item) void 
     }
 }
 
-inline fn decode_batches(comptime claims: json.Claims, decoder: *json.Decoder, text: []const u8, room: DecodeRoom, tally: *abi.Tally) void {
+inline fn decode_batches(comptime claims: json.Claims, decoder: *json.Decoder, text: []const u8, space: DecodeSpace, tally: *abi.Tally) void {
     var consumed: usize = 0;
     for (0..text.len + 1) |_| {
-        const batch = @call(.always_inline, json.Decoder.decode_batch_with, .{ decoder, claims, text[consumed..], room.output, .last, room.slots }) catch unreachable;
+        const batch = @call(.always_inline, json.Decoder.decode_batch_with, .{ decoder, claims, text[consumed..], space.output, .last, space.slots }) catch unreachable;
         consumed += batch.consumed;
-        for (room.slots[0..batch.filled]) |slot| baselines.count_token(tally, slot.kind, slot.len);
+        for (space.slots[0..batch.filled]) |slot| baselines.count_token(tally, slot.kind, slot.len);
         switch (batch.status) {
             .needs_slots => {},
             .done => break,
-            .needs_input, .needs_room => unreachable,
+            .needs_input, .needs_space => unreachable,
         }
     } else unreachable;
     std.debug.assert(consumed == text.len);
@@ -152,7 +152,7 @@ inline fn decode_tokens(comptime claims: json.Claims, decoder: *json.Decoder, te
         switch (progress.status) {
             .token => baselines.count_token(tally, progress.kind.?, progress.written),
             .done => break,
-            .needs_input, .needs_room => unreachable,
+            .needs_input, .needs_space => unreachable,
         }
     } else unreachable;
     std.debug.assert(consumed == text.len);
@@ -160,19 +160,19 @@ inline fn decode_tokens(comptime claims: json.Claims, decoder: *json.Decoder, te
 
 /// Decodes every text of `workload` in batches and returns a hash of its tokens, so candidates
 /// compare before any is timed.
-pub fn tokens_hash(comptime claims: json.Claims, workload: *const Workload, room: DecodeRoom) u64 {
+pub fn tokens_hash(comptime claims: json.Claims, workload: *const Workload, space: DecodeSpace) u64 {
     var hash = std.hash.Wyhash.init(0);
     for (workload.texts) |text| {
         var decoder: json.Decoder = undefined;
-        decoder.init(workload.framing, room.features);
+        decoder.init(workload.framing, space.features);
         var consumed: usize = 0;
         for (0..text.len + 1) |_| {
-            const batch = @call(.always_inline, json.Decoder.decode_batch_with, .{ &decoder, claims, text[consumed..], room.output, .last, room.slots }) catch unreachable;
+            const batch = @call(.always_inline, json.Decoder.decode_batch_with, .{ &decoder, claims, text[consumed..], space.output, .last, space.slots }) catch unreachable;
             consumed += batch.consumed;
-            for (room.slots[0..batch.filled]) |slot| {
+            for (space.slots[0..batch.filled]) |slot| {
                 std.debug.assert(slot.ended);
                 hash.update(&.{@intFromEnum(slot.kind)});
-                hash.update(room.output[slot.start..][0..slot.len]);
+                hash.update(space.output[slot.start..][0..slot.len]);
             }
             if (batch.status == .done) break;
         } else unreachable;

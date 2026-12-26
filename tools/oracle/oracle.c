@@ -1,6 +1,6 @@
 // The oracles of decision 8, behind one C interface that tools/oracle/oracle.zig declares.
 //
-// Each function takes the whole input and the whole output room and returns what the oracle did
+// Each function takes the whole input and the whole output space and returns what the oracle did
 // with them: a verdict, the octets it consumed, and the octets it wrote. The functions call each
 // oracle through its public API alone: zlib through the calls zlib.h documents, and Wuffs through
 // the declarations of its public header section. Nobody working on stdx reads either oracle's

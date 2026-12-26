@@ -61,7 +61,7 @@ The architecture depends on every rule in this section.
    window, table and hash chain, and places it where it chooses. Each size is a comptime constant
    the codec exports, per codec and per encoder level. `tools/lint/heap.zig` enforces it.
 3. **Streaming, and able to resume.** Every call takes whatever input the caller has and writes
-   what fits. It ends by saying whether it needs more input, needs more room, or is done, and the
+   what fits. It ends by saying whether it needs more input, needs more space, or is done, and the
    next call resumes where it stopped. Work per call is bounded by the bytes it consumed and
    wrote. A whole-buffer helper is built on the streaming call, never the reverse.
 4. **Deterministic.** No clock, no PRNG, no pointer value and no uninitialised memory in any
@@ -110,6 +110,9 @@ body or in the step's entry in design §8. A `NOT CAUGHT` means a test is missin
   stays as they spell it (`BTYPE`, `HLIT`, `FDICT`, `Window_Size`, `WBITS`), in doc comments and
   citations; Zig names are snake_case (`window_size`). One-letter names only for loop indices.
   `_len` always counts bytes, and a count of bits says `_bits`.
+- Use the standard term. Before you name a thing, look up its term in the RFC, PostgreSQL, nginx or the
+  operating system: `idle_timeout_ns`, and not `silence_ns`. Make up a word only when no term exists. The
+  lint rule `standard-terms` refuses the words that it knows, and a review asks about each new name.
 - Settled terms: **codec** for one format's encoder and decoder; **container** for zlib and gzip,
   which wrap a DEFLATE stream; **stream** for the bytes of one coded message; **window** for the
   history a back-reference can reach; **caller** for the code that owns the state and the
@@ -128,7 +131,7 @@ body or in the step's entry in design §8. A `NOT CAUGHT` means a test is missin
   least significant first (RFC 1951 §3.1.1, RFC 7932 §1.5.1); zlib stores every multi-byte number
   most significant byte first (RFC 1950 §2.1); gzip and Zstandard store them least significant
   first (RFC 1952 §2.1, RFC 8878 §3.1.1). Name the order at every read.
-- Operational errors (input that ended before the stream did, an output with no room) are
+- Operational errors (input that ended before the stream did, an output with no space) are
   statuses in the streaming call and error values in the whole-buffer helpers. Refusals of input
   are error values, distinct per cause, so a caller can tell a corrupt stream from a feature stdx
   refuses. Assertions are for programmer error only, placed at contract points, never where input
@@ -304,9 +307,10 @@ Change this section when a step adds or renames a command.
   global-state, denied-words (no consumer's name in any `.zig` file; chapulin, the library's
   dependency, is not one), module-graph, markdown,
   file-length, magic-numbers, rfc-citation, input-index (no slice or index bound read from the
-  input outside the checked reader and writer, decision 16) and fuzz-seeds (each entry of a fuzz
-  property's corpus written with `fuzz_input`, decision 90). Every rule `tools/lint/main.zig`
-  registers runs, and a canary tree in `build/lint.zig` proves it.
+  input outside the checked reader and writer, decision 16), fuzz-seeds (each entry of a fuzz
+  property's corpus written with `fuzz_input`, decision 90) and standard-terms (no made-up
+  everyday word in a name). Every rule `tools/lint/main.zig` registers runs, and a canary tree in
+  `build/lint.zig` proves it.
 - Test: `zig build test`: the lint, then every module's unit tests, the tools' own tests,
   `graph-check`, `platform-check`, `hook-check`, `readme-check`, `brotli-tables-check`,
   `brotli-table-budget-check`, `unicode-tables-check`, `log-refusals-check`, `log-ring-check`, `trace-refusals-check`,
@@ -395,7 +399,7 @@ Change this section when a step adds or renames a command.
   from a seed: a producer thread captures records into a ring, a drain thread formats them, and
   in some rounds a third thread sets the `LevelCell`. The drain must give each record that the
   ring took, in order and with the bytes of a logger with a writer, and the exact count of the
-  records that dropped. A record that drops while the ring had room fails the check. For a Linux
+  records that dropped. A record that drops while the ring had space fails the check. For a Linux
   target, the check builds with ThreadSanitizer. `-- <first seed> <rounds>` runs other rounds.
 - Trace refusals: `zig build trace-refusals-check` compiles each fixture of `tools/fixtures/trace/`,
   which gives `trace` an attribute or a name that decision 100 refuses. Each compile must fail with
@@ -405,7 +409,7 @@ Change this section when a step adds or renames a command.
   drawn from a seed: a producer thread ends spans, and a consumer thread takes them into batches and
   reads each request. The consumer must read each span that the ring took, in order, and
   `Tracer.dropped_spans` must give the exact count of the others. A span that drops while the ring
-  had room fails the check. For a Linux target, the check builds with ThreadSanitizer. `-- <first
+  had space fails the check. For a Linux target, the check builds with ThreadSanitizer. `-- <first
   seed> <rounds>` runs other rounds.
 - Template refusals: `zig build template-refusals-check` compiles each fixture of
   `tools/fixtures/template/`, which gives `template` a page or data that decision 102 refuses. Each
@@ -741,7 +745,7 @@ Change this section when a step adds or renames a command.
 
 ## Where the work stands
 
-Progress is not tracked here. Open work, what comes next, and what is owed by whom are GitHub
+Progress is not tracked here. Open work, what comes next, and who does what are GitHub
 issues at `https://github.com/c4milo/stdx/issues`. A check met is recorded once, in its step's
 entry in design §8, with what was run, on what, and what it printed. Rulings are numbered in
 docs/decisions.md. This file holds rules only.

@@ -33,13 +33,13 @@ const rounds_default = 64;
 const passes_max = 1 << 32;
 
 /// The output of the drain, for each record of a round: a record of `record_len_max` bytes, its
-/// record of dropped records, and the room of the cut values of `.json`.
+/// record of dropped records, and the space of the cut values of `.json`.
 const output_per_record = 3 * log.constants.record_len_max;
 
 /// The free bytes of a ring that take any drawn record: twice the most bytes of its capture, which
 /// covers the bytes that the producer skips at the end of the storage. A record that drops when
-/// the ring had this much room before the call is a wrong drop.
-const room_for_any = 2 * draw.storage_per_record;
+/// the ring had this much space before the call is a wrong drop.
+const space_for_any = 2 * draw.storage_per_record;
 
 /// The prefix of each record.
 const prefix = "api";
@@ -80,11 +80,11 @@ fn Context(comptime format: log.Format) type {
         /// The bytes that the drain gave, which only the drain thread writes until it ends.
         output: []u8,
         output_len: usize = 0,
-        /// Whether the output had no room for a record that the drain gave.
+        /// Whether the output had no space for a record that the drain gave.
         output_full: bool = false,
         /// The note of each record, which only the producer writes until it ends.
         outcomes: []Outcome,
-        /// The records that dropped when the ring had `room_for_any` bytes free before the call.
+        /// The records that dropped when the ring had `space_for_any` bytes free before the call.
         wrong_drops: usize = 0,
         /// The producer stores it with release order after its last record.
         done: std.atomic.Value(bool) = .init(false),
@@ -114,10 +114,10 @@ fn produce_records(comptime format: log.Format, context: *Context(format)) void 
         const index_before = context.ring.producer.index.load(.monotonic);
         const dropped_before = context.ring.producer.dropped;
         // The consumer's index only grows, and a later load on this thread reads no older
-        // value, so the capture sees this much room or more. The load orders nothing, so
+        // value, so the capture sees this much space or more. The load orders nothing, so
         // ThreadSanitizer still sees a load of the capture that orders too little.
         const used = index_before -% context.ring.consumer.index.load(.monotonic);
-        const room = context.ring.producer.storage.len - used;
+        const space = context.ring.producer.storage.len - used;
         capture(Tested(format), context.logger, &drawn, index);
         outcome.* = if (context.ring.producer.index.load(.monotonic) != index_before)
             .taken
@@ -125,7 +125,7 @@ fn produce_records(comptime format: log.Format, context: *Context(format)) void 
             .dropped
         else
             .off;
-        if (outcome.* == .dropped and room >= room_for_any) context.wrong_drops += 1;
+        if (outcome.* == .dropped and space >= space_for_any) context.wrong_drops += 1;
     }
     context.done.store(true, .release);
 }
@@ -239,7 +239,7 @@ fn run_round(comptime format: log.Format, gpa: std.mem.Allocator, round: *const 
     };
     try run_threads(format, &context);
     if (context.output_full) return error.OutputFull;
-    if (context.wrong_drops > 0) return error.DroppedWithRoom;
+    if (context.wrong_drops > 0) return error.DroppedWithSpace;
     try check(format, &context, &loggers.direct, &writer, totals);
 }
 
@@ -288,7 +288,7 @@ fn check(comptime format: log.Format, context: *const Context(format), direct: *
     }
     if (expected.position != output.len) return error.OutputHasMore;
     if (expected.pending != context.ring.producer.dropped + context.ring.consumer.dropped) return error.CountDiffers;
-    if (context.round.holds_all and round_totals.dropped_by_ring > 0) return error.DroppedWithRoom;
+    if (context.round.holds_all and round_totals.dropped_by_ring > 0) return error.DroppedWithSpace;
     totals.add(&round_totals);
 }
 

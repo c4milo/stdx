@@ -37,7 +37,7 @@ pub const Pair = packed struct(u32) {
 };
 
 pub const Table = struct {
-    /// 2^Max_Number_of_Bits cells, then room for the last store of a fill to pass them.
+    /// 2^Max_Number_of_Bits cells, then space for the last store of a fill to pass them.
     cells: [(1 << constants.huffman_bits_max) + fill_group_len]Entry,
     /// Max_Number_of_Bits.
     bits_max: u4,
@@ -132,7 +132,7 @@ const Scratch = struct {
 };
 
 /// The bits of a place in `sorted`, which index it whole: the literals placed by weight, the place
-/// past them where literals of weight 0 go, and room for a run's last load to pass them.
+/// past them where literals of weight 0 go, and space for a run's last load to pass them.
 const sorted_index_bits = 9;
 const sorted_len = 1 << sorted_index_bits;
 
@@ -302,8 +302,8 @@ fn pair_share_of(counts: *const [1 << weight_index_bits]u16, bits_max: u4) u32 {
     for (1..@as(usize, bits_max) + 1) |first| {
         // A first code of weight W leaves W - 1 bits, which a code of weight Max_Number_of_Bits +
         // 1 - (W - 1) or more fits.
-        const room = first - 1;
-        pairs += (@as(u64, counts[first]) << @intCast(room)) * fits[@as(usize, bits_max) + 1 - room];
+        const space = first - 1;
+        pairs += (@as(u64, counts[first]) << @intCast(space)) * fits[@as(usize, bits_max) + 1 - space];
     }
     // Two cells' choices, each of 2^Max_Number_of_Bits.
     return @intCast(((pairs << constants.pair_share_bits) >> bits_max) >> bits_max);
@@ -354,7 +354,7 @@ const fill_group_len = 8;
 /// Fills the cells of the `count` literals of `weight` in `literals`: 2^(Weight-1) each, naming
 /// the literal and its code's `bits`. A literal of a run shorter than a store shares its store with
 /// the next; the last store may pass the weight's cells by fewer than a store's, into the next
-/// weight's, which it fills after, or into the table's room past its cells.
+/// weight's, which it fills after, or into the table's space past its cells.
 inline fn fill_weight(comptime weight: usize, cells: []u16, literals: []const u8, count: usize, bits: u8) void {
     const run_len = 1 << (weight - 1);
     if (run_len < fill_group_len) {

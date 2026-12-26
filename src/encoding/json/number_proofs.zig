@@ -142,11 +142,11 @@ fn machine_after(text: []const u8) number.Number {
     return machine;
 }
 
-/// The bytes of a text that comes in pieces, and the room of a call.
+/// The bytes of a text that comes in pieces, and the space of a call.
 const pieces_len_max = 7;
 
 /// A decoder inside a number whose first bytes, `text[0..at]`, it took in earlier calls. It takes the next
-/// piece, of any length, into any room. It then holds what the next call goes on from, so this one call
+/// piece, of any length, into any space. It then holds what the next call goes on from, so this one call
 /// stands for each split of a text into calls.
 pub fn proof_a_number_in_pieces_is_the_number() void {
     var storage: [pieces_len_max]u8 = undefined;
@@ -155,8 +155,8 @@ pub fn proof_a_number_in_pieces_is_the_number() void {
     const end = sapo.any(usize);
     sapo.assume(at <= end and end <= text.len);
     var output: [pieces_len_max]u8 = undefined;
-    const room = sapo.any(usize);
-    sapo.assume(room <= output.len);
+    const space = sapo.any(usize);
+    sapo.assume(space <= output.len);
     const piece: Piece = if (end == text.len and sapo.any(bool)) .last else .more;
 
     var decoder: json.Decoder = undefined;
@@ -164,7 +164,7 @@ pub fn proof_a_number_in_pieces_is_the_number() void {
     decoder.open = .number;
     decoder.number = machine_after(text[0..at]);
     var reader = codec.Reader.init(text[at..end]);
-    var writer = codec.Writer.init(output[0..room]);
+    var writer = codec.Writer.init(output[0..space]);
     const outcome = read_number(&decoder, &reader, &writer, piece) catch {
         sapo.assert(rules_len(text[0..end]) == null, "a refused text holds no number");
         return;
@@ -183,11 +183,11 @@ pub fn proof_a_number_in_pieces_is_the_number() void {
             sapo.assert(taken == end - at and decoder.open == .number, "the call took the whole piece");
             if (piece == .last) sapo.assert(rules_len(text) == null, "a text that ends too early holds no number");
         },
-        .needs_room => sapo.assert(taken == room and taken < end - at and decoder.open == .number, "the output is full"),
+        .needs_space => sapo.assert(taken == space and taken < end - at and decoder.open == .number, "the output is full"),
         .done => sapo.assert(false, "a number does not end the text"),
     }
     if (outcome.status != .token) sapo.assert(std.meta.eql(decoder.number, machine_after(text[0 .. at + writer.position])), "the next call goes on from the bytes taken");
     sapo.cover(outcome.status == .token and at > 1 and taken > 1, "a number ends in a later piece");
-    sapo.cover(outcome.status == .needs_room, "a call can wait for room");
+    sapo.cover(outcome.status == .needs_space, "a call can wait for space");
 }
 pub const proof_a_number_in_pieces_is_the_number_options: sapo.Options = .{ .unwind = pieces_len_max + unwind_margin };

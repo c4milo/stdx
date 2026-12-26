@@ -1,6 +1,6 @@
 //! The encoder's block writer: it writes a planned block into the caller's output through the
 //! checked bit writer, a code at a time, and stops when the output fills, keeping the phase and
-//! index it reached, so the next call's room goes on from there (decision 11). It keeps no copy of
+//! index it reached, so the next call's space goes on from there (decision 11). It keeps no copy of
 //! its output (decision 12): only the bits of a partly written octet wait in the state.
 
 const std = @import("std");
@@ -134,7 +134,7 @@ inline fn put(comptime runtime_safety: bool, emit: *Emit, writer: *codec.BitWrit
 
 fn write_header(comptime runtime_safety: bool, emit: *Emit, plan: *const Plan, writer: *codec.BitWriter) bool {
     @setRuntimeSafety(runtime_safety);
-    if (!writer.make_room(constants.final_bits + constants.type_bits)) return false;
+    if (!writer.make_space(constants.final_bits + constants.type_bits)) return false;
     // RFC 1951 §3.2.3: BFINAL, then BTYPE.
     put(runtime_safety, emit, writer, @intFromBool(plan.final), constants.final_bits);
     put(runtime_safety, emit, writer, @intFromEnum(plan.kind), constants.type_bits);
@@ -143,7 +143,7 @@ fn write_header(comptime runtime_safety: bool, emit: *Emit, plan: *const Plan, w
 
 fn write_counts(comptime runtime_safety: bool, emit: *Emit, plan: *const Plan, writer: *codec.BitWriter) bool {
     @setRuntimeSafety(runtime_safety);
-    if (!writer.make_room(constants.hlit_bits + constants.hdist_bits + constants.hclen_bits)) return false;
+    if (!writer.make_space(constants.hlit_bits + constants.hdist_bits + constants.hclen_bits)) return false;
     // RFC 1951 §3.2.7: HLIT, HDIST and HCLEN, each less its base.
     put(runtime_safety, emit, writer, plan.literal_length_count - constants.hlit_base, constants.hlit_bits);
     put(runtime_safety, emit, writer, plan.distance_count - constants.hdist_base, constants.hdist_bits);
@@ -153,7 +153,7 @@ fn write_counts(comptime runtime_safety: bool, emit: *Emit, plan: *const Plan, w
 
 fn write_code_length_lengths(comptime runtime_safety: bool, emit: *Emit, plan: *const Plan, writer: *codec.BitWriter) bool {
     @setRuntimeSafety(runtime_safety);
-    if (emit.index == 0 and writer.has_store_room()) {
+    if (emit.index == 0 and writer.has_store_space()) {
         // All of them in one put, on the bits a store leaves (decision 14, E5).
         writer.store();
         var lengths: u64 = 0;
@@ -164,7 +164,7 @@ fn write_code_length_lengths(comptime runtime_safety: bool, emit: *Emit, plan: *
         return true;
     }
     for (emit.index..plan.code_length_count) |index| {
-        if (!writer.make_room(constants.code_length_code_bits)) return false;
+        if (!writer.make_space(constants.code_length_code_bits)) return false;
         put(runtime_safety, emit, writer, plan.code_length_lengths[constants.code_length_order[index]], constants.code_length_code_bits);
         emit.index += 1;
     }
@@ -194,7 +194,7 @@ const ItemEntry = struct {
     bits: u8,
 };
 
-/// Writes items `items_per_put` at a time while the output has room for a store: their codes and
+/// Writes items `items_per_put` at a time while the output has space for a store: their codes and
 /// extra bits go into the buffer in one put, on the bits a store leaves (decision 14, E5). The
 /// items left, and every item once the output is short, go one at a time in `write_items`.
 fn write_items_stored(comptime runtime_safety: bool, emit: *Emit, plan: *const Plan, writer: *codec.BitWriter) void {
@@ -207,7 +207,7 @@ fn write_items_stored(comptime runtime_safety: bool, emit: *Emit, plan: *const P
     const items = plan.items[0..plan.item_count];
     var index: usize = emit.index;
     while (index + items_per_put <= items.len) : (index += items_per_put) {
-        if (!writer.has_store_room()) break;
+        if (!writer.has_store_space()) break;
         writer.store();
         var bits: u64 = 0;
         var count: usize = 0;
@@ -228,7 +228,7 @@ fn write_items(comptime runtime_safety: bool, emit: *Emit, plan: *const Plan, wr
     write_items_stored(runtime_safety, emit, plan, writer);
     for (plan.items[emit.index..plan.item_count]) |item| {
         const extra_bits: u7 = if (item.symbol >= constants.repeat_previous) constants.repeat_extra_bits[item.symbol - constants.repeat_previous] else 0;
-        if (!writer.make_room(@as(u7, @intCast(plan.code_length_lengths[item.symbol])) + extra_bits)) return false;
+        if (!writer.make_space(@as(u7, @intCast(plan.code_length_lengths[item.symbol])) + extra_bits)) return false;
         put(runtime_safety, emit, writer, plan.code_length_codes[item.symbol], @intCast(plan.code_length_lengths[item.symbol]));
         put(runtime_safety, emit, writer, item.extra, extra_bits);
         emit.index += 1;
@@ -241,7 +241,7 @@ fn write_symbols(comptime runtime_safety: bool, emit: *Emit, plan: *const Plan, 
     write_symbols_stored(runtime_safety, emit, plan, block, writer);
     // The rest, an octet at a time, as the output fills.
     for (block.symbols[emit.index..block.symbol_count]) |symbol| {
-        if (!writer.make_room(constants.pair_bits_max)) return false;
+        if (!writer.make_space(constants.pair_bits_max)) return false;
         if (symbol.distance == 0) {
             put_code(runtime_safety, emit, plan, symbol.value, writer);
         } else {
@@ -252,9 +252,9 @@ fn write_symbols(comptime runtime_safety: bool, emit: *Emit, plan: *const Plan, 
     return true;
 }
 
-/// Writes symbols while the output has room for a store: each symbol's codes go into the buffer
+/// Writes symbols while the output has space for a store: each symbol's codes go into the buffer
 /// and one store follows, a pair's 48 bits at most on the 7 a store leaves (decision 14, E5). The
-/// loop runs on a copy of the bit writer, so its buffer, count and room stay in registers through
+/// loop runs on a copy of the bit writer, so its buffer, count and space stay in registers through
 /// the loop. After the loop, one addition counts the bits the loop wrote. A function of its own:
 /// inline in `write`, the code tables' and the symbols' addresses went to the stack, and each
 /// literal loaded them back.
@@ -263,13 +263,13 @@ noinline fn write_symbols_stored(comptime runtime_safety: bool, emit: *Emit, pla
     const store_len = codec.BitWriter.store_len;
     // The first store drops the whole octets a header left, a full buffer included, so the loop
     // starts with under 8 bits and every store in it moves under 8 octets.
-    if (!writer.has_store_room()) return;
+    if (!writer.has_store_space()) return;
     writer.store();
     const octets = writer.writer.octets;
     const start_position = writer.writer.position;
-    // The room left in the output, as one slice that advances: one compare of its length is the
-    // loop's test of the room.
-    var room = octets[start_position..];
+    // The space left in the output, as one slice that advances: one compare of its length is the
+    // loop's test of the space.
+    var space = octets[start_position..];
     var buffer = writer.bits.buffer;
     var count: usize = writer.bits.count;
     assert(count < @bitSizeOf(u8));
@@ -281,7 +281,7 @@ noinline fn write_symbols_stored(comptime runtime_safety: bool, emit: *Emit, pla
     // stores the buffer whole, its whole octets counting as written (`BitWriter.store`). A second
     // literal saves a store and the shifts after it.
     while (index < symbols.len) {
-        if (room.len < store_len) break;
+        if (space.len < store_len) break;
         const symbol = symbols[index];
         index += 1;
         if (symbol.distance == 0) {
@@ -301,13 +301,13 @@ noinline fn write_symbols_stored(comptime runtime_safety: bool, emit: *Emit, pla
             count += @as(usize, distance.code_bits) + distance.extra_bits;
         }
         assert(count <= constants.pair_bits_max + @bitSizeOf(u8) - 1);
-        std.mem.writeInt(u64, room[0..store_len], buffer, .little);
+        std.mem.writeInt(u64, space[0..store_len], buffer, .little);
         const whole = count / @bitSizeOf(u8);
-        room = room[whole..];
+        space = space[whole..];
         buffer >>= @intCast(whole * @bitSizeOf(u8));
         count %= @bitSizeOf(u8);
     }
-    const position = octets.len - room.len;
+    const position = octets.len - space.len;
     writer.writer.position = position;
     writer.bits.buffer = buffer;
     writer.bits.count = @intCast(count);
@@ -340,7 +340,7 @@ inline fn entry_bits(comptime runtime_safety: bool, entry: block_module.CodeEntr
 
 fn write_code(comptime runtime_safety: bool, emit: *Emit, plan: *const Plan, symbol: u16, writer: *codec.BitWriter) bool {
     @setRuntimeSafety(runtime_safety);
-    if (!writer.make_room(@intCast(plan.literal_length_lengths[symbol]))) return false;
+    if (!writer.make_space(@intCast(plan.literal_length_lengths[symbol]))) return false;
     put_code(runtime_safety, emit, plan, symbol, writer);
     return true;
 }
@@ -376,7 +376,7 @@ fn write_stored_header(comptime runtime_safety: bool, emit: *Emit, plan: *const 
     @setRuntimeSafety(runtime_safety);
     const len = stored_len(runtime_safety, plan, block);
     const pad = writer.bits_to_octet();
-    if (!writer.make_room(pad + constants.stored_header_bits)) return false;
+    if (!writer.make_space(pad + constants.stored_header_bits)) return false;
     // RFC 1951 §3.2.4: the bits to the octet boundary, then LEN and NLEN, NLEN LEN's complement.
     put(runtime_safety, emit, writer, 0, pad);
     put(runtime_safety, emit, writer, len, constants.stored_len_bits);

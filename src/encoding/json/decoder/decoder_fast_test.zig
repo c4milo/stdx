@@ -22,7 +22,7 @@ const decoder_file = @import("decoder.zig");
 const Decoder = decoder_file.Decoder;
 const decoder_fast = @import("decoder_fast.zig");
 
-/// The largest input one case takes, and the room one call has at most.
+/// The largest input one case takes, and the space one call has at most.
 const input_len_max = 1024;
 const content_len_max = 1024;
 
@@ -33,7 +33,7 @@ const split_seeds = 4;
 
 /// The longest of the short outputs the line takes tokens in place with, which cut its names,
 /// strings and numbers.
-const short_room_len_max = 8;
+const short_space_len_max = 8;
 
 /// Two claims that differ in J8 alone.
 const Pair = struct { fast: claims.Claims, checked: claims.Claims };
@@ -84,11 +84,11 @@ const Lockstep = struct {
     consumed: usize = 0,
 
     /// Makes one call on each decoder with the same pieces. Returns true once the decode ended.
-    fn call(self: *Lockstep, comptime pair: Pair, input: []const u8, input_len: usize, room_len: usize) !bool {
+    fn call(self: *Lockstep, comptime pair: Pair, input: []const u8, input_len: usize, space_len: usize) !bool {
         const piece_octets = input[self.consumed..][0..input_len];
         const piece: Piece = if (self.consumed + input_len == input.len) .last else .more;
-        const fast_result = self.fast.decode_with(pair.fast, piece_octets, self.fast_output[0..room_len], piece);
-        const checked_progress = self.checked.decode_with(pair.checked, piece_octets, self.checked_output[0..room_len], piece) catch |err| {
+        const fast_result = self.fast.decode_with(pair.fast, piece_octets, self.fast_output[0..space_len], piece);
+        const checked_progress = self.checked.decode_with(pair.checked, piece_octets, self.checked_output[0..space_len], piece) catch |err| {
             try testing.expectError(err, fast_result);
             return true;
         };
@@ -111,8 +111,8 @@ fn expect_lockstep(comptime pair: Pair, framing: Framing, input: []const u8, see
     for (0..calls_max) |_| {
         const left = input.len - lockstep.consumed;
         const input_len = if (seed == null) left else schedule.piece_len(left);
-        const room_len = if (seed == null) content_len_max else schedule.piece_len(content_len_max);
-        if (try lockstep.call(pair, input, input_len, room_len)) return;
+        const space_len = if (seed == null) content_len_max else schedule.piece_len(content_len_max);
+        if (try lockstep.call(pair, input, input_len, space_len)) return;
     }
     return error.TestNoProgress;
 }
@@ -125,20 +125,20 @@ fn check(input: []const u8, seed: u64) !void {
             try expect_lockstep(pair, framing, input, null);
             for (0..split_seeds) |index| try expect_lockstep(pair, framing, input, seed +% index);
             try expect_in_place(pair.fast, framing, input, content_len_max);
-            try expect_in_place(pair.fast, framing, input, seed % (short_room_len_max + 1));
+            try expect_in_place(pair.fast, framing, input, seed % (short_space_len_max + 1));
         }
     }
 }
 
 /// Requires the line to take each token of `input` in place as it takes it into an output of
-/// `room_len` octets, at every point between tokens a decode on the checked path reaches.
-fn expect_in_place(comptime line: claims.Claims, framing: Framing, input: []const u8, room_len: usize) !void {
+/// `space_len` octets, at every point between tokens a decode on the checked path reaches.
+fn expect_in_place(comptime line: claims.Claims, framing: Framing, input: []const u8, space_len: usize) !void {
     var decoder: Decoder = undefined;
     decoder.init(framing, platform.CpuFeatures.detect());
     var output: [content_len_max]u8 = undefined;
     var consumed: usize = 0;
     for (0..input.len + 1) |_| {
-        if (decoder.stage == .tokens and decoder.open == .none) try expect_same_take(line, &decoder, input[consumed..], room_len);
+        if (decoder.stage == .tokens and decoder.open == .none) try expect_same_take(line, &decoder, input[consumed..], space_len);
         const progress = decoder.decode_with(with_fast_path(claims.scalar, false), input[consumed..], &output, .last) catch return;
         consumed += progress.consumed;
         if (progress.status != .token) return;
@@ -148,15 +148,15 @@ fn expect_in_place(comptime line: claims.Claims, framing: Framing, input: []cons
 
 /// Takes the next token of `input` into the output and in place, from copies of `decoder`, and
 /// requires the same outcome, state and octets of both.
-fn expect_same_take(comptime line: claims.Claims, decoder: *const Decoder, input: []const u8, room_len: usize) !void {
+fn expect_same_take(comptime line: claims.Claims, decoder: *const Decoder, input: []const u8, space_len: usize) !void {
     var written_decoder = decoder.*;
     var placed_decoder = decoder.*;
     var written_output: [content_len_max]u8 = undefined;
     var placed_output: [content_len_max]u8 = undefined;
     var written_reader = codec.Reader.init(input);
     var placed_reader = codec.Reader.init(input);
-    var written_writer = codec.Writer.init(written_output[0..room_len]);
-    var placed_writer = codec.Writer.init(placed_output[0..room_len]);
+    var written_writer = codec.Writer.init(written_output[0..space_len]);
+    var placed_writer = codec.Writer.init(placed_output[0..space_len]);
     var octets: []const u8 = &.{};
     const written = decoder_fast.token(&written_decoder, line, &written_reader, &written_writer, null);
     const placed = decoder_fast.token(&placed_decoder, line, &placed_reader, &placed_writer, &octets);
@@ -224,11 +224,11 @@ test "the fast path steps aside at the depth limit, where the checked path refus
 }
 
 test "a number and a string that fill the output exactly are taken, and one octet more is not" {
-    const cases = [_]struct { text: []const u8, room: usize, taken: bool }{
-        .{ .text = "12345,", .room = 5, .taken = true },
-        .{ .text = "12345,", .room = 4, .taken = false },
-        .{ .text = "\"abcde\",", .room = 5, .taken = true },
-        .{ .text = "\"abcde\",", .room = 4, .taken = false },
+    const cases = [_]struct { text: []const u8, space: usize, taken: bool }{
+        .{ .text = "12345,", .space = 5, .taken = true },
+        .{ .text = "12345,", .space = 4, .taken = false },
+        .{ .text = "\"abcde\",", .space = 5, .taken = true },
+        .{ .text = "\"abcde\",", .space = 4, .taken = false },
     };
     for (cases) |case| {
         var decoder: Decoder = undefined;
@@ -237,7 +237,7 @@ test "a number and a string that fill the output exactly are taken, and one octe
         _ = try decoder.decode_with(claims.scalar, "[", &output, .more);
         const before = decoder;
         var reader = codec.Reader.init(case.text);
-        var writer = codec.Writer.init(output[0..case.room]);
+        var writer = codec.Writer.init(output[0..case.space]);
         const outcome = decoder_fast.token(&decoder, claims.vector, &reader, &writer, null);
         try testing.expectEqual(case.taken, outcome != null);
         // A token taken leaves the comma that follows it; one left consumes and changes nothing.

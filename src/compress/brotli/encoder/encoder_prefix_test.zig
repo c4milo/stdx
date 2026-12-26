@@ -145,7 +145,7 @@ fn set_length(lengths: []u8, symbol: u64, len: u8) void {
     }
 }
 
-/// Room for a description and a test's message.
+/// Space for a description and a test's message.
 const round_trip_len = 4096;
 
 /// Builds the code of `counts`, writes its description and a symbol stream of `message`, and reads

@@ -103,7 +103,7 @@ fn stream_into(self: anytype, destination: *Writer, limit: Limit) Reader.StreamE
 /// took all it had.
 fn take_input(self: anytype) Reader.Error![]const u8 {
     switch (self.last) {
-        .needs_room => return self.source.buffered(),
+        .needs_space => return self.source.buffered(),
         .needs_input => return self.source.peekGreedy(1) catch |err| switch (err) {
             error.ReadFailed => return error.ReadFailed,
             error.EndOfStream => return fail(self, error.Truncated),

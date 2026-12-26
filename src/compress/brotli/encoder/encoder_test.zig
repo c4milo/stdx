@@ -18,7 +18,7 @@ const encoder = @import("encoder.zig");
 const input_len_max = 409_600;
 const test_window_bits = constants.encoder_window_bits_min;
 
-/// Room past the input's length for the stream's and meta-blocks' headers.
+/// Space past the input's length for the stream's and meta-blocks' headers.
 const coded_slack = 1024;
 
 /// One octet in `noise_odds` of the text is noise.
@@ -147,7 +147,7 @@ fn expect_splits(generator: *codec.testing.split.Generator, plain: []const u8) !
 }
 
 /// Encodes `plain` into `reference` in one call per flush point and one for the end, each with all
-/// the room. Returns the octets written.
+/// the space. Returns the octets written.
 fn encode_at_points(state: *Encoder, plain: []const u8, points: []const usize) !usize {
     state.init(.{});
     var written: usize = 0;

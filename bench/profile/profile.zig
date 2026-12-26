@@ -153,9 +153,9 @@ const ZlibStreams = struct {
         return oracle.zlib_bound(self.container, part_len);
     }
 
-    pub fn encode(self: ZlibStreams, part: []const u8, room: []u8) ?usize {
+    pub fn encode(self: ZlibStreams, part: []const u8, space: []u8) ?usize {
         const encoding: oracle.Encoding = .{ .container = self.container, .level = encode_level, .strategy = .default };
-        const result = oracle.zlib_encode(encoding, part, room);
+        const result = oracle.zlib_encode(encoding, part, space);
         return if (result.verdict == .ok) result.written else null;
     }
 };
@@ -166,8 +166,8 @@ const ZstdFrames = struct {
         return oracle.zstd_bound(part_len);
     }
 
-    pub fn encode(_: ZstdFrames, part: []const u8, room: []u8) ?usize {
-        return oracle.zstd_encode(.{ .level = zstd_level }, part, room);
+    pub fn encode(_: ZstdFrames, part: []const u8, space: []u8) ?usize {
+        return oracle.zstd_encode(.{ .level = zstd_level }, part, space);
     }
 };
 
@@ -177,8 +177,8 @@ const BrotliStreams = struct {
         return oracle.brotli_bound(part_len);
     }
 
-    pub fn encode(_: BrotliStreams, part: []const u8, room: []u8) ?usize {
-        return oracle.brotli_encode(.{ .quality = brotli_quality, .window_bits = brotli_window_bits }, part, room);
+    pub fn encode(_: BrotliStreams, part: []const u8, space: []u8) ?usize {
+        return oracle.brotli_encode(.{ .quality = brotli_quality, .window_bits = brotli_window_bits }, part, space);
     }
 };
 

@@ -18,7 +18,7 @@ const Loop = @import("encoder_loop.zig").Loop;
 
 /// Writes a member's `name` and its `value`, a token of `kind`, whole at `output[written..]`,
 /// moves `written` past both and returns true. Where either does not go whole, it returns false
-/// with the encoder as it was, and the checked path takes both: an output without the room, a
+/// with the encoder as it was, and the checked path takes both: an output without the space, a
 /// container past the depth limit, and every refusal. The octets it wrote past `written` are then
 /// no part of the text.
 pub inline fn take_member(encoder: *Encoder, comptime claims: Claims, comptime kind: Kind, name: *const Item, value: *const Item, output: []u8, written: *usize) bool {

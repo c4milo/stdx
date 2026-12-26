@@ -79,8 +79,8 @@ pub const Looks = struct {
 /// A stretch ends where its length says, so it may cut an escape or a character, which the walk
 /// then stops at: the next stretch starts there. A stop further from the stretch's end than the
 /// longest escape reaches is one of the octet itself, and the checked path's to name.
-pub noinline fn copy(comptime claims: Claims, comptime block_len: usize, level: wide.Level, rest: []const u8, room: []u8, first: Walked, looks: *Looks) ?Copied {
-    var left: Left = .{ .input = rest, .output = room };
+pub noinline fn copy(comptime claims: Claims, comptime block_len: usize, level: wide.Level, rest: []const u8, space: []u8, first: Walked, looks: *Looks) ?Copied {
+    var left: Left = .{ .input = rest, .output = space };
     var stretch_len = @min(rest.len, looks.len);
     var walked = first;
     // Each pass takes at least one octet, or returns: a stretch the walk takes nothing of is
@@ -89,7 +89,7 @@ pub noinline fn copy(comptime claims: Claims, comptime block_len: usize, level: 
         const last = stretch_len == left.input.len;
         const took = walked.copied(left.input[0..stretch_len], left.output);
         left = .{ .input = left.input[took.input_len..], .output = left.output[took.output_len..] };
-        if (walked.closed) return .{ .input_len = rest.len - left.input.len, .output_len = room.len - left.output.len };
+        if (walked.closed) return .{ .input_len = rest.len - left.input.len, .output_len = space.len - left.output.len };
         // The input ends inside the string, or the walk stopped at what no cut made.
         if (last or stretch_len - took.input_len >= loop_string.pair_escape_len) return null;
         looks.look(&left, took.input_len, took.output_len);

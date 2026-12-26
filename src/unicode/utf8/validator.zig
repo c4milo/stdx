@@ -17,7 +17,7 @@ pub const Validator = struct {
     low: u8 = constants.continuation_min,
     high: u8 = constants.continuation_max,
 
-    /// True between characters, when no continuation octet is owed.
+    /// True between characters, when no continuation octet is pending.
     pub fn between_characters(self: Validator) bool {
         return self.needed == 0;
     }

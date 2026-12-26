@@ -22,8 +22,8 @@ pub const State = extern struct {
     input_len: u64,
     buffer: u64,
     count: u64,
-    room: [*]u8,
-    room_end: [*]u8,
+    space: [*]u8,
+    space_end: [*]u8,
     literal_codes: [*]const u16,
     literal_lengths: [*]const u8,
     command_codes: [*]const u16,
@@ -32,7 +32,7 @@ pub const State = extern struct {
     distance_codes: [*]const u16,
     distance_lengths: [*]const u8,
     distance_extra_bits: [*]const u8,
-    /// 1 where the output's room ran out.
+    /// 1 where the output's space ran out.
     failed: u64,
     /// The caller's frame pointer, which x86-64's text keeps in place.
     saved_frame: u64,
@@ -41,7 +41,7 @@ pub const State = extern struct {
 /// `write_commands` through `execute`, an architecture's text.
 pub fn write(comptime execute: fn (*State) void, writer: *codec.BitWriter, input: []const u8, commands: *const encoder_commands.Commands, codes: anytype) Error!void {
     // The first store drops the whole octets the header left, so the text starts below 8 bits.
-    if (!writer.has_store_room()) return error.NoSpaceLeft;
+    if (!writer.has_store_space()) return error.NoSpaceLeft;
     writer.store();
     const octets = writer.writer.octets;
     var state: State = .{
@@ -52,8 +52,8 @@ pub fn write(comptime execute: fn (*State) void, writer: *codec.BitWriter, input
         .input_len = input.len,
         .buffer = writer.bits.buffer,
         .count = writer.bits.count,
-        .room = octets[writer.writer.position..].ptr,
-        .room_end = octets[octets.len..].ptr,
+        .space = octets[writer.writer.position..].ptr,
+        .space_end = octets[octets.len..].ptr,
         .literal_codes = &codes.literal.codes,
         .literal_lengths = &codes.literal.lengths,
         .command_codes = &codes.command.codes,
@@ -69,7 +69,7 @@ pub fn write(comptime execute: fn (*State) void, writer: *codec.BitWriter, input
     execute(&state);
     if (state.failed == 1) return error.NoSpaceLeft;
     assert(state.produced == input.len and state.count < @bitSizeOf(u8));
-    writer.writer.position = state.room - octets.ptr;
+    writer.writer.position = state.space - octets.ptr;
     assert(writer.writer.position <= octets.len);
     writer.bits = .{ .buffer = state.buffer, .count = @intCast(state.count) };
 }
@@ -91,7 +91,7 @@ pub const arguments = .{
     .input = @offsetOf(State, "input"),
     .input_len = @offsetOf(State, "input_len"),
     .count = @offsetOf(State, "count"),
-    .room_end = @offsetOf(State, "room_end"),
+    .space_end = @offsetOf(State, "space_end"),
     .literal_lengths = @offsetOf(State, "literal_lengths"),
     .command_lengths = @offsetOf(State, "command_lengths"),
     .distance_codes = @offsetOf(State, "distance_codes"),
@@ -99,7 +99,7 @@ pub const arguments = .{
     .failed = @offsetOf(State, "failed"),
     .produced = @offsetOf(State, "produced"),
     .buffer = @offsetOf(State, "buffer"),
-    .room = @offsetOf(State, "room"),
+    .space = @offsetOf(State, "space"),
     .commands_end = @offsetOf(State, "commands_end"),
     .literal_codes = @offsetOf(State, "literal_codes"),
     .command_codes = @offsetOf(State, "command_codes"),
@@ -128,7 +128,7 @@ comptime {
     // The fields aarch64's `ldp` loads and `stp` stores in pairs are adjacent.
     for ([_][2][]const u8{
         .{ "commands", "commands_end" },          .{ "input", "produced" },                  .{ "input_len", "buffer" },
-        .{ "count", "room" },                     .{ "room_end", "literal_codes" },          .{ "literal_lengths", "command_codes" },
+        .{ "count", "space" },                    .{ "space_end", "literal_codes" },         .{ "literal_lengths", "command_codes" },
         .{ "command_lengths", "symbol_lengths" }, .{ "distance_codes", "distance_lengths" },
     }) |pair| assert(@offsetOf(State, pair[1]) == @offsetOf(State, pair[0]) + @sizeOf(u64));
     // Symbol lengths of 6 octets: the bases at 0 and 2, the extra bits at 4 and 5.
@@ -140,7 +140,7 @@ comptime {
     // A distance's code and extra bits fit one put, and so do 3 literals.
     assert(constants.code_len_max + constants.window_bits_max - 1 <= constants.encoder_put_bits_max);
     assert(constants.encoder_literals_per_put == 3 and 3 * constants.code_len_max <= constants.encoder_put_bits_max);
-    // The chunk's room: 15 bits a literal, a shift by 4 less one.
+    // The chunk's space: 15 bits a literal, a shift by 4 less one.
     assert(constants.code_len_max == 15);
 }
 

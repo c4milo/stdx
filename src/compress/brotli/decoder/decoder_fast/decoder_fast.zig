@@ -2,9 +2,9 @@
 //! its match copy (S4).
 //!
 //! The loop runs while at least `input_slack` octets of input remain, checked at the top of each
-//! iteration. While `output_margin` octets of output room remain, one check at the top of a chain,
-//! and one after its literals, cover every write it makes; below it, each write checks the room it
-//! stores into, and a write whose room is short returns to the checked path (decision 32). An
+//! iteration. While `output_margin` octets of output space remain, one check at the top of a chain,
+//! and one after its literals, cover every write it makes; below it, each write checks the space it
+//! stores into, and a write whose space is short returns to the checked path (decision 32). An
 //! iteration refills a 64-bit bit buffer with one 8-octet little-endian load (as S1 for DEFLATE)
 //! and takes a chain of the checked path's command phases, each an inline function: a block
 //! switch, an insert-and-copy symbol and its extra bits, up to `chunk_len_max` literals, a
@@ -13,7 +13,7 @@
 //! own with the loop's state in locals, so that the compiler keeps them in registers where the
 //! rarer chains' code beside it made it spill them (`run`). It decodes with the meta-block's
 //! lookup tables (claim B3), writes straight into the caller's output, copies in chunks that may
-//! run past a copy's end into the room it checked (S4), and reads history from the output and,
+//! run past a copy's end into the space it checked (S4), and reads history from the output and,
 //! before the octets the output holds, from the window, which takes the call's octets when the
 //! call ends (the window-once claim).
 //!
@@ -58,14 +58,14 @@ pub const output_margin = constants.chunk_len_max + constants.copy_chunk_len;
 pub const copy_store_reserve = copy_store_chunks * constants.copy_chunk_len;
 const copy_store_chunks = 2;
 
-/// How the loop checks the output's room (decision 32): against the margin, at the top of each chain
+/// How the loop checks the output's space (decision 32): against the margin, at the top of each chain
 /// and after its literals, or at each write, once less than the margin remains. Each mode is its
 /// own instance of `run`, so the margin's mode compiles as though the other did not exist.
-pub const Room = enum { margin, each_write };
+pub const Space = enum { margin, each_write };
 
-/// The mode the loop starts in for the room the writer holds.
-pub fn room_of(writer: *const codec.Writer) Room {
-    return if (writer.room_len() >= output_margin) .margin else .each_write;
+/// The mode the loop starts in for the space the writer holds.
+pub fn space_of(writer: *const codec.Writer) Space {
+    return if (writer.space_len() >= output_margin) .margin else .each_write;
 }
 
 /// The bits a refill leaves at least, and the most one phase takes: a block switch's type and
@@ -94,11 +94,11 @@ fn reads_no_input(phase: Phase) bool {
 }
 
 /// Whether the fast path may start: the input's margin holds, or the phase reads no input, so that
-/// a copy which ends the stream takes the fast path; and the output has room for an octet. Each
-/// write checks its own room (decision 32).
+/// a copy which ends the stream takes the fast path; and the output has space for an octet. Each
+/// write checks its own space (decision 32).
 pub fn has_margin(phase: Phase, bits: *const codec.BitReader, writer: *const codec.Writer) bool {
     const input_holds = bits.reader.octets.len - bits.reader.position >= input_slack;
-    return (input_holds or reads_no_input(phase)) and writer.room_len() > 0;
+    return (input_holds or reads_no_input(phase)) and writer.space_len() > 0;
 }
 
 /// What a phase says: go on, or stop for the checked path.
@@ -131,9 +131,9 @@ pub const Loop = struct {
         return self.input.len - self.position >= input_slack;
     }
 
-    /// The output room past the octets the loop wrote, against which each write checks the most it
+    /// The output space past the octets the loop wrote, against which each write checks the most it
     /// stores (decision 32).
-    pub inline fn room(self: *const Loop, comptime checks: bool) usize {
+    pub inline fn space(self: *const Loop, comptime checks: bool) usize {
         @setRuntimeSafety(checks);
         return self.output.len - self.written;
     }
@@ -211,7 +211,7 @@ pub inline fn refill(comptime claims: Claims, loop: *Loop) void {
 /// each completes on the straight-line path; `chain` takes one chain of phases for what the last
 /// command left, a block switch, extra bits after a refill, literals past their block, a copy from
 /// the window or of more than a chunk, or a dictionary word.
-pub noinline fn run(comptime claims: Claims, comptime room: Room, state: *State, window: anytype, bits: *codec.BitReader, writer: *codec.Writer) align(constants.hot_function_alignment) void {
+pub noinline fn run(comptime claims: Claims, comptime space: Space, state: *State, window: anytype, bits: *codec.BitReader, writer: *codec.Writer) align(constants.hot_function_alignment) void {
     var loop: Loop = .{
         .input = bits.reader.octets,
         .position = bits.reader.position,
@@ -235,9 +235,9 @@ pub noinline fn run(comptime claims: Claims, comptime room: Room, state: *State,
         break :tables fresh;
     };
     for (0..iterations_max(true, &loop)) |_| {
-        const link = straight_loop(claims, room, &loop, &literal_tables, state);
+        const link = straight_loop(claims, space, &loop, &literal_tables, state);
         if (link == .stop) break;
-        if (chain.take(claims, room, link, &loop, &literal_tables, state, window) == .stop) break;
+        if (chain.take(claims, space, link, &loop, &literal_tables, state, window) == .stop) break;
     }
     assert(loop.written <= loop.output.len and loop.position <= loop.input.len);
     // Hand the state back as the checked reader keeps it: no bit above `count` set.
@@ -255,11 +255,11 @@ pub noinline fn run(comptime claims: Claims, comptime room: Room, state: *State,
 
 /// The straight loop's step at a phase that reads no input: a copy within this call's output goes
 /// on here, a chunk at a time, and gives null; a copy from the window, or the rest of a word the
-/// checked path started, gives the chain's link, and a copy the room lacks `stop`.
-inline fn no_input_step(comptime claims: Claims, comptime room: Room, loop: *Loop, state: *State, phase: *Phase) ?Link {
+/// checked path started, gives the chain's link, and a copy the space lacks `stop`.
+inline fn no_input_step(comptime claims: Claims, comptime space: Space, loop: *Loop, state: *State, phase: *Phase) ?Link {
     @setRuntimeSafety(!claims.unchecked_loop);
     if (phase.* != .copy or state.command.distance > loop.written) return link_of(phase.*);
-    if (copy_within_output(claims, room, loop, state, phase) == .stop) return .stop;
+    if (copy_within_output(claims, space, loop, state, phase) == .stop) return .stop;
     return null;
 }
 
@@ -279,7 +279,7 @@ inline fn iterations_max(comptime checks: bool, loop: *const Loop) usize {
 /// checked path. A chain starts once the input's margin holds and the buffer is refilled, and, in
 /// the margin's mode, only while the margin holds; the checked path then starts the mode that checks
 /// each write (decision 32).
-noinline fn straight_loop(comptime claims: Claims, comptime room: Room, shared: *Loop, literal_tables: *LiteralTables, state: *State) align(constants.hot_function_alignment) Link {
+noinline fn straight_loop(comptime claims: Claims, comptime space: Space, shared: *Loop, literal_tables: *LiteralTables, state: *State) align(constants.hot_function_alignment) Link {
     @setRuntimeSafety(!claims.unchecked_loop);
     var loop = shared.*;
     defer shared.* = loop;
@@ -288,15 +288,15 @@ noinline fn straight_loop(comptime claims: Claims, comptime room: Room, shared: 
     var phase = state.phase;
     defer state.phase = phase;
     // Each iteration that goes on writes a copy, a word or a run of literals, or takes a symbol's
-    // bits, so the room and the input end the loop; one that does neither returns.
+    // bits, so the space and the input end the loop; one that does neither returns.
     for (0..iterations_max(!claims.unchecked_loop, &loop)) |_| {
-        if (room == .margin and loop.room(!claims.unchecked_loop) < output_margin) return .stop;
+        if (space == .margin and loop.space(!claims.unchecked_loop) < output_margin) return .stop;
         if (reads_no_input(phase)) {
-            if (no_input_step(claims, room, &loop, state, &phase)) |link| return link;
+            if (no_input_step(claims, space, &loop, state, &phase)) |link| return link;
             continue;
         }
         if (!ready(claims, &loop)) return .stop;
-        const link = straight_step(claims, room, &loop, literal_tables, state, &phase);
+        const link = straight_step(claims, space, &loop, literal_tables, state, &phase);
         if (link != .go_on) return link;
     }
     unreachable;
@@ -304,15 +304,15 @@ noinline fn straight_loop(comptime claims: Claims, comptime room: Room, shared: 
 
 /// One step of the straight loop: the assembly's commands where it takes them, the CPU runs them
 /// and a command starts (decision 23), or the straight path from the phase the loop stands at.
-inline fn straight_step(comptime claims: Claims, comptime room: Room, loop: *Loop, literal_tables: *LiteralTables, state: *State, phase: *Phase) Link {
+inline fn straight_step(comptime claims: Claims, comptime space: Space, loop: *Loop, literal_tables: *LiteralTables, state: *State, phase: *Phase) Link {
     @setRuntimeSafety(!claims.unchecked_loop);
-    if (comptime aarch64.takes(claims, room)) {
+    if (comptime aarch64.takes(claims, space)) {
         if (phase.* == .command) return aarch64.straight_commands(loop, literal_tables, state, phase);
     }
-    if (comptime x86_64.takes(claims, room)) {
+    if (comptime x86_64.takes(claims, space)) {
         if (phase.* == .command and state.assembly) return x86_64.straight_commands(loop, literal_tables, state, phase);
     }
-    return straight.straight_from(claims, room, loop, literal_tables, state, phase);
+    return straight.straight_from(claims, space, loop, literal_tables, state, phase);
 }
 
 /// Where a chain goes after one of its phases: on to another phase of the same command, to the
@@ -335,10 +335,10 @@ pub fn link_of(phase: Phase) Link {
 /// The link to a command's distance after its literals: with the input's margin, and in the
 /// margin's mode, the next chain when the literals left less than the margin, since that chain then
 /// checks each write.
-pub inline fn to_distance(comptime claims: Claims, comptime room: Room, loop: *Loop) Link {
+pub inline fn to_distance(comptime claims: Claims, comptime space: Space, loop: *Loop) Link {
     @setRuntimeSafety(!claims.unchecked_loop);
     if (!ready(claims, loop)) return .stop;
-    if (room == .margin and loop.room(!claims.unchecked_loop) < output_margin) return .go_on;
+    if (space == .margin and loop.space(!claims.unchecked_loop) < output_margin) return .go_on;
     return .distance;
 }
 
@@ -360,16 +360,16 @@ pub inline fn produce(comptime checks: bool, state: *State, len: usize) void {
 }
 
 /// Up to `chunk_len_max` octets of a back-reference within this call's output, which the straight
-/// loop takes too. Below the margin, a copy whose chunks the room lacks goes an octet at a time, as
-/// with S4 off, and a copy the room lacks returns to the checked path.
-pub inline fn copy_within_output(comptime claims: Claims, comptime room: Room, loop: *Loop, state: *State, phase: *Phase) Next {
+/// loop takes too. Below the margin, a copy whose chunks the space lacks goes an octet at a time, as
+/// with S4 off, and a copy the space lacks returns to the checked path.
+pub inline fn copy_within_output(comptime claims: Claims, comptime space: Space, loop: *Loop, state: *State, phase: *Phase) Next {
     @setRuntimeSafety(!claims.unchecked_loop);
     const len = @min(state.command.copy_left, constants.chunk_len_max);
     const back = state.command.distance;
     assert(back <= loop.written);
-    // Decision 32: the room of the copy's octets, and of its chunks.
-    if (room == .each_write and loop.room(!claims.unchecked_loop) < len) return .stop;
-    const chunks = room == .margin or loop.room(!claims.unchecked_loop) >= copies.stored_len_max(claims.chunk_copies, len);
+    // Decision 32: the space of the copy's octets, and of its chunks.
+    if (space == .each_write and loop.space(!claims.unchecked_loop) < len) return .stop;
+    const chunks = space == .margin or loop.space(!claims.unchecked_loop) >= copies.stored_len_max(claims.chunk_copies, len);
     if (chunks) copies.within(claims.chunk_copies, !claims.unchecked_loop, loop.output, loop.written, back, len) else copies.within(false, !claims.unchecked_loop, loop.output, loop.written, back, len);
     copied(!claims.unchecked_loop, loop, state, phase, len);
     return .go_on;

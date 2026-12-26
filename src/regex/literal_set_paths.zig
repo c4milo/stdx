@@ -122,7 +122,7 @@ const Walk = struct {
     }
 };
 
-/// One instruction of a path's walk. False where `forked` or the walk has no room.
+/// One instruction of a path's walk. False where `forked` or the walk has no space.
 fn visit(program: *const Program, index: u32, path: Path, walk: *Walk, forked: *Paths) bool {
     const instruction = program.instructions[index];
     return switch (instruction.kind) {

@@ -42,9 +42,9 @@ pub fn write(
 /// The tries of a record: into the free buffer, then once more after a flush.
 const tries = 2;
 
-/// Encodes the call's record into the writer's free buffer, or after one flush into the room
+/// Encodes the call's record into the writer's free buffer, or after one flush into the space
 /// that the flush freed, and moves the writer's end past it. A fixed writer's flush frees no
-/// room. It returns whether the record went into the buffer. The loop holds the one call of the
+/// space. It returns whether the record went into the buffer. The loop holds the one call of the
 /// encoder, so LLVM inlines it.
 fn put_record(
     logger: anytype,

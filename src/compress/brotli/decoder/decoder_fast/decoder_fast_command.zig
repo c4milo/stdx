@@ -35,20 +35,20 @@ const distance_bits_max = constants.code_len_max + constants.distance_extra_bits
 /// earlier chain left it, its extra bits, its literals or its distance. For a phase the chain
 /// takes, its link. The caller has checked the margins and refilled the buffer. The phase moves in
 /// `phase`, a local of the loop, and reaches the state where the loop returns.
-pub inline fn straight_from(comptime claims: Claims, comptime room: fast.Room, loop: *Loop, literal_tables: *fast.LiteralTables, state: *State, phase: *Phase) Link {
+pub inline fn straight_from(comptime claims: Claims, comptime space: fast.Space, loop: *Loop, literal_tables: *fast.LiteralTables, state: *State, phase: *Phase) Link {
     @setRuntimeSafety(!claims.unchecked_loop);
     return switch (phase.*) {
-        .command => straight_command(claims, room, loop, literal_tables, state, phase),
-        .command_extra => straight_extra_bits(claims, room, loop, literal_tables, state, phase, commands.command_code_of(state.command.insert_code, state.command.copy_code)),
-        .literal => straight_literals(claims, room, loop, literal_tables, state, phase),
-        .distance => straight_distance(claims, room, loop, state, phase),
+        .command => straight_command(claims, space, loop, literal_tables, state, phase),
+        .command_extra => straight_extra_bits(claims, space, loop, literal_tables, state, phase, commands.command_code_of(state.command.insert_code, state.command.copy_code)),
+        .literal => straight_literals(claims, space, loop, literal_tables, state, phase),
+        .distance => straight_distance(claims, space, loop, state, phase),
         else => fast.link_of(phase.*),
     };
 }
 
 /// A command whose insert-and-copy symbol's block is not spent, from its symbol on. The caller has
 /// checked the margins and refilled the buffer.
-pub inline fn straight_command(comptime claims: Claims, comptime room: fast.Room, loop: *Loop, literal_tables: *fast.LiteralTables, state: *State, phase: *Phase) Link {
+pub inline fn straight_command(comptime claims: Claims, comptime space: fast.Space, loop: *Loop, literal_tables: *fast.LiteralTables, state: *State, phase: *Phase) Link {
     @setRuntimeSafety(!claims.unchecked_loop);
     const blocks = commands.blocks_of(state, .insert_copy);
     if (commands.needs_switch(state, .insert_copy)) return .command;
@@ -62,12 +62,12 @@ pub inline fn straight_command(comptime claims: Claims, comptime room: fast.Room
         phase.* = .command_extra;
         return .go_on;
     }
-    return straight_extra_bits(claims, room, loop, literal_tables, state, phase, code);
+    return straight_extra_bits(claims, space, loop, literal_tables, state, phase, code);
 }
 
 /// The command's extra bits (RFC 7932 §5), which the buffer holds, then its literals or its
 /// distance.
-inline fn straight_extra_bits(comptime claims: Claims, comptime room: fast.Room, loop: *Loop, literal_tables: *fast.LiteralTables, state: *State, phase: *Phase, code: commands.CommandCode) Link {
+inline fn straight_extra_bits(comptime claims: Claims, comptime space: fast.Space, loop: *Loop, literal_tables: *fast.LiteralTables, state: *State, phase: *Phase, code: commands.CommandCode) Link {
     @setRuntimeSafety(!claims.unchecked_loop);
     const extra = fast.low_bits(loop.buffer, code.extra_bits);
     const insert_len = code.insert_base + @as(u32, @intCast(fast.low_bits(extra, code.insert_extra_bits)));
@@ -85,30 +85,30 @@ inline fn straight_extra_bits(comptime claims: Claims, comptime room: fast.Room,
         // behind them, and a run starts only with one or the other (`literals`): the checked path
         // takes the literals.
         if (loop.count < constants.code_len_max and !loop.has_input_margin(!claims.unchecked_loop)) return .stop;
-        return straight_literals(claims, room, loop, literal_tables, state, phase);
+        return straight_literals(claims, space, loop, literal_tables, state, phase);
     }
     // A command starts only while the meta-block has octets left, so no literal ends it here.
     assert(state.meta_block_left > 0);
     phase.* = .distance;
-    return straight_distance(claims, room, loop, state, phase);
+    return straight_distance(claims, space, loop, state, phase);
 }
 
 /// The command's literals when one run of the current block takes them all, then its distance and
 /// copy as for a command of no literals; otherwise the link of the phase the literals stop at.
-inline fn straight_literals(comptime claims: Claims, comptime room: fast.Room, loop: *Loop, literal_tables: *fast.LiteralTables, state: *State, phase: *Phase) Link {
+inline fn straight_literals(comptime claims: Claims, comptime space: fast.Space, loop: *Loop, literal_tables: *fast.LiteralTables, state: *State, phase: *Phase) Link {
     @setRuntimeSafety(!claims.unchecked_loop);
     if (commands.needs_switch(state, .literal)) return .literal;
-    if (room == .each_write and loop.room(!claims.unchecked_loop) == 0) return .stop;
-    literal_runs.literals(claims, room, loop, literal_tables, state, phase);
+    if (space == .each_write and loop.space(!claims.unchecked_loop) == 0) return .stop;
+    literal_runs.literals(claims, space, loop, literal_tables, state, phase);
     if (phase.* != .distance) return .go_on;
-    const link = fast.to_distance(claims, room, loop);
+    const link = fast.to_distance(claims, space, loop);
     if (link != .distance) return link;
-    return straight_distance(claims, room, loop, state, phase);
+    return straight_distance(claims, space, loop, state, phase);
 }
 
 /// The command's distance, and its copy when both are the common case; otherwise the link of the
 /// phase the command stands at.
-inline fn straight_distance(comptime claims: Claims, comptime room: fast.Room, loop: *Loop, state: *State, phase: *Phase) Link {
+inline fn straight_distance(comptime claims: Claims, comptime space: fast.Space, loop: *Loop, state: *State, phase: *Phase) Link {
     @setRuntimeSafety(!claims.unchecked_loop);
     if (loop.count < distance_bits_max) {
         if (!loop.has_input_margin(!claims.unchecked_loop)) return .go_on;
@@ -117,14 +117,14 @@ inline fn straight_distance(comptime claims: Claims, comptime room: fast.Room, l
     const found = distance_of(claims, loop, state) orelse return .distance;
     const reach: u32 = @intCast(@min(state.window_distance_max, state_module.produced(state)));
     // RFC 7932 §4: a distance past the octets the reference can reach names a dictionary word.
-    if (found.value > reach) return straight_word(claims, room, loop, state, phase, found, found.value - reach - 1);
+    if (found.value > reach) return straight_word(claims, space, loop, state, phase, found, found.value - reach - 1);
     // A copy from the window or of more than a chunk, which the copy phase takes.
     if (found.value > loop.written or state.command.copy_len > constants.chunk_len_max) return .distance;
     // RFC 7932 §9.3: a copy length that would exceed MLEN; the checked path refuses it.
     if (state.command.copy_len > state.meta_block_left) return .stop;
-    // Decision 32: below the margin, the room the copy's chunks store into; with less, the copy
+    // Decision 32: below the margin, the space the copy's chunks store into; with less, the copy
     // phase takes the copy.
-    if (room == .each_write and loop.room(!claims.unchecked_loop) < copies.stored_len_max(claims.chunk_copies, state.command.copy_len)) return .distance;
+    if (space == .each_write and loop.space(!claims.unchecked_loop) < copies.stored_len_max(claims.chunk_copies, state.command.copy_len)) return .distance;
     // A distance code takes its element of the block even when it takes no bits.
     if (!state.command.last_distance) {
         loop.take(!claims.unchecked_loop, found.bit_count);
@@ -146,10 +146,10 @@ inline fn straight_distance(comptime claims: Claims, comptime room: fast.Room, l
 }
 
 /// The dictionary word `word_id` names (RFC 7932 §8), transformed straight into the output, which
-/// ends the command; `stop` for a word the room lacks or a reference the checked path refuses.
-inline fn straight_word(comptime claims: Claims, comptime room: fast.Room, loop: *Loop, state: *State, phase: *Phase, found: Found, word_id: u32) Link {
+/// ends the command; `stop` for a word the space lacks or a reference the checked path refuses.
+inline fn straight_word(comptime claims: Claims, comptime space: fast.Space, loop: *Loop, state: *State, phase: *Phase, found: Found, word_id: u32) Link {
     @setRuntimeSafety(!claims.unchecked_loop);
-    const len = words.word_straight(claims, room, loop, state, word_id) orelse return .stop;
+    const len = words.word_straight(claims, space, loop, state, word_id) orelse return .stop;
     // A distance code takes its element of the block; the last distance a symbol below 128 reuses
     // takes no bits and no element (RFC 7932 §5).
     if (!state.command.last_distance) {

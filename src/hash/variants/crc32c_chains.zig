@@ -30,7 +30,7 @@ const register_len = @sizeOf(u32);
 const x_power_0: u32 = 0x8000_0000;
 
 /// The comptime branches that the shift tables of one object take: four tables of 256 products
-/// for each of two region lengths, 32 bits a product, with room to spare.
+/// for each of two region lengths, 32 bits a product, with space to spare.
 const shift_tables_quota = 1_000_000;
 
 /// The chains over `Instructions`, which has `word(register: u32, word: u64) u32`, the register

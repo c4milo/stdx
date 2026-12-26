@@ -117,25 +117,25 @@ test "a step holds no match at level 6, behind a stopped gate, or in a block of 
 /// for each octet before it, less the 5 that the match of 6 covers beyond its own symbol.
 const symbols_before: u16 = held_at - (first_pair.len - 1);
 
-test "a block with room for one symbol before its limit holds no match" {
-    // With room for two symbols the step holds the match of 8, and the two literals before the
-    // longer match fill the block to its limit. With room for one it takes the match of 8.
+test "a block with space for one symbol before its limit holds no match" {
+    // With space for two symbols the step holds the match of 8, and the two literals before the
+    // longer match fill the block to its limit. With space for one it takes the match of 8.
     const plants = second_scene(second_text.len);
     var input: [scenes.input_len_max]u8 = undefined;
     scenes.build(&input, &plants, &.{});
     const level = comptime constants.level(holding);
-    for ([_]u16{ 1, 2 }) |room| {
+    for ([_]u16{ 1, 2 }) |space| {
         var matcher: Matcher(level) = undefined;
         matcher.init();
         matcher.gate.live = true;
         try testing.expectEqual(input.len, matcher.fill(&input));
         var block: Block = undefined;
         block.reset(0);
-        block.limit = symbols_before + room;
+        block.limit = symbols_before + space;
         matcher.advance(&block, false);
         try testing.expectEqual(block.limit, block.symbol_count);
         const last = block.symbols[block.symbol_count - 1];
-        if (room == 1) {
+        if (space == 1) {
             try testing.expectEqual(@as(u16, held_pair.distance), last.distance);
             try testing.expectEqual(@as(u8, held_pair.len - constants.match_len_min), last.value);
         } else {
@@ -270,7 +270,7 @@ const early_distance = 50;
 /// with that match held.
 const round_limit = 690;
 
-test "a round that starts with a match held shows the positions the held match leaves room for" {
+test "a round that starts with a match held shows the positions the held match leaves space for" {
     const plants = [_]Plant{early_plant} ++ second_scene(second_text.len);
     var input: [scenes.input_len_max]u8 = undefined;
     scenes.build(&input, &plants, &.{});
@@ -396,9 +396,9 @@ test "a held match decided before a block's loop joins its position to the chain
     }
 }
 
-test "a block of 3-octet matches that starts with a match held shows the positions it leaves room for" {
+test "a block of 3-octet matches that starts with a match held shows the positions it leaves space for" {
     // The plain block holds the match at `held_at`. The block of 3-octet matches after it has
-    // room for two symbols: the two literals before the longer match, which then waits.
+    // space for two symbols: the two literals before the longer match, which then waits.
     const level = comptime constants.level(holding);
     const plants = second_scene(second_text.len);
     var input: [scenes.input_len_max]u8 = undefined;

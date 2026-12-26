@@ -277,7 +277,7 @@ pub const Loop = struct {
         if (piece == .more) return false;
         const closing = if (kind == .name) [_]u8{ constants.quotation_mark, constants.name_separator } else [_]u8{constants.quotation_mark};
         const frame = self.frame_of(claims, kind);
-        // A string takes its octets as they are at the least, so an output with no room for those
+        // A string takes its octets as they are at the least, so an output with no space for those
         // holds no form of it.
         const start = @as(usize, @intFromBool(frame.record_separator)) + @intFromBool(frame.value_separator) + 1;
         const around_len = start + closing.len + @intFromBool(frame.line_feed);
@@ -329,7 +329,7 @@ pub const Loop = struct {
     }
 
     /// Writes the escaped content of a string that is not all plain ASCII where its body's content
-    /// goes, past its frame's separators and its opening quotation mark, with room left for its
+    /// goes, past its frame's separators and its opening quotation mark, with space left for its
     /// `closing_len` octets and a line feed (encoder_loop_string.zig). Returns its length, or null
     /// where the checked path must take the string.
     inline fn escaped(self: *const Loop, comptime claims: Claims, frame: Frame, closing_len: usize, octets: []const u8) ?usize {
@@ -338,8 +338,8 @@ pub const Loop = struct {
         const around_len = frame.len() + 1 + closing_len;
         if (self.rest.len < around_len) return null;
         const start = @as(usize, @intFromBool(frame.record_separator)) + @intFromBool(frame.value_separator) + 1;
-        const room = self.rest[start..][0 .. self.rest.len - around_len];
-        return loop_string.copy_escaped_at(claims, self.encoder.level, octets, room);
+        const space = self.rest[start..][0 .. self.rest.len - around_len];
+        return loop_string.copy_escaped_at(claims, self.encoder.level, octets, space);
     }
 
     inline fn hex(self: *Loop, comptime claims: Claims, octets: []const u8, piece: Piece) bool {

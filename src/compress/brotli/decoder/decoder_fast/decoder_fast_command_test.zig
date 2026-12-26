@@ -69,7 +69,7 @@ fn widest_command_stream(stream: *Stream, short_commands: usize, trailed: bool) 
 test "a command's extra bits a bit past the buffer's wait for the next refill" {
     const widest_len = constants.insert_length_codes[widest_code].base + constants.copy_length_codes[widest_code].base;
     var expected: [widest_history.len + short_commands_max * short_copy_len + widest_len]u8 = undefined;
-    // Room past the stream's octets, so that the fast path's margin holds.
+    // Space past the stream's octets, so that the fast path's margin holds.
     var output: [expected.len + 512]u8 = undefined;
     for (0..short_commands_max + 1) |short_commands| {
         var stream: Stream = .{};
@@ -235,7 +235,7 @@ test "the last distance a command of no literals reuses stays out of the ring" {
 /// distance, which stays out of the ring as the symbol below 128's does (RFC 7932 §4): the distance
 /// code 18 takes the code 0 and the codes 0 and 1 take 10 and 11, a simple code of three giving its
 /// first symbol 1 bit and the others 2 (§3.4). decoder_blocks_test.zig's test of the code 0 gives
-/// the checked path alone a room, below the fast path's margin.
+/// the checked path alone a space, below the fast path's margin.
 const code_zero_codes = [_]u16{ direct_three_code, 0, second_last_code };
 const two_bit_code_len = 2;
 const last_distance_code_bits = 0b10;
@@ -271,47 +271,47 @@ test "the straight loop leaves the ring as it was after the distance code 0" {
 /// Symbol 539, insert code 11 and copy code 19 (RFC 7932 §5): 32 literals, 26 and 3 extra bits,
 /// then a copy of 250, 198 and 7 extra bits, at the fourth last distance, 16. The literals repeat
 /// "abcd" from a simple code of four, 2 bits each; the copy goes on with it.
-const room_symbol = 539;
-const room_insert_code = 11;
-const room_copy_code = 19;
-const room_literals_len = 32;
-const room_copy_len = 250;
-const room_pattern = "abcd";
+const space_symbol = 539;
+const space_insert_code = 11;
+const space_copy_code = 19;
+const space_literals_len = 32;
+const space_copy_len = 250;
+const space_pattern = "abcd";
 /// A simple code of four symbols gives each 2 bits (RFC 7932 §3.4).
-const room_literal_code_bits = 2;
+const space_literal_code_bits = 2;
 /// The distance code 3: the fourth last distance (RFC 7932 §4).
 const fourth_last_distance_code = constants.last_distances_count - 1;
 
-fn room_stream(stream: *Stream) void {
+fn space_stream(stream: *Stream) void {
     stream.window_bits_16();
-    stream.meta_block(true, room_literals_len + room_copy_len);
+    stream.meta_block(true, space_literals_len + space_copy_len);
     stream.simple_header(0, 0, 0);
     stream.simple_code(constants.literal_alphabet_len, &.{ 'a', 'b', 'c', 'd' }, false);
-    stream.simple_code(constants.insert_copy_alphabet_len, &.{room_symbol}, false);
+    stream.simple_code(constants.insert_copy_alphabet_len, &.{space_symbol}, false);
     stream.simple_code(constants.distance_short_codes_count + constants.distance_code_groups, &.{fourth_last_distance_code}, false);
-    const insert = constants.insert_length_codes[room_insert_code];
-    const copy = constants.copy_length_codes[room_copy_code];
-    stream.put(room_literals_len - insert.base, insert.extra_bits);
-    stream.put(room_copy_len - copy.base, copy.extra_bits);
+    const insert = constants.insert_length_codes[space_insert_code];
+    const copy = constants.copy_length_codes[space_copy_code];
+    stream.put(space_literals_len - insert.base, insert.extra_bits);
+    stream.put(space_copy_len - copy.base, copy.extra_bits);
     // The four literals' codes are 00, 01, 10 and 11, in the order of their symbols.
-    for (0..room_literals_len) |index| stream.put_code(@intCast(index % room_pattern.len), room_literal_code_bits);
+    for (0..space_literals_len) |index| stream.put_code(@intCast(index % space_pattern.len), space_literal_code_bits);
     stream.bit_len = std.mem.alignForward(usize, stream.bit_len, @bitSizeOf(u8));
     for (trailer) |octet| stream.put(octet, @bitSizeOf(u8));
 }
 
-test "a copy after a command's literals waits for the output's margin, at every room" {
+test "a copy after a command's literals waits for the output's margin, at every space" {
     var stream: Stream = .{};
-    room_stream(&stream);
+    space_stream(&stream);
     const input = stream.written();
-    var expected: [room_literals_len + room_copy_len]u8 = undefined;
-    for (&expected, 0..) |*octet, index| octet.* = room_pattern[index % room_pattern.len];
+    var expected: [space_literals_len + space_copy_len]u8 = undefined;
+    for (&expected, 0..) |*octet, index| octet.* = space_pattern[index % space_pattern.len];
     var output: [expected.len]u8 = undefined;
-    for (0..expected.len + 1) |room| {
+    for (0..expected.len + 1) |space| {
         var decoder: Decoder = undefined;
         decoder.init(platform.CpuFeatures.detect());
-        const progress = try decoder.decode(input, output[0..room]);
-        try testing.expectEqual(room, progress.written);
-        try testing.expectEqualSlices(u8, expected[0..room], output[0..room]);
+        const progress = try decoder.decode(input, output[0..space]);
+        try testing.expectEqual(space, progress.written);
+        try testing.expectEqualSlices(u8, expected[0..space], output[0..space]);
     }
 }
 
@@ -320,7 +320,7 @@ test "a copy after a command's literals waits for the output's margin, at every 
 /// and tree 0 for the others (§7.2, §7.3): tree 0 of the direct code 17, the distance 2, and tree
 /// 1 of the code 16, the distance 1, NDIRECT 2 (§4). So the copy repeats "ab" only when its
 /// context follows its copy length. decoder_blocks_test.zig's test of the contexts gives the
-/// checked path alone a room, below the fast path's margin.
+/// checked path alone a space, below the fast path's margin.
 const context_output = "abab";
 const context_symbol = 144;
 const direct_one_code = constants.distance_short_codes_count;
@@ -366,7 +366,7 @@ test "the straight loop takes a distance's tree from its copy length's context" 
 
 /// Two commands (RFC 7932 §5): symbol 162, the literals "abcd" and a copy of 4 at distance 4, then
 /// symbol 128, no literals and a copy of 2 at distance 6: NDIRECT 8's codes 19 and 21 (§4). A first
-/// call with room for the literals alone leaves the first copy to the next call, whose second copy
+/// call with space for the literals alone leaves the first copy to the next call, whose second copy
 /// reaches 2 octets past the octets that call wrote, into the window.
 const reach_output = "abcdabcdcd";
 const reach_literals = "abcd";

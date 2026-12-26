@@ -283,7 +283,7 @@ test "a time goes out in UTC from the first local millisecond outside the range"
     try expect_layout("9999-12-31T23:59:00.000Z", max - 59_999, .rfc3339, 1);
 }
 
-test "a time with no room fails at each length, and writes nothing past the buffer" {
+test "a time with no space fails at each length, and writes nothing past the buffer" {
     const layouts = [_]struct { Layout, i16, usize }{
         .{ .rfc3339, 0, constants.time_text_len },
         .{ .rfc3339, -1439, constants.time_offset_text_len },

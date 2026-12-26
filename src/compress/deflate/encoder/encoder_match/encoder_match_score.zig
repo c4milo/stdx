@@ -53,7 +53,7 @@ inline fn keeps_by_bits(comptime runtime_safety: bool, previous: Match, current:
 
 /// Whether the lazy step holds `previous`, a match it keeps over the next position's, for one
 /// position more before it takes it (decision 72). A match of `lazy_len` octets is taken at once.
-/// A held match that loses adds two literals, so the block must have room for two symbols before
+/// A held match that loses adds two literals, so the block must have space for two symbols before
 /// its `limit`: `count` is the symbols it holds. The count and the limit follow from the symbols
 /// alone, so how the caller splits its input changes no answer (invariant 5).
 pub inline fn holds(comptime level: constants.Level, previous: Match, count: usize, limit: usize) bool {
@@ -178,7 +178,7 @@ test "second_wins takes a match of equal length only when its distance is 7 bits
     try std.testing.expect(!second_wins(level, held, .{}));
 }
 
-test "holds refuses a match taken at once and a block without room for two symbols" {
+test "holds refuses a match taken at once and a block without space for two symbols" {
     const level = comptime constants.level(9);
     const found: Match = .{ .len = 20, .distance = 100 };
     try std.testing.expect(holds(level, found, 10, 12));

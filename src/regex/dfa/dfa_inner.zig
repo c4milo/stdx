@@ -244,7 +244,7 @@ fn test_run(cut: u32, len: u8) Run {
     return .{ .cut = cut, .chain = .{ .literal = .{ .octets = undefined, .len = len, .exact = false }, .before = 0, .run = 0, .entry = cut, .through_looks = false } };
 }
 
-/// The literals a test gives `keep`: more than it has room for.
+/// The literals a test gives `keep`: more than it has space for.
 const test_runs_over = 2;
 const test_runs = constants.inner_candidates_max + test_runs_over;
 

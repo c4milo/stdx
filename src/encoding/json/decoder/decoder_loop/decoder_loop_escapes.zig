@@ -21,7 +21,7 @@
 //! It needs 16 lanes looked up by 16 indices in one instruction: NEON's TBL, and on x86-64
 //! VPSHUFB, which the AVX2 variant object alone has (decision 37). It reads and writes the walk's
 //! slices, whose bounds Zig checks (ReleaseSafe), and a block's stores run past what it reports
-//! written, inside the room it was given (decision 11).
+//! written, inside the space it was given (decision 11).
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -47,7 +47,7 @@ const half_sets = 1 << half_len;
 pub const letter_escape_len = 2;
 const solidus_len = 1;
 
-/// What is left of a string's input and of its room, where the walk that stops at each escape
+/// What is left of a string's input and of its space, where the walk that stops at each escape
 /// hands the string to the blocks and where they hand it back.
 pub const Left = struct { input: []const u8, output: []u8 };
 
@@ -168,10 +168,10 @@ inline fn parts_of(before: Block, block: Block, solidi: Block) Parts {
     };
 }
 
-/// Writes `text` without the lanes of `left_out`, one bit a lane, at the start of `room`, and
+/// Writes `text` without the lanes of `left_out`, one bit a lane, at the start of `space`, and
 /// returns how many it wrote. Each half's store is 8 octets, the second from where the first's
 /// kept lanes end.
-inline fn write_kept(room: *[width]u8, text: Block, left_out: usize) usize {
+inline fn write_kept(space: *[width]u8, text: Block, left_out: usize) usize {
     const low: u8 = @truncate(left_out);
     const high: u8 = @truncate(left_out >> half_len);
     const unused: [half_len]u8 = @splat(0);
@@ -180,8 +180,8 @@ inline fn write_kept(room: *[width]u8, text: Block, left_out: usize) usize {
     const low_text: [width]u8 = lookup_file.lookup(width, text, low_lanes);
     const high_text: [width]u8 = lookup_file.lookup(width, text, high_lanes | splat(half_len));
     const low_count: usize = kept_counts[low];
-    room[0..half_len].* = low_text[0..half_len].*;
-    room[low_count..][0..half_len].* = high_text[0..half_len].*;
+    space[0..half_len].* = low_text[0..half_len].*;
+    space[low_count..][0..half_len].* = high_text[0..half_len].*;
     return low_count + kept_counts[high];
 }
 
@@ -274,8 +274,8 @@ fn leave(walk: *Walk, start: []const u8, text: Block, escaped_bits: usize, lane:
 
 /// Takes the escape of a reverse solidus that starts the input (RFC 8259 §7), and says whether
 /// one did. A reverse solidus `leave` stops at has its letter after it, since the letter is why
-/// it stopped there; and the room holds the character, since `leave` wrote fewer octets than the
-/// block the room held.
+/// it stopped there; and the space holds the character, since `leave` wrote fewer octets than the
+/// block the space held.
 inline fn take_solidus(walk: *Walk) bool {
     if (walk.input[0] != constants.reverse_solidus or walk.input[1] != constants.reverse_solidus) return false;
     walk.output[0] = constants.reverse_solidus;

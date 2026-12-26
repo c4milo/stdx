@@ -100,7 +100,7 @@ fn export_spans(resource: []const u8) !?[]const u8 {
 }
 ```
 
-One batch can take the spans of many tracers. `take` gives `.full` when the batch has no room for
+One batch can take the spans of many tracers. `take` gives `.full` when the batch has no space for
 the next span. Then send the batch, and start another. `finish` gives null when no span ended.
 
 The result is the body of one request of OTLP, the protocol of OpenTelemetry, in protobuf. Send it

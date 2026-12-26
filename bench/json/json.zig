@@ -109,32 +109,32 @@ const Side = struct {
 /// write the same octets for them, and each baseline, whose inputs `prepared` holds, must count
 /// them too.
 fn decoding(arena: std.mem.Allocator, workload: *const Workload, prepared: *const baselines.Prepared) !Side {
-    const room: calls.DecodeRoom = .{
+    const space: calls.DecodeSpace = .{
         .output = try arena.alloc(u8, calls.text_len_max(workload)),
         .slots = try arena.alloc(json.Decoder.Slot, calls.batch_slots),
         .features = platform.CpuFeatures.detect(),
     };
     var side: Side = .{ .operations = undefined, .octets = workload.octets };
-    const reference = calls.decode(json.claims.scalar, .batch, workload, room);
-    const reference_hash = calls.tokens_hash(json.claims.scalar, workload, room);
+    const reference = calls.decode(json.claims.scalar, .batch, workload, space);
+    const reference_hash = calls.tokens_hash(json.claims.scalar, workload, space);
     inline for (candidates, 0..) |claims, index| {
-        if (!std.meta.eql(calls.decode(claims, .batch, workload, room), reference)) return error.CandidatesDiffer;
-        if (calls.tokens_hash(claims, workload, room) != reference_hash) return error.CandidatesDiffer;
-        side.operations[index] = try decode_operation(arena, claims, .batch, workload, room);
+        if (!std.meta.eql(calls.decode(claims, .batch, workload, space), reference)) return error.CandidatesDiffer;
+        if (calls.tokens_hash(claims, workload, space) != reference_hash) return error.CandidatesDiffer;
+        side.operations[index] = try decode_operation(arena, claims, .batch, workload, space);
     }
-    if (!std.meta.eql(calls.decode(.{}, .one_token, workload, room), reference)) return error.CandidatesDiffer;
-    side.operations[one_token_index] = try decode_operation(arena, .{}, .one_token, workload, room);
-    if (!std.meta.eql(calls.decode(.{}, .methods, workload, room), reference)) return error.CandidatesDiffer;
-    side.operations[methods_index] = try decode_operation(arena, .{}, .methods, workload, room);
-    if (!std.meta.eql(calls.decode(.{}, .items, workload, room), reference)) return error.CandidatesDiffer;
-    side.operations[items_index] = try decode_operation(arena, .{}, .items, workload, room);
+    if (!std.meta.eql(calls.decode(.{}, .one_token, workload, space), reference)) return error.CandidatesDiffer;
+    side.operations[one_token_index] = try decode_operation(arena, .{}, .one_token, workload, space);
+    if (!std.meta.eql(calls.decode(.{}, .methods, workload, space), reference)) return error.CandidatesDiffer;
+    side.operations[methods_index] = try decode_operation(arena, .{}, .methods, workload, space);
+    if (!std.meta.eql(calls.decode(.{}, .items, workload, space), reference)) return error.CandidatesDiffer;
+    side.operations[items_index] = try decode_operation(arena, .{}, .items, workload, space);
     side.operations[first_baseline..].* = try baselines.decode_operations(prepared, reference);
     return side;
 }
 
-fn decode_operation(arena: std.mem.Allocator, comptime claims: json.Claims, comptime how: calls.Calls, workload: *const Workload, room: calls.DecodeRoom) !timing.Operation {
+fn decode_operation(arena: std.mem.Allocator, comptime claims: json.Claims, comptime how: calls.Calls, workload: *const Workload, space: calls.DecodeSpace) !timing.Operation {
     const state = try arena.create(calls.Decode(claims, how));
-    state.* = .{ .workload = workload, .room = room };
+    state.* = .{ .workload = workload, .space = space };
     return .{ .context = state, .run_once = calls.Decode(claims, how).run_once };
 }
 

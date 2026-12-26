@@ -200,8 +200,8 @@ fn item_lines(expected: *text_oracle.Record, sequence: *const Sequences, items: 
             expected.block_line(sequence.faint, sequence.end, item);
             continue;
         }
-        const room: u32 = @intCast(left -| separator);
-        expected.block_line(sequence.faint, sequence.end, item[0..logfmt.cut_len(item, room)]);
+        const space: u32 = @intCast(left -| separator);
+        expected.block_line(sequence.faint, sequence.end, item[0..logfmt.cut_len(item, space)]);
         expected.append(constants.cut_mark);
         return;
     }

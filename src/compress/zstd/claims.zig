@@ -10,7 +10,7 @@ pub const Claims = struct {
     /// Z2: a long section's literals decoded in pairs, a lookup giving the literals two codes that
     /// fit the table's width take together. Off, one literal a lookup.
     pairs: bool = true,
-    /// Z4: literals and matches copied 16 octets at a time, overrunning into the room the margin
+    /// Z4: literals and matches copied 16 octets at a time, overrunning into the space the margin
     /// leaves. Off, the fast path copies exactly: with `@memcpy`, with `@memset` for a run of one
     /// octet, and octet by octet.
     chunk_copies: bool = true,

@@ -91,7 +91,7 @@ test "a field no member names takes its default, or null when optional" {
     try testing.expect(!settings.on);
 }
 
-/// Room for every refusal's strings but the one string longer than it.
+/// Space for every refusal's strings but the one string longer than it.
 const refusal_storage_len = 16;
 
 fn expect_refused(comptime T: type, expected: anyerror, input: []const u8) !void {

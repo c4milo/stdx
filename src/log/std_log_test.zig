@@ -70,7 +70,7 @@ test "each level of std.log gives its own, a scope joins the prefix, and .defaul
     try testing.expectEqualStrings("level=info prefix=app.db msg=e\n", Adapted(prefixed).write(.info, .db, null, &output, "e", .{}));
 }
 
-/// A prefix that leaves room for a dot and the scope `.abc` in `prefix_len_max` bytes.
+/// A prefix that leaves space for a dot and the scope `.abc` in `prefix_len_max` bytes.
 const longest_prefix = "a" ** (constants.prefix_len_max - ".abc".len);
 
 test "a scope joins the prefix with a dot, up to prefix_len_max bytes" {
@@ -173,7 +173,7 @@ test "with a ring, a message goes into the ring, and the drain writes the record
     try testing.expectEqual(null, drain.next());
 }
 
-/// The records of the least storage that a ring with room for a short record and a long one
+/// The records of the least storage that a ring with space for a short record and a long one
 /// takes.
 const records_of_two = 2;
 const TwoRecordsStorage = [records_of_two * constants.record_len_max]u8;

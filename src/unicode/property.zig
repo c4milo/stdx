@@ -88,7 +88,7 @@ test "a name with an is prefix, a script's code, other whitespace or nothing lef
 test "the longest name fits, and a name of one more letter names nothing" {
     try testing.expect(property("Inscriptional_Parthian") != null);
     try testing.expectEqual(null, property("Inscriptional_Parthianx"));
-    // What does not count does not take room.
+    // What does not count does not take space.
     try testing.expect(property("  Inscriptional - Parthian  ") != null);
     var longest: usize = 0;
     for (tables.properties) |entry| longest = @max(longest, entry.name.len);

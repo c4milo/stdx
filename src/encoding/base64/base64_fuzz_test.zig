@@ -15,11 +15,11 @@ const Decoder = decoder_file.Decoder;
 
 const features = platform.CpuFeatures.none();
 
-/// The longest input the fuzzer gives, and the room its texts take.
+/// The longest input the fuzzer gives, and the space its texts take.
 const input_len_max = 512;
 const text_len_max = Encoder.encoded_len(input_len_max, true);
 
-/// The longest input the paths' comparison takes: the room of base64_test.zig's buffers.
+/// The longest input the paths' comparison takes: the space of base64_test.zig's buffers.
 const paths_len_max = 512;
 
 test "fuzz base 64 against std.base64 and its own round trip" {

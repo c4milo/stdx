@@ -108,7 +108,7 @@ pub const Destination = union(enum) {
 
 /// When a logger with a writer flushes it (decision 91 as amended on 2026-12-08).
 pub const Flush = enum {
-    /// Only to make room for a record. The program flushes the writer at its end.
+    /// Only to make space for a record. The program flushes the writer at its end.
     when_full,
     /// After each record, as `std.log` does.
     each_record,
@@ -336,7 +336,7 @@ pub fn Logger(comptime config: Config) type {
 
         /// Copies `options` into the logger, which keeps no pointer to them. The records of the
         /// logger go to `destination`, and the logger belongs to one thread. A writer's buffer
-        /// holds `record_len_max` bytes or more, so a flush makes room for each record.
+        /// holds `record_len_max` bytes or more, so a flush makes space for each record.
         pub fn init(self: *Self, destination: Destination, options: *const Options) void {
             self.init_options(options);
             self.set_destination(destination);
@@ -450,7 +450,7 @@ pub fn Logger(comptime config: Config) type {
         ///   91, **Capture and drain**). Keep the logger alive and unchanged until the drain
         ///   takes its last record.
         /// - A writer takes the record whole into its buffer, after one flush when the buffer has
-        ///   no room. With `.each_record`, the call then flushes the writer.
+        ///   no space. With `.each_record`, the call then flushes the writer.
         ///
         /// A record that does not go out drops, and the ring or the logger counts it. The next
         /// record that goes out follows a record of the count.

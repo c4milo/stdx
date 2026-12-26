@@ -29,7 +29,7 @@ pub const Batch = struct {
     consumed: usize,
     /// Octets of the output written, from its start.
     written: usize,
-    /// `needs_input` when every item is written and the text goes on, `needs_room` when the output
+    /// `needs_input` when every item is written and the text goes on, `needs_space` when the output
     /// is full inside `items[items]`, and `done` when an item ended the text.
     status: codec.Status,
 };
@@ -88,9 +88,9 @@ inline fn pass(
             written_items.* += 1;
             return if (written_items.* == items.len) .needs_input else null;
         },
-        .needs_room => {
+        .needs_space => {
             consumed.* = reader.consumed();
-            return .needs_room;
+            return .needs_space;
         },
         .done => {
             written_items.* += 1;
@@ -108,13 +108,13 @@ fn after_loop(claims: Claims) Claims {
     return run_claims;
 }
 
-/// The checks every batch makes at its exit: invariant 7 for the counts, with `needs_room` only
+/// The checks every batch makes at its exit: invariant 7 for the counts, with `needs_space` only
 /// on a full output, inside an item whose octets the call took no more of than it holds.
 fn check_batch(items: []const Item, output_len: usize, batch: Batch) void {
     assert(batch.written <= output_len and batch.items <= items.len);
     switch (batch.status) {
         .needs_input => assert(batch.items == items.len and batch.consumed == 0),
-        .needs_room => assert(batch.written == output_len and batch.items < items.len and batch.consumed <= items[batch.items].octets.len),
+        .needs_space => assert(batch.written == output_len and batch.items < items.len and batch.consumed <= items[batch.items].octets.len),
         .done => assert(batch.items > 0 and batch.consumed == 0),
     }
 }

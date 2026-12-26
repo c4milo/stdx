@@ -425,7 +425,7 @@ pub const work_per_octet_max = work_per_bit_max * @bitSizeOf(u8);
 /// insert-and-copy and distance symbols come with a copy of 2 octets or more, or a dictionary word
 /// of 3 or more. The bits pay for the rest: a block switch's count, the distance of a word its
 /// transform empties, and the next meta-block's header for a command whose literals end the last
-/// one. A call its room cuts short leaves one command's symbols to the bound per call.
+/// one. A call its space cuts short leaves one command's symbols to the bound per call.
 pub const work_per_written_max = 1;
 
 /// Invariant 17's bound per call, beyond the bounds per bit and per octet written: a call can take

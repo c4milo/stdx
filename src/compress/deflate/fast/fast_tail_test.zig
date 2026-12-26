@@ -1,6 +1,6 @@
 //! Tests for the DEFLATE tail loop's refill by words and its copies in chunks (decision 16;
 //! decision 14, S15). A stream of literals and of matches, at each kind of distance and around
-//! each count of chunks, must decode to the same octets into every room up to its length and from
+//! each count of chunks, must decode to the same octets into every space up to its length and from
 //! every input length: with the claim on, with it off, and on the checked path alone.
 
 const std = @import("std");
@@ -110,14 +110,14 @@ const tail_off: deflate.DecodePaths = .{ .claims = .{ .wide_tail = false } };
 const checked: deflate.DecodePaths = .{ .fast_paths = false };
 
 /// Requires the stream to decode to the fixture's octets in two calls: the first takes
-/// `input[0..cut]` and writes into `room` octets, and the second takes what is left of both.
-fn expect_decodes(comptime options: deflate.DecodePaths, fixture: *const Fixture, input: []const u8, cut: usize, room: usize) !void {
+/// `input[0..cut]` and writes into `space` octets, and the second takes what is left of both.
+fn expect_decodes(comptime options: deflate.DecodePaths, fixture: *const Fixture, input: []const u8, cut: usize, space: usize) !void {
     const expected = fixture.output();
     var decoder: deflate.Decoder = undefined;
     decoder.init(platform.CpuFeatures.detect());
     var output: [output_len_max]u8 = undefined;
     @memset(&output, 0);
-    const first = try decoder.decode_with(options, input[0..cut], output[0..room]);
+    const first = try decoder.decode_with(options, input[0..cut], output[0..space]);
     try testing.expectEqualSlices(u8, expected[0..first.written], output[0..first.written]);
     if (first.status == .done) {
         try testing.expectEqual(expected.len, first.written);
@@ -129,12 +129,12 @@ fn expect_decodes(comptime options: deflate.DecodePaths, fixture: *const Fixture
     try testing.expectEqualSlices(u8, expected, output[0 .. first.written + second.written]);
 }
 
-test "the tail decodes into every room up to the stream's length" {
+test "the tail decodes into every space up to the stream's length" {
     const fixture = Fixture.init();
     const input = fixture.stream.slice();
-    for (0..fixture.expected_len + 1) |room| {
+    for (0..fixture.expected_len + 1) |space| {
         inline for (.{ deflate.DecodePaths{}, tail_off, checked }) |options| {
-            try expect_decodes(options, &fixture, input, input.len, room);
+            try expect_decodes(options, &fixture, input, input.len, space);
         }
     }
 }
@@ -149,26 +149,26 @@ test "the tail decodes from every input length, into a buffer of the stream's le
     }
 }
 
-test "the tail decodes from every input length into a room shorter than the margin" {
-    // The first call's room ends inside the tail's reach of the stream's start, so the tail runs
+test "the tail decodes from every input length into a space shorter than the margin" {
+    // The first call's space ends inside the tail's reach of the stream's start, so the tail runs
     // with input left at every length the input may have.
     const fixture = Fixture.init();
     const input = fixture.stream.slice();
-    const room = history_len + constants.match_len_max;
+    const space = history_len + constants.match_len_max;
     for (0..input.len + 1) |cut| {
         inline for (.{ deflate.DecodePaths{}, tail_off }) |options| {
-            try expect_decodes(options, &fixture, input, cut, room);
+            try expect_decodes(options, &fixture, input, cut, space);
         }
     }
 }
 
-/// A room shorter than the wide loop's margin, so a call into it runs the tail from its first
+/// A space shorter than the wide loop's margin, so a call into it runs the tail from its first
 /// symbol.
-const short_room = 100;
+const short_space = 100;
 
 test "the tail starts from the bits a call cut short left, at every input length" {
     // The first call takes the input up to the cut and keeps what it could not use, up to a full
-    // buffer of 64 bits. The second gives the rest and a room shorter than the margin, so the
+    // buffer of 64 bits. The second gives the rest and a space shorter than the margin, so the
     // tail starts with that buffer and a word of input to load.
     const fixture = Fixture.init();
     const input = fixture.stream.slice();
@@ -187,8 +187,8 @@ test "the tail starts from the bits a call cut short left, at every input length
             // Each call writes an octet at least, or ends the stream.
             for (0..expected.len + 1) |_| {
                 if (status == .done) break;
-                const room = @min(short_room, expected.len - written);
-                const next = try decoder.decode_with(options, input[consumed..], output[written..][0..room]);
+                const space = @min(short_space, expected.len - written);
+                const next = try decoder.decode_with(options, input[consumed..], output[written..][0..space]);
                 consumed += next.consumed;
                 written += next.written;
                 status = next.status;
@@ -204,19 +204,19 @@ test "the tail starts from the bits a call cut short left, at every input length
 const untouched = 0xa5;
 
 test "with its chunks off, the tail writes nothing past the octets it decodes" {
-    // A call into a room shorter than the margin runs the tail and the checked path alone, and
-    // when its input ends first, room is left past its last octet. With S15 off, or S4, a match
-    // copies octet by octet, so no octet of that room changes.
+    // A call into a space shorter than the margin runs the tail and the checked path alone, and
+    // when its input ends first, space is left past its last octet. With S15 off, or S4, a match
+    // copies octet by octet, so no octet of that space changes.
     const fixture = Fixture.init();
     const input = fixture.stream.slice();
     const chunks_off: deflate.DecodePaths = .{ .claims = .{ .chunk_copies = false } };
-    const room = fast.output_slack - 1;
+    const space = fast.output_slack - 1;
     for (0..input.len + 1) |cut| {
         inline for (.{ tail_off, chunks_off, checked }) |options| {
             var decoder: deflate.Decoder = undefined;
             decoder.init(platform.CpuFeatures.detect());
             var output: [output_len_max]u8 = @splat(untouched);
-            const first = try decoder.decode_with(options, input[0..cut], output[0..room]);
+            const first = try decoder.decode_with(options, input[0..cut], output[0..space]);
             try testing.expectEqualSlices(u8, fixture.expected[0..first.written], output[0..first.written]);
             try testing.expect(std.mem.allEqual(u8, output[first.written..], untouched));
         }

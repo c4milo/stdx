@@ -16,7 +16,7 @@ const seeded = @import("decoder_loop_escapes_test.zig");
 const width = constants.vector_len;
 const text_len_max = seeded.text_len_max;
 const padding_len = seeded.padding_len;
-const room_len_max = text_len_max + padding_len;
+const space_len_max = text_len_max + padding_len;
 const first_len = constants.escape_look_len_first;
 const min_len = constants.escape_look_len_min;
 
@@ -71,25 +71,25 @@ fn level_here() wide.Level {
     return wide.Level.of(platform.CpuFeatures.detect());
 }
 
-/// Requires a string's rest to be copied alike with claim J13 on and off, into `room_len` octets:
+/// Requires a string's rest to be copied alike with claim J13 on and off, into `space_len` octets:
 /// the same octets taken and written, or the string left to the checked path by both.
-fn expect_same_copy(rest: []const u8, room_len: usize) !void {
-    var blocks_room: [room_len_max]u8 = undefined;
-    var walk_room: [room_len_max]u8 = undefined;
-    const by_blocks = loop_string.copy_rest_at(.{}, level_here(), rest, blocks_room[0..room_len]);
-    const by_walk = loop_string.copy_rest_at(.{ .decoder_escape_blocks = false }, level_here(), rest, walk_room[0..room_len]);
+fn expect_same_copy(rest: []const u8, space_len: usize) !void {
+    var blocks_space: [space_len_max]u8 = undefined;
+    var walk_space: [space_len_max]u8 = undefined;
+    const by_blocks = loop_string.copy_rest_at(.{}, level_here(), rest, blocks_space[0..space_len]);
+    const by_walk = loop_string.copy_rest_at(.{ .decoder_escape_blocks = false }, level_here(), rest, walk_space[0..space_len]);
     try testing.expectEqual(by_walk, by_blocks);
-    if (by_walk) |copied| try testing.expectEqualSlices(u8, walk_room[0..copied.output_len], blocks_room[0..copied.output_len]);
+    if (by_walk) |copied| try testing.expectEqualSlices(u8, walk_space[0..copied.output_len], blocks_space[0..copied.output_len]);
 }
 
-/// Requires `expect_same_copy` of `rest` with room to spare, and where the walk takes the string,
-/// with each room from one octet short of what it wrote to a block more. Returns whether the walk
+/// Requires `expect_same_copy` of `rest` with space to spare, and where the walk takes the string,
+/// with each space from one octet short of what it wrote to a block more. Returns whether the walk
 /// took the string.
 fn expect_same_copies(rest: []const u8) !bool {
     try expect_same_copy(rest, rest.len + padding_len);
-    var room: [room_len_max]u8 = undefined;
-    const copied = loop_string.copy_rest_at(.{ .decoder_escape_blocks = false }, level_here(), rest, &room) orelse return false;
-    for (copied.output_len -| 1..copied.output_len + width + 1) |room_len| try expect_same_copy(rest, room_len);
+    var space: [space_len_max]u8 = undefined;
+    const copied = loop_string.copy_rest_at(.{ .decoder_escape_blocks = false }, level_here(), rest, &space) orelse return false;
+    for (copied.output_len -| 1..copied.output_len + width + 1) |space_len| try expect_same_copy(rest, space_len);
     return true;
 }
 
@@ -156,9 +156,9 @@ test "a string the walk refuses far from a stretch's end is left to the checked 
     // stretch holds: no stretch that starts at it is the input's last, so only the distance from
     // the stretch's end tells this stop from one a cut made.
     const far = "a" ** (first_len + width) ++ "\x01" ++ "a" ** (constants.escape_look_len_max + first_len);
-    var blocks_room: [room_len_max]u8 = undefined;
-    try testing.expectEqual(null, loop_string.copy_rest_at(.{}, level_here(), far, &blocks_room));
-    try testing.expectEqual(null, loop_string.copy_rest_at(.{ .decoder_escape_blocks = false }, level_here(), far, &blocks_room));
+    var blocks_space: [space_len_max]u8 = undefined;
+    try testing.expectEqual(null, loop_string.copy_rest_at(.{}, level_here(), far, &blocks_space));
+    try testing.expectEqual(null, loop_string.copy_rest_at(.{ .decoder_escape_blocks = false }, level_here(), far, &blocks_space));
 }
 
 test "a string the input ends inside, at a stretch's end and beside it, is left to the checked path" {
@@ -177,13 +177,13 @@ const unset_len = 0;
 /// Copies `rest` as `copy_rest` does with claim J13 on, requires what the walk alone copies, and
 /// returns the looks it left.
 fn looks_after(rest: []const u8) !looking.Looks {
-    var room: [room_len_max]u8 = undefined;
+    var space: [space_len_max]u8 = undefined;
     var looks: looking.Looks = .{ .len = unset_len };
-    const copied = loop_string.copy_rest_looking(.{}, constants.vector_len, level_here(), rest, &room, &looks);
-    var walk_room: [room_len_max]u8 = undefined;
-    const by_walk = loop_string.copy_rest(.{ .decoder_escape_blocks = false }, constants.vector_len, level_here(), rest, &walk_room);
+    const copied = loop_string.copy_rest_looking(.{}, constants.vector_len, level_here(), rest, &space, &looks);
+    var walk_space: [space_len_max]u8 = undefined;
+    const by_walk = loop_string.copy_rest(.{ .decoder_escape_blocks = false }, constants.vector_len, level_here(), rest, &walk_space);
     try testing.expectEqual(by_walk, copied);
-    if (by_walk) |walked| try testing.expectEqualSlices(u8, walk_room[0..walked.output_len], room[0..walked.output_len]);
+    if (by_walk) |walked| try testing.expectEqualSlices(u8, walk_space[0..walked.output_len], space[0..walked.output_len]);
     return looks;
 }
 

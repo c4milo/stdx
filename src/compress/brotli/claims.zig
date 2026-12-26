@@ -8,7 +8,7 @@ pub const Claims = struct {
     /// loop. Off, it takes an octet at a time, as the checked path does.
     word_refill: bool = true,
     /// S4, which decision 16 names for brotli's match copy: a copy moves 16 or 8 octets at a time,
-    /// overrunning into the room the margin leaves. Off, it moves an octet at a time.
+    /// overrunning into the space the margin leaves. Off, it moves an octet at a time.
     chunk_copies: bool = true,
     /// As S5 for DEFLATE and Z6 for Zstandard: the window takes a call's octets once, when the call
     /// ends, and none when the call ends the stream; history in between is read from the output.

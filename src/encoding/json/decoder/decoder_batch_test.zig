@@ -17,7 +17,7 @@ const decoder_test = @import("decoder_test.zig");
 const Transcript = decoder_test.Transcript;
 const Verdict = decoder_test.Verdict;
 
-/// The largest input one case takes, the room one call has at most, and the most octets one token
+/// The largest input one case takes, the space one call has at most, and the most octets one token
 /// holds.
 const input_len_max = 1024;
 const output_len_max = 2048;
@@ -56,12 +56,12 @@ const BatchDrive = struct {
     open_len: usize = 0,
     output: [output_len_max]u8 = undefined,
 
-    /// Makes one call with `input_len` octets of input and `room_len` of room. Returns the verdict
+    /// Makes one call with `input_len` octets of input and `space_len` of space. Returns the verdict
     /// once there is one.
-    fn call(self: *BatchDrive, decoder: *Decoder, slots: []Slot, input_len: usize, room_len: usize) !?Verdict {
+    fn call(self: *BatchDrive, decoder: *Decoder, slots: []Slot, input_len: usize, space_len: usize) !?Verdict {
         const input = self.input[self.consumed..][0..input_len];
         const piece: Piece = if (self.consumed + input_len == self.input.len) .last else .more;
-        const batch = decoder.decode_batch(input, self.output[0..room_len], piece, slots) catch |err| return .{ .refused = err };
+        const batch = decoder.decode_batch(input, self.output[0..space_len], piece, slots) catch |err| return .{ .refused = err };
         self.consumed += batch.consumed;
         for (slots[0..batch.filled]) |slot| {
             const octets = self.output[slot.start..][0..slot.len];
@@ -76,7 +76,7 @@ const BatchDrive = struct {
         return switch (batch.status) {
             .done => .done,
             .needs_input => if (piece == .last) .truncated else null,
-            .needs_room, .needs_slots => null,
+            .needs_space, .needs_slots => null,
         };
     }
 };
@@ -93,9 +93,9 @@ fn decode_batches(framing: Framing, input: []const u8, slots: []Slot, seed: ?u64
     for (0..calls_max) |call| {
         const left = input.len - drive.consumed;
         const input_len = if (seed == null) left else schedule.piece_len(left);
-        const room_len = if (seed == null) output_len_max else schedule.piece_len(output_len_max);
+        const space_len = if (seed == null) output_len_max else schedule.piece_len(output_len_max);
         if (seed != null and call > 0 and schedule.move_state()) slot = move(&states, slot);
-        if (try drive.call(&states[slot], slots, input_len, room_len)) |verdict| return verdict;
+        if (try drive.call(&states[slot], slots, input_len, space_len)) |verdict| return verdict;
     }
     return error.TestNoProgress;
 }
@@ -158,14 +158,14 @@ test "a batch fills its slots in order and stops at the text's end, the input's 
     try testing.expectEqual(Decoder.Batch{ .consumed = 0, .written = 0, .filled = 0, .status = .done }, batch);
 }
 
-test "a batch that runs out of room inside a string ends on a slot that did not end" {
+test "a batch that runs out of space inside a string ends on a slot that did not end" {
     var decoder: Decoder = undefined;
     decoder.init(.text, platform.CpuFeatures.detect());
     var output: [3]u8 = undefined;
     var slots: [4]Slot = undefined;
     const text = "[\"abcde\"]";
     const batch = try decoder.decode_batch(text, &output, .last, &slots);
-    try testing.expectEqual(.needs_room, batch.status);
+    try testing.expectEqual(.needs_space, batch.status);
     try testing.expectEqual(2, batch.filled);
     try testing.expect(!slots[1].ended);
     try testing.expectEqualStrings("abc", output[slots[1].start..][0..slots[1].len]);

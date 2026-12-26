@@ -1,7 +1,7 @@
 //! Claim J15's property for `TextWriter`'s methods (decision 69): each method writes its token as
 //! the checked path writes it. A `TextWriter` and an encoder on the checked path take the same
-//! tokens into the same room, and after every token the octets, the error and the state must
-//! agree. A room with every octet the text needs takes the token loop's step, and a shorter one
+//! tokens into the same space, and after every token the octets, the error and the state must
+//! agree. A space with every octet the text needs takes the token loop's step, and a shorter one
 //! shows the method steps aside for the checked path's `error.NoSpaceLeft`.
 
 const std = @import("std");
@@ -24,9 +24,9 @@ const round_trip = @import("../round_trip_test.zig");
 /// The most octets a list of tokens writes.
 const text_len_max = 8192;
 
-/// The seeded lists, and the shorter rooms each is written into.
+/// The seeded lists, and the shorter spaces each is written into.
 const seeded_cases = 300;
-const short_rooms = 3;
+const short_spaces = 3;
 
 /// The checked path alone: neither claim J15's step nor claim J9's fast path, which J15 replaces.
 const checked: claims.Claims = .{ .encoder_token_entry = false, .encoder_fast_path = false, .encoder_token_loop = false };
@@ -50,25 +50,25 @@ pub fn call(text: *TextWriter, item: Item) TextWriter.Error!void {
     };
 }
 
-/// Writes `items` through the methods and through the checked path, each into `room_len` octets,
+/// Writes `items` through the methods and through the checked path, each into `space_len` octets,
 /// and requires both to agree after every token. Returns the octets a text that ended wrote, or
 /// null when both stopped at the same error.
-fn expect_methods(framing: Framing, items: []const Item, room_len: usize) !?usize {
+fn expect_methods(framing: Framing, items: []const Item, space_len: usize) !?usize {
     var output: [text_len_max]u8 = undefined;
     var reference_output: [text_len_max]u8 = undefined;
-    var text = TextWriter.init(output[0..room_len], framing, platform.CpuFeatures.detect());
+    var text = TextWriter.init(output[0..space_len], framing, platform.CpuFeatures.detect());
     var reference: Encoder = undefined;
     reference.init(framing, .required, .minified, platform.CpuFeatures.detect());
     var written: usize = 0;
     for (items) |item| {
         const result = call(&text, item);
-        const progress = reference.encode_with(checked, item.token, item.octets, reference_output[written..room_len]) catch |err| {
+        const progress = reference.encode_with(checked, item.token, item.octets, reference_output[written..space_len]) catch |err| {
             try testing.expectError(err, result);
             return null;
         };
         written += progress.written;
         try testing.expectEqualSlices(u8, reference_output[0..written], output[0..text.len]);
-        if (progress.status == .needs_room) {
+        if (progress.status == .needs_space) {
             try testing.expectError(error.NoSpaceLeft, result);
             return null;
         }
@@ -79,13 +79,13 @@ fn expect_methods(framing: Framing, items: []const Item, room_len: usize) !?usiz
     return written;
 }
 
-/// Requires the property of `items` in both framings: with all the room, and with `short_rooms`
-/// rooms that `seed` draws below the text's length.
+/// Requires the property of `items` in both framings: with all the space, and with `short_spaces`
+/// spaces that `seed` draws below the text's length.
 fn check(items: []const Item, seed: u64) !void {
     var generator = codec.testing.split.Generator.init(seed);
     for ([_]Framing{ .text, .sequence }) |framing| {
         const whole = try expect_methods(framing, items, text_len_max) orelse continue;
-        for (0..short_rooms) |_| {
+        for (0..short_spaces) |_| {
             if (whole == 0) break;
             _ = try expect_methods(framing, items, generator.below(whole));
         }
@@ -122,9 +122,9 @@ test "each method writes its token as the checked path does, and a record whole"
         .{ .token = .end_object },
     };
     try check(&record, 0);
-    // Every room shorter than the text ends in `error.NoSpaceLeft`, with the checked path's octets.
+    // Every space shorter than the text ends in `error.NoSpaceLeft`, with the checked path's octets.
     const whole = (try expect_methods(.text, &record, text_len_max)).?;
-    for (0..whole) |room_len| try testing.expectEqual(null, try expect_methods(.text, &record, room_len));
+    for (0..whole) |space_len| try testing.expectEqual(null, try expect_methods(.text, &record, space_len));
 }
 
 test "each method leaves a refusal to the checked path, which names it" {
@@ -175,24 +175,24 @@ fn letters_of(octets: []const u8, buffer: *[base64_letters_max]u8) []const u8 {
 }
 
 /// `expect_methods` over `steps`, a base 64 value's step through `TextWriter.base64`.
-fn expect_steps(framing: Framing, steps: []const Step, room_len: usize) !?usize {
+fn expect_steps(framing: Framing, steps: []const Step, space_len: usize) !?usize {
     var output: [text_len_max]u8 = undefined;
     var reference_output: [text_len_max]u8 = undefined;
     var letters_buffer: [base64_letters_max]u8 = undefined;
-    var text = TextWriter.init(output[0..room_len], framing, platform.CpuFeatures.detect());
+    var text = TextWriter.init(output[0..space_len], framing, platform.CpuFeatures.detect());
     var reference: Encoder = undefined;
     reference.init(framing, .required, .minified, platform.CpuFeatures.detect());
     var written: usize = 0;
     for (steps) |step| {
         const result = if (step.base64) text.base64(step.item.octets) else call(&text, step.item);
         const octets = if (step.base64) letters_of(step.item.octets, &letters_buffer) else step.item.octets;
-        const progress = reference.encode_with(checked, step.item.token, octets, reference_output[written..room_len]) catch |err| {
+        const progress = reference.encode_with(checked, step.item.token, octets, reference_output[written..space_len]) catch |err| {
             try testing.expectError(err, result);
             return null;
         };
         written += progress.written;
         try testing.expectEqualSlices(u8, reference_output[0..written], output[0..text.len]);
-        if (progress.status == .needs_room) {
+        if (progress.status == .needs_space) {
             try testing.expectError(error.NoSpaceLeft, result);
             return null;
         }
@@ -221,7 +221,7 @@ test "base64 writes RFC 4648 §10's letters, its last quantum padded" {
     }
 }
 
-test "base64 writes the string the checked path writes for its letters, in every room" {
+test "base64 writes the string the checked path writes for its letters, in every space" {
     var octets: [base64_octets_max]u8 = undefined;
     var generator = codec.testing.split.Generator.init(0);
     for (&octets) |*octet| octet.* = @intCast(generator.below(std.math.maxInt(u8) + 1));
@@ -243,7 +243,7 @@ test "base64 writes the string the checked path writes for its letters, in every
         };
         for ([_]Framing{ .text, .sequence }) |framing| {
             const whole = (try expect_steps(framing, &steps, text_len_max)).?;
-            for (0..whole) |room_len| try testing.expectEqual(null, try expect_steps(framing, &steps, room_len));
+            for (0..whole) |space_len| try testing.expectEqual(null, try expect_steps(framing, &steps, space_len));
             // A value that is the whole text.
             _ = (try expect_steps(framing, &.{value}, text_len_max)).?;
         }

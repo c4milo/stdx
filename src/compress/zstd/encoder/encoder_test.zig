@@ -20,7 +20,7 @@ const input_len_max = 409_600;
 
 const test_window_log = constants.encoder_window_log_min;
 
-/// Room past the input's length for a frame's header, blocks' headers and checksum.
+/// Space past the input's length for a frame's header, blocks' headers and checksum.
 const coded_slack = 1024;
 
 /// One octet in `noise_odds` of the text is noise.
@@ -163,7 +163,7 @@ const flush_parts = 2;
 const compressed_ratio_min = 2;
 
 /// Encodes `plain` into `reference` in one call per flush point and one for the end, each with
-/// all the room. Returns the octets written.
+/// all the space. Returns the octets written.
 fn encode_at_points(state: anytype, plain: []const u8, points: []const usize) !usize {
     state.init(.{});
     var written: usize = 0;

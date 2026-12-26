@@ -60,7 +60,7 @@ pub const prologue =
 /// output margin ends the loop.
 pub const iteration =
     \\1:
-    \\    // Decision 16's margins: the 8 octets of the refill, and the room of a longest match and
+    \\    // Decision 16's margins: the 8 octets of the refill, and the space of a longest match and
     \\    // its last chunk's overrun.
     \\    cmp x1, x2
     \\    ccmp x3, x4, #2, ls
@@ -152,7 +152,7 @@ pub const combined =
 pub const copy =
     \\6:
     \\    // Three chunks, which cover most matches, then the rest. The distance is a chunk at
-    \\    // least, so each chunk reads octets written before it, and the margin's room holds the
+    \\    // least, so each chunk reads octets written before it, and the margin's space holds the
     \\    // last one's overrun.
     \\    ldr q0, [x20]
     \\    str q0, [x3]
@@ -259,7 +259,7 @@ pub const other_cases =
     \\    cmp x16, x21
     \\    b.ne 77f
     \\    // A distance that divides a chunk repeats the first chunk whole: two copies at a time, the
-    \\    // last ending inside the margin's room.
+    \\    // last ending inside the margin's space.
     \\    add x20, x3, #{[chunk]}
     \\    add x21, x3, x15
     \\78:

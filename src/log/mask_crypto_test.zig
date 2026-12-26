@@ -42,7 +42,7 @@ fn oracle_token(key: []const u8, bytes: []const u8) [constants.keyed_hash_tag_le
     return std.fmt.bytesToHex(tag[0..constants.keyed_hash_tag_len].*, .lower);
 }
 
-/// The room of each value that a test writes.
+/// The space of each value that a test writes.
 const test_buffer_len = 64;
 
 fn written(keyed_hash: *const mask.OptionalKeyedHash, field_value: anytype, value_len_max: u32, buffer: []u8) ![]const u8 {
@@ -139,7 +139,7 @@ test "a failed HMAC writes the mark, so a fault never sends a raw value" {
     try testing.expectEqualStrings("\"[redacted]\"", try written_as(.json, &optional, "alice@example.com", constants.value_len_max_default, &buffer));
 }
 
-/// The room of each list of tokens that a test writes.
+/// The space of each list of tokens that a test writes.
 const list_buffer_len = 256;
 
 /// Requires the tokens of the list `field_value` to be "[", the oracle's tokens of `items` one ","

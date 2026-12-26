@@ -25,7 +25,7 @@ const Decoder = brotli.HttpDecoder;
 /// The prefix each base stream encodes.
 pub const base_input_len_max = 4096;
 
-/// The octets either decoder may write for one corrupted input before its verdict is "no room".
+/// The octets either decoder may write for one corrupted input before its verdict is "no space".
 pub const output_len_max = 1 << 20;
 
 /// The flipped-bit cases per base stream, and the most bits one flips.
@@ -97,7 +97,7 @@ fn stdx_verdict(decoder: *Decoder, input: []const u8, output: []u8) Verdict {
     decoder.init(platform.CpuFeatures.detect());
     const whole = decoder.decode_all(input, output) catch |err| return switch (err) {
         error.Truncated => .{ .kind = .incomplete },
-        error.NoSpaceLeft => .{ .kind = .no_room },
+        error.NoSpaceLeft => .{ .kind = .no_space },
         else => .{ .kind = .refused, .stdx_error = @errorName(err) },
     };
     return .{ .kind = .ok, .consumed = whole.consumed, .written = whole.written };
@@ -109,7 +109,7 @@ fn google_verdict(input: []const u8, output: []u8) Verdict {
         .ok => .ok,
         .refused, .failed => .refused,
         .incomplete => .incomplete,
-        .no_room => .no_room,
+        .no_space => .no_space,
     };
     return .{ .kind = kind, .consumed = result.consumed, .written = result.written };
 }
@@ -144,7 +144,7 @@ fn judge(case: Case, buffers: Buffers, tally: *Tally) verdicts.Kind {
 /// When both accept: the same octets written, and the same end.
 fn outputs_agree(stdx: Verdict, google: Verdict, buffers: Buffers) bool {
     switch (stdx.kind) {
-        .refused, .incomplete, .no_room => return true,
+        .refused, .incomplete, .no_space => return true,
         .ok => {},
     }
     if (stdx.written != google.written or stdx.consumed != google.consumed) return false;

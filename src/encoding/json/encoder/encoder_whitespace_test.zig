@@ -152,8 +152,8 @@ test "a line deeper than one copy of spaces is whole under every split" {
 
 /// What a text holds, counted as its pieces leave the encoder, so no buffer holds it whole.
 const Tally = struct {
-    /// A room that is no divisor of `constants.indent_piece_len`, so a call ends inside a copy.
-    const room_len = 48;
+    /// A space that is no divisor of `constants.indent_piece_len`, so a call ends inside a copy.
+    const space_len = 48;
 
     len: usize = 0,
     line_feeds: usize = 0,
@@ -163,12 +163,12 @@ const Tally = struct {
     run_max: usize = 0,
 
     fn token(self: *Tally, encoder: *Encoder, value: Token) !void {
-        var room: [room_len]u8 = undefined;
-        for (0..constants.indent_len_max / room_len + constants.token_parts) |_| {
-            const progress = try encoder.encode(value, "", &room);
-            for (room[0..progress.written]) |byte| self.count(byte);
-            if (progress.status != .needs_room) return;
-            try testing.expectEqual(room_len, progress.written);
+        var space: [space_len]u8 = undefined;
+        for (0..constants.indent_len_max / space_len + constants.token_parts) |_| {
+            const progress = try encoder.encode(value, "", &space);
+            for (space[0..progress.written]) |byte| self.count(byte);
+            if (progress.status != .needs_space) return;
+            try testing.expectEqual(space_len, progress.written);
         }
         return error.TestNoProgress;
     }
@@ -197,32 +197,32 @@ test "the line at the deepest level starts with indent_len_max spaces" {
     try testing.expectEqual(2 * levels + constants.literal_null.len + tally.line_feeds + tally.spaces, tally.len);
 }
 
-/// Encodes `items` with `.indent_2` in batches of every item left, with `room_len` bytes of room
+/// Encodes `items` with `.indent_2` in batches of every item left, with `space_len` bytes of space
 /// a call, and returns the bytes written.
-fn encode_batches(items: []const Item, output: []u8, room_len: usize) !usize {
+fn encode_batches(items: []const Item, output: []u8, space_len: usize) !usize {
     var encoder: Encoder = undefined;
     encoder.init(.text, .required, .indent_2, platform.CpuFeatures.detect());
     var rest: [record.len]Encoder.Item = undefined;
     for (rest[0..items.len], items) |*entry, item| entry.* = .{ .token = item.token, .octets = item.octets };
     var index: usize = 0;
     var written: usize = 0;
-    // Each call with room writes a byte at least.
+    // Each call with space writes a byte at least.
     for (0..output.len + 1) |_| {
-        const room = output[written..][0..@min(room_len, output.len - written)];
-        const batch = try encoder.encode_batch(rest[index..items.len], room);
+        const space = output[written..][0..@min(space_len, output.len - written)];
+        const batch = try encoder.encode_batch(rest[index..items.len], space);
         written += batch.written;
         if (batch.status == .done) return written;
-        try testing.expectEqual(codec.Status.needs_room, batch.status);
+        try testing.expectEqual(codec.Status.needs_space, batch.status);
         index += batch.items;
         rest[index].octets = rest[index].octets[batch.consumed..];
     }
     return error.TestNoProgress;
 }
 
-test "batches write an indented text as one token a call does, whatever the room of each call" {
-    for (1..record_text.len + 1) |room_len| {
+test "batches write an indented text as one token a call does, whatever the space of each call" {
+    for (1..record_text.len + 1) |space_len| {
         var output: [record_text.len]u8 = undefined;
-        const len = try encode_batches(&record, &output, room_len);
+        const len = try encode_batches(&record, &output, space_len);
         try testing.expectEqualStrings(record_text, output[0..len]);
     }
 }

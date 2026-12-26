@@ -98,7 +98,7 @@ fn write_lines(writer: *codec.Writer, mark_text: []const u8, field_value: anytyp
 
 const testing = std.testing;
 
-/// The room of each block that a test writes.
+/// The space of each block that a test writes.
 const test_buffer_len = 256;
 
 fn expect_block(expected: []const u8, profile: style.ColorProfile, field_value: anytype, value_len_max: u32) !void {
@@ -147,7 +147,7 @@ test "a block keeps what value_len_max keeps, and its cut ends with the cut mark
     try expect_block("\n  name=\n  │ fl...", .none, [_][]const u8{ "flour", "brown" }, 2);
 }
 
-test "a block with no room fails at each length, and writes nothing past the buffer" {
+test "a block with no space fails at each length, and writes nothing past the buffer" {
     const expected = "\n  name=\n  \x1b[2m│\x1b[m a\n  \x1b[2m│\x1b[m b\\x1b";
     for (0..expected.len) |len| {
         var buffer: [expected.len + 1]u8 = @splat('#');

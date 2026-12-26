@@ -21,7 +21,7 @@ const Category = state_module.Category;
 const Loop = fast.Loop;
 const Link = fast.Link;
 const Next = fast.Next;
-const Room = fast.Room;
+const Space = fast.Space;
 const LiteralTables = fast.LiteralTables;
 
 /// The most links one chain takes: a command's symbol after its block switch, its extra bits, its
@@ -33,18 +33,18 @@ const links_per_chain_max = 8;
 /// them: after a block switch, before a distance's block switch, and before a distance that
 /// literals or the command's extra bits preceded. It ends with a copy or a word, where its phase
 /// leaves the command for the next iteration, or at a phase the checked path takes. A chain at a
-/// copy or at the rest of a word reads no input. Each write checks its own room (decision 32).
-pub inline fn take(comptime claims: Claims, comptime room: Room, first: Link, loop: *Loop, literal_tables: *LiteralTables, state: *State, window: anytype) Next {
+/// copy or at the rest of a word reads no input. Each write checks its own space (decision 32).
+pub inline fn take(comptime claims: Claims, comptime space: Space, first: Link, loop: *Loop, literal_tables: *LiteralTables, state: *State, window: anytype) Next {
     @setRuntimeSafety(!claims.unchecked_loop);
     var link = first;
     for (0..links_per_chain_max) |_| {
         link = switch (link) {
             .command => on_command(claims, loop, state),
             .command_extra => on_command_extra(claims, loop, state),
-            .literal => on_literal(claims, room, loop, literal_tables, state),
-            .distance => on_distance(claims, room, loop, state),
-            .copy => on_copy(claims, room, loop, state, window),
-            .dictionary_copy => on_word(claims, room, loop, state),
+            .literal => on_literal(claims, space, loop, literal_tables, state),
+            .distance => on_distance(claims, space, loop, state),
+            .copy => on_copy(claims, space, loop, state, window),
+            .dictionary_copy => on_word(claims, space, loop, state),
             .go_on => return .go_on,
             .stop => return .stop,
         };
@@ -82,23 +82,23 @@ inline fn extra_link(comptime claims: Claims, loop: *Loop, state: *State, code: 
 
 /// A run of literals, after a refill the command's extra bits may have left it, or a block switch
 /// the next iteration goes on from; then the distance once the margins hold for it.
-inline fn on_literal(comptime claims: Claims, comptime room: Room, loop: *Loop, literal_tables: *LiteralTables, state: *State) Link {
+inline fn on_literal(comptime claims: Claims, comptime space: Space, loop: *Loop, literal_tables: *LiteralTables, state: *State) Link {
     @setRuntimeSafety(!claims.unchecked_loop);
     if (loop.count < fast.phase_bits_max and !fast.ready(claims, loop)) return .stop;
     if (commands.needs_switch(state, .literal)) {
         block_switch(claims, loop, state, .literal);
         return .go_on;
     }
-    if (room == .each_write and loop.room(!claims.unchecked_loop) == 0) return .stop;
-    literal_runs.literals(claims, room, loop, literal_tables, state, &state.phase);
+    if (space == .each_write and loop.space(!claims.unchecked_loop) == 0) return .stop;
+    literal_runs.literals(claims, space, loop, literal_tables, state, &state.phase);
     if (state.phase != .distance) return .go_on;
-    return fast.to_distance(claims, room, loop);
+    return fast.to_distance(claims, space, loop);
 }
 
 /// The command's distance, after its block switch when its block is spent; then its copy, or a
 /// word the checked path started. A word the distance wrote straight into the output ends the
 /// command and the chain.
-inline fn on_distance(comptime claims: Claims, comptime room: Room, loop: *Loop, state: *State) Link {
+inline fn on_distance(comptime claims: Claims, comptime space: Space, loop: *Loop, state: *State) Link {
     @setRuntimeSafety(!claims.unchecked_loop);
     if (!state.command.last_distance and commands.needs_switch(state, .distance)) {
         // After the straight-line command's extra bits, a block switch may need a refill.
@@ -106,21 +106,21 @@ inline fn on_distance(comptime claims: Claims, comptime room: Room, loop: *Loop,
         block_switch(claims, loop, state, .distance);
         if (!fast.ready(claims, loop)) return .stop;
     }
-    if (distance(claims, room, loop, state) == .stop) return .stop;
+    if (distance(claims, space, loop, state) == .stop) return .stop;
     return switch (state.phase) {
         .copy, .dictionary_copy => fast.link_of(state.phase),
         else => .go_on,
     };
 }
 
-inline fn on_copy(comptime claims: Claims, comptime room: Room, loop: *Loop, state: *State, window: anytype) Link {
+inline fn on_copy(comptime claims: Claims, comptime space: Space, loop: *Loop, state: *State, window: anytype) Link {
     @setRuntimeSafety(!claims.unchecked_loop);
-    return if (copy(claims, room, loop, state, window) == .stop) .stop else .go_on;
+    return if (copy(claims, space, loop, state, window) == .stop) .stop else .go_on;
 }
 
-inline fn on_word(comptime claims: Claims, comptime room: Room, loop: *Loop, state: *State) Link {
+inline fn on_word(comptime claims: Claims, comptime space: Space, loop: *Loop, state: *State) Link {
     @setRuntimeSafety(!claims.unchecked_loop);
-    return if (words.word(claims, room, loop, state) == .stop) .stop else .go_on;
+    return if (words.word(claims, space, loop, state) == .stop) .stop else .go_on;
 }
 
 /// A block switch's type and count (RFC 7932 §6), both codes and the count's extra bits at once:
@@ -165,7 +165,7 @@ inline fn command_extra(comptime claims: Claims, loop: *Loop, state: *State, cod
 
 /// The command's distance (RFC 7932 §4), resolved to a back-reference or a dictionary word before
 /// its bits are taken, so that the checked path takes again one it refuses.
-inline fn distance(comptime claims: Claims, comptime room: Room, loop: *Loop, state: *State) Next {
+inline fn distance(comptime claims: Claims, comptime space: Space, loop: *Loop, state: *State) Next {
     @setRuntimeSafety(!claims.unchecked_loop);
     // RFC 7932 §5: symbols below 128 reuse the last distance, and no distance code follows.
     if (state.command.last_distance) {
@@ -182,7 +182,7 @@ inline fn distance(comptime claims: Claims, comptime room: Room, loop: *Loop, st
     const value = commands.distance_of(state, code, extra) catch return .stop;
     const reach: u32 = @intCast(@min(state.window_distance_max, state_module.produced(state)));
     if (value > reach) {
-        const len = words.word_straight(claims, room, loop, state, value - reach - 1) orelse return .stop;
+        const len = words.word_straight(claims, space, loop, state, value - reach - 1) orelse return .stop;
         take_distance(claims, loop, blocks, symbol.len + extra_bits);
         loop.wrote(!claims.unchecked_loop, len);
         fast.produce(!claims.unchecked_loop, state, len);
@@ -204,14 +204,14 @@ inline fn take_distance(comptime claims: Claims, loop: *Loop, blocks: *state_mod
 }
 
 /// Up to `chunk_len_max` octets of a back-reference: from this call's output, or from the window
-/// for those before it. Below the margin, a copy the room lacks returns to the checked path.
-inline fn copy(comptime claims: Claims, comptime room: Room, loop: *Loop, state: *State, window: anytype) Next {
+/// for those before it. Below the margin, a copy the space lacks returns to the checked path.
+inline fn copy(comptime claims: Claims, comptime space: Space, loop: *Loop, state: *State, window: anytype) Next {
     @setRuntimeSafety(!claims.unchecked_loop);
     const len = @min(state.command.copy_left, constants.chunk_len_max);
     const back = state.command.distance;
-    if (back <= loop.written) return fast.copy_within_output(claims, room, loop, state, &state.phase);
-    // Decision 32: the room of the copy's octets.
-    if (room == .each_write and loop.room(!claims.unchecked_loop) < len) return .stop;
+    if (back <= loop.written) return fast.copy_within_output(claims, space, loop, state, &state.phase);
+    // Decision 32: the space of the copy's octets.
+    if (space == .each_write and loop.space(!claims.unchecked_loop) < len) return .stop;
     copies.from_window(!claims.unchecked_loop, window, loop.output, loop.written, loop.start, back, len);
     fast.copied(!claims.unchecked_loop, loop, state, &state.phase, len);
     return .go_on;

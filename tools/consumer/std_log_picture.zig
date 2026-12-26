@@ -71,19 +71,19 @@ const adapted = stdx.log.std_log_fn(keep_record, .{
 });
 
 /// The bytes that each `logFn` keeps.
-const room_len = 1024;
+const space_len = 1024;
 
 /// The bytes that the `logFn` of Zig writes, in the escape codes of a terminal.
-var default_room: [room_len]u8 = undefined;
-var default_writer: std.Io.Writer = .fixed(&default_room);
+var default_space: [space_len]u8 = undefined;
+var default_writer: std.Io.Writer = .fixed(&default_space);
 
 /// The records that reach the sink of the adapter, one after the other.
-var adapted_room: [room_len]u8 = undefined;
+var adapted_space: [space_len]u8 = undefined;
 var adapted_len: usize = 0;
 
 /// The sink of the adapter, which keeps each record for `main` to check.
 fn keep_record(record: []const u8) void {
-    @memcpy(adapted_room[adapted_len..][0..record.len], record);
+    @memcpy(adapted_space[adapted_len..][0..record.len], record);
     adapted_len += record.len;
 }
 
@@ -119,10 +119,10 @@ pub fn main() !void {
     std.log.scoped(.tls).warn("certificate expires in {d} days", .{days});
     std.log.scoped(.http).warn("bad agent {s}", .{agent});
     std.log.err("lost connection to {s}", .{"10.0.0.7:5432"});
-    var written: [2 * room_len]u8 = undefined;
+    var written: [2 * space_len]u8 = undefined;
     const default_bytes = default_writer.buffered();
     @memcpy(written[0..default_bytes.len], default_bytes);
-    @memcpy(written[default_bytes.len..][0..adapted_len], adapted_room[0..adapted_len]);
+    @memcpy(written[default_bytes.len..][0..adapted_len], adapted_space[0..adapted_len]);
     const expected = comptime records(&picture_std_log);
     const all = written[0 .. default_bytes.len + adapted_len];
     if (!std.mem.eql(u8, expected, all)) {

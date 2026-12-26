@@ -38,12 +38,12 @@ fn takes(pattern: []const u8) !bool {
     return (try literal_trie.alternation(&builder, pattern, false)) != null;
 }
 
-/// The room a test's pattern takes, its fillers included.
-const pattern_room = 1024;
+/// The space a test's pattern takes, its fillers included.
+const pattern_space = 1024;
 
 /// `head`, then `|` and filler literals `z00`, `z01` and on, until the pattern holds `total`
 /// literals. No filler starts as a literal of a head does, or ends as one ends.
-fn filled(buffer: *[pattern_room]u8, head: []const u8, total: usize) []const u8 {
+fn filled(buffer: *[pattern_space]u8, head: []const u8, total: usize) []const u8 {
     @memcpy(buffer[0..head.len], head);
     var len = head.len;
     // The bars of the head that no `\\` escapes.
@@ -65,7 +65,7 @@ const trie_literals = constants.literal_set_max + 1;
 
 /// `takes` of `head` filled to `trie_literals` literals.
 fn takes_filled(head: []const u8) !bool {
-    var buffer: [pattern_room]u8 = undefined;
+    var buffer: [pattern_space]u8 = undefined;
     return takes(filled(&buffer, head, trie_literals));
 }
 
@@ -77,7 +77,7 @@ test "the trie takes an alternation of more than literal_set_max literals, and n
     try testing.expect(try takes_filled("ab|a|abc|b|ab"));
     // No more than `literal_set_max` literals: claim R5's exact set is the better way. An
     // escaped `|` passes the count of bars, and the scan counts the literals.
-    var buffer: [pattern_room]u8 = undefined;
+    var buffer: [pattern_space]u8 = undefined;
     try testing.expect(!try takes(filled(&buffer, "a", constants.literal_set_max)));
     try testing.expect(!try takes(filled(&buffer, "a\\|", constants.literal_set_max)));
     // Anything but literals, each alone or in `(?:` and `)`.
@@ -183,7 +183,7 @@ fn expect_as_parsed(head: []const u8, texts: []const []const u8) !void {
     var trie: Fixture = .{};
     var parsed: Fixture = .{};
     var wrapped: [storage_len]u8 = undefined;
-    var buffer: [pattern_room]u8 = undefined;
+    var buffer: [pattern_space]u8 = undefined;
     const pattern = filled(&buffer, head, trie_literals);
     try testing.expect(try takes(pattern));
     try trie.init(pattern);
@@ -200,8 +200,8 @@ test "a trie of escaped, grouped and UTF-8 literals matches as the parser's prog
     );
 }
 
-test "a trie with no room past its program for its lists takes the parser" {
-    var buffer: [pattern_room]u8 = undefined;
+test "a trie with no space past its program for its lists takes the parser" {
+    var buffer: [pattern_space]u8 = undefined;
     const pattern = filled(&buffer, "abc|abd|abe", trie_literals);
     var storage: [storage_len]program_file.Instruction = undefined;
     // The least storage in which the trie builds.
@@ -220,12 +220,12 @@ test "a trie with no room past its program for its lists takes the parser" {
     var builder: fragment.Builder = .{ .instructions = storage[0..least], .direction = .forward };
     const built = (try literal_trie.alternation(&builder, pattern, false)).?;
     const program_len = builder.len;
-    var roomy: [storage_len]program_file.Instruction = undefined;
-    var roomy_builder: fragment.Builder = .{ .instructions = &roomy, .direction = .forward };
-    const roomy_built = (try literal_trie.alternation(&roomy_builder, pattern, false)).?;
-    try testing.expectEqual(roomy_built.entry, built.entry);
-    try testing.expectEqualSlices(program_file.Instruction, roomy[0..roomy_builder.len], storage[0..program_len]);
-    // The lists take more room than the program.
+    var ample: [storage_len]program_file.Instruction = undefined;
+    var ample_builder: fragment.Builder = .{ .instructions = &ample, .direction = .forward };
+    const ample_built = (try literal_trie.alternation(&ample_builder, pattern, false)).?;
+    try testing.expectEqual(ample_built.entry, built.entry);
+    try testing.expectEqualSlices(program_file.Instruction, ample[0..ample_builder.len], storage[0..program_len]);
+    // The lists take more space than the program.
     try testing.expect(least > 2 * program_len);
 }
 
@@ -270,7 +270,7 @@ fn branches_taking(program: *const program_file.Program, node: u32, octet: u8, f
 /// `a` and one that takes `b`: the literals' octets before `prefix`.
 fn expect_one_branch_each(head: []const u8, prefix: []const u8) !void {
     var fixture: Fixture = .{};
-    var buffer: [pattern_room]u8 = undefined;
+    var buffer: [pattern_space]u8 = undefined;
     try fixture.init(filled(&buffer, head, trie_literals));
     var found: [storage_len]u32 = undefined;
     var node = reverse_root(&fixture.program);

@@ -17,9 +17,9 @@ const alpn = support.alpn;
 const server_name = support.server_name;
 const cookie_key = support.cookie_key;
 
-/// The room for one record of a test's plaintext, with the record's header and tag.
+/// The length of one record of a test's plaintext, with the record's header and tag.
 const record_len_max = 256;
-/// The room for one test packet, its header and its tag.
+/// The length of one test packet, its header and its tag.
 const packet_len_max = 64;
 /// A 1-RTT packet's first byte with the fixed bit and a 2-byte packet number (RFC 9000 §17.3.1).
 const short_header_byte = 0x41;
@@ -91,16 +91,16 @@ fn expect_end(pair: *Pair) !void {
     try testing.expect(pair.server.reply_len() == 0 and pair.server.state() != .failed);
 }
 
-/// Seals `data` from `writer` into the free room of `wire`, where `seal` reads it at
+/// Seals `data` from `writer` into the free space of `wire`, where `seal` reads it at
 /// `plaintext_offset`, and returns the length of the records. No KeyUpdate is owed in these
 /// tests, so `seal` writes none into `side`.
 fn seal_into(writer: anytype, wire: *Pipe, data: []const u8) !usize {
-    const room = wire.free();
-    @memcpy(room[tls.plaintext_offset..][0..data.len], data);
+    const buffer = wire.free();
+    @memcpy(buffer[tls.plaintext_offset..][0..data.len], data);
     var side: [tls.key_update_record_len]u8 = undefined;
-    const sealed = try writer.seal(room, data.len, &side);
+    const sealed = try writer.seal(buffer, data.len, &side);
     try testing.expect(sealed.side.len == 0 and writer.side_len() == 0);
-    try testing.expectEqual(@intFromPtr(room.ptr), @intFromPtr(sealed.records.ptr));
+    try testing.expectEqual(@intFromPtr(buffer.ptr), @intFromPtr(sealed.records.ptr));
     wire.push(sealed.records.len);
     return sealed.records.len;
 }
@@ -215,10 +215,10 @@ test "a TCP seal past the AES-GCM write key's last record writes the KeyUpdate i
     }
     // The next seal writes the KeyUpdate too, so seal_room counts its record, and writable_len
     // counts the records alone (chapulin's decision 253).
-    const room = record_len + tls.key_update_record_len;
-    try testing.expectEqual(1, pair.client.seal_room(room));
-    try testing.expectEqual(0, pair.client.seal_room(room - 1));
-    try testing.expect(pair.client.writable_len(room - 1) > 0);
+    const len_max = record_len + tls.key_update_record_len;
+    try testing.expectEqual(1, pair.client.seal_room(len_max));
+    try testing.expectEqual(0, pair.client.seal_room(len_max - 1));
+    try testing.expect(pair.client.writable_len(len_max - 1) > 0);
     const sealed = try pair.client.seal(&buffer, 1, &side);
     try testing.expectEqual(tls.key_update_record_len, sealed.side.len);
     try testing.expectEqual(tls.key_update_record_len, pair.client.side_len());

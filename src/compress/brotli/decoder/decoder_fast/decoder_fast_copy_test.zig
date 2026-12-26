@@ -1,7 +1,7 @@
 //! The fast path's copies (decision 16, S4): a copy of each kind, at a distance its steps do not
-//! divide, from octets that repeat only at that distance, decoded into every room up to two margins
-//! past its end, so that the loop takes it in the rooms that hold its margin, with octets past the
-//! room that nothing may write.
+//! divide, from octets that repeat only at that distance, decoded into every space up to two margins
+//! past its end, so that the loop takes it in the spaces that hold its margin, with octets past the
+//! space that nothing may write.
 
 const std = @import("std");
 const testing = std.testing;
@@ -33,7 +33,7 @@ const pattern_step = 37;
 const pattern_start = 11;
 const pattern_modulus = 251;
 
-/// The rooms past the copy's end, and past the room an octet no pattern holds, each over two
+/// The spaces past the copy's end, and past the space an octet no pattern holds, each over two
 /// margins, more than a command writes.
 const sentinel = 0xff;
 const margins = 2;
@@ -160,10 +160,10 @@ fn commands_expected(expected: []u8, distance: u8, commands: Commands) usize {
     return len;
 }
 
-/// Decodes the commands into every room up to two margins past their end, each room followed by
-/// octets that nothing may write: the loop starts with the margin's room and goes on with less,
-/// the room as the octets left.
-fn check_commands_rooms(distance: u8, commands: Commands) !void {
+/// Decodes the commands into every space up to two margins past their end, each space followed by
+/// octets that nothing may write: the loop starts with the margin's space and goes on with less,
+/// the space as the octets left.
+fn check_commands_spaces(distance: u8, commands: Commands) !void {
     for ([_]?Command{ commands.first, commands.other }) |maybe| {
         const command = maybe orelse continue;
         const insert = constants.insert_length_codes[command.insert_code];
@@ -175,42 +175,42 @@ fn check_commands_rooms(distance: u8, commands: Commands) !void {
     commands_stream(&stream, distance, commands);
     var expected: [commands_len_max]u8 = undefined;
     const len = commands_expected(&expected, distance, commands);
-    try check_expected_rooms(stream.written(), expected[0..len]);
+    try check_expected_spaces(stream.written(), expected[0..len]);
 }
 const commands_len_max = 4096;
 
-fn check_rooms(distance: u8, copy: Copy) !void {
+fn check_spaces(distance: u8, copy: Copy) !void {
     var stream: Stream = .{};
     copy_stream(&stream, distance, copy);
-    try check_stream_rooms(stream.written(), distance, distance + copy.len);
+    try check_stream_spaces(stream.written(), distance, distance + copy.len);
 }
 
-/// Decodes `input`, `len` octets of the pattern repeated every `distance`, into every room up to two
+/// Decodes `input`, `len` octets of the pattern repeated every `distance`, into every space up to two
 /// margins past its end, each followed by octets that nothing may write.
-fn check_stream_rooms(input: []const u8, distance: u8, len: usize) !void {
+fn check_stream_spaces(input: []const u8, distance: u8, len: usize) !void {
     var expected: [distance_max + copy_len_max]u8 = undefined;
     for (expected[0..len], 0..) |*octet, index| octet.* = pattern_octet(index % distance);
-    try check_expected_rooms(input, expected[0..len]);
+    try check_expected_spaces(input, expected[0..len]);
 }
 
-/// Decodes `input` into every room up to two margins past `expected`'s end: the octets the room
+/// Decodes `input` into every space up to two margins past `expected`'s end: the octets the space
 /// holds, and nothing past it.
-fn check_expected_rooms(input: []const u8, expected: []const u8) !void {
+fn check_expected_spaces(input: []const u8, expected: []const u8) !void {
     var output: [commands_len_max + past_len + past_len]u8 = undefined;
-    for (0..expected.len + past_len + 1) |room| {
+    for (0..expected.len + past_len + 1) |space| {
         @memset(&output, sentinel);
         var decoder: Decoder = undefined;
         decoder.init(platform.CpuFeatures.detect());
-        const progress = try decoder.decode(input, output[0..room]);
-        const written = @min(room, expected.len);
+        const progress = try decoder.decode(input, output[0..space]);
+        const written = @min(space, expected.len);
         try testing.expectEqual(written, progress.written);
         try testing.expectEqualSlices(u8, expected[0..written], output[0..written]);
-        for (output[room..]) |octet| try testing.expectEqual(sentinel, octet);
-        if (room >= expected.len) try testing.expectEqual(.done, progress.status);
+        for (output[space..]) |octet| try testing.expectEqual(sentinel, octet);
+        if (space >= expected.len) try testing.expectEqual(.done, progress.status);
     }
 }
 
-test "commands near the room's end write nothing past any room, the room as the octets left" {
+test "commands near the space's end write nothing past any space, the space as the octets left" {
     comptime std.debug.assert(distance_max + copy_len_max <= commands_len_max);
     // Symbol 168, 5 literals and a copy of 2: the literals move the copy's two chunks.
     const literals_and_copy: Command = .{ .insert_len = 5, .insert_code = 5, .copy_len = 2, .copy_code = 0, .symbol = 168 };
@@ -222,27 +222,27 @@ test "commands near the room's end write nothing past any room, the room as the 
         .{ .first = .{ .insert_len = 0, .insert_code = 0, .copy_len = 100, .copy_code = 16, .symbol = 384 }, .count = 9 },
         .{ .first = literals_and_copy, .count = 120 },
         // Symbol 456, 300 literals, insert code 17, and a copy of 2: the literals take two runs,
-        // and the second may pass a room that held the margin when the command started.
+        // and the second may pass a space that held the margin when the command started.
         .{ .first = .{ .insert_len = 300, .insert_code = 17, .copy_len = 2, .copy_code = 0, .symbol = 456 }, .count = 6 },
         // Symbol 587, 250 literals and a copy of 20, copy code 11: one run, which may leave the
-        // copy's two chunks less room than they store into.
+        // copy's two chunks less space than they store into.
         .{ .first = .{ .insert_len = 250, .insert_code = 17, .copy_len = 20, .copy_code = 11, .symbol = 587 }, .count = 6 },
         // In turn with symbol 387, no literals and a copy of 250, copy code 19, which may leave
-        // less room than the two chunks: the command after it is Zig's.
+        // less space than the two chunks: the command after it is Zig's.
         .{ .first = literals_and_copy, .other = .{ .insert_len = 0, .insert_code = 0, .copy_len = 250, .copy_code = 19, .symbol = 387 }, .count = 12 },
     };
-    for (streams) |commands| try check_commands_rooms(distance_max, commands);
+    for (streams) |commands| try check_commands_spaces(distance_max, commands);
 }
 
-test "a block switch below the margin leaves its command to the room's checks, at every room" {
+test "a block switch below the margin leaves its command to the space's checks, at every space" {
     // Symbol 288, 40 literals, insert code 12, and a copy of 2: after a block switch the loop
-    // left below the margin, the literals may pass the room.
+    // left below the margin, the literals may pass the space.
     const command: Command = .{ .insert_len = 40, .insert_code = 12, .copy_len = 2, .copy_code = 0, .symbol = 288 };
-    try check_commands_rooms(distance_max, .{ .first = command, .count = switching_commands, .switches = true });
+    try check_commands_spaces(distance_max, .{ .first = command, .count = switching_commands, .switches = true });
 }
 const switching_commands = 12;
 
-test "a copy of each kind writes its octets into every room, and nothing past it" {
+test "a copy of each kind writes its octets into every space, and nothing past it" {
     // A distance for each kind of copy: an octet at a time, a fill, words of 8, and chunks of 16 at
     // three distances.
     const distances = [_]u8{ 5, 1, 12, 20, 40, 100 };
@@ -251,6 +251,6 @@ test "a copy of each kind writes its octets into every room, and nothing past it
     // chunk stores the most past the copy's end.
     const copies = [_]Copy{ .{ .len = 193, .symbol = 386, .code = 18 }, .{ .len = copy_len_max, .symbol = 389, .code = 21 } };
     for (distances) |distance| {
-        for (copies) |copy| try check_rooms(distance, copy);
+        for (copies) |copy| try check_spaces(distance, copy);
     }
 }

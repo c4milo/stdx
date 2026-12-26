@@ -263,7 +263,7 @@ inline fn repeat(comptime tallies: bool, into: Into, place: *Place, local: *Bits
         // path refuses it.
         if (at == 0) return false;
         // One store writes the copies and zeros after them, where every length is still zero.
-        // Near the array's end it has no room, and the checked path writes the copies.
+        // Near the array's end it has no space, and the checked path writes the copies.
         if (at + @sizeOf(u64) > into.lengths.len) return false;
         const previous = into.lengths[at - 1];
         if (tallies) tally_copies(into, place, @truncate(previous), count);

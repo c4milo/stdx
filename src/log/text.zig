@@ -248,7 +248,7 @@ const testing = std.testing;
 const json = @import("json");
 const claim_sets = @import("claims.zig").test_sets;
 
-/// The room of each value that a test writes, and the bytes of a string that it keeps.
+/// The space of each value that a test writes, and the bytes of a string that it keeps.
 const test_buffer_len = 128;
 const test_value_len_max = 64;
 
@@ -355,7 +355,7 @@ test "a line of a block keeps DQUOTE, and takes each other escape of a value" {
     try expect_value("[]", @as([]const []const u8, &.{}));
 }
 
-test "a value with no room fails at each length, and writes nothing past the buffer" {
+test "a value with no space fails at each length, and writes nothing past the buffer" {
     const bytes = "a \"\x1b\u{a0}\u{10ffff}\xff€";
     const expected = "\"a \\\"\\x1b\\u00a0\\U0010ffff\\ufffd€\"";
     for (0..expected.len) |len| {

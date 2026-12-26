@@ -148,7 +148,7 @@ const pair_len = 2;
 
 /// Decodes the streams' literals in pairs (Z2): one load of each stream, then a step of each in
 /// turn, each step's pair writing two literals and moving past the one or two it holds. A pass
-/// needs a load's bits in every stream and room for a pass's stores in every output; the loop
+/// needs a load's bits in every stream and space for a pass's stores in every output; the loop
 /// returns how many literals of each stream it wrote.
 fn decode_pair_loads(comptime count: usize, comptime bits_max: u4, table: *const huffman.Table, streams: [count][]const u8, outputs: [count][]u8, readers: *[count]codec.BackwardBitReader) [count]usize {
     const steps = comptime literals_per_load(bits_max);
@@ -169,7 +169,7 @@ fn decode_pair_loads(comptime count: usize, comptime bits_max: u4, table: *const
     return written;
 }
 
-/// Whether every output has room for a pass's stores past what it holds.
+/// Whether every output has space for a pass's stores past what it holds.
 inline fn pairs_fit(comptime count: usize, comptime steps: usize, outputs: [count][]u8, written: [count]usize) bool {
     inline for (outputs, written) |output, len| {
         if (output.len - len < steps * pair_len) return false;
@@ -178,7 +178,7 @@ inline fn pairs_fit(comptime count: usize, comptime steps: usize, outputs: [coun
 }
 
 /// One pass of `decode_pair_loads`: a load of each stream, then `steps` pairs of each in turn.
-/// `pairs_fit` found the room for every store, and the pairs table holds 2^11 cells, which the
+/// `pairs_fit` found the space for every store, and the pairs table holds 2^11 cells, which the
 /// word's top `bits_max` bits index whole (decision 17 keeps checks out of per-symbol loops).
 inline fn pair_pass(comptime count: usize, comptime bits_max: u4, comptime steps: usize, table: *const huffman.Table, sources: *const [count][]const u8, positions: *[count]usize, outputs: [count][]u8, written: *[count]usize) void {
     var words: [count]u64 = undefined;

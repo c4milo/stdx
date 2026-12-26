@@ -259,7 +259,7 @@ pub const Literal = extern struct {
         return if (found == no_place) null else found;
     }
 
-    /// True when the literal stands whole at `index`, which leaves room for it.
+    /// True when the literal stands whole at `index`, which leaves space for it.
     pub fn stands_at(literal: *const Literal, haystack: []const u8, index: usize) bool {
         return literal_compare.folded(haystack[index..][0..literal.len], &literal.octets, &literal.fold_octets);
     }

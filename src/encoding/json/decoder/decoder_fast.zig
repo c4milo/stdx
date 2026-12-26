@@ -1,11 +1,11 @@
 //! Claim J8 (decision 31): the decoder's next token in one straight line. At the start of a call
-//! between tokens, when the input holds all of the token and the output has room for its octets,
+//! between tokens, when the input holds all of the token and the output has space for its octets,
 //! it takes whitespace, at most one separator, and then a structural character, a name or a string
 //! of plain ASCII, a whole number with the octet that ends it, or a literal name.
 //!
 //! Every other case returns null having consumed nothing and changed nothing, and the checked path
 //! of decoder.zig takes the call from its start: an escape, a non-ASCII octet, a record separator,
-//! a token the input cuts, an output without the room, and every refusal. So every check an RFC
+//! a token the input cuts, an output without the space, and every refusal. So every check an RFC
 //! demands is the checked path's, which also names it.
 //!
 //! Every function here is inline, so the whole path compiles into the caller's loop whatever else
@@ -80,7 +80,7 @@ inline fn skip_record_separators(reader: *codec.Reader) usize {
 /// Decodes the next token, or returns null with nothing consumed and the state as it was. Where
 /// `in_place` is null, a name's, a string's or a number's octets go into the output. Else it gets
 /// them, and they stay in the input, or lie in the output where the walk changed some (decision
-/// 74). Either way the output must have room for them.
+/// 74). Either way the output must have space for them.
 pub inline fn token(decoder: *Decoder, comptime claims: Claims, reader: *codec.Reader, writer: *codec.Writer, in_place: ?*[]const u8) ?Outcome {
     assert(decoder.stage == .tokens and decoder.open == .none);
     // Between tokens, the UTF-8 check stands where `start_token` sets it: each continuation octet
@@ -150,10 +150,10 @@ inline fn value(decoder: *Decoder, expect: Expect, octet: u8, reader: *codec.Rea
     return number(decoder, reader, writer, in_place);
 }
 
-/// Takes a name or a string whose octets are a run of plain ASCII the output has room for, and its
+/// Takes a name or a string whose octets are a run of plain ASCII the output has space for, and its
 /// closing quotation mark.
 inline fn string(decoder: *Decoder, comptime claims: Claims, kind: Kind, reader: *codec.Reader, writer: *codec.Writer, in_place: ?*[]const u8) ?Outcome {
-    const window = reader.take_partial(writer.room_len());
+    const window = reader.take_partial(writer.space_len());
     reader.unread(window.len);
     const run_len = if (claims.decoder_string_vectors)
         wide.plain_len(decoder.level.with(claims), window)
@@ -172,14 +172,14 @@ inline fn string(decoder: *Decoder, comptime claims: Claims, kind: Kind, reader:
 
 /// Claim J16: a name or a string whose plain run stopped at an escape or a non-ASCII octet, its
 /// content at the reader's position, through J10's walk, which takes its escapes and its UTF-8
-/// (decoder_loop_copy.zig). The walk reads the input and writes the output's room as decision 16
-/// lets J10's loop, and leaves the octets past the token's in room the call does not report. Null
+/// (decoder_loop_copy.zig). The walk reads the input and writes the output's space as decision 16
+/// lets J10's loop, and leaves the octets past the token's in space the call does not report. Null
 /// where the walk leaves the string to the checked path, which names every refusal.
 inline fn walked(decoder: *Decoder, comptime claims: Claims, kind: Kind, reader: *codec.Reader, writer: *codec.Writer, in_place: ?*[]const u8) ?Outcome {
     const content = reader.take_partial(reader.remaining_len());
     reader.unread(content.len);
-    const room = writer.octets[writer.position..];
-    const copied = loop_copy.copy_blocks(claims, decoder.level, content, room, 0) orelse return null;
+    const space = writer.octets[writer.position..];
+    const copied = loop_copy.copy_blocks(claims, decoder.level, content, space, 0) orelse return null;
     // The content and its closing quotation mark.
     _ = reader.take(copied.input_len + 1) catch unreachable;
     const start = writer.position;
@@ -192,7 +192,7 @@ inline fn walked(decoder: *Decoder, comptime claims: Claims, kind: Kind, reader:
 /// Leaves the first `len` octets of `window`, a token's that the line changes none of: in the
 /// output, or, where `in_place` is not null, in the input where they lie (decision 74).
 inline fn leave(window: []const u8, len: usize, writer: *codec.Writer, in_place: ?*[]const u8) void {
-    assert(len <= window.len and len <= writer.room_len());
+    assert(len <= window.len and len <= writer.space_len());
     if (in_place) |octets| {
         octets.* = window[0..len];
     } else {
@@ -207,15 +207,15 @@ inline fn string_ended(decoder: *Decoder, kind: Kind) Outcome {
     return .{ .status = .token, .kind = kind };
 }
 
-/// Takes a whole number the output has room for, and leaves the octet that ends it unread.
+/// Takes a whole number the output has space for, and leaves the octet that ends it unread.
 inline fn number(decoder: *Decoder, reader: *codec.Reader, writer: *codec.Writer, in_place: ?*[]const u8) ?Outcome {
-    // One octet past the room, so a number that fills the output shows the octet that ends it.
+    // One octet past the space, so a number that fills the output shows the octet that ends it.
     // The reader's and the writer's steps are inline here: in the caller's loop, LLVM left them
     // calls.
-    const window = @call(.always_inline, codec.Reader.take_partial, .{ reader, writer.room_len() +| 1 });
+    const window = @call(.always_inline, codec.Reader.take_partial, .{ reader, writer.space_len() +| 1 });
     reader.unread(window.len);
     const ended = @call(.always_inline, number_grammar.ended_in, .{window}) orelse return null;
-    if (ended.len > writer.room_len()) return null;
+    if (ended.len > writer.space_len()) return null;
     _ = @call(.always_inline, codec.Reader.take, .{ reader, ended.len }) catch unreachable;
     leave(window, ended.len, writer, in_place);
     started(decoder, 1, ended.number);

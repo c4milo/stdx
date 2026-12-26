@@ -47,16 +47,16 @@ pub fn fill_plain(octets: []u8) void {
 
 /// A destination of `len` octets, `skew` octets past a multiple of `alignment`, with guards
 /// around it.
-pub const Room = struct {
+pub const Space = struct {
     storage: [guard_len + alignment + string_len_max + guard_len]u8 align(alignment) = @splat(guard_octet),
 
-    pub fn destination(self: *Room, skew: usize, len: usize) []u8 {
+    pub fn destination(self: *Space, skew: usize, len: usize) []u8 {
         return self.storage[guard_len + skew ..][0..len];
     }
 
     /// Requires `run_len` to be the run of plain ASCII that starts `source`, the destination to
     /// hold that run, and no octet outside the destination to be written.
-    pub fn expect(self: *const Room, skew: usize, source: []const u8, run_len: usize) !void {
+    pub fn expect(self: *const Space, skew: usize, source: []const u8, run_len: usize) !void {
         try testing.expectEqual(scan.plain_len_scalar(source), run_len);
         try testing.expectEqualSlices(u8, source[0..run_len], self.storage[guard_len + skew ..][0..run_len]);
         try testing.expect(std.mem.allEqual(u8, self.storage[0 .. guard_len + skew], guard_octet));
@@ -67,10 +67,10 @@ pub const Room = struct {
 /// Copies `source`, whose first `from` octets are plain ASCII, at `width`, as a caller that
 /// copied those octets does.
 fn expect_vector(comptime width: usize, from: usize, skew: usize, source: []const u8) !void {
-    var room: Room = .{};
-    const destination = room.destination(skew, source.len);
+    var space: Space = .{};
+    const destination = space.destination(skew, source.len);
     @memcpy(destination[0..from], source[0..from]);
-    try room.expect(skew, source, plain.copy_plain_vector(width, from, destination, source));
+    try space.expect(skew, source, plain.copy_plain_vector(width, from, destination, source));
 }
 
 /// The levels of claim J7 this CPU runs: the target's, and each wider one its features allow.
@@ -83,10 +83,10 @@ pub fn levels_run() []const wide.Level {
 /// CPU runs, as a caller that copied those octets does.
 fn expect_from(from: usize, skew: usize, source: []const u8) !void {
     for (levels_run()) |level| {
-        var room: Room = .{};
-        const destination = room.destination(skew, source.len);
+        var space: Space = .{};
+        const destination = space.destination(skew, source.len);
         @memcpy(destination[0..from], source[0..from]);
-        try room.expect(skew, source, plain.copy_from(level, destination, source, from));
+        try space.expect(skew, source, plain.copy_from(level, destination, source, from));
     }
 }
 

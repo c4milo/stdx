@@ -36,7 +36,7 @@ extern fn go_rebar_run(handle: usize, model: u32, haystack: [*]const u8, len: us
 /// alternation take about 40,000, and the date pattern under `(?i)` more.
 const storage_len = 1 << 22;
 
-/// stdx's side of a held-out pattern: its program in storage of its own, a searcher, and room
+/// stdx's side of a held-out pattern: its program in storage of its own, a searcher, and space
 /// for its groups.
 pub const Held = struct {
     storage: []regex.Instruction,

@@ -171,14 +171,14 @@ fn expect_judged(octets: []const u8) !void {
     try testing.expectEqual(if (valid) first_octets_scalar(octets) else null, count_short(octets));
 }
 
-/// The octets after a placed sequence: a whole character's room, so a character the sequence
+/// The octets after a placed sequence: a whole character's space, so a character the sequence
 /// starts is judged on its own octets and the letters after them.
-const room_after = constants.utf8_len_max;
+const space_after = constants.utf8_len_max;
 
 test "valid_short and count_short judge three edge octets at every place as the machine does" {
     const sequence_len = 3;
-    var buffer: [sequence_len + room_after]u8 = undefined;
-    for (0..room_after + 1) |offset| for (edge_octets) |first| for (edge_octets) |second| for (edge_octets) |third| {
+    var buffer: [sequence_len + space_after]u8 = undefined;
+    for (0..space_after + 1) |offset| for (edge_octets) |first| for (edge_octets) |second| for (edge_octets) |third| {
         @memset(&buffer, 'a');
         buffer[offset..][0..sequence_len].* = .{ first, second, third };
         try expect_judged(buffer[0 .. offset + sequence_len]);

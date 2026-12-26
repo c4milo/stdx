@@ -85,7 +85,7 @@ pub inline fn copy(destination: []u8, source: []const u8) void {
     destination[len >> 1] = source[len >> 1];
 }
 
-/// Writes two lowercase hexadecimal digits for each octet of `input` that `output` has room for,
+/// Writes two lowercase hexadecimal digits for each octet of `input` that `output` has space for,
 /// the more significant first, and returns how many octets of `input` it took (claim J2 off).
 pub fn hex_len_scalar(input: []const u8, output: []u8) usize {
     const len = @min(input.len, output.len / constants.hex_digits_per_octet);

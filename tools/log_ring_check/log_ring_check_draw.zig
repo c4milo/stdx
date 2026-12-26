@@ -15,7 +15,7 @@ pub const level_salt: u64 = 0x9e37_79b9_7f4a_7c15;
 pub const Outcome = enum {
     /// The ring took the record.
     taken,
-    /// The ring had no room, so the record dropped.
+    /// The ring had no space, so the record dropped.
     dropped,
     /// The record's level was off.
     off,

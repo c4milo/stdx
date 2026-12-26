@@ -68,7 +68,7 @@ pub inline fn fixed_tag(comptime number: u32, comptime T: type) @TypeOf(tag(numb
     });
 }
 
-/// A message whose length its writer learns last: `begin` leaves room for the length, and `finish`
+/// A message whose length its writer learns last: `begin` leaves space for the length, and `finish`
 /// fills it.
 pub const Message = struct {
     /// The first byte after the length.
@@ -127,7 +127,7 @@ pub const AnyValue = union(enum) {
 /// Writes `bytes`, whose length the compiler knows, so the copy is a few vector moves and no call.
 pub inline fn write_array(writer: *Writer, bytes: anytype) Error!void {
     const len = @typeInfo(@TypeOf(bytes)).array.len;
-    if (len > writer.room_len()) return error.NoSpaceLeft;
+    if (len > writer.space_len()) return error.NoSpaceLeft;
     writer.octets[writer.position..][0..len].* = bytes;
     writer.position += len;
 }
@@ -214,8 +214,8 @@ test "an attribute of each kind" {
         var writer: Writer = .init(&buffer);
         try write_attribute(&writer, constants.span_attributes, "k", case[0]);
         try testing.expectEqualSlices(u8, case[1], writer.written());
-        for (0..case[1].len) |room| {
-            var short: Writer = .init(buffer[0..room]);
+        for (0..case[1].len) |space| {
+            var short: Writer = .init(buffer[0..space]);
             try testing.expectError(error.NoSpaceLeft, write_attribute(&short, constants.span_attributes, "k", case[0]));
         }
     }

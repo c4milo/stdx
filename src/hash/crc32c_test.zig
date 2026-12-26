@@ -37,7 +37,7 @@ const fuzz_input_len_max = 8192;
 /// The long blocks the sample holds, so a test can cross two of them at any start within a word.
 const long_blocks_sampled = 3;
 
-/// The comptime branches the sample takes: two for each byte, with room to spare.
+/// The comptime branches the sample takes: two for each byte, with space to spare.
 const sample_quota = 100_000;
 
 /// The bytes the tests read: a fixed, irregular sequence, which starts on a word.

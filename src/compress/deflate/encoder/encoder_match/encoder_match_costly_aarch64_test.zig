@@ -158,9 +158,9 @@ test "the costly assembly continues a stream the Zig loop stopped, a waiting mat
     } else return error.SkipZigTest;
 }
 
-/// The symbols a nearly full block has room for: 1 to `rooms_few`, and `room_most`.
-const rooms_few = 3;
-const room_most = 100;
+/// The symbols a nearly full block has space for: 1 to `spaces_few`, and `space_most`.
+const spaces_few = 3;
+const space_most = 100;
 
 test "the costly assembly stops at a full block as the Zig loop does" {
     if (comptime runs) {
@@ -170,9 +170,9 @@ test "the costly assembly stops at a full block as the Zig loop does" {
         var three: Three = undefined;
         for ([_]Kind{ .{ .letters = letters_all }, .{ .copies = letters_english } }) |kind| {
             fill(&input, kind, 11);
-            for ([_]u16{ 1, rooms_few - 1, rooms_few, room_most }) |room| {
+            for ([_]u16{ 1, spaces_few - 1, spaces_few, space_most }) |space| {
                 start(&matcher, &block, &three, &input);
-                block.symbol_count = constants.block_symbols_max - room;
+                block.symbol_count = constants.block_symbols_max - space;
                 try expect_same(&matcher, &block, &three);
             }
         }

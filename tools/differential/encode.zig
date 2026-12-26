@@ -195,7 +195,7 @@ fn check_whole(comptime container: oracle.Container, comptime level: u4, run: *R
     const state = try run.arena.create(E);
     defer run.arena.destroy(state);
     state.init(platform.CpuFeatures.detect());
-    const written = state.encode_all(input, run.encoded) catch return fail(run, name, container, level, "encode_all ran out of room");
+    const written = state.encode_all(input, run.encoded) catch return fail(run, name, container, level, "encode_all ran out of space");
     if (written > E.encoded_len_max(input.len)) return fail(run, name, container, level, "the output passed encoded_len_max");
     const stream = run.encoded[0..written];
     try check_decoders(container, level, run, name, input, stream);
@@ -219,7 +219,7 @@ fn check_unchecked(comptime container: oracle.Container, comptime level: u4, run
     const state = try run.arena.create(E);
     defer run.arena.destroy(state);
     state.init(platform.CpuFeatures.detect());
-    const written = state.encode_all(input, run.split) catch return fail(run, name, container, level, "encode_all without runtime safety ran out of room");
+    const written = state.encode_all(input, run.split) catch return fail(run, name, container, level, "encode_all without runtime safety ran out of space");
     if (!std.mem.eql(u8, run.split[0..written], stream)) fail(run, name, container, level, "the encoder without runtime safety wrote other octets");
 }
 

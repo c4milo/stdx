@@ -64,7 +64,7 @@ const usage_exit_status = 2;
 /// The generated cases whose program may pass the storage of regex_answer.zig: a property under
 /// quantifiers nested three deep takes up to 81 copies, which a few cases in a million make. Each
 /// is left out, since `NoSpaceLeft` names the caller's storage and no refusal of the pattern
-/// (errors.zig). More than this many fails the check, so a compile that refuses for room where it
+/// (errors.zig). More than this many fails the check, so a compile that refuses for space where it
 /// should not cannot leave cases out unseen.
 const programs_too_large_max = 16;
 
@@ -391,9 +391,9 @@ const testing = std.testing;
 
 test "cut_log gives parts that start at a list of texts and hold the whole log" {
     const log = "# a comment\nNames\nstrings\n\"a\"\nregexps\n\"a\"\n0-1;0-1;0-1;0-1\nstrings\n\"b\"\nregexps\n\"b\"\n0-1;0-1;0-1;0-1\nstrings\n\"c\"\nregexps\n\"c\"\n0-1;0-1;0-1;0-1\n";
-    for ([_]usize{ 1, 2, 3, 8 }) |room| {
+    for ([_]usize{ 1, 2, 3, 8 }) |space| {
         var parts: [8][]const u8 = undefined;
-        const cut = cut_log(log, parts[0..room]);
+        const cut = cut_log(log, parts[0..space]);
         var len: usize = 0;
         for (cut, 0..) |part, index| {
             if (index > 0) try testing.expect(std.mem.startsWith(u8, part, texts_line[1..]));
@@ -401,9 +401,9 @@ test "cut_log gives parts that start at a list of texts and hold the whole log" 
             len += part.len;
         }
         try testing.expectEqual(log.len, len);
-        try testing.expect(cut.len <= room);
+        try testing.expect(cut.len <= space);
     }
-    // With room for more parts than the log has lists, each list of texts starts a part.
+    // With space for more parts than the log has lists, each list of texts starts a part.
     var parts: [8][]const u8 = undefined;
     const cut = cut_log(log, &parts);
     try testing.expectEqual(@as(usize, 3), std.mem.count(u8, log, texts_line));

@@ -9,7 +9,7 @@
 //!
 //! After the threads end, the check reads the notes. The consumer must have read each span that the
 //! ring took, in order, but for a span that no batch can hold. `dropped_spans` must give the exact
-//! count of the others. A span that drops while the ring had room fails the check.
+//! count of the others. A span that drops while the ring had space fails the check.
 //!
 //! On Linux, the build adds ThreadSanitizer. It reports each read that no acquire orders after its
 //! write.
@@ -83,7 +83,7 @@ const Round = struct {
         for (&round.taken, 0..) |*taken, index| {
             const producer = &round.tracer.producer;
             const before = producer.index.load(.monotonic);
-            // The consumer's index only grows, so the call sees this much room or more. The load
+            // The consumer's index only grows, so the call sees this much space or more. The load
             // orders nothing, so ThreadSanitizer still sees a load of `trace` that orders too little.
             const free_bytes = producer.storage.len - (before -% round.tracer.consumer.index.load(.monotonic));
             round.end_span(index);
@@ -148,7 +148,7 @@ const Round = struct {
     /// Requires the spans that the consumer read to be those that the ring took, in order.
     fn check(round: *const Round, totals: *Totals) !void {
         if (round.failure) |failure| return failure;
-        if (round.wrong_drops > 0) return error.DroppedWithRoom;
+        if (round.wrong_drops > 0) return error.DroppedWithSpace;
         var position: usize = 0;
         var dropped: u64 = 0;
         for (round.taken, 0..) |taken, index| {

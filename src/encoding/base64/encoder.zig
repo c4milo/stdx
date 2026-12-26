@@ -39,7 +39,7 @@ pub const Encoder = struct {
     /// The octets of a group not yet whole, `held_len` of them.
     held: [constants.group_octets - 1]u8,
     held_len: u8,
-    /// The letters of a quantum the output had no room for, `pending_written` of them written:
+    /// The letters of a quantum the output had no space for, `pending_written` of them written:
     /// a group's, or the final quantum's once `finish` came.
     pending: [constants.quantum_letters]u8,
     pending_len: u8,
@@ -110,14 +110,14 @@ pub const Encoder = struct {
     }
 
     fn run(self: *Encoder, comptime claims: Claims, reader: *codec.Reader, writer: *codec.Writer, flush: codec.Flush) codec.Status {
-        if (!self.write_pending(writer)) return .needs_room;
+        if (!self.write_pending(writer)) return .needs_space;
         if (self.part == .groups) {
-            if (!self.complete_held(reader, writer)) return .needs_room;
-            if (!self.write_groups(claims, reader, writer)) return .needs_room;
+            if (!self.complete_held(reader, writer)) return .needs_space;
+            if (!self.write_groups(claims, reader, writer)) return .needs_space;
             self.hold(reader);
             if (flush != .finish) return .needs_input;
             self.start_tail();
-            if (!self.write_pending(writer)) return .needs_room;
+            if (!self.write_pending(writer)) return .needs_space;
         }
         assert(self.part == .tail);
         self.part = .done;
@@ -125,7 +125,7 @@ pub const Encoder = struct {
     }
 
     /// Completes the group the octets held start, once the input gives the rest. False when the
-    /// output had no room for all of its letters.
+    /// output had no space for all of its letters.
     fn complete_held(self: *Encoder, reader: *codec.Reader, writer: *codec.Writer) bool {
         if (self.held_len == 0) return true;
         const missing = constants.group_octets - self.held_len;
@@ -138,18 +138,18 @@ pub const Encoder = struct {
         return self.write_quantum(self.quantum(group), writer);
     }
 
-    /// Writes the whole groups of the input, the last one in part when the output has no room for
+    /// Writes the whole groups of the input, the last one in part when the output has no space for
     /// all of its letters. False when the output filled first.
     fn write_groups(self: *Encoder, comptime claims: Claims, reader: *codec.Reader, writer: *codec.Writer) bool {
         if (self.held_len != 0) return true;
         if (claims.whole_groups) self.fast_groups(reader, writer);
         const by_input = reader.remaining_len() / constants.group_octets;
-        const by_room = writer.room_len() / constants.quantum_letters;
-        for (0..@min(by_input, by_room)) |_| {
+        const by_space = writer.space_len() / constants.quantum_letters;
+        for (0..@min(by_input, by_space)) |_| {
             const group = (reader.take(constants.group_octets) catch unreachable)[0..constants.group_octets].*;
             writer.write_all_short(&self.quantum(group)) catch unreachable;
         }
-        if (by_input <= by_room) return true;
+        if (by_input <= by_space) return true;
         const group = (reader.take(constants.group_octets) catch unreachable)[0..constants.group_octets].*;
         return self.write_quantum(self.quantum(group), writer);
     }

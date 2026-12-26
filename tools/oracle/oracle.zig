@@ -45,7 +45,7 @@ pub const Verdict = enum(c_int) {
     /// The input ended before the stream did.
     incomplete = 2,
     /// The output filled before the stream ended.
-    no_room = 3,
+    no_space = 3,
     /// The oracle could not run: an allocation or an argument failed.
     failed = 4,
 };
@@ -211,14 +211,14 @@ pub const ZstdEncoding = struct {
     content_size: bool = true,
 };
 
-/// libzstd's frame of `input` into `output`, or null when libzstd failed or `output` had no room.
+/// libzstd's frame of `input` into `output`, or null when libzstd failed or `output` had no space.
 pub fn zstd_encode(encoding: ZstdEncoding, input: []const u8, output: []u8) ?usize {
     const written = oracle_zstd_encode(encoding.level, encoding.window_log, @intFromBool(encoding.checksum), @intFromBool(encoding.content_size), input.ptr, input.len, output.ptr, output.len);
     return if (written == std.math.maxInt(usize)) null else written;
 }
 
 /// libzstd's decoding of every frame of `input` into `output`, or null when libzstd refused the
-/// input or `output` had no room.
+/// input or `output` had no space.
 pub fn zstd_decode(input: []const u8, output: []u8) ?usize {
     const written = oracle_zstd_decode(input.ptr, input.len, output.ptr, output.len);
     return if (written == std.math.maxInt(usize)) null else written;
@@ -237,7 +237,7 @@ pub fn zstd_context_free(context: *ZstdContext) void {
 }
 
 /// libzstd's one-shot decoding of every frame of `input` into `output` with `context`, or null
-/// when libzstd refused the input or `output` had no room.
+/// when libzstd refused the input or `output` had no space.
 pub fn zstd_decode_with(context: *ZstdContext, input: []const u8, output: []u8) ?usize {
     const written = oracle_zstd_decode_with(context, input.ptr, input.len, output.ptr, output.len);
     return if (written == std.math.maxInt(usize)) null else written;
@@ -350,7 +350,7 @@ test "both oracles report a cut input, a full output and a wrong checksum" {
         // leaves its input open, as a streaming caller's is.
         try testing.expectEqual(Verdict.incomplete, decode(.gzip, encoded[0 .. encoded_len - 1], &decoded).verdict);
         try testing.expectEqual(Verdict.incomplete, decode(.raw, encoded[0..0], &decoded).verdict);
-        try testing.expectEqual(Verdict.no_room, decode(.gzip, encoded[0..encoded_len], decoded[0..8]).verdict);
+        try testing.expectEqual(Verdict.no_space, decode(.gzip, encoded[0..encoded_len], decoded[0..8]).verdict);
         // RFC 1952 §2.3.1: CRC32 is the first of the eight trailer octets.
         var corrupt = encoded;
         corrupt[encoded_len - 8] ^= 1;
@@ -372,7 +372,7 @@ test "every checksum binding gives the check values" {
     try testing.expectEqual(0xcbf43926, zlib_crc32(zlib_crc32(0, check[0..4]), check[4..]));
 }
 
-test "libzstd's Content_Checksum binding repeats for one input, differs for another, and needs room" {
+test "libzstd's Content_Checksum binding repeats for one input, differs for another, and needs space" {
     var frame: [256]u8 = undefined;
     const empty = zstd_content_checksum("", &frame) orelse return error.TestUnexpectedResult;
     try testing.expectEqual(empty, zstd_content_checksum("", &frame));
@@ -410,19 +410,19 @@ test "a kept libzstd context decodes one frame after another" {
     try testing.expectEqual(null, zstd_decode_with(context, frame[0..frame_len], &output));
 }
 
-test "libzstd's streaming verdict: ok, refused, incomplete and no room" {
+test "libzstd's streaming verdict: ok, refused, incomplete and no space" {
     const text = "zstd frames, zstd frames, zstd frames, and more zstd frames";
     var frame: [256]u8 = undefined;
     var output: [text.len]u8 = undefined;
     const frame_len = zstd_encode(.{ .level = 3 }, text, &frame) orelse return error.TestUnexpectedResult;
-    // libzstd's streaming decoder reads the Content_Checksum only while the output has room.
-    var roomy: [text.len + 1]u8 = undefined;
-    const whole = zstd_decode_verdict(frame[0..frame_len], &roomy, 23);
+    // libzstd's streaming decoder reads the Content_Checksum only while the output has space.
+    var ample: [text.len + 1]u8 = undefined;
+    const whole = zstd_decode_verdict(frame[0..frame_len], &ample, 23);
     try testing.expectEqual(Result{ .verdict = .ok, .consumed = frame_len, .written = text.len }, whole);
-    try testing.expectEqualStrings(text, roomy[0..text.len]);
-    try testing.expectEqual(.incomplete, zstd_decode_verdict(frame[0 .. frame_len - 1], &roomy, 23).verdict);
-    try testing.expectEqual(.incomplete, zstd_decode_verdict("", &roomy, 23).verdict);
-    try testing.expectEqual(.no_room, zstd_decode_verdict(frame[0..frame_len], output[0..10], 23).verdict);
+    try testing.expectEqualStrings(text, ample[0..text.len]);
+    try testing.expectEqual(.incomplete, zstd_decode_verdict(frame[0 .. frame_len - 1], &ample, 23).verdict);
+    try testing.expectEqual(.incomplete, zstd_decode_verdict("", &ample, 23).verdict);
+    try testing.expectEqual(.no_space, zstd_decode_verdict(frame[0..frame_len], output[0..10], 23).verdict);
     // Without a Content_Checksum, a frame ends when its last octet is written, even into an output
     // of exactly its size.
     const bare_len = zstd_encode(.{ .level = 3, .checksum = false }, text, &frame) orelse return error.TestUnexpectedResult;

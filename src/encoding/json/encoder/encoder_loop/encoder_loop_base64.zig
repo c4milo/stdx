@@ -27,7 +27,7 @@ pub fn features_of(level: wide.Level) platform.CpuFeatures {
 }
 
 /// Writes `octets` as one whole string of base 64 letters at `output[written..]` and moves
-/// `written` past it, when the output has room for all of it, and returns true; else writes
+/// `written` past it, when the output has space for all of it, and returns true; else writes
 /// nothing, changes nothing and returns false. The encoder then stands after a string, as the
 /// checked path leaves it after a string of these letters.
 pub inline fn take_letters(encoder: *Encoder, comptime claims: Claims, octets: []const u8, output: []u8, written: *usize) bool {
@@ -59,7 +59,7 @@ pub inline fn take_member_letters(encoder: *Encoder, comptime claims: Claims, na
 }
 
 /// Writes the string of `octets`' letters at the loop's place and moves the loop past it, when
-/// the output has room for all of it, and returns true; else writes nothing and returns false.
+/// the output has space for all of it, and returns true; else writes nothing and returns false.
 inline fn letters(loop: *Loop, comptime claims: Claims, octets: []const u8) bool {
     @setRuntimeSafety(claims.encoder_token_loop_runtime_safety or runtime_safety_kept);
     const letters_len = base64.Encoder.encoded_len(octets.len, true);
@@ -72,12 +72,12 @@ inline fn letters(loop: *Loop, comptime claims: Claims, octets: []const u8) bool
     return true;
 }
 
-/// The letters of `octets` into `room`, which holds them all. Out of line: a value of base 64 pays
+/// The letters of `octets` into `space`, which holds them all. Out of line: a value of base 64 pays
 /// one call, and the method's step stays small.
-noinline fn letters_whole(level: wide.Level, octets: []const u8, room: []u8) usize {
+noinline fn letters_whole(level: wide.Level, octets: []const u8, space: []u8) usize {
     var encoder: base64.Encoder = undefined;
     encoder.init(.{}, features_of(level));
-    return encoder.encode_all(octets, room) catch unreachable;
+    return encoder.encode_all(octets, space) catch unreachable;
 }
 
 comptime {
@@ -86,7 +86,7 @@ comptime {
     assert(constants.base64_piece_letters == base64.Encoder.encoded_len(constants.base64_piece_octets, true));
 }
 
-test "take_letters writes a whole value where the room holds it, and nothing where it does not" {
+test "take_letters writes a whole value where the space holds it, and nothing where it does not" {
     const testing = std.testing;
     var encoder: Encoder = undefined;
     encoder.init(.text, .required, .minified, platform.CpuFeatures.detect());

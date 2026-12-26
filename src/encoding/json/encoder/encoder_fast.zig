@@ -1,5 +1,5 @@
 //! Claim J9 (decision 31): the encoder's whole token in one straight line. At the start of a
-//! token, when the call's input holds all of its octets and the output has room for every octet it
+//! token, when the call's input holds all of its octets and the output has space for every octet it
 //! writes, the encoder writes them without holding any in `pending`: the record separator that
 //! starts a sequence's text, the value separator before the token, the token, and the line feed
 //! that ends a sequence's text (RFC 7464 §2.2).
@@ -8,7 +8,7 @@
 //! text that is one whole number, a number it formats, and a literal name. Every other case returns
 //! null having consumed nothing, written nothing and changed nothing, and the checked path of
 //! encoder.zig takes the call from its start: a name or a string with an octet to escape or a
-//! non-ASCII one, a token whose octets go on in a later call, an output without the room, and every
+//! non-ASCII one, a token whose octets go on in a later call, an output without the space, and every
 //! refusal. So every check an RFC demands is the checked path's, which also names it.
 //!
 //! It leaves the state the checked path leaves, field for field, which encoder_fast_test.zig
@@ -97,7 +97,7 @@ pub inline fn token(encoder: *Encoder, comptime claims: Claims, value: Token, re
     const body = body_of(encoder, claims, value, reader, &buffer) orelse return null;
     const ends_text = ends_text_after(encoder, kind);
     const frame: Frame = .of(encoder, kind, ends_text);
-    if (frame.len() + body.len() > writer.room_len()) return null;
+    if (frame.len() + body.len() > writer.space_len()) return null;
     if (frame.record_separator) writer.write_octet(constants.record_separator) catch unreachable;
     if (frame.value_separator) writer.write_octet(constants.value_separator) catch unreachable;
     write_body(claims, encoder.level, body, reader, writer);

@@ -45,7 +45,7 @@ comptime {
 }
 
 /// The fragment of a class whose ranges are in order and apart, which the builder's direction
-/// reads. Null where a reverse class finds no room: its open nodes would hold more than
+/// reads. Null where a reverse class finds no space: its open nodes would hold more than
 /// `utf8_open_transitions_max` transitions, or the storage past the program cannot hold its
 /// sorted sequences and the program both. The caller then writes one alternative for each
 /// sequence. Out of line, so that a class of few ranges does not pay for the frame.
@@ -58,7 +58,7 @@ pub noinline fn class(builder: *Builder, scalars: []const ScalarRange) fragment.
         .reverse => compiler.reverse(scalars),
     };
     return built catch |err| {
-        // Forward, only the storage can be full. In reverse, the sorted sequences took room that
+        // Forward, only the storage can be full. In reverse, the sorted sequences took space that
         // the alternatives may fit in.
         if (builder.direction == .forward) return err;
         builder.truncate(begin);
@@ -96,17 +96,17 @@ const Compiler = struct {
         const builder = compiler.builder;
         const free = std.mem.sliceAsBytes(builder.instructions[builder.len..]);
         const capacity = free.len / @sizeOf(Key);
-        const room = std.mem.bytesAsSlice(Key, free[0 .. capacity * @sizeOf(Key)]);
-        // The keys fill the room from its end, so the program keeps the octets before them.
+        const space = std.mem.bytesAsSlice(Key, free[0 .. capacity * @sizeOf(Key)]);
+        // The keys fill the space from its end, so the program keeps the octets before them.
         var count: usize = 0;
         for (scalars) |range| {
             var splitter = utf8_ranges.Splitter.init(range.lo, range.hi);
             while (splitter.next()) |sequence| : (count += 1) {
                 if (count == capacity) return error.NoSpaceLeft;
-                room[capacity - 1 - count] = reversed_key(sequence);
+                space[capacity - 1 - count] = reversed_key(sequence);
             }
         }
-        const keys = room[capacity - count ..];
+        const keys = space[capacity - count ..];
         std.sort.pdq(Key, keys, {}, key_less);
         const sort_begin = builder.len + (capacity - count) * @sizeOf(Key) / @sizeOf(Instruction);
         var below: Builder = .{ .instructions = builder.instructions[0..sort_begin], .len = builder.len, .direction = builder.direction, .held = builder.held };

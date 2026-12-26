@@ -87,27 +87,27 @@ const Lockstep = struct {
 
     /// Makes one call on each encoder with the same pieces. Returns the progress, or null once both
     /// refused alike.
-    fn call(self: *Lockstep, comptime pair: Pair, value: Token, input: []const u8, room_len: usize) !?codec.Progress {
-        const fast_room = self.fast_output[self.written..][0..room_len];
-        const checked_room = self.checked_output[self.written..][0..room_len];
-        const fast_result = self.fast.encode_with(pair.fast, value, input, fast_room);
-        const checked_progress = self.checked.encode_with(pair.checked, value, input, checked_room) catch |err| {
+    fn call(self: *Lockstep, comptime pair: Pair, value: Token, input: []const u8, space_len: usize) !?codec.Progress {
+        const fast_space = self.fast_output[self.written..][0..space_len];
+        const checked_space = self.checked_output[self.written..][0..space_len];
+        const fast_result = self.fast.encode_with(pair.fast, value, input, fast_space);
+        const checked_progress = self.checked.encode_with(pair.checked, value, input, checked_space) catch |err| {
             try testing.expectError(err, fast_result);
             return null;
         };
         const fast_progress = try fast_result;
         try testing.expectEqual(checked_progress, fast_progress);
-        try testing.expectEqualSlices(u8, checked_room[0..checked_progress.written], fast_room[0..fast_progress.written]);
+        try testing.expectEqualSlices(u8, checked_space[0..checked_progress.written], fast_space[0..fast_progress.written]);
         try expect_same_state(&self.fast, &self.checked);
         self.written += checked_progress.written;
         return checked_progress;
     }
 
-    /// The room of the next call: all that is left when `split` is false, and else the piece
+    /// The space of the next call: all that is left when `split` is false, and else the piece
     /// `schedule` draws.
-    fn next_room_len(self: *const Lockstep, schedule: *codec.testing.split.Schedule, split: bool) usize {
-        const room_left = text_len_max - self.written;
-        return if (split) schedule.piece_len(room_left) else room_left;
+    fn next_space_len(self: *const Lockstep, schedule: *codec.testing.split.Schedule, split: bool) usize {
+        const space_left = text_len_max - self.written;
+        return if (split) schedule.piece_len(space_left) else space_left;
     }
 
     /// Encodes one item's token in the pieces `schedule` draws, or whole when `split` is false.
@@ -120,12 +120,12 @@ const Lockstep = struct {
             const input_len = if (split) schedule.piece_len(left) else left;
             const last = consumed + input_len == item.octets.len;
             const token_piece = encoder_test.piece_token(item.token, last);
-            const progress = try self.call(pair, token_piece, item.octets[consumed..][0..input_len], self.next_room_len(schedule, split)) orelse return false;
+            const progress = try self.call(pair, token_piece, item.octets[consumed..][0..input_len], self.next_space_len(schedule, split)) orelse return false;
             consumed += progress.consumed;
             switch (progress.status) {
                 .done => return false,
                 .needs_input => if (last) return true,
-                .needs_room => if (self.written == text_len_max) return error.TestOutputFull,
+                .needs_space => if (self.written == text_len_max) return error.TestOutputFull,
             }
         }
         return error.TestNoProgress;
@@ -217,13 +217,13 @@ test "the fast path steps aside at the depth limit, where the checked path refus
 }
 
 test "a token that fills the output exactly is written, and one octet more is not" {
-    const cases = [_]struct { item: Item, room: usize, taken: bool }{
-        .{ .item = with(.string, "abc"), .room = 5, .taken = true },
-        .{ .item = with(.string, "abc"), .room = 4, .taken = false },
-        .{ .item = with(.hex, "\x01\x02"), .room = 6, .taken = true },
-        .{ .item = with(.hex, "\x01\x02"), .room = 5, .taken = false },
-        .{ .item = .{ .token = .{ .unsigned = 12345 } }, .room = 5, .taken = true },
-        .{ .item = .{ .token = .{ .unsigned = 12345 } }, .room = 4, .taken = false },
+    const cases = [_]struct { item: Item, space: usize, taken: bool }{
+        .{ .item = with(.string, "abc"), .space = 5, .taken = true },
+        .{ .item = with(.string, "abc"), .space = 4, .taken = false },
+        .{ .item = with(.hex, "\x01\x02"), .space = 6, .taken = true },
+        .{ .item = with(.hex, "\x01\x02"), .space = 5, .taken = false },
+        .{ .item = .{ .token = .{ .unsigned = 12345 } }, .space = 5, .taken = true },
+        .{ .item = .{ .token = .{ .unsigned = 12345 } }, .space = 4, .taken = false },
     };
     for (cases) |case| {
         var encoder: Encoder = undefined;
@@ -231,10 +231,10 @@ test "a token that fills the output exactly is written, and one octet more is no
         const before = encoder;
         var output: [text_len_max]u8 = undefined;
         var reader = codec.Reader.init(case.item.octets);
-        var writer = codec.Writer.init(output[0..case.room]);
+        var writer = codec.Writer.init(output[0..case.space]);
         const status = encoder_fast.token(&encoder, claims.vector, case.item.token, &reader, &writer);
         try testing.expectEqual(case.taken, status != null);
-        try testing.expectEqual(if (case.taken) case.room else 0, writer.position);
+        try testing.expectEqual(if (case.taken) case.space else 0, writer.position);
         if (!case.taken) try expect_same_state(&encoder, &before);
     }
 }

@@ -63,7 +63,7 @@ const State = extern struct {
 /// margin, or a symbol it leaves for `decode_rare` with the margins held, at least
 /// `fast.refill_bits` bits in the buffer, and none of that symbol's bits used.
 pub fn decode_common(loop: *fast.Loop, codes: fast.Codes) fast.Stop {
-    if (loop.rest.len < fast.input_slack or loop.room() < fast.output_slack) return .margin;
+    if (loop.rest.len < fast.input_slack or loop.space() < fast.output_slack) return .margin;
     assert(loop.count <= @bitSizeOf(u64));
     // The masks index no entry past their tables.
     assert(loop.literal_length_mask < lookup.LiteralLengthTable.len and loop.distance_mask < lookup.DistanceTable.len);
@@ -184,7 +184,7 @@ comptime {
     const distance_bits_max = constants.distance_table_bits + std.mem.max(u7, &constants.distance_extra_bits);
     assert(length_bits_max + distance_bits_max + 2 * constants.literal_length_table_bits <= @bitSizeOf(u64));
     assert(length_bits_max + distance_bits_max + constants.literal_length_table_bits <= fast.refill_bits);
-    // The rest of a match's copies reach no further than the margin's room.
+    // The rest of a match's copies reach no further than the margin's space.
     assert(std.mem.alignForward(usize, constants.match_len_max, constants.copy_chunk_len) <= fast.output_slack);
 }
 

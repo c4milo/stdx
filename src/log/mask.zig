@@ -216,7 +216,7 @@ fn token(key: *const KeyedHash, bytes: []const u8) ?[token_len]u8 {
 
 const testing = std.testing;
 
-/// The room of each value that a test writes.
+/// The space of each value that a test writes.
 const test_buffer_len = 64;
 
 fn expect_redacted(field_value: anytype) !void {

@@ -76,38 +76,38 @@ fn item_len(cut: *list.Cut, len: usize, comptime field_mask: ?mask.Mask, value_l
         _ = cut.take(mask.token_len);
         return string_len(len, value_len_max);
     }
-    const room = cut.take(len) orelse return len;
-    return @min(len, @as(usize, room) + 1);
+    const space = cut.take(len) orelse return len;
+    return @min(len, @as(usize, space) + 1);
 }
 
-/// The room of a record after its `Captured` struct: the slices of its lists, then the bytes of its
+/// The space of a record after its `Captured` struct: the slices of its lists, then the bytes of its
 /// strings and items.
-const Room = struct {
+const Space = struct {
     slices: usize = 0,
     bytes: usize = 0,
 
-    /// Adds the room of `field_value`.
-    fn add(room: *Room, field_value: anytype, comptime field_mask: ?mask.Mask, value_len_max: u32) void {
+    /// Adds the space of `field_value`.
+    fn add(space: *Space, field_value: anytype, comptime field_mask: ?mask.Mask, value_len_max: u32) void {
         switch (comptime value.kind_of(@TypeOf(field_value))) {
-            .string => room.bytes += string_len(field_value.len, value_len_max),
-            .hex => room.bytes += hex_len(field_value.bytes.len, value_len_max),
-            .list => room.add_items(list.items_of(&field_value), field_mask, value_len_max),
-            .optional => if (field_value) |inner| room.add(inner, field_mask, value_len_max),
+            .string => space.bytes += string_len(field_value.len, value_len_max),
+            .hex => space.bytes += hex_len(field_value.bytes.len, value_len_max),
+            .list => space.add_items(list.items_of(&field_value), field_mask, value_len_max),
+            .optional => if (field_value) |inner| space.add(inner, field_mask, value_len_max),
             else => {},
         }
     }
 
-    fn add_items(room: *Room, items: anytype, comptime field_mask: ?mask.Mask, value_len_max: u32) void {
+    fn add_items(space: *Space, items: anytype, comptime field_mask: ?mask.Mask, value_len_max: u32) void {
         var cut = list.cut_of(value_len_max);
         for (items) |item| {
             if (cut.ended) break;
-            room.slices += 1;
-            room.bytes += item_len(&cut, item.len, field_mask, value_len_max);
+            space.slices += 1;
+            space.bytes += item_len(&cut, item.len, field_mask, value_len_max);
         }
     }
 };
 
-/// The parts of a record's room that the copy has not filled yet.
+/// The parts of a record's space that the copy has not filled yet.
 const Arena = struct {
     slices: [][]const u8,
     bytes: []u8,
@@ -130,7 +130,7 @@ const Arena = struct {
         };
     }
 
-    /// Copies the items that the record keeps, as `Room.add_items` counts them.
+    /// Copies the items that the record keeps, as `Space.add_items` counts them.
     fn copy_items(arena: *Arena, items: anytype, comptime field_mask: ?mask.Mask, value_len_max: u32) []const []const u8 {
         var cut = list.cut_of(value_len_max);
         const slices = arena.slices;
@@ -145,15 +145,15 @@ const Arena = struct {
     }
 };
 
-/// The bytes of a record whose values `room` holds after its header and its struct.
-fn record_len(comptime Struct: type, room: *const Room) usize {
+/// The bytes of a record whose values `space` holds after its header and its struct.
+fn record_len(comptime Struct: type, space: *const Space) usize {
     const slices_offset = std.mem.alignForward(usize, ring.header_len + @sizeOf(Struct), @alignOf([]const u8));
-    const bytes_offset = slices_offset + room.slices * @sizeOf([]const u8);
-    return std.mem.alignForward(usize, bytes_offset + room.bytes, constants.record_align);
+    const bytes_offset = slices_offset + space.slices * @sizeOf([]const u8);
+    return std.mem.alignForward(usize, bytes_offset + space.bytes, constants.record_align);
 }
 
 /// Copies a record of `fields` into `target`, with a header that names `writers` and `logger`. It
-/// drops the record, and counts it, when the ring has no room for it.
+/// drops the record, and counts it, when the ring has no space for it.
 pub fn write(
     target: *ring.Ring,
     writers: *const ring.Writers,
@@ -165,18 +165,18 @@ pub fn write(
 ) void {
     const Struct = Captured(@TypeOf(fields), masks);
     const struct_fields = @typeInfo(Struct).@"struct".fields;
-    var room: Room = .{};
+    var space: Space = .{};
     inline for (struct_fields) |field| {
         if (comptime field.is_comptime) continue;
-        room.add(@field(fields, field.name), comptime mask.of(masks, field.name), value_len_max);
+        space.add(@field(fields, field.name), comptime mask.of(masks, field.name), value_len_max);
     }
-    const len = record_len(Struct, &room);
+    const len = record_len(Struct, &space);
     const reserved = ring.reserve(target, len) orelse return ring.drop(target);
     reserved.header().* = .{ .writers = writers, .logger = logger, .stamp = stamp.*, .len = len, .dropped = 0 };
     const slices_offset = std.mem.alignForward(usize, ring.header_len + @sizeOf(Struct), @alignOf([]const u8));
-    const bytes_offset = slices_offset + room.slices * @sizeOf([]const u8);
+    const bytes_offset = slices_offset + space.slices * @sizeOf([]const u8);
     const slices: [*][]const u8 = @ptrCast(@alignCast(reserved.bytes[slices_offset..].ptr));
-    var arena: Arena = .{ .slices = slices[0..room.slices], .bytes = reserved.bytes[bytes_offset..][0..room.bytes] };
+    var arena: Arena = .{ .slices = slices[0..space.slices], .bytes = reserved.bytes[bytes_offset..][0..space.bytes] };
     const captured: *Struct = @ptrCast(@alignCast(reserved.bytes[ring.header_len..].ptr));
     inline for (struct_fields) |field| {
         if (comptime field.is_comptime) continue;
@@ -196,15 +196,15 @@ test "a capture keeps one byte past the cut of a string, a hex and a list" {
     try testing.expectEqual(5, string_len(9, 4));
     try testing.expectEqual(3, hex_len(9, 4));
     try testing.expectEqual(2, hex_len(2, 4));
-    var room: Room = .{};
+    var space: Space = .{};
     // The cut keeps "ab", "cd" and one byte of "ef" in 7 bytes, so the capture keeps two of "ef".
-    room.add(&[_][]const u8{ "ab", "cd", "ef", "gh" }, null, 7);
-    try testing.expectEqual(Room{ .slices = 3, .bytes = 6 }, room);
+    space.add(&[_][]const u8{ "ab", "cd", "ef", "gh" }, null, 7);
+    try testing.expectEqual(Space{ .slices = 3, .bytes = 6 }, space);
     // A token counts 32 bytes, and a list of tokens in 40 bytes keeps one token and a part of the
     // next, so the capture keeps two items, each up to `value_len_max` and one more byte.
-    var tokens: Room = .{};
+    var tokens: Space = .{};
     tokens.add(&[_][]const u8{ "a" ** 50, "b", "c" }, .keyed_hash, 40);
-    try testing.expectEqual(Room{ .slices = 2, .bytes = 42 }, tokens);
+    try testing.expectEqual(Space{ .slices = 2, .bytes = 42 }, tokens);
 }
 
 test "a field that redact masks, and a field of the comptime, keep no byte" {

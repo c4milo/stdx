@@ -239,7 +239,7 @@ fn write_caller(writer: *codec.Writer, caller: std.builtin.SourceLocation, place
 const testing = std.testing;
 const claim_sets = @import("claims.zig").test_sets;
 
-/// The room of each record that a test writes.
+/// The space of each record that a test writes.
 const test_buffer_len = 256;
 
 /// 2026-12-06T17:04:05.123Z.
@@ -349,7 +349,7 @@ test "a masked field writes its mask's text, and the others go out as text value
     );
 }
 
-test "a record with no room fails at each length, and writes nothing past the buffer" {
+test "a record with no space fails at each length, and writes nothing past the buffer" {
     const expected = "17:04:05 INFO  <a/b.zig:7> api: served path=\"/a b\"\n";
     const head: record.Head = .{ .prefix = "api", .context = "", .value_len_max = 64, .keyed_hash = &mask.no_keyed_hash };
     const stamp: record.Stamp = .{ .time = .{ .unix_milliseconds = afternoon_milliseconds }, .caller = location("a/b.zig", 7) };
@@ -478,7 +478,7 @@ const empty_head_ascii: record.Head = .{
     .color_profile = .ascii,
 };
 
-test "a styled record with no room fails at each length, and writes nothing past the buffer" {
+test "a styled record with no space fails at each length, and writes nothing past the buffer" {
     const expected = "\x1b[1;38;5;86mINFO\x1b[m  \x1b[2m<a/b.zig:7>\x1b[m \x1b[1;2mapi:\x1b[m \x1b[2mn\x1b[m\x1b[2m=\x1b[m1\n";
     var head: record.Head = .{ .prefix = "api", .context = "", .value_len_max = 64, .keyed_hash = &mask.no_keyed_hash };
     head.color_profile = .true_color;

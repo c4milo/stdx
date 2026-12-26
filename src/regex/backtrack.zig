@@ -86,7 +86,7 @@ pub fn find(matcher: *Matcher, haystack: []const u8, start: usize, end: usize) ?
     return matcher.span();
 }
 
-/// How a path ended: at `match`, failed, or with no room on the stack for an entry it must keep.
+/// How a path ended: at `match`, failed, or with no space on the stack for an entry it must keep.
 const Outcome = enum { matched, failed, full };
 
 const Search = struct {
@@ -103,7 +103,7 @@ const Search = struct {
     slots: []u64,
 
     /// True where a path from `entry` at the span's start reaches `match`, false where none
-    /// does, and null where the stack has no room for an entry the search must keep.
+    /// does, and null where the stack has no space for an entry the search must keep.
     fn run(search: *Search, entry: u32) ?bool {
         if (!search.push(entry, search.start)) return null;
         // Each entry is pushed by a split or a save that a visit passed, so the entries are at

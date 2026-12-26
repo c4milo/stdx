@@ -27,7 +27,7 @@ pub const short_piece_len_min: usize = 2;
 pub const short_piece_len_max: usize = 16;
 pub const long_piece_len_max: usize = 4096;
 
-/// The split driver draws one of these piece kinds for every input piece and every output room,
+/// The split driver draws one of these piece kinds for every input piece and every output space,
 /// each with this weight out of `piece_weight_total`: empty, one octet, short, long, everything.
 pub const piece_weights = [_]u8{ 1, 2, 2, 2, 1 };
 pub const piece_weight_total: u8 = 8;
@@ -46,7 +46,7 @@ pub const flush_hold_period: u64 = 2;
 /// The octet the split driver writes over a state's old slot after moving it.
 pub const moved_state_fill: u8 = 0xaa;
 
-/// The most calls the split driver makes per octet of input and room, beyond
+/// The most calls the split driver makes per octet of input and space, beyond
 /// `driver_calls_floor`. A codec that needs more is not making progress (invariant 8).
 pub const driver_calls_per_octet_max: usize = 4;
 pub const driver_calls_floor: usize = 64;

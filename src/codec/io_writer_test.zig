@@ -17,12 +17,12 @@ const Copy = struct {
     /// Whether octets were taken since the last flush.
     unflushed: bool,
     /// The marker the encoder still has to write, or 0.
-    owed: u8,
+    pending: u8,
     done: bool,
 
     pub fn init(self: *Copy, features: CpuFeatures) void {
         _ = features;
-        self.* = .{ .unflushed = false, .owed = 0, .done = false };
+        self.* = .{ .unflushed = false, .pending = 0, .done = false };
     }
 
     pub fn encode(self: *Copy, input: []const u8, output: []u8, mode: status.Flush) status.Progress {
@@ -30,17 +30,17 @@ const Copy = struct {
         const len = @min(input.len, output.len);
         @memcpy(output[0..len], input[0..len]);
         if (len > 0) self.unflushed = true;
-        if (len < input.len) return .{ .consumed = len, .written = len, .status = .needs_room };
-        if (self.owed == 0) self.owed = switch (mode) {
+        if (len < input.len) return .{ .consumed = len, .written = len, .status = .needs_space };
+        if (self.pending == 0) self.pending = switch (mode) {
             .none => return .{ .consumed = len, .written = len, .status = .needs_input },
             .flush => if (self.unflushed) flush_marker else return .{ .consumed = len, .written = len, .status = .needs_input },
             .finish => end_marker,
         };
-        if (len == output.len) return .{ .consumed = len, .written = len, .status = .needs_room };
-        output[len] = self.owed;
+        if (len == output.len) return .{ .consumed = len, .written = len, .status = .needs_space };
+        output[len] = self.pending;
         self.unflushed = false;
-        self.done = self.owed == end_marker;
-        self.owed = 0;
+        self.done = self.pending == end_marker;
+        self.pending = 0;
         return .{ .consumed = len, .written = len + 1, .status = if (self.done) .done else .needs_input };
     }
 
@@ -54,7 +54,7 @@ const CopyWriter = io_writer.IoWriter(Copy, 0);
 test "an IoWriter encodes what the caller writes, flushes, and ends the stream" {
     var storage: [32]u8 = undefined;
     var destination_buffer: [4]u8 = undefined;
-    var destination: io_parts.RoomDestination = undefined;
+    var destination: io_parts.SpaceDestination = undefined;
     destination.init(&storage, storage.len, &destination_buffer);
     var buffer: [3]u8 = undefined;
     var writer: CopyWriter = undefined;
@@ -70,19 +70,19 @@ test "an IoWriter encodes what the caller writes, flushes, and ends the stream" 
 }
 
 test "an IoWriter keeps its state across each WriteFailed of its destination" {
-    for (1..4) |room_len| {
+    for (1..4) |space_len| {
         for ([_]usize{ 0, 1, 5 }) |buffer_len| {
             var storage: [32]u8 = undefined;
             var destination_buffer: [2]u8 = undefined;
-            var destination: io_parts.RoomDestination = undefined;
+            var destination: io_parts.SpaceDestination = undefined;
             destination.init(&storage, 0, &destination_buffer);
             var buffer: [5]u8 = undefined;
             var writer: CopyWriter = undefined;
             writer.init(&destination.interface, buffer[0..buffer_len], .{});
-            try io_parts.write_in_parts(&writer, &destination, "hello", room_len);
-            try io_parts.end_in_parts(&writer, &destination, false, room_len);
-            try io_parts.write_in_parts(&writer, &destination, "world", room_len);
-            try io_parts.end_in_parts(&writer, &destination, true, room_len);
+            try io_parts.write_in_parts(&writer, &destination, "hello", space_len);
+            try io_parts.end_in_parts(&writer, &destination, false, space_len);
+            try io_parts.write_in_parts(&writer, &destination, "world", space_len);
+            try io_parts.end_in_parts(&writer, &destination, true, space_len);
             try testing.expectEqualStrings("hello|world.", destination.written());
         }
     }
@@ -91,7 +91,7 @@ test "an IoWriter keeps its state across each WriteFailed of its destination" {
 test "an IoWriter encodes a repeated slice" {
     var storage: [16]u8 = undefined;
     var destination_buffer: [16]u8 = undefined;
-    var destination: io_parts.RoomDestination = undefined;
+    var destination: io_parts.SpaceDestination = undefined;
     destination.init(&storage, storage.len, &destination_buffer);
     var writer: CopyWriter = undefined;
     writer.init(&destination.interface, &.{}, .{});
@@ -106,7 +106,7 @@ test "an IoWriter encodes a repeated slice" {
 test "an IoWriter's drain takes the first slice that is not empty, else the repeated one" {
     var storage: [16]u8 = undefined;
     var destination_buffer: [16]u8 = undefined;
-    var destination: io_parts.RoomDestination = undefined;
+    var destination: io_parts.SpaceDestination = undefined;
     destination.init(&storage, storage.len, &destination_buffer);
     var writer: CopyWriter = undefined;
     writer.init(&destination.interface, &.{}, .{});
@@ -121,7 +121,7 @@ test "an IoWriter's drain takes the first slice that is not empty, else the repe
 test "an IoWriter encodes its buffered octets before the octets of a write that does not fit" {
     var storage: [16]u8 = undefined;
     var destination_buffer: [16]u8 = undefined;
-    var destination: io_parts.RoomDestination = undefined;
+    var destination: io_parts.SpaceDestination = undefined;
     destination.init(&storage, storage.len, &destination_buffer);
     var buffer: [3]u8 = undefined;
     var writer: CopyWriter = undefined;

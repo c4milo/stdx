@@ -21,9 +21,9 @@ pub fn number(decoder: *Decoder, reader: *codec.Reader, writer: *codec.Writer, p
         var next = decoder.number;
         switch (next.accept(octet)) {
             .taken => {
-                if (writer.room_len() == 0) {
+                if (writer.space_len() == 0) {
                     reader.unread(1);
-                    return .{ .status = .needs_room, .kind = .number };
+                    return .{ .status = .needs_space, .kind = .number };
                 }
                 decoder.number = next;
                 writer.write_octet(octet) catch unreachable;

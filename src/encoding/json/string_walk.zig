@@ -1,7 +1,7 @@
 //! The walk over a string's octets that the token loops of claims J10 and J11 take past its plain
 //! ASCII: blocks of 16 copied as they are checked (claims J3 and J5), 32 past a run's ASCII in the
 //! walks of the AVX2 variant object (string_walk_wide.zig), and the runs of a string's scans
-//! where fewer octets of input or room than a block's are left. Each loop then takes the
+//! where fewer octets of input or space than a block's are left. Each loop then takes the
 //! octet that stopped the walk: the decoder a string's escape or its closing quotation mark, the
 //! encoder an octet a string must escape. Checked a run at a time, a text whose lines end in
 //! escapes restarted its run at each, and the UTF-8 check took under half of its time (design §8
@@ -213,7 +213,7 @@ pub const Walk = struct {
     }
 
     /// Takes the run of octets a string carries as they are, where fewer octets of input or of
-    /// room than a block's are left: plain ASCII at `level`'s width (claim J7), and past a
+    /// space than a block's are left: plain ASCII at `level`'s width (claim J7), and past a
     /// non-ASCII octet, whole UTF-8 characters too (claim J5).
     pub inline fn take_run(self: *Walk, comptime claims: Claims, level: wide.Level) void {
         const window = self.input[0..@min(self.input.len, self.output.len)];

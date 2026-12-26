@@ -48,7 +48,7 @@ const far_len = 70_000;
 const far_offset_value = 4_194_304;
 const far_odds = 4;
 
-/// Room for a section of the most sequences, far ones.
+/// Space for a section of the most sequences, far ones.
 const section_len_max = 524_288;
 
 /// State that outlives one test's stack frame: a block's sequences and codes are large.
@@ -102,7 +102,7 @@ test "a section fits an output of exactly its length, and not one octet less" {
         try encoder_sequences.write_section(&writer, &sequences, &codes, &state);
         const section_len = writer.position;
         @memcpy(expected[0..section_len], writer.written());
-        // The bitstream's last sequences go through the checked path, as the room runs short.
+        // The bitstream's last sequences go through the checked path, as the space runs short.
         state.init();
         writer = codec.Writer.init(octets[0..section_len]);
         try encoder_sequences.write_section(&writer, &sequences, &codes, &state);

@@ -23,7 +23,7 @@ fn toy_step(toy: *Toy, input: []const u8, output: []u8) !Progress {
     }
     // At most `toy.remaining` octets, 255 at most, so the loop is bounded by the header's octet.
     for (0..toy.remaining) |_| {
-        if (writer.room_len() == 0) return .{ .consumed = reader.consumed(), .written = writer.position, .status = .needs_room };
+        if (writer.space_len() == 0) return .{ .consumed = reader.consumed(), .written = writer.position, .status = .needs_space };
         const octet = reader.take_octet() catch {
             return .{ .consumed = reader.consumed(), .written = writer.position, .status = .needs_input };
         };
@@ -50,7 +50,7 @@ fn pointer_toy_step(toy: *PointerToy, input: []const u8, output: []u8) !Progress
         toy.header_read = true;
     }
     for (0..toy.counter.*) |_| {
-        if (writer.room_len() == 0) return .{ .consumed = reader.consumed(), .written = writer.position, .status = .needs_room };
+        if (writer.space_len() == 0) return .{ .consumed = reader.consumed(), .written = writer.position, .status = .needs_space };
         const octet = reader.take_octet() catch {
             return .{ .consumed = reader.consumed(), .written = writer.position, .status = .needs_input };
         };
@@ -81,7 +81,7 @@ test "every seed decodes the toy stream to its body and stops at its end" {
     }
 }
 
-test "a cut stream ends needing input, and a small output ends needing room" {
+test "a cut stream ends needing input, and a small output ends needing space" {
     var buffer: [300]u8 = undefined;
     const stream = toy_stream(&buffer, 100, "");
     for (0..100) |seed| {
@@ -93,7 +93,7 @@ test "a cut stream ends needing input, and a small output ends needing room" {
 
         states = .{ .{}, .{} };
         const small = try split.drive(Toy, &states, toy_step, stream, output[0..30], seed);
-        try testing.expectEqual(.needs_room, small.status);
+        try testing.expectEqual(.needs_space, small.status);
         try testing.expectEqual(30, small.written);
     }
 }
@@ -158,32 +158,32 @@ test "the generator gives the published SplitMix64 values for seed 0" {
 const ToyEncoder = struct {
     taken: usize = 0,
     flushed_at: usize = 0,
-    marker_owed: bool = false,
+    marker_pending: bool = false,
 };
 
 fn toy_encode(toy: *ToyEncoder, input: []const u8, output: []u8, flush: split_status.Flush) Progress {
     var writer = Writer.init(output);
-    if (toy.marker_owed) {
-        writer.write_octet('|') catch return .{ .consumed = 0, .written = 0, .status = .needs_room };
-        toy.marker_owed = false;
+    if (toy.marker_pending) {
+        writer.write_octet('|') catch return .{ .consumed = 0, .written = 0, .status = .needs_space };
+        toy.marker_pending = false;
     }
     const taken = writer.write_partial(input);
     toy.taken += taken;
-    if (taken < input.len) return .{ .consumed = taken, .written = writer.position, .status = .needs_room };
+    if (taken < input.len) return .{ .consumed = taken, .written = writer.position, .status = .needs_space };
     switch (flush) {
         .none => return .{ .consumed = taken, .written = writer.position, .status = .needs_input },
         .flush => {
             if (toy.taken > toy.flushed_at) {
                 toy.flushed_at = toy.taken;
                 writer.write_octet('|') catch {
-                    toy.marker_owed = true;
-                    return .{ .consumed = taken, .written = writer.position, .status = .needs_room };
+                    toy.marker_pending = true;
+                    return .{ .consumed = taken, .written = writer.position, .status = .needs_space };
                 };
             }
             return .{ .consumed = taken, .written = writer.position, .status = .needs_input };
         },
         .finish => {
-            writer.write_octet('.') catch return .{ .consumed = taken, .written = writer.position, .status = .needs_room };
+            writer.write_octet('.') catch return .{ .consumed = taken, .written = writer.position, .status = .needs_space };
             return .{ .consumed = taken, .written = writer.position, .status = .done };
         },
     }

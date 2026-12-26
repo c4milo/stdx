@@ -38,7 +38,7 @@ const Tables = [constants.literal_contexts_count]*const LiteralTable;
 /// 7932 §7.1, §7.3), refilling while the input's margin holds; and the phase after the command's
 /// last literal, into `phase`. The caller has checked that the buffer holds a code's bits or that
 /// the margin holds, so the run writes at least one literal.
-pub inline fn literals(comptime claims: Claims, comptime room: fast.Room, loop: *Loop, literal_tables: *LiteralTables, state: *State, phase: *Phase) void {
+pub inline fn literals(comptime claims: Claims, comptime space: fast.Space, loop: *Loop, literal_tables: *LiteralTables, state: *State, phase: *Phase) void {
     @setRuntimeSafety(!claims.unchecked_loop);
     assert(state.command.insert_left > 0);
     assert(loop.count >= constants.code_len_max or loop.has_input_margin(!claims.unchecked_loop));
@@ -47,9 +47,9 @@ pub inline fn literals(comptime claims: Claims, comptime room: fast.Room, loop: 
     if (literal_tables.block_type != block_type) look_up_literal_tables(literal_tables, state, block_type);
     // 32 bits wide: a 9-bit variable, as `chunk_len_max` would make it, goes through memory.
     var batch: u32 = @min(state.command.insert_left, blocks.count_left, constants.chunk_len_max);
-    // Decision 32: below the margin, the batch fits the room, which the caller has checked holds an
+    // Decision 32: below the margin, the batch fits the space, which the caller has checked holds an
     // octet; above it, the margin holds a whole batch.
-    if (room == .each_write and loop.room(!claims.unchecked_loop) < batch) batch = @intCast(loop.room(!claims.unchecked_loop));
+    if (space == .each_write and loop.space(!claims.unchecked_loop) < batch) batch = @intCast(loop.space(!claims.unchecked_loop));
     assert(batch >= 1);
     const written = run(claims, loop, literal_tables, state.context_modes[block_type], prefix_reader.literal_entry_mode(state), batch);
     assert(written >= 1);

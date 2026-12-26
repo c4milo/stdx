@@ -1,5 +1,5 @@
 //! Dictionary words in the fast path's straight loop (RFC 7932 §8): what a word leaves for the
-//! commands after it, p1 and p2 and the bits, with the room and the trailer the loop needs.
+//! commands after it, p1 and p2 and the bits, with the space and the trailer the loop needs.
 
 const std = @import("std");
 const codec = @import("codec");
@@ -286,8 +286,8 @@ test "a word whose distance takes 16 extra bits decodes on the fast path" {
 /// symbol 196, a copy of 28, copy code 12 and 3 extra bits, at the distance code 0, the last
 /// distance, 4 (§4): the word's last 4 octets, repeated. `transform.apply_wide` copies
 /// `transform.body_copy_len` octets after the prefix, 1 octet more than a command of 4 octets and
-/// the two chunks kept past it take, and the copy brings a word to every room from 36 octets up:
-/// only the check of a word's own room keeps that octet inside the output, in the loop and in the
+/// the two chunks kept past it take, and the copy brings a word to every space from 36 octets up:
+/// only the check of a word's own space keeps that octet inside the output, in the loop and in the
 /// Zig the loop leaves the word to.
 const prefixed_word_symbol = 130;
 const prefixed_copy_symbol = 196;
@@ -303,7 +303,7 @@ const prefixed_word_distance = 1 + (prefixed_word_transform << dictionary.bits[s
 const prefixed_word_distance_code = 42;
 const prefixed_word_extra_bits = 14;
 const prefixed_word_offset = (constants.coded_distance_base << prefixed_word_extra_bits) - constants.coded_distance_bias;
-const prefixed_room_past = 512;
+const prefixed_space_past = 512;
 
 fn prefixed_pairs_stream(stream: *Stream) void {
     const copy = constants.copy_length_codes[prefixed_copy_code];
@@ -340,7 +340,7 @@ fn prefixed_pairs_expected(expected: *[prefixed_pairs * prefixed_pair_len]u8) !v
     }
 }
 
-test "words behind a prefix write nothing past any room, in the loop or in the Zig it leaves them to" {
+test "words behind a prefix write nothing past any space, in the loop or in the Zig it leaves them to" {
     // The prefix puts the body's copy past the 4 octets of the command and the two chunks.
     try testing.expectEqualStrings(prefixed_word_prefix, transform.table[prefixed_word_transform].prefix);
     try testing.expect(prefixed_word_prefix.len + transform.body_copy_len > short_word_len + constants.copy_chunk_len + constants.copy_chunk_len);
@@ -351,16 +351,16 @@ test "words behind a prefix write nothing past any room, in the loop or in the Z
     try prefixed_pairs_expected(&expected);
     // Two sentinels, since an octet of DICT may equal one of them.
     for ([_]u8{ 0xff, 0x00 }) |sentinel| {
-        var output: [expected.len + prefixed_room_past + prefixed_room_past]u8 = undefined;
-        for (0..expected.len + prefixed_room_past + 1) |room| {
+        var output: [expected.len + prefixed_space_past + prefixed_space_past]u8 = undefined;
+        for (0..expected.len + prefixed_space_past + 1) |space| {
             @memset(&output, sentinel);
             var decoder: Decoder = undefined;
             decoder.init(platform.CpuFeatures.detect());
-            const progress = try decoder.decode(stream.written(), output[0..room]);
-            const written = @min(room, expected.len);
+            const progress = try decoder.decode(stream.written(), output[0..space]);
+            const written = @min(space, expected.len);
             try testing.expectEqual(written, progress.written);
             try testing.expectEqualSlices(u8, expected[0..written], output[0..written]);
-            for (output[room..]) |octet| try testing.expectEqual(sentinel, octet);
+            for (output[space..]) |octet| try testing.expectEqual(sentinel, octet);
         }
     }
 }

@@ -13,10 +13,10 @@ const fast = @import("decoder_fast.zig");
 /// The most octets a copy's stores reach past its end: a chunk less one, its last chunk's.
 const copy_overrun_max = constants.copy_chunk_len - 1;
 
-/// The room of a copy of more than a chunk, from `at` back to `back` with x13 free: the loop takes
+/// The space of a copy of more than a chunk, from `at` back to `back` with x13 free: the loop takes
 /// it where its octets and its overrun end inside the output, `x3 + len + overrun <= x4 + margin`;
 /// Zig takes it otherwise.
-fn long_copy_room(comptime at: []const u8, comptime back: []const u8) []const u8 {
+fn long_copy_space(comptime at: []const u8, comptime back: []const u8) []const u8 {
     return std.fmt.comptimePrint(
         \\{[at]s}:
         \\    add x13, x3, x27
@@ -89,7 +89,7 @@ pub const distance =
     \\    cmp x26, x13
     \\    ccmp x26, x28, #2, ls
     \\    b.hi 35f
-    \\    // A copy of more than a chunk (38) where the room holds it.
+    \\    // A copy of more than a chunk (38) where the space holds it.
     \\    cmp w27, #{[chunk_len_max]}
     \\    b.hi 38f
     \\39:
@@ -134,14 +134,14 @@ pub const distance =
     \\    sub x13, x3, x5
     \\    cmp x26, x13
     \\    b.hi 35f
-    \\    // The copy, of 69 octets at most (asserted), needs no room past the margin's.
+    \\    // The copy, of 69 octets at most (asserted), needs no space past the margin's.
     \\    cmp w27, w12
     \\    b.hi 91f
 ;
 
 /// The copy (S4, RFC 7932 §10): chunks of 16 where the distance holds one, of 8 where it holds one,
 /// a fill for a distance of 1, and an octet at a time below 8; each reads octets written before it,
-/// and the margin's room holds the last chunk's overrun. Then p1 and p2, the meta-block's octets,
+/// and the margin's space holds the last chunk's overrun. Then p1 and p2, the meta-block's octets,
 /// and the next command.
 pub const copy =
     \\41:
@@ -271,9 +271,9 @@ pub const word =
 
 /// The blocks the common path passes over, each entered by a branch it leaves untaken and ending in
 /// a branch back: the refills that need the input's slack checked, for a command's extra bits (12),
-/// a run's literal (28, 29 and 73) and a distance (32), the room of a copy of more than a chunk
+/// a run's literal (28, 29 and 73) and a distance (32), the space of a copy of more than a chunk
 /// (38), a distance past this call's output or the window (35), the second level of each lookup
-/// (50 to 53 and 58), a word's room (93), and the room taken as the octets left (94, 95, 97, 98).
+/// (50 to 53 and 58), a word's space (93), and the space taken as the octets left (94, 95, 97, 98).
 pub const cold =
     \\12:
     \\    cmp x1, x2
@@ -305,7 +305,7 @@ pub const cold =
 ++ "\n" ++ refill("x14") ++
     \\
     \\    b 72b
-++ "\n" ++ long_copy_room("38", "39") ++
+++ "\n" ++ long_copy_space("38", "39") ++
     \\
     \\35:
     \\    // A distance past the octets the reference can reach names a dictionary word (RFC 7932
@@ -324,8 +324,8 @@ pub const cold =
     "\n" ++ second_level("x23", "x27", "x14", "x28", "58", "59") ++
     \\
     \\93:
-    \\    // A word's transform takes `transform.wide_output_len` octets of room whatever the word's
-    \\    // length: past the room, Zig takes the word (90), its distance's bits unused.
+    \\    // A word's transform takes `transform.wide_output_len` octets of space whatever the word's
+    \\    // length: past the space, Zig takes the word (90), its distance's bits unused.
     \\    ldr x14, [x0, #{[word_limit]}]
     \\    cmp x3, x14
     \\    b.hi 90f
@@ -334,11 +334,11 @@ pub const cold =
     \\    // The input's slack gone: Zig takes the command (80).
     \\    cmp x1, x2
     \\    b.hi 80f
-    \\    // Less than the margin's room (decisions 16 and 32). The loop goes on with the room's
+    \\    // Less than the margin's space (decisions 16 and 32). The loop goes on with the space's
     \\    // octets, less the two chunks a copy may store past its length, as the octets left
     \\    // where the meta-block has more: the checks of RFC 7932 §9.3 then keep a command's
     \\    // literals and its copy inside the output. x4 holds all ones from here, in the machine
-    \\    // too, and the machine the octets taken off, which the exit adds back (99). No room past
+    \\    // too, and the machine the octets taken off, which the exit adds back (99). No space past
     \\    // the two chunks: Zig takes the command (80).
     \\    add x13, x4, #{[margin_less_reserve]}
     \\    subs x13, x13, x3
@@ -370,7 +370,7 @@ pub const cold =
     \\    b 20b
     \\95:
     \\    // The same after the literals: the distance checks the copy against the octets left.
-    \\    // No room past the two chunks: Zig takes the distance (89).
+    \\    // No space past the two chunks: Zig takes the distance (89).
     \\    add x13, x4, #{[margin_less_reserve]}
     \\    subs x13, x13, x3
     \\    b.ls 89f
@@ -383,7 +383,7 @@ pub const cold =
     \\    str x14, [x0, #{[budget_delta]}]
     \\    b 30b
     \\98:
-    \\    // No octet left after the literals: the meta-block's (88), or the room's, which leaves
+    \\    // No octet left after the literals: the meta-block's (88), or the space's, which leaves
     \\    // the distance to Zig (89).
     \\    ldr x13, [x0, #{[budget_delta]}]
     \\    cbz x13, 88f
@@ -440,7 +440,7 @@ pub const exits =
     \\    mov x14, #{[phase_literal]}
     \\    b 99f
     \\88:
-    \\    // No octet left: the room's, which leaves the next command to Zig (80), or the
+    \\    // No octet left: the space's, which leaves the next command to Zig (80), or the
     \\    // meta-block's.
     \\    ldr x13, [x0, #{[budget_delta]}]
     \\    cbnz x13, 80b
@@ -459,8 +459,8 @@ pub const exits =
     \\    mov x13, #{[link_stop]}
     \\    mov x14, #{[phase_distance]}
     \\99:
-    \\    // Where the room was the octets left (97), the meta-block's come back, and Zig, whose
-    \\    // chain checks no room where the margin held, goes on from the phase alone.
+    \\    // Where the space was the octets left (97), the meta-block's come back, and Zig, whose
+    \\    // chain checks no space where the margin held, goes on from the phase alone.
     \\    ldr x23, [x0, #{[output_limit]}]
     \\    cmn x23, #1
     \\    b.ne 79f

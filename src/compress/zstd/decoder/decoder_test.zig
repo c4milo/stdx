@@ -202,7 +202,7 @@ test "a bad magic, a reserved block type, a checksum and a content size that dis
     try testing.expectEqual(.unsupported, decoder_module.refusal(error.WindowTooLarge));
 }
 
-test "a cut frame asks for more input, and a full output for more room" {
+test "a cut frame asks for more input, and a full output for more space" {
     var writer: FrameWriter = .{};
     _ = standard_frame(&writer);
     var decoder: Decoder = undefined;
@@ -227,12 +227,12 @@ test "a block the input holds whole decodes from it, and moves into the state wh
     try testing.expect(std.mem.allEqual(u8, &decoder.block_octets, sentinel));
     try testing.expectEqual(.done, (try decoder.decode(writer.written()[block_end..], output[text.len..])).status);
     try testing.expectEqualStrings(text, output[0..text.len]);
-    // Room for the raw and repeated blocks and 2 octets of the compressed one: the call takes the
+    // Space for the raw and repeated blocks and 2 octets of the compressed one: the call takes the
     // block, and the next resumes it from the state with the checksum alone as input.
     decoder.init(.{});
     @memset(&decoder.block_octets, sentinel);
     const first = try decoder.decode(writer.written(), output[0..10]);
-    try testing.expectEqual(codec.Progress{ .consumed = block_end, .written = 10, .status = .needs_room }, first);
+    try testing.expectEqual(codec.Progress{ .consumed = block_end, .written = 10, .status = .needs_space }, first);
     const rest = try decoder.decode(writer.written()[block_end..], output[first.written..]);
     try testing.expectEqual(.done, rest.status);
     try testing.expectEqualStrings(text, output[0 .. first.written + rest.written]);

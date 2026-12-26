@@ -20,7 +20,7 @@ pub fn free(context: *Context) void {
 }
 
 /// libzstd's frame of `input` into `output` with `context`, or null when libzstd failed or
-/// `output` had no room.
+/// `output` had no space.
 pub fn encode(context: *Context, input: []const u8, output: []u8) ?usize {
     const written = oracle_zstd_encode_with(context, input.ptr, input.len, output.ptr, output.len);
     return if (written == std.math.maxInt(usize)) null else written;

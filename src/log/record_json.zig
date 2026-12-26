@@ -233,7 +233,7 @@ fn write_piece(encoder: *json.Encoder, comptime claims: Claims, writer: *codec.W
     const json_claims: json.Claims = .{ .encoder_string_vectors = claims.string_vectors };
     const progress = encoder.encode_with(json_claims, .{ .string = piece }, octets, writer.octets[writer.position..]) catch unreachable;
     writer.position += progress.written;
-    if (progress.status == .needs_room) return error.NoSpaceLeft;
+    if (progress.status == .needs_space) return error.NoSpaceLeft;
     assert(progress.consumed == octets.len);
 }
 
@@ -242,7 +242,7 @@ fn write_piece(encoder: *json.Encoder, comptime claims: Claims, writer: *codec.W
 const testing = std.testing;
 const claim_sets = @import("claims.zig").test_sets;
 
-/// The room of each record that a test writes.
+/// The space of each record that a test writes.
 const test_buffer_len = 256;
 
 /// The bytes of a string that the tests of values keep.
@@ -398,7 +398,7 @@ test "a masked field writes its mask's text as a JSON string, and the others go 
     );
 }
 
-test "a JSON record with no room fails at each length, and writes nothing past the buffer" {
+test "a JSON record with no space fails at each length, and writes nothing past the buffer" {
     const expected = "\x1e{\"level\":\"info\",\"prefix\":\"api\",\"msg\":\"served\",\"path\":\"/a\\u007fb\"}\n";
     const head: Head = .{ .prefix = "api", .context = "", .value_len_max = 64, .keyed_hash = &mask.no_keyed_hash };
     var whole: [expected.len]u8 = undefined;

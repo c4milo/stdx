@@ -11,7 +11,7 @@ const plain_copy = @import("../../plain_copy.zig");
 const copies = @import("../../plain_copy_test.zig");
 const plain = @import("encoder_loop_plain.zig");
 
-const Room = copies.Room;
+const Space = copies.Space;
 const fill_plain = copies.fill_plain;
 const draw = copies.draw;
 const edges = copies.edges;
@@ -23,8 +23,8 @@ const seeded_cases = copies.seeded_cases;
 /// Copies `source` as the token loop does, at every level of claim J7 this CPU runs.
 fn expect_copy(skew: usize, source: []const u8) !void {
     for (copies.levels_run()) |level| {
-        var room: Room = .{};
-        try room.expect(skew, source, plain.copy_plain(level, room.destination(skew, source.len), source));
+        var space: Space = .{};
+        try space.expect(skew, source, plain.copy_plain(level, space.destination(skew, source.len), source));
     }
 }
 

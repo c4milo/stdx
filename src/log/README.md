@@ -73,10 +73,10 @@ level=info msg="server stopped"
 Each call writes its record into the writer's buffer, whole. The record stays there until the
 writer sends it:
 
-- When the buffer has no room for the record, the call flushes the writer once and tries again.
+- When the buffer has no space for the record, the call flushes the writer once and tries again.
   The flush sends the whole records before it.
 - `Options.flush` says when else the logger flushes. The default, `.when_full`, flushes only to
-  make room. So flush the writer at the end of your program, as `run_server` does.
+  make space. So flush the writer at the end of your program, as `run_server` does.
 - `.each_record` flushes the writer after each record, as `std.log` does.
 
 A level call returns no error. When a record does not go out, the call drops it, and the logger
@@ -734,7 +734,7 @@ time=2026-12-06T17:04:05.123Z level=info prefix=api msg=served worker=3 status=4
   whole records as fit, so the sink makes one write for many records.
 - A capture copies no byte of a field that `.redact` masks. The drain computes each keyed hash.
 
-When the ring has no room, the capture drops the record and counts it. It never waits for room.
+When the ring has no space, the capture drops the record and counts it. It never waits for space.
 The drain then writes the count at `warn`, before the next record that the ring takes:
 
 ```text
@@ -866,7 +866,7 @@ stamp. The first row holds those, and a call that writes nothing. In ns a record
   It takes 88 to 179 instructions, against 851 to 2,130 for the same record into a writer.
 - **Give each thread that logs its own logger.** A logger with a ring or a writer belongs to one
   thread, so a call takes no lock. `std.log`'s default `logFn` locks stderr for each message.
-- **Size the ring for your largest burst.** A capture never waits for room. When the ring is full,
+- **Size the ring for your largest burst.** A capture never waits for space. When the ring is full,
   the capture drops the record and counts it, and a `dropped` record shows the count.
 - **With a writer, keep `.flush = .when_full`.** One write then sends many records. `.each_record`
   makes a write for each record, which took 3.0 to 3.5 times the time of `.when_full` above.
@@ -987,5 +987,5 @@ Each limit is a constant of `stdx.log.constants`.
   limit stops the program.
 - No constant bounds a whole record: its length grows with the fields of its call. A string value
   keeps `Options.value_len_max` bytes at most, and an escape writes up to six bytes for one byte
-  of a value. A test that logs your largest fields shows the room that your records need. A
+  of a value. A test that logs your largest fields shows the space that your records need. A
   record longer than the writer's buffer drops, and `dropped_records` counts it.

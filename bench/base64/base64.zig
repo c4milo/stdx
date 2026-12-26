@@ -37,10 +37,10 @@ const zig_std = 2;
 const stdx = 3;
 const checked = 4;
 
-extern fn rust_base64_encode(input: [*]const u8, len: usize, output: [*]u8, room: usize) callconv(.c) usize;
-extern fn rust_base64_decode(text: [*]const u8, len: usize, output: [*]u8, room: usize) callconv(.c) usize;
-extern fn go_base64_encode(input: [*]const u8, len: usize, output: [*]u8, room: usize) callconv(.c) i64;
-extern fn go_base64_decode(text: [*]const u8, len: usize, output: [*]u8, room: usize) callconv(.c) i64;
+extern fn rust_base64_encode(input: [*]const u8, len: usize, output: [*]u8, space: usize) callconv(.c) usize;
+extern fn rust_base64_decode(text: [*]const u8, len: usize, output: [*]u8, space: usize) callconv(.c) usize;
+extern fn go_base64_encode(input: [*]const u8, len: usize, output: [*]u8, space: usize) callconv(.c) i64;
+extern fn go_base64_decode(text: [*]const u8, len: usize, output: [*]u8, space: usize) callconv(.c) i64;
 
 /// The CPU's features, as a caller detects them once and passes them to each codec (decision 21).
 var features: platform.CpuFeatures = .{};
@@ -117,7 +117,7 @@ pub fn main(init: std.process.Init) !void {
     for (input) |*octet| octet.* = @truncate(generator.next());
     const text = try arena.alloc(u8, base64.Encoder.encoded_len(size_max, true));
     const letters = try arena.alloc(u8, text.len);
-    // Go's DecodedLen counts a text's pad characters as octets, so the room holds a group more.
+    // Go's DecodedLen counts a text's pad characters as octets, so the space holds a group more.
     const back = try arena.alloc(u8, size_max + base64.constants.group_octets);
 
     try check_agrees(input, text, letters, back);

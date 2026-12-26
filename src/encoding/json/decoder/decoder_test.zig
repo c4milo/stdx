@@ -72,7 +72,7 @@ pub fn decode_whole_with(comptime claims_used: claims.Claims, features: platform
             .token => transcript.add(progress.kind.?, output[0..progress.written]),
             .done => return .done,
             .needs_input => return .truncated,
-            .needs_room => unreachable,
+            .needs_space => unreachable,
         }
     }
     unreachable;
@@ -106,8 +106,8 @@ const SplitDrive = struct {
     fn call(self: *SplitDrive, decoder: *Decoder, schedule: *codec.testing.split.Schedule) !?Verdict {
         const input = self.input[self.consumed..][0..schedule.piece_len(self.input.len - self.consumed)];
         const piece: Piece = if (self.consumed + input.len == self.input.len) .last else .more;
-        const room = self.content[self.content_len..][0..schedule.piece_len(self.content.len - self.content_len)];
-        const progress = decoder.decode(input, room, piece) catch |err| return .{ .refused = err };
+        const space = self.content[self.content_len..][0..schedule.piece_len(self.content.len - self.content_len)];
+        const progress = decoder.decode(input, space, piece) catch |err| return .{ .refused = err };
         self.consumed += progress.consumed;
         self.content_len += progress.written;
         switch (progress.status) {
@@ -117,7 +117,7 @@ const SplitDrive = struct {
             },
             .done => return .done,
             .needs_input => if (piece == .last) return .truncated,
-            .needs_room => if (self.content_len == self.content.len) return error.TestContentFull,
+            .needs_space => if (self.content_len == self.content.len) return error.TestContentFull,
         }
         return null;
     }

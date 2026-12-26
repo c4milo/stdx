@@ -95,10 +95,10 @@ test "code_unit_word refuses an escape with any octet it cannot hold where it st
 
 /// What `unicode_text` takes from the start of `text`, and the characters it writes.
 fn expect_text(text: []const u8, input_len: usize, characters: []const u8) !void {
-    var room: [constants.kernel_alignment]u8 = undefined;
-    const taken = loop_string.unicode_text(text, &room, .{ .input_len = 0, .output_len = 0 });
+    var space: [constants.kernel_alignment]u8 = undefined;
+    const taken = loop_string.unicode_text(text, &space, .{ .input_len = 0, .output_len = 0 });
     try testing.expectEqual(input_len, taken.input_len);
-    try testing.expectEqualStrings(characters, room[0..taken.output_len]);
+    try testing.expectEqualStrings(characters, space[0..taken.output_len]);
 }
 
 test "the \\u text takes a letter's escape between two \\u escapes, and stops at one of no letter" {
@@ -112,13 +112,13 @@ test "the \\u text takes a letter's escape between two \\u escapes, and stops at
     try expect_text("\\u0430\\u\\u0431 \"", unicode_escape_len, "\u{430}");
 }
 
-/// The longest room a case here gives `copy_rest`: every ASCII octet's, and a line more.
-const room_len_max = constants.non_ascii_min + constants.kernel_alignment;
+/// The longest space a case here gives `copy_rest`: every ASCII octet's, and a line more.
+const space_len_max = constants.non_ascii_min + constants.kernel_alignment;
 
-/// What `copy_rest` takes of `rest` into a room of `room_len` octets, with every claim on.
-fn copied_of(rest: []const u8, room_len: usize) ?Copied {
-    var room: [room_len_max]u8 = undefined;
-    return loop_string.copy_rest_at(.{}, wide.Level.of(platform.CpuFeatures.detect()), rest, room[0..room_len]);
+/// What `copy_rest` takes of `rest` into a space of `space_len` octets, with every claim on.
+fn copied_of(rest: []const u8, space_len: usize) ?Copied {
+    var space: [space_len_max]u8 = undefined;
+    return loop_string.copy_rest_at(.{}, wide.Level.of(platform.CpuFeatures.detect()), rest, space[0..space_len]);
 }
 
 test "copy_rest takes a string up to a closing quotation mark that is the input's last octet" {
@@ -137,8 +137,8 @@ test "copy_rest leaves a string the input ends inside to the checked path" {
     try testing.expectEqual(null, copied_of("\\u0041\\u0042", constants.vector_len));
 }
 
-test "copy_rest leaves a string whose room ends inside a run of \\u escapes to the checked path" {
-    // The escape's character and four octets after it fill the room; a fifth has none.
+test "copy_rest leaves a string whose space ends inside a run of \\u escapes to the checked path" {
+    // The escape's character and four octets after it fill the space; a fifth has none.
     try testing.expectEqual(Copied{ .input_len = 10, .output_len = 5 }, copied_of("\\u0041bcde\"", 5));
     try testing.expectEqual(null, copied_of("\\u0041bcdef\"", 5));
 }
@@ -151,5 +151,5 @@ test "copy_rest takes every plain ASCII octet in its blocks, from the space to U
         if (octet != constants.quotation_mark and octet != constants.reverse_solidus) plain = plain ++ [_]u8{octet};
     };
     const rest = "\\n" ++ plain ++ "\"" ++ " " ** constants.vector_len;
-    try testing.expectEqual(Copied{ .input_len = 2 + plain.len, .output_len = 1 + plain.len }, copied_of(rest, room_len_max));
+    try testing.expectEqual(Copied{ .input_len = 2 + plain.len, .output_len = 1 + plain.len }, copied_of(rest, space_len_max));
 }

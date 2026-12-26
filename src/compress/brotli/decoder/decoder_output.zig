@@ -20,18 +20,18 @@ pub fn Output(comptime Window: type, comptime claims: Claims) type {
         writer: *codec.Writer,
         window: *Window,
 
-        pub fn has_room(self: *const Self) bool {
-            return self.writer.room_len() > 0;
+        pub fn has_space(self: *const Self) bool {
+            return self.writer.space_len() > 0;
         }
 
-        pub fn room_len(self: *const Self) usize {
-            return self.writer.room_len();
+        pub fn space_len(self: *const Self) usize {
+            return self.writer.space_len();
         }
 
         /// Writes one octet of the meta-block: to the caller's output, and as p1 of the next
         /// literal's context (RFC 7932 §7.1).
         pub fn emit(self: *Self, state: *State, octet: u8) void {
-            assert(self.has_room());
+            assert(self.has_space());
             assert(state.meta_block_left > 0);
             self.writer.write_octet(octet) catch unreachable;
             if (!claims.window_once) self.window.push(octet);

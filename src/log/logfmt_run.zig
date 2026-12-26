@@ -116,7 +116,7 @@ const vector_claims: @import("claims.zig").Claims = .{ .string_vectors = true };
 /// C1 control and a byte outside a character.
 const test_units = [_][]const u8{ "a", " ", "\"", "=", "\\", "\x1f", "\x7f", "é", "\xc2\x9b", "\xff", "😀" };
 
-/// The room of a quoted text that a test writes.
+/// The space of a quoted text that a test writes.
 const test_buffer_len = 512;
 
 /// Requires the paths of claim L4 to give the answer and the bytes of the walk a byte at a time.

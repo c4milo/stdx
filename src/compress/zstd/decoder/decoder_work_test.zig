@@ -5,7 +5,7 @@
 //! - blocks as full of sequences as Block_Maximum_Size allows, none of which reads a bit;
 //! - literals of one bit each;
 //! - the largest block: every table, and Block_Maximum_Size of literals and a match, its last octet
-//!   arriving in a call with no room.
+//!   arriving in a call with no space.
 //!
 //! The decoder's count of table cells filled and symbols decoded is what each frame asks for, and
 //! stays within `constants.work_per_octet_max` per octet consumed, `constants.work_per_written_max`
@@ -302,7 +302,7 @@ test "blocks of sequences that read no bits cost one each, within the bound per 
     const input = frame.written();
     var decoder: Decoder = undefined;
     decoder.init(.{});
-    // One block's room, used again by each call.
+    // One block's space, used again by each call.
     var output: [constants.block_len_max]u8 = undefined;
     var consumed: usize = 0;
     var written: usize = 0;
@@ -326,7 +326,7 @@ test "literals of one bit cost one each, within the bound per octet consumed" {
     try expect_whole(frame.written(), work);
 }
 
-test "the largest block, its last octet with no room, costs at most the bound per call" {
+test "the largest block, its last octet with no space, costs at most the bound per call" {
     var frame: FrameWriter = .{};
     const work = largest_frame(&frame);
     const input = frame.written();
@@ -336,9 +336,9 @@ test "the largest block, its last octet with no room, costs at most the bound pe
     const first = try decoder.decode(input[0 .. input.len - 1], &output);
     try testing.expectEqual(codec.Progress{ .consumed = input.len - 1, .written = history.len, .status = .needs_input }, first);
     try testing.expectEqual(0, decoder.work);
-    // The last octet, and no room: the call builds every table and decodes every literal.
+    // The last octet, and no space: the call builds every table and decodes every literal.
     const last = try decoder.decode(input[input.len - 1 ..], output[history.len..][0..0]);
-    try testing.expectEqual(codec.Progress{ .consumed = 1, .written = 0, .status = .needs_room }, last);
+    try testing.expectEqual(codec.Progress{ .consumed = 1, .written = 0, .status = .needs_space }, last);
     try testing.expectEqual(work, decoder.work);
     try expect_bounded(decoder.work, last.consumed, last.written);
     const rest = try decoder.decode("", output[history.len..]);

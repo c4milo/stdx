@@ -52,8 +52,8 @@ const Frames = struct {
         return oracle.zstd_bound(part_len);
     }
 
-    pub fn encode(_: Frames, part: []const u8, room: []u8) ?usize {
-        return oracle.zstd_encode(.{ .level = decode_level }, part, room);
+    pub fn encode(_: Frames, part: []const u8, space: []u8) ?usize {
+        return oracle.zstd_encode(.{ .level = decode_level }, part, space);
     }
 };
 

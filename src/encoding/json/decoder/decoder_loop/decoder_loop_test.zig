@@ -19,7 +19,7 @@ const Slot = Decoder.Slot;
 const token_loop = @import("decoder_loop.zig");
 const decoder_fast_test = @import("../decoder_fast_test.zig");
 
-/// The largest input one case takes, the room one batch has at most, and the most slots.
+/// The largest input one case takes, the space one batch has at most, and the most slots.
 const input_len_max = 1024;
 const output_len_max = 2048;
 const slots_max = 32;
@@ -118,11 +118,11 @@ const Lockstep = struct {
     consumed: usize = 0,
 
     /// Makes one batch on each decoder with the same pieces. Returns true once the decode ended.
-    fn call(self: *Lockstep, comptime pair: Pair, input: []const u8, input_len: usize, room_len: usize, count: usize) !bool {
+    fn call(self: *Lockstep, comptime pair: Pair, input: []const u8, input_len: usize, space_len: usize, count: usize) !bool {
         const piece_octets = input[self.consumed..][0..input_len];
         const piece: Piece = if (self.consumed + input_len == input.len) .last else .more;
-        const looped = self.looped.decode_batch_with(pair.looped, piece_octets, self.looped_output[0..room_len], piece, self.looped_slots[0..count]);
-        const checked = self.checked.decode_batch_with(pair.checked, piece_octets, self.checked_output[0..room_len], piece, self.checked_slots[0..count]) catch |err| {
+        const looped = self.looped.decode_batch_with(pair.looped, piece_octets, self.looped_output[0..space_len], piece, self.looped_slots[0..count]);
+        const checked = self.checked.decode_batch_with(pair.checked, piece_octets, self.checked_output[0..space_len], piece, self.checked_slots[0..count]) catch |err| {
             try testing.expectError(err, looped);
             return true;
         };
@@ -148,8 +148,8 @@ fn expect_lockstep(comptime pair: Pair, framing: Framing, input: []const u8, see
     for (0..calls_max) |_| {
         const left = input.len - lockstep.consumed;
         const input_len = if (seed == null) left else schedule.piece_len(left);
-        const room_len = if (seed == null) output_len_max else schedule.piece_len(output_len_max);
-        if (try lockstep.call(pair, input, input_len, room_len, count)) return;
+        const space_len = if (seed == null) output_len_max else schedule.piece_len(output_len_max);
+        if (try lockstep.call(pair, input, input_len, space_len, count)) return;
     }
     return error.TestNoProgress;
 }
@@ -289,7 +289,7 @@ test "the loop takes a string whose blocks of 16 cut characters, none left to th
 test "a long string that fills the output exactly is taken, and one octet more is not" {
     const content = "0123456789abcdef" ** 6 ++ "0123";
     const text = "[\"" ++ content ++ "\"," ++ " " ** 16 ++ "0]";
-    const cases = [_]struct { room: usize, taken: usize }{ .{ .room = content.len, .taken = 1 }, .{ .room = content.len - 1, .taken = 0 } };
+    const cases = [_]struct { space: usize, taken: usize }{ .{ .space = content.len, .taken = 1 }, .{ .space = content.len - 1, .taken = 0 } };
     for (cases) |case| {
         var decoder: Decoder = undefined;
         decoder.init(.text, platform.CpuFeatures.detect());
@@ -297,7 +297,7 @@ test "a long string that fills the output exactly is taken, and one octet more i
         var slots: [slots_max]Slot = undefined;
         const first = try decoder.decode(text, &output, .last);
         var cursor: token_loop.Cursor = .{ .consumed = first.consumed, .written = 0 };
-        try testing.expectEqual(case.taken, token_loop.take(&decoder, claims.vector, text, output[0..case.room], .last, &cursor, &slots));
+        try testing.expectEqual(case.taken, token_loop.take(&decoder, claims.vector, text, output[0..case.space], .last, &cursor, &slots));
         if (case.taken == 1) try testing.expectEqualStrings(content, output[0..cursor.written]);
     }
 }

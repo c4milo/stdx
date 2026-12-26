@@ -33,11 +33,11 @@ pub const Claims = struct {
     /// which the AVX2 variant object takes 32 octets a block (string_walk_wide.zig).
     wide_vectors: bool = true,
     /// J8: the decoder takes the next token in one straight line when the input holds all of it and
-    /// the output has room for its octets (decision 31). Off, every token takes the checked path.
+    /// the output has space for its octets (decision 31). Off, every token takes the checked path.
     decoder_fast_path: bool = true,
     /// J16: J8's line takes a name or a string whose plain run stops at an escape or a non-ASCII
     /// octet through J10's walk (decoder_loop_copy.zig's `copy_blocks`), when the input holds all
-    /// of it and the output has room for it. Off, the line leaves it to the checked path.
+    /// of it and the output has space for it. Off, the line leaves it to the checked path.
     decoder_line_strings: bool = true,
     /// J10: a batch takes its tokens in decision 16's JSON decoder token loop, straight from the
     /// input slice into the output slice (decision 33, decoder_loop.zig). Off, each takes the path
@@ -53,7 +53,7 @@ pub const Claims = struct {
     /// after it. On x86-64 it runs where the caller's CPU has AVX2, as decision 37's lookup does.
     decoder_escape_blocks: bool = constants.vectors,
     /// J9: the encoder writes a token in one straight line when the call's input holds all of it
-    /// and the output has room for every octet it writes (decision 31). Off, every token takes the
+    /// and the output has space for every octet it writes (decision 31). Off, every token takes the
     /// checked path.
     encoder_fast_path: bool = true,
     /// J11: a batch writes its items in decision 16's JSON encoder token loop, straight into the
@@ -61,7 +61,7 @@ pub const Claims = struct {
     /// takes.
     encoder_token_loop: bool = true,
     /// J15: one token a call takes the step of J11's loop that writes it, when the call holds all
-    /// of the token's octets and the output has room for all it writes: the call then pays no
+    /// of the token's octets and the output has space for all it writes: the call then pays no
     /// reader, no writer and no pass through the checked path's parts (decision 69). Off, the call
     /// takes J9's fast path, as before.
     encoder_token_entry: bool = true,

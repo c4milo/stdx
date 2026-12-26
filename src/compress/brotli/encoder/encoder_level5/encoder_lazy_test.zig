@@ -79,7 +79,7 @@ fn expect_search_seeded(comptime round_of: Round) !void {
     var window: [search_window_len]u8 = undefined;
     var generator = codec.testing.split.Generator.init(search_seed);
     for (&window) |*octet| octet.* = @truncate(generator.next());
-    const positions = [_]usize{ search_young, search_old, search_window_len - search_end_room };
+    const positions = [_]usize{ search_young, search_old, search_window_len - search_end_space };
     for (0..search_rounds) |round| {
         const position = positions[round % positions.len];
         // Fresh octets from below the reach to past the longest copy.
@@ -224,7 +224,7 @@ const search_seed = 68;
 const search_rounds = 2000;
 const search_copy_max = 40;
 /// The octets after the last position: fewer than the longest copy, so a match runs to the end.
-const search_end_room = 24;
+const search_end_space = 24;
 const search_cost_min = 16;
 
 test "the lazy step keeps a match at a last distance unless the next saves a margin more" {

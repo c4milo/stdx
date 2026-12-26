@@ -65,7 +65,7 @@ pub const pending_max = 2;
 
 /// The ranges of scalar values one character class holds, after its negation and its case folding.
 /// Unicode 17.0.0's largest property, `\p{C}`, holds 741, and `[\p{L}\p{M}\p{N}\p{Pc}]` holds 831,
-/// so 2048 holds every class a pattern names with room. The owner ruled it on 2026-11-22: the
+/// so 2048 holds every class a pattern names with space. The owner ruled it on 2026-11-22: the
 /// parser builds each class in one set, which it keeps for the next (decision 86 as amended).
 pub const class_ranges_max = 2048;
 
@@ -166,8 +166,8 @@ pub const dfa_flags_min = dfa_skip_flag;
 pub const dfa_row_mask = 0x1FFF_FFFF;
 pub const dfa_unknown = 0xFFFF_FFFF;
 
-/// The fewest states a cache must have room for before a `Searcher` uses the lazy DFA. Under it
-/// the cache would clear at almost every octet. RE2 asks for room for the same 20.
+/// The fewest states a cache must have space for before a `Searcher` uses the lazy DFA. Under it
+/// the cache would clear at almost every octet. RE2 asks for space for the same 20.
 pub const dfa_states_min = 20;
 
 /// The octets a lazy DFA must take, for each state it built since its cache last cleared, to go
@@ -294,7 +294,7 @@ pub const literal_len_max = 32;
 /// Claim R2's steps of `skip_lanes` octets a block tests at once: 64 octets, one mask, one branch.
 pub const literal_steps = 4;
 
-/// The steps of a block of claim R2's search where the text has room: 128 octets, whose bounds
+/// The steps of a block of claim R2's search where the text has space: 128 octets, whose bounds
 /// checks and branch cost half of a block of `literal_steps`, which then takes what is left.
 pub const literal_wide_steps = 8;
 
@@ -465,14 +465,14 @@ pub const skip_rest_doublings_max = 4;
 /// two slots of the hash table, which is kept at most half full.
 pub const dfa_words_per_state = 3;
 
-/// The slots of a cache's hash table that `init` and a clear write: room for 32 states. The table
+/// The slots of a cache's hash table that `init` and a clear write: space for 32 states. The table
 /// doubles as states join, so that a searcher made ready for a short text writes 256 octets of
 /// its table, where the default cache's whole table is some 32 KiB.
 pub const dfa_slots_first = 64;
 
 /// The words of a state's record a cache plans for when it divides its memory: the record's two
 /// leading words, and the packed seeds of a state of the usual size. A record takes the words its
-/// seeds need, so this sets how many states the cache can count, not the room each one takes.
+/// seeds need, so this sets how many states the cache can count, not the space each one takes.
 pub const dfa_record_words = 12;
 
 /// The words before the packed seeds in a state's record: its flags and the count of their octets.

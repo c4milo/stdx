@@ -182,9 +182,9 @@ fn advance_rounds(comptime level: constants.Level, comptime cheap: bool, comptim
     for (0..filled + 1) |_| {
         // The symbols the block takes before its limit. A held match may add two for one
         // position (`score.holds`), so the round shows it one position fewer.
-        const room: usize = block.limit - block.symbol_count - @intFromBool(second.is_held(level, self));
-        assert(room > 0);
-        self.filled = @min(filled, self.position + room + (constants.lookahead_min - 1));
+        const space: usize = block.limit - block.symbol_count - @intFromBool(second.is_held(level, self));
+        assert(space > 0);
+        self.filled = @min(filled, self.position + space + (constants.lookahead_min - 1));
         const whole = self.filled == filled;
         // A block whose gate holds matches, or a round that starts with a match held, runs a loop
         // of its own (decision 72), so that every other round runs the loop it ran before.

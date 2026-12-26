@@ -67,7 +67,7 @@ pub const Program = struct {
         self.expected.add(kind, content);
     }
 
-    /// Room for `len` more octets and one more token, beside the closing tokens of the `depth`
+    /// Space for `len` more octets and one more token, beside the closing tokens of the `depth`
     /// containers open.
     fn fits(self: *const Program, len: usize, depth: usize) bool {
         return self.storage_len + len <= self.storage.len and self.count + 1 + depth < self.items.len;
@@ -184,9 +184,9 @@ pub const Draw = struct {
     const fraction_digits_max = 6;
     const exponent_digits_max = 4;
     /// The tokens a container's closing takes, beside the next value: its own, and its parent's.
-    const closing_room = 2;
+    const closing_space = 2;
     /// The octets one scalar value takes at most.
-    const scalar_room = string_len_max * (constants.utf8_len_max + constants.hex_digits_per_octet) + constants.number_text_len_max;
+    const scalar_space = string_len_max * (constants.utf8_len_max + constants.hex_digits_per_octet) + constants.number_text_len_max;
 
     const Value = enum { object, array, string, hex, number_text, unsigned, signed, decimal, true, false, null };
     const Character = enum { control, escaped, ascii, two_octets, three_octets, four_octets, escaped_by_option };
@@ -209,11 +209,11 @@ pub const Draw = struct {
     pub fn value(source: anytype, program: *Program, depth: usize) void {
         const kind = pick(Value, source);
         switch (kind) {
-            .object, .array => if (depth < depth_limit and program.fits(0, depth + closing_room)) return container(source, program, depth, kind == .object),
+            .object, .array => if (depth < depth_limit and program.fits(0, depth + closing_space)) return container(source, program, depth, kind == .object),
             .true => return program.add(.{ .token = .{ .boolean = true } }, .true, ""),
             .false => return program.add(.{ .token = .{ .boolean = false } }, .false, ""),
             .null => {},
-            else => if (program.fits(scalar_room, depth)) return scalar(source, program, kind),
+            else => if (program.fits(scalar_space, depth)) return scalar(source, program, kind),
         }
         program.add(.{ .token = .null }, .null, "");
     }
@@ -221,7 +221,7 @@ pub const Draw = struct {
     fn container(source: anytype, program: *Program, depth: usize, object: bool) void {
         program.add(.{ .token = if (object) .begin_object else .begin_array }, if (object) .begin_object else .begin_array, "");
         for (0..source.below(container_len_max + 1)) |_| {
-            if (!program.fits(scalar_room, depth + closing_room)) break;
+            if (!program.fits(scalar_space, depth + closing_space)) break;
             if (object) {
                 const name = string(source, program);
                 program.add(.{ .token = .{ .name = .last }, .octets = name }, .name, name);

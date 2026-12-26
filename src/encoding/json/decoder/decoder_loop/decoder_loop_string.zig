@@ -7,7 +7,7 @@
 //!
 //! Anything else leaves the string, whole, to the checked path, which names every refusal: an
 //! escape it refuses or that the input cuts, a lone surrogate, a control character, a character
-//! UTF-8 rules out or that the input cuts, and input or room that ends first. It reads and writes
+//! UTF-8 rules out or that the input cuts, and input or space that ends first. It reads and writes
 //! the slices it is given, whose bounds Zig checks (ReleaseSafe).
 
 const std = @import("std");
@@ -61,27 +61,27 @@ const hex_digit_max = constants.nibble_mask;
 /// `copy_rest` compiled into the AVX2 variant object with every claim on (variants/loop_string.zig),
 /// where the UTF-8 check takes decision 37's lookup, VPSHUFB, which the baseline target lacks, and
 /// the walk's blocks past a run's ASCII are 32 octets (string_walk_wide.zig).
-extern fn stdx_json_copy_rest_x86_64_avx2(rest: [*]const u8, rest_len: usize, room: [*]u8, room_len: usize, copied: *Copied) callconv(.c) bool;
+extern fn stdx_json_copy_rest_x86_64_avx2(rest: [*]const u8, rest_len: usize, space: [*]u8, space_len: usize, copied: *Copied) callconv(.c) bool;
 
 /// `copy_rest`, in the variant object of `level` on x86-64 with every claim on, and here for every
 /// other target, level and set of claims. On x86-64 the choice is made out of line, so that the
 /// kernel's call site stays out of the token loop: inlined there, the call kept the loop's state
 /// in memory on every x86-64 CPU, whether or not it ran, and hex strings and tokens, which never
 /// reach it, ran 5% to 10% slower on an AMD EPYC 7763 (design §8 step 18).
-pub inline fn copy_rest_at(comptime claims: Claims, level: wide.Level, rest: []const u8, room: []u8) ?Copied {
+pub inline fn copy_rest_at(comptime claims: Claims, level: wide.Level, rest: []const u8, space: []u8) ?Copied {
     // Never inline: with claim J13 `copy_rest` is short, and inlined into the token loop it cost
     // each token of CLDR's texts 1.15 instructions on aarch64, with a string in 180 reaching it.
-    if (comptime !wide.has_kernels or !std.meta.eql(claims, Claims{})) return @call(.never_inline, copy_rest, .{ claims, constants.vector_len, level, rest, room });
-    return copy_rest_kernel_or_here(level, rest, room);
+    if (comptime !wide.has_kernels or !std.meta.eql(claims, Claims{})) return @call(.never_inline, copy_rest, .{ claims, constants.vector_len, level, rest, space });
+    return copy_rest_kernel_or_here(level, rest, space);
 }
 
-noinline fn copy_rest_kernel_or_here(level: wide.Level, rest: []const u8, room: []u8) ?Copied {
+noinline fn copy_rest_kernel_or_here(level: wide.Level, rest: []const u8, space: []u8) ?Copied {
     if (level == .avx2) {
         var copied: Copied = undefined;
-        if (!stdx_json_copy_rest_x86_64_avx2(rest.ptr, rest.len, room.ptr, room.len, &copied)) return null;
+        if (!stdx_json_copy_rest_x86_64_avx2(rest.ptr, rest.len, space.ptr, space.len, &copied)) return null;
         return copied;
     }
-    return copy_rest(.{}, constants.vector_len, level, rest, room);
+    return copy_rest(.{}, constants.vector_len, level, rest, space);
 }
 
 /// The decoder's walk takes a run's ASCII blocks in a loop of their own on every architecture: on
@@ -89,12 +89,12 @@ noinline fn copy_rest_kernel_or_here(level: wide.Level, rest: []const u8, room: 
 /// EPYC 7763 and an EPYC 9V74 (string_walk.zig, design §8 step 18).
 const two_loops = true;
 
-/// What the walk left of a stretch and of its room, and whether the string's closing quotation
+/// What the walk left of a stretch and of its space, and whether the string's closing quotation
 /// mark stopped it, which then starts what is left of the stretch. What else stops it starts
 /// what is left too: the stretch's end, or an octet the walk does not take.
 ///
 /// It holds what is left, which the walk has in registers wherever it ends. Reporting what it
-/// took, the walk kept the stretch's and the room's lengths in two registers for its five ends,
+/// took, the walk kept the stretch's and the space's lengths in two registers for its five ends,
 /// and on x86-64 the count of its passes then went to the stack around each run of blocks.
 /// `copied` subtracts, checked, in the caller. It is two words, which a call returns in registers.
 pub const Walked = packed struct {
@@ -102,26 +102,26 @@ pub const Walked = packed struct {
     output_left: OutputLeft,
     closed: bool,
 
-    /// A count of a room's octets, in a word less the bit `closed` takes.
+    /// A count of a space's octets, in a word less the bit `closed` takes.
     pub const OutputLeft = std.meta.Int(.unsigned, @bitSizeOf(usize) - 1);
 
-    /// What the walk took of `stretch` and wrote into `room`, the slices it was given.
-    pub inline fn copied(self: Walked, stretch: []const u8, room: []const u8) Copied {
-        return .{ .input_len = stretch.len - self.input_left, .output_len = room.len - self.output_left };
+    /// What the walk took of `stretch` and wrote into `space`, the slices it was given.
+    pub inline fn copied(self: Walked, stretch: []const u8, space: []const u8) Copied {
+        return .{ .input_len = stretch.len - self.input_left, .output_len = space.len - self.output_left };
     }
 };
 
 /// The rest of a string's content, from `rest`, its input after the octets already copied, into
-/// `room`, the output after them, whose runs `level`'s scans take. Returns what it took, or null
+/// `space`, the output after them, whose runs `level`'s scans take. Returns what it took, or null
 /// where the checked path must take the string. `block_len` is the walk's block past a run's
 /// ASCII (string_walk.zig's `take_to_stop`).
-pub fn copy_rest(comptime claims: Claims, comptime block_len: usize, level: wide.Level, rest: []const u8, room: []u8) align(constants.kernel_alignment) ?Copied {
+pub fn copy_rest(comptime claims: Claims, comptime block_len: usize, level: wide.Level, rest: []const u8, space: []u8) align(constants.kernel_alignment) ?Copied {
     if (comptime looking.has_blocks(claims)) {
         var looks: looking.Looks = undefined;
-        return copy_rest_looking(claims, block_len, level, rest, room, &looks);
+        return copy_rest_looking(claims, block_len, level, rest, space, &looks);
     }
-    const walked = walk_out_of_line(claims, block_len, level, rest, room);
-    if (walked.closed) return walked.copied(rest, room);
+    const walked = walk_out_of_line(claims, block_len, level, rest, space);
+    if (walked.closed) return walked.copied(rest, space);
     return null;
 }
 
@@ -129,29 +129,29 @@ pub fn copy_rest(comptime claims: Claims, comptime block_len: usize, level: wide
 /// `constants.escape_look_len_first` octets, so a string the walk closes inside it pays the claim
 /// a comparison, and `looking.copy` takes a longer one on, with `looks`, which is set only then;
 /// the tests read it.
-pub inline fn copy_rest_looking(comptime claims: Claims, comptime block_len: usize, level: wide.Level, rest: []const u8, room: []u8, looks: *looking.Looks) ?Copied {
+pub inline fn copy_rest_looking(comptime claims: Claims, comptime block_len: usize, level: wide.Level, rest: []const u8, space: []u8, looks: *looking.Looks) ?Copied {
     const stretch = rest[0..@min(rest.len, constants.escape_look_len_first)];
-    const first = walk_out_of_line(claims, block_len, level, stretch, room);
-    if (first.closed) return first.copied(stretch, room);
+    const first = walk_out_of_line(claims, block_len, level, stretch, space);
+    if (first.closed) return first.copied(stretch, space);
     looks.* = .{};
-    return looking.copy(claims, block_len, level, rest, room, first, looks);
+    return looking.copy(claims, block_len, level, rest, space, first, looks);
 }
 
-/// Walks a stretch of a string from its start into `room`: copies each run the string carries as
+/// Walks a stretch of a string from its start into `space`: copies each run the string carries as
 /// it is, takes the escape that stops the run, and scans again from the octet after it. It ends
 /// at the string's closing quotation mark, at the stretch's end, or at an octet it does not take.
 ///
 /// It returns from inside its loop, once for each way it ends: with a pass of the loop in a
 /// function of its own that named how it ended, x86-64 took 3% to 6% more instructions an octet
 /// of text (design §8 step 18).
-pub fn walk_stretch(comptime claims: Claims, comptime block_len: usize, level: wide.Level, stretch: []const u8, room: []u8) align(constants.kernel_alignment) Walked {
-    var walk: Walk = .{ .input = stretch, .output = room };
+pub fn walk_stretch(comptime claims: Claims, comptime block_len: usize, level: wide.Level, stretch: []const u8, space: []u8) align(constants.kernel_alignment) Walked {
+    var walk: Walk = .{ .input = stretch, .output = space };
     // Each pass takes at least one octet, or returns.
     for (0..stretch.len + 1) |_| {
         // An escape that follows an escape is taken at once, with no block walked to find it: a text
         // of lines that end in a carriage return and a line feed has two at each line's end.
         if (walk.input.len == 0 or walk.input[0] != constants.reverse_solidus) {
-            if (!walk.take_to_stop(claims, two_loops, block_len, block_len != constants.vector_len, level, stretch, room)) return walked_of(&walk, false);
+            if (!walk.take_to_stop(claims, two_loops, block_len, block_len != constants.vector_len, level, stretch, space)) return walked_of(&walk, false);
             if (walk.input.len == 0) return walked_of(&walk, false);
         }
         switch (walk.input[0]) {
@@ -163,7 +163,7 @@ pub fn walk_stretch(comptime claims: Claims, comptime block_len: usize, level: w
     unreachable;
 }
 
-/// What `walk` left, and whether the string's closing quotation mark stopped it. A room holds
+/// What `walk` left, and whether the string's closing quotation mark stopped it. A space holds
 /// fewer octets than the bit `closed` takes counts, so the cast drops none: checked here, at
 /// each way the walk ends, it took x86-64 four instructions a run of blocks.
 inline fn walked_of(walk: *const Walk, closed: bool) Walked {
@@ -175,13 +175,13 @@ inline fn walked_of(walk: *const Walk, closed: bool) Walked {
 /// stretch walked inline and the later ones out of line, a long string ran a second copy of the
 /// walk, whose branches the N2 took worse: bible.txt decoded at 0.76 of main's speed there
 /// (design §8 step 18).
-pub inline fn walk_out_of_line(comptime claims: Claims, comptime block_len: usize, level: wide.Level, stretch: []const u8, room: []u8) Walked {
-    return @call(.never_inline, walk_stretch, .{ claims, block_len, level, stretch, room });
+pub inline fn walk_out_of_line(comptime claims: Claims, comptime block_len: usize, level: wide.Level, stretch: []const u8, space: []u8) Walked {
+    return @call(.never_inline, walk_stretch, .{ claims, block_len, level, stretch, space });
 }
 
 /// Takes the escape that starts the walk's input (RFC 8259 §7): writes the character it names,
 /// and moves the walk past the escape and the character. Returns false, with nothing taken, for an
-/// escape the checked path refuses, one the input cuts, and a room too short for its character.
+/// escape the checked path refuses, one the input cuts, and a space too short for its character.
 ///
 /// A letter's escape has its lengths as constants here, tested before the moves, so the moves
 /// check nothing: passed through `Copied`, each took 11 instructions more on aarch64, and on the
@@ -198,7 +198,7 @@ inline fn take_escape(comptime claims: Claims, walk: *Walk) bool {
     return true;
 }
 
-/// `take_escape` for an escape of no letter, of at least its two first octets, with room for an
+/// `take_escape` for an escape of no letter, of at least its two first octets, with space for an
 /// octet: an escape of `u`, or one the checked path refuses.
 /// With claim J12 off it is inline, as are the functions it calls: out of line, each escape paid
 /// a call and returned what it took through memory, about a third of decoding a text of `\u`
@@ -211,10 +211,10 @@ inline fn take_unicode(comptime claims: Claims, walk: *Walk) bool {
 
 /// A `\u` escape, or a high surrogate's and the low one's after it (RFC 8259 §7), written as the
 /// UTF-8 of the character it names. A surrogate alone names none (RFC 8259 §8.2).
-fn unescape_unicode(comptime claims: Claims, escape: []const u8, room: []u8) ?Copied {
+fn unescape_unicode(comptime claims: Claims, escape: []const u8, space: []u8) ?Copied {
     if (claims.decoder_escape_words) {
-        const text = unicode_text(escape, room, .{ .input_len = 0, .output_len = 0 });
-        if (text.input_len > 0) return unicode_singles(escape, room, text);
+        const text = unicode_text(escape, space, .{ .input_len = 0, .output_len = 0 });
+        if (text.input_len > 0) return unicode_singles(escape, space, text);
     }
     const unit = code_unit(escape, 0) orelse return null;
     const high = unit >= constants.high_surrogate_min and unit < constants.low_surrogate_min;
@@ -229,30 +229,30 @@ fn unescape_unicode(comptime claims: Claims, escape: []const u8, room: []u8) ?Co
     }
     // No surrogate, and at most U+10FFFF, so UTF-8 holds it (RFC 3629 §3).
     const len = utf8.encoded_len(code_point);
-    if (room.len < len) return null;
-    utf8.encode(code_point, room[0..len]);
+    if (space.len < len) return null;
+    utf8.encode(code_point, space[0..len]);
     const first: Copied = .{ .input_len = if (high) pair_escape_len else unicode_escape_len, .output_len = len };
-    return unicode_run(claims, escape, room, first);
+    return unicode_run(claims, escape, space, first);
 }
 
 /// `taken`, and the `\u` escapes that follow it at once while each names a character that is no
-/// surrogate and the room holds its UTF-8 (RFC 8259 §7): a text whose non-ASCII characters are all
+/// surrogate and the space holds its UTF-8 (RFC 8259 §7): a text whose non-ASCII characters are all
 /// escaped, as Python's json.dumps writes by default, takes a word's with no walk between them.
 /// With claim J12, `unicode_text` takes what it can first.
-inline fn unicode_run(comptime claims: Claims, escape: []const u8, room: []u8, taken: Copied) Copied {
-    const run = if (claims.decoder_escape_words) unicode_text(escape, room, taken) else taken;
-    return unicode_singles(escape, room, run);
+inline fn unicode_run(comptime claims: Claims, escape: []const u8, space: []u8, taken: Copied) Copied {
+    const run = if (claims.decoder_escape_words) unicode_text(escape, space, taken) else taken;
+    return unicode_singles(escape, space, run);
 }
 
 /// `taken`, and the `\u` escapes after it one at a time, as `unicode_run` takes them.
-inline fn unicode_singles(escape: []const u8, room: []u8, taken: Copied) Copied {
+inline fn unicode_singles(escape: []const u8, space: []u8, taken: Copied) Copied {
     var run = taken;
     for (0..escape.len / unicode_escape_len) |_| {
         const unit = code_unit(escape[run.input_len..], 0) orelse break;
         if (unit >= constants.high_surrogate_min and unit <= constants.surrogate_max) break;
         const len = utf8.encoded_len(unit);
-        if (room.len - run.output_len < len) break;
-        utf8.encode(unit, room[run.output_len..][0..len]);
+        if (space.len - run.output_len < len) break;
+        utf8.encode(unit, space[run.output_len..][0..len]);
         run.input_len += unicode_escape_len;
         run.output_len += len;
     }
@@ -322,21 +322,21 @@ const low_nibbles = octet_lanes * constants.nibble_mask;
 /// code point each length reaches, indexed by the length.
 const unit_utf8_len_max = 3;
 const utf8_len_code_point_max = [_]u21{ 0, constants.one_octet_max, constants.two_octets_max, constants.three_octets_max };
-/// The room a pair takes: both characters' UTF-8 goes out in one word, at most six octets of it.
-const pair_room_len = @sizeOf(u64);
+/// The space a pair takes: both characters' UTF-8 goes out in one word, at most six octets of it.
+const pair_space_len = @sizeOf(u64);
 /// Four zeros as the second escape's digits, for a pair of one escape.
 const zero_digits = (octet_lanes * constants.zero) << escape_digits_bits;
 
 /// `taken`, and after it the `\u` escapes whose code units are no surrogates, and the plain ASCII
-/// and the letters' escapes between them, while the room holds their characters (claim J12): two
+/// and the letters' escapes between them, while the space holds their characters (claim J12): two
 /// `\u` escapes at once where two follow each other, their reverse solidi and `u`s checked in one
 /// word and their eight digits read in another, where one escape at a time took about 28
 /// instructions an escape to read; and between two escapes a letter's escape, or up to
 /// `constants.escape_gap_len_max` octets of plain ASCII one at a time, where a return to the walk
 /// took about 100 instructions at each (design §8 step 18).
-pub inline fn unicode_text(escape: []const u8, room: []u8, taken: Copied) Copied {
+pub inline fn unicode_text(escape: []const u8, output: []u8, taken: Copied) Copied {
     var rest = escape[taken.input_len..];
-    var space = room[taken.output_len..];
+    var space = output[taken.output_len..];
     var gap_len: usize = 0;
     // Each pass takes at least one octet, or ends the text.
     for (0..escape.len) |_| {
@@ -354,7 +354,7 @@ pub inline fn unicode_text(escape: []const u8, room: []u8, taken: Copied) Copied
         space = space[escapes.output_len..];
         gap_len = 0;
     }
-    return .{ .input_len = escape.len - rest.len, .output_len = room.len - space.len };
+    return .{ .input_len = escape.len - rest.len, .output_len = output.len - space.len };
 }
 
 /// The escape of a letter that starts `rest` (RFC 8259 §7), written at the start of `space`, which
@@ -385,10 +385,10 @@ inline fn is_plain_ascii(octet: u8) bool {
 
 /// The two `\u` escapes that start `rest`, or the one, written at the start of `space` as the
 /// UTF-8 of their characters; or null where they are no escapes of code units that are no
-/// surrogates, and where fewer than a word of input or of room is left for one.
+/// surrogates, and where fewer than a word of input or of space is left for one.
 inline fn take_escapes(rest: []const u8, space: []u8) ?Copied {
-    if (rest.len >= pair_escape_len and space.len >= pair_room_len) {
-        if (take_pair(rest[0..pair_escape_len], space[0..pair_room_len])) |pair| return pair;
+    if (rest.len >= pair_escape_len and space.len >= pair_space_len) {
+        if (take_pair(rest[0..pair_escape_len], space[0..pair_space_len])) |pair| return pair;
     }
     if (rest.len < constants.word_len or space.len < @sizeOf(u32)) return null;
     const unit = code_unit_word(rest[0..constants.word_len]) orelse return null;
@@ -398,7 +398,7 @@ inline fn take_escapes(rest: []const u8, space: []u8) ?Copied {
 }
 
 /// Two `\u` escapes, written as the UTF-8 of their characters in one store of a word; or null.
-inline fn take_pair(octets: *const [pair_escape_len]u8, space: *[pair_room_len]u8) ?Copied {
+inline fn take_pair(octets: *const [pair_escape_len]u8, space: *[pair_space_len]u8) ?Copied {
     const units = code_unit_pair(octets) orelse return null;
     const first = unit_utf8(@truncate(units)) orelse return null;
     const second = unit_utf8(@truncate(units >> escape_digits_bits)) orelse return null;

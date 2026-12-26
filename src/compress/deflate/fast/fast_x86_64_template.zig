@@ -57,10 +57,10 @@ pub const prologue =
 /// output margin ends the loop.
 pub const iteration =
     \\1:
-    \\    // Decision 16's margins, the 8 octets of the refill and the room of a longest match and
+    \\    // Decision 16's margins, the 8 octets of the refill and the space of a longest match and
     \\    // its last chunk's overrun, as the iterations they allow: at 30, from positions where
     \\    // both hold, and as an iteration takes 7 input octets at most and writes 259 at most,
-    \\    // the input's room over 8 and the output's over 512 iterations keep both, and one more.
+    \\    // the input's space over 8 and the output's over 512 iterations keep both, and one more.
     \\    dec rbp
     \\    jz 30f
     \\10:

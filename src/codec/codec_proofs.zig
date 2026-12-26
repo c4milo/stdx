@@ -70,10 +70,10 @@ fn any_reader(octets: []const u8) Reader {
 
 /// A writer into the first bytes of `storage`, any number of them, some of them written.
 fn any_writer(storage: []u8) Writer {
-    const room_len = sapo.any(usize);
-    sapo.assume(room_len <= storage.len);
-    const writer: Writer = .{ .octets = storage[0..room_len], .position = sapo.any(usize) };
-    sapo.assume(writer.position <= room_len);
+    const space_len = sapo.any(usize);
+    sapo.assume(space_len <= storage.len);
+    const writer: Writer = .{ .octets = storage[0..space_len], .position = sapo.any(usize) };
+    sapo.assume(writer.position <= space_len);
     return writer;
 }
 
@@ -167,7 +167,7 @@ fn check_write(writer: Writer, start: usize, storage: []const u8, before: []cons
 }
 
 /// `write_all`, `write_all_short` and `write_first` write all the bytes or none. `write_first` may write
-/// past them, up to its one move and inside the room.
+/// past them, up to its one move and inside the space.
 fn writes_all(comptime write: enum { all, all_short, first }) void {
     var storage = sapo.any([octets_len_max]u8);
     const before = storage;
@@ -183,7 +183,7 @@ fn writes_all(comptime write: enum { all, all_short, first }) void {
         .first => writer.write_first(source, len),
     };
     result catch {
-        sapo.assert(len > writer.octets.len - start and writer.position == start, "a refusal is for a lack of room");
+        sapo.assert(len > writer.octets.len - start and writer.position == start, "a refusal is for a lack of space");
         const at = any_place(storage.len);
         sapo.assert(storage[at] == before[at], "a refused write writes nothing");
         return;
@@ -314,7 +314,7 @@ pub fn proof_drain() void {
     sapo.assert(is_bits(writer.bits), "no bit is set above the count");
     sapo.assert(written.len * octet_bits + writer.bits.count == kept.count, "no bit is lost, and none comes twice");
     sapo.assert(drained == (writer.bits.count < octet_bits), "drain says whether a whole byte is left");
-    sapo.assert(drained or writer.writer.room_len() == 0, "a byte is left only where the output is full");
+    sapo.assert(drained or writer.writer.space_len() == 0, "a byte is left only where the output is full");
     const at = any_place(kept.count);
     const bit = if (at < written.len * octet_bits) octet_bit(written, at) else kept_then_octets(writer.bits, &.{}, at - written.len * octet_bits);
     sapo.assert(bit == kept_then_octets(kept, &.{}, at), "each bit stays in its place");
@@ -322,17 +322,17 @@ pub fn proof_drain() void {
 
 pub const proof_drain_options = buffer_loops;
 
-/// `store` does what `drain` does, where the output has room for the whole buffer.
+/// `store` does what `drain` does, where the output has space for the whole buffer.
 pub fn proof_store_is_drain() void {
     var storage: [octets_len_max]u8 = undefined;
     var other_storage: [octets_len_max]u8 = undefined;
     const kept = any_bits();
     var writer: BitWriter = .{ .writer = any_writer(&storage), .bits = kept };
-    if (!writer.has_store_room()) return;
+    if (!writer.has_store_space()) return;
     const start = writer.writer.position;
     var other: BitWriter = .{ .writer = .{ .octets = other_storage[0..writer.writer.octets.len], .position = start }, .bits = kept };
     writer.store();
-    sapo.assert(other.drain(), "the output has room");
+    sapo.assert(other.drain(), "the output has space");
     sapo.assert(writer.writer.position == other.writer.position, "both write as many bytes");
     sapo.assert(writer.bits.count == other.bits.count and writer.bits.buffer == other.bits.buffer, "both keep the same bits");
     const at = any_place(writer.writer.position);
@@ -341,7 +341,7 @@ pub fn proof_store_is_drain() void {
 
 pub const proof_store_is_drain_options = buffer_loops;
 
-/// `put` adds the bits after those in the buffer, once `make_room` says that they fit.
+/// `put` adds the bits after those in the buffer, once `make_space` says that they fit.
 pub fn proof_put() void {
     var storage: [octets_len_max]u8 = undefined;
     const kept = any_bits();
@@ -349,8 +349,8 @@ pub fn proof_put() void {
     const count = sapo.any(u7);
     const value = sapo.any(u64);
     sapo.assume(count <= constants.ensure_bits_max and value >> @intCast(count) == 0);
-    if (!writer.make_room(count)) {
-        sapo.assert(writer.writer.room_len() == 0, "the output is full");
+    if (!writer.make_space(count)) {
+        sapo.assert(writer.writer.space_len() == 0, "the output is full");
         sapo.assert(writer.bits.count + @as(usize, count) > constants.bit_buffer_bits, "the bits do not fit");
         return;
     }
@@ -492,7 +492,7 @@ pub fn proof_a_call_makes_progress() void {
     sapo.assert(progress.consumed <= input_len and progress.written <= output_len, "a call stays inside its slices");
     const waits_for = switch (progress.status) {
         .needs_input => input_len,
-        .needs_room => output_len,
+        .needs_space => output_len,
         .done => return,
     };
     sapo.assert(waits_for == 0 or progress.consumed > 0 or progress.written > 0, "the call made progress");

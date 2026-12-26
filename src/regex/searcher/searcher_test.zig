@@ -110,7 +110,7 @@ pub fn lists_of(program: *const Program) usize {
     return dfa_file.lists_len(@max(dfa_file.nodes_of(program, program.forward), dfa_file.nodes_of(program, program.reverse)));
 }
 
-/// The caches a test runs under: room for thousands of states, the least both DFAs take, and
+/// The caches a test runs under: space for thousands of states, the least both DFAs take, and
 /// none, which leaves the matcher alone.
 pub const CacheSizes = struct { most: usize, least: usize, none: usize };
 
@@ -190,7 +190,7 @@ test "a pattern whose states outgrow the cache clears it, gives up, and still an
     try fixture.expect_agree(&text, 0);
     try testing.expect(fixture.searcher.forward.cache.clears > 1);
     try testing.expect(fixture.searcher.give_ups > 0);
-    // With room for its states, the same search never gives up.
+    // With space for its states, the same search never gives up.
     try fixture.init_claims(pattern, no_suffix, cache_words_max);
     try fixture.expect_agree(&text, 0);
     try testing.expectEqual(@as(u32, 0), fixture.searcher.give_ups);

@@ -167,7 +167,7 @@ pub const Searcher = struct {
     matcher: Matcher,
     forward: Dfa,
     reverse: Dfa,
-    /// True when each DFA's cache has room for `dfa_states_min` states.
+    /// True when each DFA's cache has space for `dfa_states_min` states.
     forward_ready: bool,
     reverse_ready: bool,
     /// The searches in which a DFA gave up.

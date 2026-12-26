@@ -176,7 +176,7 @@ pub fn write_quoted_twice(writer: *codec.Writer, bytes: []const u8) error{NoSpac
         if (index == bytes.len) break;
         var unit_buffer: [unit_text_len_max]u8 = undefined;
         var unit: codec.Writer = .init(&unit_buffer);
-        // A unit's text fits `unit_text_len_max` bytes, so the unit's writer has room.
+        // A unit's text fits `unit_text_len_max` bytes, so the unit's writer has space.
         index += write_unit(&unit, bytes[index..]) catch unreachable;
         for (unit.written()) |byte| try write_escaped_again(writer, byte);
     }
@@ -323,7 +323,7 @@ fn has_control(bytes: []const u8) bool {
 const testing = std.testing;
 const claim_sets = @import("claims.zig").test_sets;
 
-/// The room of each value that a test writes.
+/// The space of each value that a test writes.
 const test_buffer_len = 256;
 
 /// Requires each set of claims to write `bytes` as `expected`.
@@ -438,7 +438,7 @@ test "a name holds name-chars alone, and no reverse solidus" {
     inline for (.{ "", "a b", "a=b", "a\"b", "a\\b", "é" }) |name| try testing.expect(!is_name(name));
 }
 
-test "a value with no room fails, and writes nothing past the buffer" {
+test "a value with no space fails, and writes nothing past the buffer" {
     var buffer: [8]u8 = @splat('#');
     var writer: codec.Writer = .init(buffer[0..4]);
     try testing.expectError(error.NoSpaceLeft, write_string(&writer, .{}, "a b c", 64));

@@ -34,11 +34,11 @@ test "a brotli IoReader refuses a stream its source ends inside, and octets afte
 
 const encoder = @import("encoder/encoder.zig");
 
-/// The text the writer's tests code, and the room they give the destination at each failure.
+/// The text the writer's tests code, and the space they give the destination at each failure.
 const text_len = 6000;
-const room_part_len = 7;
-/// The room the tests give a stream, a multiple of its input's octets: a stream takes fewer.
-const stream_room_factor = 2;
+const space_part_len = 7;
+/// The space the tests give a stream, a multiple of its input's octets: a stream takes fewer.
+const stream_space_factor = 2;
 /// The writer's buffer and the destination's: small, so a write takes several calls.
 const writer_buffer_len = 61;
 const destination_buffer_len = 29;
@@ -48,20 +48,20 @@ const destination_buffer_len = 29;
 test "a brotli stream round-trips through the IoWriter and the IoReader" {
     var plain_buffer: [text_len]u8 = undefined;
     const text = io_parts.fill_text(&plain_buffer);
-    var storage: [stream_room_factor * text_len]u8 = undefined;
+    var storage: [stream_space_factor * text_len]u8 = undefined;
     var output: [text_len]u8 = undefined;
     const Writer = io.IoWriter(.{ .level = 1, .window_bits = test_window_bits });
     const stream = try @call(.never_inline, io_parts.expect_round_trip, .{ Writer, TestReader, text, &storage, &output });
     try testing.expect(stream.len < text.len);
 }
 
-test "the brotli IoWriter writes the octets encode_all writes, the room given in parts" {
+test "the brotli IoWriter writes the octets encode_all writes, the space given in parts" {
     var plain_buffer: [text_len]u8 = undefined;
     const text = io_parts.fill_text(&plain_buffer);
     inline for (.{ 1, 5 }) |level| {
         const options: encoder.EncoderOptions = .{ .level = level, .window_bits = test_window_bits };
-        var whole: [stream_room_factor * text_len]u8 = undefined;
-        var parts: [stream_room_factor * text_len]u8 = undefined;
+        var whole: [stream_space_factor * text_len]u8 = undefined;
+        var parts: [stream_space_factor * text_len]u8 = undefined;
         const whole_len = try @call(.never_inline, encode_whole, .{ options, text, &whole });
         const parts_len = try @call(.never_inline, encode_in_parts, .{ options, text, &parts });
         try testing.expectEqualSlices(u8, whole[0..whole_len], parts[0..parts_len]);
@@ -75,22 +75,22 @@ fn encode_whole(comptime options: encoder.EncoderOptions, text: []const u8, stor
     return state.encode_all(text, storage);
 }
 
-/// The stream the IoWriter writes for `text`, the text and the room given in parts, and no flush
+/// The stream the IoWriter writes for `text`, the text and the space given in parts, and no flush
 /// before `finish`.
 fn encode_in_parts(comptime options: encoder.EncoderOptions, text: []const u8, storage: []u8) !usize {
     var destination_buffer: [destination_buffer_len]u8 = undefined;
-    var destination: io_parts.RoomDestination = undefined;
+    var destination: io_parts.SpaceDestination = undefined;
     destination.init(storage, 0, &destination_buffer);
     var writer_buffer: [writer_buffer_len]u8 = undefined;
     var writer: io.IoWriter(options) = undefined;
     writer.init(&destination.interface, &writer_buffer, .{});
-    try io_parts.write_in_parts(&writer, &destination, text, room_part_len);
-    try io_parts.end_in_parts(&writer, &destination, true, room_part_len);
+    try io_parts.write_in_parts(&writer, &destination, text, space_part_len);
+    try io_parts.end_in_parts(&writer, &destination, true, space_part_len);
     return destination.written_len;
 }
 
 /// Octets that do not compress: a flush writes all that the encoder holds back of them, as
-/// uncompressed meta-blocks. The destination has room for all of them, so one call of the flush
+/// uncompressed meta-blocks. The destination has space for all of them, so one call of the flush
 /// writes them, in parts of the destination's buffer.
 const random_len = 65_000;
 const random_seed = 79;
@@ -104,14 +104,14 @@ fn expect_flush_whole() !void {
     var random: [random_len]u8 = undefined;
     var generator = codec.testing.split.Generator.init(random_seed);
     for (&random) |*octet| octet.* = @truncate(generator.next());
-    var storage: [stream_room_factor * random_len]u8 = undefined;
+    var storage: [stream_space_factor * random_len]u8 = undefined;
     var destination_buffer: [destination_buffer_len]u8 = undefined;
-    var destination: io_parts.RoomDestination = undefined;
+    var destination: io_parts.SpaceDestination = undefined;
     destination.init(&storage, storage.len, &destination_buffer);
     var writer: io.IoWriter(.{ .level = 1 }) = undefined;
     writer.init(&destination.interface, &.{}, .{});
-    try io_parts.write_in_parts(&writer, &destination, &random, room_part_len);
-    try io_parts.end_in_parts(&writer, &destination, false, room_part_len);
+    try io_parts.write_in_parts(&writer, &destination, &random, space_part_len);
+    try io_parts.end_in_parts(&writer, &destination, false, space_part_len);
     var output: [random_len]u8 = undefined;
     var source_buffer: [destination_buffer_len]u8 = undefined;
     var source: io_parts.PartSource = undefined;

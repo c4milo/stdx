@@ -20,19 +20,19 @@ const token_loop = @import("decoder_loop.zig");
 const loop_test = @import("decoder_loop_test.zig");
 const expect_same_state = @import("../decoder_fast_test.zig").expect_same_state;
 
-/// The room a token's octets have at most, the slots a call fills at most, and the longest of the
-/// short rooms, which cut names, strings and numbers.
-const room_len_max = 2048;
+/// The space a token's octets have at most, the slots a call fills at most, and the longest of the
+/// short spaces, which cut names, strings and numbers.
+const space_len_max = 2048;
 const slots_max = 16;
-const short_room_len_max = 8;
+const short_space_len_max = 8;
 
-/// A room longer than one block of 16 and shorter than two, which cuts a string the loop in place
+/// A space longer than one block of 16 and shorter than two, which cuts a string the loop in place
 /// reads in its second block.
-const block_room_len = 20;
+const block_space_len = 20;
 
-/// A room past two blocks of 16 and shorter than the texts' long strings, which cuts a string the
+/// A space past two blocks of 16 and shorter than the texts' long strings, which cuts a string the
 /// loop in place takes outside its walk.
-const long_room_len = 40;
+const long_space_len = 40;
 
 /// The seeded corruptions, and the octets each flips at most.
 const seeded_cases = 800;
@@ -64,7 +64,7 @@ const Placed = struct {
     input: []const u8,
     consumed: usize = 0,
     reference_consumed: usize = 0,
-    room_len: usize,
+    space_len: usize,
     count: usize,
 
     /// One call of the loop in place, held to the checked path and to the loop into the output.
@@ -73,15 +73,15 @@ const Placed = struct {
         if (self.decoder.stage == .done or self.decoder.stage == .refused) return false;
         const before = self.decoder;
         var items: [slots_max]Item = undefined;
-        var room: [room_len_max]u8 = undefined;
+        var space: [space_len_max]u8 = undefined;
         var cursor: token_loop.Cursor = .{ .consumed = self.consumed, .written = 0 };
-        const filled = token_loop.take_in_place(&self.decoder, in_place(base), .next, self.input, room[0..self.room_len], .last, &cursor, items[0..self.count]);
+        const filled = token_loop.take_in_place(&self.decoder, in_place(base), .next, self.input, space[0..self.space_len], .last, &cursor, items[0..self.count]);
         try testing.expectEqual(0, cursor.written);
         for (items[0..filled]) |item| try self.expect_reference_token(item);
         try self.expect_stop_at_string(base, &before, filled);
         self.consumed = cursor.consumed;
         if (self.decoder.stage == .done) {
-            var writer = codec.Writer.init(room[0..self.room_len]);
+            var writer = codec.Writer.init(space[0..self.space_len]);
             var reader = codec.Reader.init(self.input[self.reference_consumed..]);
             try testing.expectEqual(decoder_file.Status.done, (try decoder_file.run(&self.reference, checked, &reader, &writer, .last)).status);
             self.reference_consumed += reader.consumed();
@@ -94,16 +94,16 @@ const Placed = struct {
     /// Requires the reference's next token to be `item`, kind for kind and octet for octet, its
     /// octets in the input.
     fn expect_reference_token(self: *Placed, item: Item) !void {
-        var room: [room_len_max]u8 = undefined;
+        var space: [space_len_max]u8 = undefined;
         var reader = codec.Reader.init(self.input[self.reference_consumed..]);
-        var writer = codec.Writer.init(room[0..self.room_len]);
+        var writer = codec.Writer.init(space[0..self.space_len]);
         const outcome = try decoder_file.run(&self.reference, checked, &reader, &writer, .last);
         self.reference_consumed += reader.consumed();
         try testing.expectEqual(decoder_file.Status.token, outcome.status);
         try testing.expectEqual(outcome.kind.?, std.meta.activeTag(item));
         switch (item) {
             .name, .string, .number => |octets| {
-                try testing.expectEqualSlices(u8, room[0..writer.position], octets);
+                try testing.expectEqualSlices(u8, space[0..writer.position], octets);
                 if (octets.len > 0) try expect_within(self.input, octets);
             },
             else => {},
@@ -116,9 +116,9 @@ const Placed = struct {
         if (filled == self.count or self.decoder.stage == .done) return;
         var written = before.*;
         var slots: [slots_max]Slot = undefined;
-        var output: [room_len_max]u8 = undefined;
+        var output: [space_len_max]u8 = undefined;
         var cursor: token_loop.Cursor = .{ .consumed = self.consumed, .written = 0 };
-        const written_filled = token_loop.take(&written, base, self.input, output[0..self.room_len], .last, &cursor, slots[0..self.count]);
+        const written_filled = token_loop.take(&written, base, self.input, output[0..self.space_len], .last, &cursor, slots[0..self.count]);
         if (written_filled <= filled) return;
         try testing.expect(slots[filled].kind == .name or slots[filled].kind == .string);
     }
@@ -127,12 +127,12 @@ const Placed = struct {
     /// which must agree in kind, octets, error, state and place. Returns false where the read
     /// stops.
     fn take_left(self: *Placed) !bool {
-        var room: [room_len_max]u8 = undefined;
-        var reference_room: [room_len_max]u8 = undefined;
+        var space: [space_len_max]u8 = undefined;
+        var reference_space: [space_len_max]u8 = undefined;
         var reader = codec.Reader.init(self.input[self.consumed..]);
         var reference_reader = codec.Reader.init(self.input[self.reference_consumed..]);
-        var writer = codec.Writer.init(room[0..self.room_len]);
-        var reference_writer = codec.Writer.init(reference_room[0..self.room_len]);
+        var writer = codec.Writer.init(space[0..self.space_len]);
+        var reference_writer = codec.Writer.init(reference_space[0..self.space_len]);
         const result = decoder_file.run(&self.decoder, checked, &reader, &writer, .last);
         const expected = decoder_file.run(&self.reference, checked, &reference_reader, &reference_writer, .last) catch |err| {
             try testing.expectError(err, result);
@@ -140,7 +140,7 @@ const Placed = struct {
         };
         const outcome = try result;
         try testing.expectEqual(expected, outcome);
-        try testing.expectEqualSlices(u8, reference_room[0..reference_writer.position], room[0..writer.position]);
+        try testing.expectEqualSlices(u8, reference_space[0..reference_writer.position], space[0..writer.position]);
         self.consumed += reader.consumed();
         self.reference_consumed += reference_reader.consumed();
         try self.expect_same_place();
@@ -160,10 +160,10 @@ fn expect_within(outer: []const u8, octets: []const u8) !void {
     try testing.expect(@intFromPtr(octets.ptr) + octets.len <= @intFromPtr(outer.ptr) + outer.len);
 }
 
-/// Reads `input` through the loop in place with `room_len` octets of room and `count` slots a
+/// Reads `input` through the loop in place with `space_len` octets of space and `count` slots a
 /// call, to the text's end or the first token the checked path leaves unfinished.
-fn expect_in_place(comptime base: claims.Claims, framing: Framing, input: []const u8, room_len: usize, count: usize) !void {
-    var placed: Placed = .{ .decoder = undefined, .reference = undefined, .input = input, .room_len = room_len, .count = count };
+fn expect_in_place(comptime base: claims.Claims, framing: Framing, input: []const u8, space_len: usize, count: usize) !void {
+    var placed: Placed = .{ .decoder = undefined, .reference = undefined, .input = input, .space_len = space_len, .count = count };
     placed.decoder.init(framing, platform.CpuFeatures.detect());
     placed.reference.init(framing, platform.CpuFeatures.detect());
     for (0..input.len + 1) |_| {
@@ -172,15 +172,15 @@ fn expect_in_place(comptime base: claims.Claims, framing: Framing, input: []cons
     return error.TestNoProgress;
 }
 
-/// Requires the property of `input` in both framings, with all the room and `slots_max` slots,
-/// and with a short room and fewer slots that `seed` draws.
+/// Requires the property of `input` in both framings, with all the space and `slots_max` slots,
+/// and with a short space and fewer slots that `seed` draws.
 fn check(input: []const u8, seed: u64) !void {
     inline for (bases) |base| {
         for ([_]Framing{ .text, .sequence }) |framing| {
-            try expect_in_place(base, framing, input, room_len_max, slots_max);
-            try expect_in_place(base, framing, input, seed % (short_room_len_max + 1), 1 + seed % slots_max);
-            try expect_in_place(base, framing, input, block_room_len, slots_max);
-            try expect_in_place(base, framing, input, long_room_len, slots_max);
+            try expect_in_place(base, framing, input, space_len_max, slots_max);
+            try expect_in_place(base, framing, input, seed % (short_space_len_max + 1), 1 + seed % slots_max);
+            try expect_in_place(base, framing, input, block_space_len, slots_max);
+            try expect_in_place(base, framing, input, long_space_len, slots_max);
         }
     }
 }
@@ -193,17 +193,17 @@ test "the loop in place leaves a text's names, strings and numbers in the input,
     var decoder: Decoder = undefined;
     decoder.init(.sequence, platform.CpuFeatures.detect());
     const text = "\x1e{\"time\":1234.567,\"name\":\"transport:packet_sent\",\"fin\":false}\n";
-    var room: [room_len_max]u8 = @splat(0xaa);
+    var space: [space_len_max]u8 = @splat(0xaa);
     var items: [slots_max]Item = undefined;
     var cursor: token_loop.Cursor = .{ .consumed = 0, .written = 0 };
     // `{`, three names, three values and `}`.
-    try testing.expectEqual(8, token_loop.take_in_place(&decoder, in_place(claims.vector), .next, text, &room, .last, &cursor, &items));
+    try testing.expectEqual(8, token_loop.take_in_place(&decoder, in_place(claims.vector), .next, text, &space, .last, &cursor, &items));
     try testing.expectEqualStrings("1234.567", items[2].number);
     try testing.expectEqualStrings("transport:packet_sent", items[4].string);
     try expect_within(text, items[4].string);
     try testing.expect(decoder.is_done());
     try testing.expectEqual(text.len, cursor.consumed);
-    try testing.expect(std.mem.allEqual(u8, &room, 0xaa));
+    try testing.expect(std.mem.allEqual(u8, &space, 0xaa));
 }
 
 test "the loop in place stops at a string of UTF-8 and at one with an escape" {
@@ -211,19 +211,19 @@ test "the loop in place stops at a string of UTF-8 and at one with an escape" {
         for ([_][]const u8{ "[\"ok\",\"caf\xc3\xa9\"]", "[\"ok\",\"tab\\t\"]" }) |text| {
             var decoder: Decoder = undefined;
             decoder.init(.text, platform.CpuFeatures.detect());
-            var room: [room_len_max]u8 = @splat(0xaa);
+            var space: [space_len_max]u8 = @splat(0xaa);
             var items: [slots_max]Item = undefined;
             var cursor: token_loop.Cursor = .{ .consumed = 0, .written = 0 };
             // `[` and the first string, up to the second, which the checked path writes.
-            try testing.expectEqual(2, token_loop.take_in_place(&decoder, in_place(base), .next, text, &room, .last, &cursor, &items));
+            try testing.expectEqual(2, token_loop.take_in_place(&decoder, in_place(base), .next, text, &space, .last, &cursor, &items));
             try testing.expectEqualStrings("ok", items[1].string);
-            try testing.expect(std.mem.allEqual(u8, &room, 0xaa));
+            try testing.expect(std.mem.allEqual(u8, &space, 0xaa));
         }
     }
 }
 
 test "every seeded corruption of the texts reads alike through the loop in place and the checked path" {
-    var input: [room_len_max]u8 = undefined;
+    var input: [space_len_max]u8 = undefined;
     for (0..seeded_cases) |seed| {
         var generator = codec.testing.split.Generator.init(seed);
         const text = loop_test.texts[generator.below(loop_test.texts.len)];
@@ -241,7 +241,7 @@ test "fuzz the loop in place against the checked path" {
 }
 
 fn fuzz_one(_: void, smith: *testing.Smith) anyerror!void {
-    var input: [room_len_max]u8 = undefined;
+    var input: [space_len_max]u8 = undefined;
     const input_len = smith.slice(&input);
     try check(input[0..input_len], smith.value(u64));
 }

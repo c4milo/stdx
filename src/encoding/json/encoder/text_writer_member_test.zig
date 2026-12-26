@@ -1,7 +1,7 @@
 //! `TextWriter`'s `member_*` methods (decision 78): each writes a member's name and its value as
 //! the checked path writes the name and then the value. A `TextWriter` takes each name with the
 //! value after it in one call, and an encoder on the checked path takes the two tokens. After
-//! each member the octets, the error and the state must agree. A room with every octet the text
+//! each member the octets, the error and the state must agree. A space with every octet the text
 //! needs takes the token loop's step, and a shorter one shows the method steps aside for the
 //! checked path's `error.NoSpaceLeft`.
 
@@ -28,9 +28,9 @@ const round_trip = @import("../round_trip_test.zig");
 /// The most octets a list of tokens writes.
 const text_len_max = 8192;
 
-/// The seeded lists, and the shorter rooms each is written into.
+/// The seeded lists, and the shorter spaces each is written into.
 const seeded_cases = 300;
-const short_rooms = 3;
+const short_spaces = 3;
 
 /// The checked path alone: neither claim J15's step nor claim J9's fast path.
 const checked: claims.Claims = .{ .encoder_token_entry = false, .encoder_fast_path = false, .encoder_token_loop = false };
@@ -68,19 +68,19 @@ const Lockstep = struct {
     output: [text_len_max]u8 = undefined,
     reference_output: [text_len_max]u8 = undefined,
     letters: [base64_letters_max]u8 = undefined,
-    room_len: usize,
+    space_len: usize,
     written: usize = 0,
 
     /// One token through the checked path, which must agree with `result`, the method's. Returns
     /// false once both stopped at the same error, or at `error.NoSpaceLeft`.
     fn reference_token(self: *Lockstep, item: Item, result: TextWriter.Error!void) !bool {
-        const progress = self.reference.encode_with(checked, item.token, item.octets, self.reference_output[self.written..self.room_len]) catch |err| {
+        const progress = self.reference.encode_with(checked, item.token, item.octets, self.reference_output[self.written..self.space_len]) catch |err| {
             try testing.expectError(err, result);
             try self.expect_same_octets();
             return false;
         };
         self.written += progress.written;
-        if (progress.status == .needs_room) {
+        if (progress.status == .needs_space) {
             try testing.expectError(error.NoSpaceLeft, result);
             try self.expect_same_octets();
             return false;
@@ -120,12 +120,12 @@ const Lockstep = struct {
     }
 };
 
-/// Writes `values` into `room_len` octets, each name with the value after it through a `member_*`
+/// Writes `values` into `space_len` octets, each name with the value after it through a `member_*`
 /// method, and the same tokens through the checked path. Returns the octets written, or null
 /// when both stopped at the same error.
-fn expect_members(framing: Framing, values: []const Value, room_len: usize) !?usize {
-    var lockstep: Lockstep = .{ .text = undefined, .reference = undefined, .room_len = room_len };
-    lockstep.text = TextWriter.init(lockstep.output[0..room_len], framing, platform.CpuFeatures.detect());
+fn expect_members(framing: Framing, values: []const Value, space_len: usize) !?usize {
+    var lockstep: Lockstep = .{ .text = undefined, .reference = undefined, .space_len = space_len };
+    lockstep.text = TextWriter.init(lockstep.output[0..space_len], framing, platform.CpuFeatures.detect());
     lockstep.reference.init(framing, .required, .minified, platform.CpuFeatures.detect());
     var index: usize = 0;
     for (0..values.len) |_| {
@@ -139,13 +139,13 @@ fn expect_members(framing: Framing, values: []const Value, room_len: usize) !?us
     return lockstep.written;
 }
 
-/// `expect_members` in both framings: with all the room, and with `short_rooms` rooms that `seed`
+/// `expect_members` in both framings: with all the space, and with `short_spaces` spaces that `seed`
 /// draws below the text's length.
 fn check(values: []const Value, seed: u64) !void {
     var generator = codec.testing.split.Generator.init(seed);
     for ([_]Framing{ .text, .sequence }) |framing| {
         const whole = try expect_members(framing, values, text_len_max) orelse continue;
-        for (0..short_rooms) |_| {
+        for (0..short_spaces) |_| {
             if (whole == 0) break;
             _ = try expect_members(framing, values, generator.below(whole));
         }
@@ -158,7 +158,7 @@ fn values_of(comptime items: []const Item) [items.len]Value {
     return values;
 }
 
-test "each member method writes its name and its value as the checked path does, in every room" {
+test "each member method writes its name and its value as the checked path does, in every space" {
     // An object with a member of every kind of value, names and strings that need escapes, and
     // names and strings past the 16 octets the loop copies at once.
     const record = values_of(&.{
@@ -200,9 +200,9 @@ test "each member method writes its name and its value as the checked path does,
     try check(&record, 0);
     for ([_]Framing{ .text, .sequence }) |framing| {
         const whole = (try expect_members(framing, &record, text_len_max)).?;
-        // Every room shorter than the text ends in `error.NoSpaceLeft`, with the checked path's
+        // Every space shorter than the text ends in `error.NoSpaceLeft`, with the checked path's
         // octets.
-        for (0..whole) |room_len| try testing.expectEqual(null, try expect_members(framing, &record, room_len));
+        for (0..whole) |space_len| try testing.expectEqual(null, try expect_members(framing, &record, space_len));
     }
     // The step takes each of its members whole, and leaves one that is an octet too long.
     try testing.expectEqual(14, try expect_steps_taken(&record));
@@ -224,35 +224,35 @@ test "the member methods write the text RFC 8259 §4 gives a small object" {
     try testing.expectEqualStrings("{\"a\":1,\"b\":[true],\"c\":{\"d\":null,\"e\":\"Zm9vYmFy\"}}", text.written());
 }
 
-/// The step's verdict for the member `name` and `value` in `room`, from a copy of `encoder`.
-fn take(encoder: *const Encoder, name: Item, value: Item, room: []u8, end: *usize) !bool {
+/// The step's verdict for the member `name` and `value` in `space`, from a copy of `encoder`.
+fn take(encoder: *const Encoder, name: Item, value: Item, space: []u8, end: *usize) !bool {
     var copy = encoder.*;
     const name_item: Encoder.Item = .{ .token = name.token, .octets = name.octets };
     const value_item: Encoder.Item = .{ .token = value.token, .octets = value.octets };
     const taken = switch (std.meta.activeTag(value.token)) {
         .name, .end_object, .end_array => unreachable,
-        inline else => |kind| loop_member.take_member(&copy, claims.vector, kind, &name_item, &value_item, room, end),
+        inline else => |kind| loop_member.take_member(&copy, claims.vector, kind, &name_item, &value_item, space, end),
     };
     // A member the step leaves changes nothing.
     if (!taken) try expect_same_state(&copy, encoder);
     return taken;
 }
 
-/// Requires the step to take each member of `values` whole with all the room, and to leave it
+/// Requires the step to take each member of `values` whole with all the space, and to leave it
 /// with one octet less. Returns the members.
 fn expect_steps_taken(values: []const Value) !usize {
     var encoder: Encoder = undefined;
     encoder.init(.text, .required, .minified, platform.CpuFeatures.detect());
     var output: [text_len_max]u8 = undefined;
-    var room: [text_len_max]u8 = undefined;
+    var space: [text_len_max]u8 = undefined;
     var written: usize = 0;
     var members: usize = 0;
     for (values, 0..) |value, index| {
         if (value.item.token == .name) {
             var end: usize = 0;
-            try testing.expect(try take(&encoder, value.item, values[index + 1].item, &room, &end));
+            try testing.expect(try take(&encoder, value.item, values[index + 1].item, &space, &end));
             var short_end: usize = 0;
-            try testing.expect(!try take(&encoder, value.item, values[index + 1].item, room[0 .. end - 1], &short_end));
+            try testing.expect(!try take(&encoder, value.item, values[index + 1].item, space[0 .. end - 1], &short_end));
             try testing.expectEqual(0, short_end);
             members += 1;
         }
@@ -276,7 +276,7 @@ test "a member past the depth limit, and one the grammar's rules refuse, take th
     for (refused, 0..) |values, index| try check(values, index);
 }
 
-test "member_base64 writes the string the checked path writes for its letters, in every room" {
+test "member_base64 writes the string the checked path writes for its letters, in every space" {
     var octets: [base64_octets_max]u8 = undefined;
     var generator = codec.testing.split.Generator.init(0);
     for (&octets) |*octet| octet.* = @intCast(generator.below(std.math.maxInt(u8) + 1));
@@ -291,7 +291,7 @@ test "member_base64 writes the string the checked path writes for its letters, i
         };
         for ([_]Framing{ .text, .sequence }) |framing| {
             const whole = (try expect_members(framing, &values, text_len_max)).?;
-            for (0..whole) |room_len| try testing.expectEqual(null, try expect_members(framing, &values, room_len));
+            for (0..whole) |space_len| try testing.expectEqual(null, try expect_members(framing, &values, space_len));
         }
     }
 }

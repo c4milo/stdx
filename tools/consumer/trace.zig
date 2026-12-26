@@ -14,7 +14,7 @@ const Query = trace.Span(.{ .scope = .{ .name = "shop" }, .name = "SELECT orders
 var storage: [64 * 1024]u8 align(trace.constants.record_align) = undefined;
 var tracer: trace.Tracer = undefined;
 
-/// The room for what the program is, and for one request to the collector.
+/// The space for what the program is, and for one request to the collector.
 var resource_buffer: [256]u8 = undefined;
 var body: [64 * 1024]u8 = undefined;
 

@@ -82,7 +82,7 @@ pub const encoder_level5 = struct {
     pub const reach_compare_len = 1 << 18;
     /// The positions after a miss the parse tries before it steps faster, as a log2: 2^8 literals.
     pub const skip_log = 8;
-    /// The window's room past its history: the window slides once this much input has gone into
+    /// The window's space past its history: the window slides once this much input has gone into
     /// meta-blocks, so it moves the history and the buckets 16 times less often than once a
     /// meta-block, for 1 MiB more.
     pub const slack_len = 1_048_576;
@@ -170,7 +170,7 @@ pub const encoder_put_bits_max = 56;
 /// The counts one vector multiply takes, where the parse weighs the literal code
 /// (encoder_commands.zig).
 pub const encoder_scan_lanes = 16;
-/// The literals the writer puts between checks of its room.
+/// The literals the writer puts between checks of its space.
 pub const encoder_literal_chunk_len = 64;
 
 comptime {

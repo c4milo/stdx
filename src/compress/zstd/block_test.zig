@@ -88,8 +88,8 @@ fn decode_on(comptime paths: Paths, fixture: *Fixture, octets: []const u8, outpu
     try block.prepare(paths, &run, fixture.context(octets));
     var written: usize = 0;
     for (0..output.len + 1) |_| {
-        const room = @min(piece_len, output.len - written);
-        var sink: block.Sink(Window) = .{ .output = output[0 .. written + room], .written = written, .window = &fixture.window, .synced = &fixture.synced, .frame_len = &fixture.frame_len, .window_each = false };
+        const space = @min(piece_len, output.len - written);
+        var sink: block.Sink(Window) = .{ .output = output[0 .. written + space], .written = written, .window = &fixture.window, .synced = &fixture.synced, .frame_len = &fixture.frame_len, .window_each = false };
         const ended = try block.execute(paths, Window, &run, fixture.context(octets), &sink);
         written = sink.written;
         if (ended) return output[0..written];

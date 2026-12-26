@@ -28,10 +28,10 @@ const unescape_unicode = blk: {
 };
 
 const escape_len = rules.unicode_escape_len;
-/// Two escapes that follow each other, and the longest text and room of a reader of one or two.
+/// Two escapes that follow each other, and the longest text and space of a reader of one or two.
 const pair_len = rules.item_len_max;
 const text_len_max = pair_len + 1;
-const room_len_max = @sizeOf(u64) + 1;
+const space_len_max = @sizeOf(u64) + 1;
 /// The mark of an escape, before its digits.
 const mark = "\\u";
 
@@ -95,30 +95,30 @@ pub fn proof_two_escapes_at_once() void {
 }
 pub const proof_two_escapes_at_once_options: sapo.Options = .{ .unwind = short_unwind };
 
-/// The reader takes two escapes, or the first one, or none, from a text and into a room of any length.
-/// What it takes is what the rules say, and it writes nothing past the room.
+/// The reader takes two escapes, or the first one, or none, from a text and into a space of any length.
+/// What it takes is what the rules say, and it writes nothing past the space.
 pub fn proof_take_escapes_takes_whole_characters() void {
     const storage = sapo.any([text_len_max]u8);
     const text_len = sapo.any(usize);
     sapo.assume(text_len >= 1 and text_len <= storage.len);
-    var output: [room_len_max]u8 = undefined;
-    const room = sapo.any(usize);
-    sapo.assume(room >= 1 and room <= output.len);
-    const copied = take_escapes(storage[0..text_len], output[0..room]) orelse return;
+    var output: [space_len_max]u8 = undefined;
+    const space = sapo.any(usize);
+    sapo.assume(space >= 1 and space <= output.len);
+    const copied = take_escapes(storage[0..text_len], output[0..space]) orelse return;
     const first = unit_at(storage[0..escape_len]);
     sapo.assert(first != null and !is_surrogate(first.?), "the first escape names a character");
     var expected: Characters = .{};
     expected.add(first.?);
     if (copied.input_len == pair_len) expected.add(unit_at(storage[escape_len..][0..escape_len]).?);
     sapo.assert(copied.input_len == escape_len or copied.input_len == pair_len, "the reader takes one escape or two");
-    sapo.assert(copied.input_len <= text_len and copied.output_len == expected.len and expected.len <= room, "the characters fit");
+    sapo.assert(copied.input_len <= text_len and copied.output_len == expected.len and expected.len <= space, "the characters fit");
     expected.check(&output);
-    sapo.cover(copied.input_len == escape_len and room == rules.character_len_max, "one escape is taken into four bytes");
+    sapo.cover(copied.input_len == escape_len and space == rules.character_len_max, "one escape is taken into four bytes");
 }
 pub const proof_take_escapes_takes_whole_characters_options: sapo.Options = .{ .unwind = short_unwind };
 
 /// One item that starts with `\u`, a surrogate pair among them. The reader gives the text to the checked
-/// path exactly when it breaks a rule or is cut, or the room is short. Its loop over the escapes that
+/// path exactly when it breaks a rule or is cut, or the space is short. Its loop over the escapes that
 /// follow is off here (claim J12): `proof_take_escapes_takes_whole_characters` holds each of its steps.
 pub fn proof_a_unicode_escape_is_what_the_rules_read() void {
     const text = sapo.any([rules.item_len_max]u8);
@@ -127,13 +127,13 @@ pub fn proof_a_unicode_escape_is_what_the_rules_read() void {
     const item: ?rules.Item = rules.item_of(&text, false) catch null;
     if (item) |found| sapo.assume(found.escape.len == text.len or (text[escape_len] >= rules.rfc.first_non_ascii));
     var output: [rules.character_len_max]u8 = undefined;
-    const room = sapo.any(usize);
-    sapo.assume(room >= 1 and room <= output.len);
-    const copied = unescape_unicode(json.claims.scalar, &text, output[0..room]);
+    const space = sapo.any(usize);
+    sapo.assume(space >= 1 and space <= output.len);
+    const copied = unescape_unicode(json.claims.scalar, &text, output[0..space]);
     const found = item orelse return sapo.assert(copied == null, "a text that breaks a rule goes to the checked path");
     var expected: [rules.character_len_max]u8 = undefined;
     const len = rules.encode(found.escape.code_point, &expected);
-    if (room < len) return sapo.assert(copied == null, "a character with no room goes to the checked path");
+    if (space < len) return sapo.assert(copied == null, "a character with no space goes to the checked path");
     sapo.assert(copied != null and copied.?.input_len == found.escape.len and copied.?.output_len == len, "the reader takes the item");
     const place = sapo.any(usize);
     if (place < len) sapo.assert(output[place] == expected[place], "the character is written");

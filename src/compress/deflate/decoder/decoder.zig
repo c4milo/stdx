@@ -4,8 +4,8 @@
 //!
 //! A step reads one header field, one symbol with its extra bits, one length/distance pair, or
 //! copies one octet. A step that lacks bits leaves the ones it has in the state and the call returns
-//! `needs_input`, having taken every octet of its input; a step that must write with no room left
-//! returns `needs_room`. A length/distance pair is read whole or not at all, so the state never
+//! `needs_input`, having taken every octet of its input; a step that must write with no space left
+//! returns `needs_space`. A length/distance pair is read whole or not at all, so the state never
 //! holds half of one.
 
 const std = @import("std");
@@ -265,7 +265,7 @@ fn sync_window(comptime claims: Claims, decoder: *Decoder, writer: *const codec.
 
 /// Writes one octet of the checked path, which the window takes at once.
 fn emit(decoder: *Decoder, writer: *codec.Writer, octet: u8) void {
-    assert(writer.room_len() > 0);
+    assert(writer.space_len() > 0);
     assert(decoder.window_synced == writer.written().len);
     writer.write_octet(octet) catch unreachable;
     decoder.window.push(octet);
@@ -309,10 +309,10 @@ fn read_stored_header(decoder: *Decoder, bits: *codec.BitReader) Error!?codec.St
 }
 
 /// Copies a stored block's octets: those the bit buffer already holds one at a time, then as many
-/// as the input and the room allow in one copy, straight from the input.
+/// as the input and the space allow in one copy, straight from the input.
 fn copy_stored(comptime claims: Claims, decoder: *Decoder, bits: *codec.BitReader, writer: *codec.Writer) ?codec.Status {
     if (decoder.stored_left == 0) return end_block(decoder);
-    if (writer.room_len() == 0) return .needs_room;
+    if (writer.space_len() == 0) return .needs_space;
     sync_window(claims, decoder, writer);
     // The block starts on an octet boundary, so the buffer holds whole octets of it.
     assert(bits.bits.count % @bitSizeOf(u8) == 0);
@@ -321,7 +321,7 @@ fn copy_stored(comptime claims: Claims, decoder: *Decoder, bits: *codec.BitReade
         decoder.stored_left -= 1;
         return null;
     }
-    const octets = bits.reader.take_partial(@min(decoder.stored_left, writer.room_len()));
+    const octets = bits.reader.take_partial(@min(decoder.stored_left, writer.space_len()));
     if (octets.len == 0) return .needs_input;
     writer.write_all(octets) catch unreachable;
     decoder.window.append(octets);
@@ -393,7 +393,7 @@ fn read_symbol(comptime options: DecodePaths, decoder: *Decoder, bits: *codec.Bi
         .invalid => return error.InvalidCode,
     };
     if (symbol.value < constants.end_of_block) {
-        if (writer.room_len() == 0) return .needs_room;
+        if (writer.space_len() == 0) return .needs_space;
         bits.consume(symbol.len);
         emit(decoder, writer, @intCast(symbol.value));
         if (options.count_lookups) lookups.checked += 1;
@@ -458,7 +458,7 @@ fn copy_match(decoder: *Decoder, writer: *codec.Writer) ?codec.Status {
         decoder.phase = .symbols;
         return null;
     }
-    if (writer.room_len() == 0) return .needs_room;
+    if (writer.space_len() == 0) return .needs_space;
     emit(decoder, writer, decoder.window.back(decoder.copy_distance));
     decoder.copy_len -= 1;
     return null;

@@ -44,7 +44,7 @@ inline fn copy_exact(comptime checks: bool, output: []u8, target: usize, distanc
 }
 
 /// Copies `len` octets to `target` from `distance` before it: in chunks of `copy_chunk_len` or
-/// `copy_word_len` octets where the distance leaves room for one, a fill for a distance of 1, and
+/// `copy_word_len` octets where the distance leaves space for one, a fill for a distance of 1, and
 /// an octet at a time otherwise. A chunk may write up to its length less one past `len`, into the
 /// margin, and reads only octets written before.
 inline fn copy_within(comptime checks: bool, output: []u8, target: usize, distance: usize, len: usize) void {

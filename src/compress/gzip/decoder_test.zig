@@ -139,7 +139,7 @@ test "decode_all decodes every member, and refuses what follows the last unless 
     const whole = try decoder.decode_all(stream.slice(), &output);
     try testing.expectEqual(codec.Whole{ .consumed = members_len, .written = 12 }, whole);
     try testing.expectEqualSlices(u8, "first second", output[0..whole.written]);
-    // The second member cut short, and room for the first member alone.
+    // The second member cut short, and space for the first member alone.
     decoder.init(.{});
     try testing.expectError(error.Truncated, decoder.decode_all(stream.slice()[0 .. members_len - 1], &output));
     decoder.init(.{});

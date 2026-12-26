@@ -25,7 +25,7 @@ pub inline fn step(comptime mode: Mode, comptime options: DecodePaths, loop: *Lo
         how = .canonical;
     }
     if (entry.literal) {
-        if (mode == .tail and loop.room() == 0) return .margin;
+        if (mode == .tail and loop.space() == 0) return .margin;
         if (options.count_lookups) fast.count_symbol(loop, how);
         loop.output[loop.written] = @truncate(entry.value);
         loop.written += 1;
@@ -114,11 +114,11 @@ inline fn copy_combined_pair(comptime mode: Mode, comptime options: DecodePaths,
 /// before using them: at a margin in the tail, or for a distance the checked path refuses.
 inline fn copy_decoded(comptime mode: Mode, comptime options: DecodePaths, loop: *Loop, history: fast.History, pair: Pair) Next {
     // The tail copies a match whole or leaves it to the checked path, which copies what fits.
-    if (mode == .tail and loop.room() < pair.len) return .margin;
+    if (mode == .tail and loop.space() < pair.len) return .margin;
     const window: fast_copy.Window = .{ .window = history.window, .synced = history.synced, .distance_max = history.distance_max };
     const how: fast_copy.How = switch (mode) {
         .wide => if (options.claims.chunk_copies) .chunks else .octets,
-        .tail => if (options.claims.wide_tail and options.claims.chunk_copies) .chunks_in_room else .octets,
+        .tail => if (options.claims.wide_tail and options.claims.chunk_copies) .chunks_in_space else .octets,
     };
     if (!fast_copy.copy_match(how, loop.output, loop.written, window, @intCast(pair.distance), @intCast(pair.len))) return .checked;
     loop.buffer = pair.after;

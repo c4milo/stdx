@@ -2,7 +2,7 @@
 //!
 //! Registers: x0 the loop's state; x1 the stream; x2, x3 and x4 the literals length, offset and
 //! match length cells; x5 the bits the sequence reads; x7 the output; x8 the literals; x9 the
-//! literals room; x10 the promised room; x11 the position less the 57 bits a load needs before it,
+//! literals space; x10 the promised space; x11 the position less the 57 bits a load needs before it,
 //! negative when the load has not them; x12 the sequences left; x13, x14 and x15 the repeats;
 //! x16, x17 and x19 the states of literals length, offset and match length. x6 and x20 to x28 and
 //! x30 hold each sequence's values.
@@ -17,7 +17,7 @@ pub const decode =
     \\    ldp x3, x4, [x0, #{[offset]}]
     \\    ldr x7, [x0, #{[output]}]
     \\    ldr x8, [x0, #{[literals]}]
-    \\    ldp x9, x10, [x0, #{[literals_room]}]
+    \\    ldp x9, x10, [x0, #{[literals_space]}]
     \\    ldr x11, [x0, #{[position]}]
     \\    sub x11, x11, #{[read_min]}
     \\    ldr x12, [x0, #{[count]}]
@@ -301,7 +301,7 @@ pub const tail =
     \\9:
     \\    str x7, [x0, #{[output]}]
     \\    str x8, [x0, #{[literals]}]
-    \\    stp x9, x10, [x0, #{[literals_room]}]
+    \\    stp x9, x10, [x0, #{[literals_space]}]
     \\    add x11, x11, #{[read_min]}
     \\    str x11, [x0, #{[position]}]
     \\    ldr x6, [x0, #{[count]}]

@@ -31,22 +31,22 @@ pub fn write(comptime claims: Claims, encoder: *Encoder, piece: Piece, reader: *
 
 fn string(comptime claims: Claims, encoder: *Encoder, piece: Piece, reader: *codec.Reader, writer: *codec.Writer) Error!?codec.Status {
     for (0..reader.remaining_len() + 1) |_| {
-        if (!encoder_file.write_pending(encoder, writer)) return .needs_room;
+        if (!encoder_file.write_pending(encoder, writer)) return .needs_space;
         if (reader.remaining_len() == 0) return end_of_string(encoder, piece);
         if (claims.encoder_string_vectors and encoder.utf8.between_characters()) {
             copy_run(encoder.level.with(claims), encoder.escapes, reader, writer);
             if (reader.remaining_len() == 0) continue;
         }
-        if (!try string_octet(claims, encoder, reader, writer)) return .needs_room;
+        if (!try string_octet(claims, encoder, reader, writer)) return .needs_space;
     }
     // Each pass that does not return takes at least one octet.
     unreachable;
 }
 
-/// Copies the run of plain ASCII octets, as far as the output has room (claim J1), `level`'s vector
+/// Copies the run of plain ASCII octets, as far as the output has space (claim J1), `level`'s vector
 /// at a time (claim J7). With `controls_and_separators`, a DEL ends the run: `held_octet` takes it.
 fn copy_run(level: wide.Level, escapes: Escapes, reader: *codec.Reader, writer: *codec.Writer) void {
-    const window = reader.take_partial(writer.room_len());
+    const window = reader.take_partial(writer.space_len());
     reader.unread(window.len);
     const plain_len = wide.plain_len(level, window);
     const run_len = switch (escapes) {
@@ -66,7 +66,7 @@ fn before_delete_len(reader: *codec.Reader, plain_len: usize) usize {
 }
 
 /// Takes the next octet of a string: escapes it, or checks it as UTF-8 and copies it. Returns false
-/// when the output has no room for it, and then leaves it unread.
+/// when the output has no space for it, and then leaves it unread.
 fn string_octet(comptime claims: Claims, encoder: *Encoder, reader: *codec.Reader, writer: *codec.Writer) Error!bool {
     const octet = reader.take_octet() catch unreachable;
     const between_characters = encoder.utf8.between_characters();
@@ -75,7 +75,7 @@ fn string_octet(comptime claims: Claims, encoder: *Encoder, reader: *codec.Reade
         return true;
     }
     if (encoder.escapes == .controls_and_separators) return held_octet(encoder, octet);
-    if (writer.room_len() == 0) {
+    if (writer.space_len() == 0) {
         reader.unread(1);
         return false;
     }
@@ -92,11 +92,11 @@ fn string_octet(comptime claims: Claims, encoder: *Encoder, reader: *codec.Reade
 }
 
 /// Copies the whole UTF-8 characters and plain ASCII octets that start the rest of the input, as
-/// far as the output has room, and returns how many octets it copied (claim J5). It copies none
-/// when the first character is not UTF-8, or the input or the room cuts it: the scalar validation
+/// far as the output has space, and returns how many octets it copied (claim J5). It copies none
+/// when the first character is not UTF-8, or the input or the space cuts it: the scalar validation
 /// then takes it.
 fn copy_characters(reader: *codec.Reader, writer: *codec.Writer) usize {
-    const window = reader.take_partial(writer.room_len());
+    const window = reader.take_partial(writer.space_len());
     reader.unread(window.len);
     const run = reader.take(scan.content_len_vector(constants.vector_len, window)) catch unreachable;
     writer.write_all_short(run) catch unreachable;
@@ -168,10 +168,10 @@ fn end_of_string(encoder: *Encoder, piece: Piece) Error!?codec.Status {
 
 fn hex(comptime claims: Claims, encoder: *Encoder, piece: Piece, reader: *codec.Reader, writer: *codec.Writer) ?codec.Status {
     for (0..reader.remaining_len() + 1) |_| {
-        if (!encoder_file.write_pending(encoder, writer)) return .needs_room;
+        if (!encoder_file.write_pending(encoder, writer)) return .needs_space;
         if (reader.remaining_len() == 0) return end_of_hex(piece);
-        if (writer.room_len() == 0) return .needs_room;
-        // With room for one digit, the next octet's two wait in `pending`.
+        if (writer.space_len() == 0) return .needs_space;
+        // With space for one digit, the next octet's two wait in `pending`.
         if (hex_run(claims, encoder.level, reader, writer) == 0) encoder_file.hold(encoder, &hex_pair(reader.take_octet() catch unreachable));
     }
     // Each pass that does not return takes at least one octet.
@@ -183,15 +183,15 @@ fn end_of_hex(piece: Piece) ?codec.Status {
     return if (piece == .more) .needs_input else null;
 }
 
-/// Writes the digits of as many octets as the output has room for both digits of (claim J2),
+/// Writes the digits of as many octets as the output has space for both digits of (claim J2),
 /// `level`'s vector at a time (claim J7), and returns how many octets it took.
 pub fn hex_run(comptime claims: Claims, level: wide.Level, reader: *codec.Reader, writer: *codec.Writer) usize {
-    const window = reader.take_partial(writer.room_len() / constants.hex_digits_per_octet);
-    const room = writer.octets[writer.position..];
+    const window = reader.take_partial(writer.space_len() / constants.hex_digits_per_octet);
+    const space = writer.octets[writer.position..];
     const taken = if (claims.hex_vectors)
-        wide.hex_len(level.with(claims), window, room)
+        wide.hex_len(level.with(claims), window, space)
     else
-        scan.hex_len_scalar(window, room);
+        scan.hex_len_scalar(window, space);
     assert(taken == window.len);
     writer.position += constants.hex_digits_per_octet * taken;
     return taken;
@@ -200,7 +200,7 @@ pub fn hex_run(comptime claims: Claims, level: wide.Level, reader: *codec.Reader
 fn number(encoder: *Encoder, piece: Piece, reader: *codec.Reader, writer: *codec.Writer) Error!?codec.Status {
     for (0..reader.remaining_len() + 1) |_| {
         if (reader.remaining_len() == 0) return end_of_number(encoder, piece);
-        if (writer.room_len() == 0) return .needs_room;
+        if (writer.space_len() == 0) return .needs_space;
         const octet = reader.take_octet() catch unreachable;
         // RFC 8259 §6: every octet of a number's text belongs to the one number it holds.
         if (encoder.number.accept(octet) != .taken) return error.InvalidNumber;

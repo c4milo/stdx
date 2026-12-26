@@ -118,11 +118,11 @@ pub fn expect_same_item(expected: TextReader.Item, got: TextReader.Item) !void {
 }
 
 /// Reads the texts of `input` through `next_text` and `next`, and through the checked path's
-/// call, each with `room_len` octets of storage, and requires both to agree after every token
+/// call, each with `space_len` octets of storage, and requires both to agree after every token
 /// and on how many texts `input` holds.
-fn expect_next(framing: Framing, input: []const u8, room_len: usize) !void {
+fn expect_next(framing: Framing, input: []const u8, space_len: usize) !void {
     var storage: [content_len_max]u8 = undefined;
-    var reader = TextReader.init(input, storage[0..room_len], framing, platform.CpuFeatures.detect());
+    var reader = TextReader.init(input, storage[0..space_len], framing, platform.CpuFeatures.detect());
     var reference: Decoder = undefined;
     var consumed: usize = 0;
     // A text takes an octet at least, so `input` holds no more texts than octets, and one call
@@ -132,23 +132,23 @@ fn expect_next(framing: Framing, input: []const u8, room_len: usize) !void {
         try testing.expectEqual(more, reader.next_text());
         if (!more) return;
         reference.init(framing, platform.CpuFeatures.detect());
-        if (!try expect_text(&reader, &reference, input, &consumed, room_len)) return;
+        if (!try expect_text(&reader, &reference, input, &consumed, space_len)) return;
     }
     return error.TestNoProgress;
 }
 
 /// Reads one text through `next` and through `reference`, from `consumed.*`. Returns true when
 /// both read it to its end, and false when both stopped at the same error.
-fn expect_text(reader: *TextReader, reference: *Decoder, input: []const u8, consumed: *usize, room_len: usize) !bool {
+fn expect_text(reader: *TextReader, reference: *Decoder, input: []const u8, consumed: *usize, space_len: usize) !bool {
     var reference_storage: [content_len_max]u8 = undefined;
     // A call after `error.NoSpaceLeft` goes on inside the token the storage cut, as the streaming
     // call does: `next` must leave it to that call, so the test makes one such call too.
-    var room_errors: usize = 0;
+    var space_errors: usize = 0;
     const calls_max = codec.constants.driver_calls_floor + codec.constants.driver_calls_per_octet_max * (input.len + content_len_max);
     var after: usize = consumed.*;
     for (0..calls_max) |_| {
         const result = reader.next();
-        const progress = reference.decode_with(checked, input[consumed.*..], reference_storage[0..room_len], .last) catch |err| {
+        const progress = reference.decode_with(checked, input[consumed.*..], reference_storage[0..space_len], .last) catch |err| {
             try testing.expectError(err, result);
             try expect_same_state(&reader.decoder, reference);
             return false;
@@ -159,11 +159,11 @@ fn expect_text(reader: *TextReader, reference: *Decoder, input: []const u8, cons
                 try testing.expectError(error.Truncated, result);
                 return false;
             },
-            .needs_room => {
+            .needs_space => {
                 try testing.expectError(error.NoSpaceLeft, result);
                 try expect_same_state(&reader.decoder, reference);
-                room_errors += 1;
-                if (room_errors == room_errors_max) return false;
+                space_errors += 1;
+                if (space_errors == space_errors_max) return false;
             },
             .done => {
                 try testing.expectEqual(null, try result);
@@ -181,25 +181,25 @@ fn expect_text(reader: *TextReader, reference: *Decoder, input: []const u8, cons
     return error.TestNoProgress;
 }
 
-/// Requires the property of `input` with all the storage, and with rooms `seed` draws from 0 to 8
+/// Requires the property of `input` with all the storage, and with spaces `seed` draws from 0 to 8
 /// octets, which cut its names, strings and numbers.
 fn check(framing: Framing, input: []const u8, seed: u64) !void {
     try expect_next(framing, input, content_len_max);
     var generator = codec.testing.split.Generator.init(seed);
-    for (0..short_rooms) |_| try expect_next(framing, input, generator.below(short_room_len_max + 1));
-    try expect_next(framing, input, block_room_len);
+    for (0..short_spaces) |_| try expect_next(framing, input, generator.below(short_space_len_max + 1));
+    try expect_next(framing, input, block_space_len);
 }
 
 /// The calls that end in `error.NoSpaceLeft` a read makes before it stops.
-const room_errors_max = 2;
+const space_errors_max = 2;
 
 /// The shorter storages each text is read into, and the longest of them.
-const short_rooms = 3;
-const short_room_len_max = 8;
+const short_spaces = 3;
+const short_space_len_max = 8;
 
 /// A storage longer than one block of 16 and shorter than two, which cuts a string the queue's
 /// loop reads in its second block (decision 76).
-const block_room_len = 20;
+const block_space_len = 20;
 
 test "next gives each token of the texts as the checked path does" {
     for (texts, 0..) |text, index| try check(.text, text, index);
@@ -229,7 +229,7 @@ test "next_text takes a text's start where it needs no verdict, and leaves every
         .{ .framing = .sequence, .input = "\x1e", .taken = false },
         .{ .framing = .sequence, .input = "\x1e\xef\xbb\xbf1\n", .taken = false },
     };
-    var storage: [short_room_len_max]u8 = undefined;
+    var storage: [short_space_len_max]u8 = undefined;
     for (starts) |start| {
         var reader = TextReader.init(start.input, &storage, start.framing, platform.CpuFeatures.detect());
         try testing.expect(reader.next_text());
@@ -242,7 +242,7 @@ test "each text of a sequence decodes at the vector level the reader's CPU featu
     const features = platform.CpuFeatures.detect();
     // Where the features choose the target's level, a level lost between texts looks the same.
     if (wide.Level.of(features) == wide.Level.of(.{})) return error.SkipZigTest;
-    var storage: [short_room_len_max]u8 = undefined;
+    var storage: [short_space_len_max]u8 = undefined;
     var reader = TextReader.init("\x1e1\n\x1e2\n", &storage, .sequence, features);
     for ([_][]const u8{ "1", "2" }) |number| {
         try testing.expect(reader.next_text());

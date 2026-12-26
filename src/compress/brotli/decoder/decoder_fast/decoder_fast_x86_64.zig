@@ -44,10 +44,10 @@ pub fn flag(features: platform.CpuFeatures) @FieldType(State, "assembly") {
 }
 
 /// Whether the loop takes the straight loop where the CPU runs it: an x86-64 target whose compiler
-/// assembles it, the margin's room mode, and the unchecked loop, the word refill and the chunk
+/// assembles it, the margin's space mode, and the unchecked loop, the word refill and the chunk
 /// copies on.
-pub fn takes(comptime claims: Claims, comptime room: fast.Room) bool {
-    return assembles and builtin.cpu.arch == .x86_64 and room == .margin and claims.unchecked_loop and claims.word_refill and claims.chunk_copies;
+pub fn takes(comptime claims: Claims, comptime space: fast.Space) bool {
+    return assembles and builtin.cpu.arch == .x86_64 and space == .margin and claims.unchecked_loop and claims.word_refill and claims.chunk_copies;
 }
 
 /// The loop's state, as the assembly reads and writes it: every field 8 octets, at the offsets
@@ -56,8 +56,8 @@ const Machine = extern struct {
     /// The input's next octet, and the last place an 8-octet load may start.
     input: [*]const u8,
     input_limit: [*]const u8,
-    /// The output's next octet, the last place a command starts with the margin's room, which the
-    /// loop sets to all ones once it takes the room as the octets left, and the call's first octet.
+    /// The output's next octet, the last place a command starts with the margin's space, which the
+    /// loop sets to all ones once it takes the space as the octets left, and the call's first octet.
     output: [*]u8,
     output_limit: [*]const u8,
     output_base: [*]const u8,
@@ -116,20 +116,20 @@ const Machine = extern struct {
     /// The last place a dictionary word's transform may start: `transform.wide_output_len` before
     /// the output's end.
     word_limit: [*]const u8,
-    /// The meta-block's octets left less the room's, which the loop takes off them where the room
+    /// The meta-block's octets left less the space's, which the loop takes off them where the space
     /// is the shorter, and its exit adds back.
     budget_delta: u64 = 0,
 };
 
 /// Runs the straight loop from a command's start as `fast.straight_loop` does, for a caller that
-/// checked `takes` and that the CPU runs the loop, and stands at `.command` with the room's margin
+/// checked `takes` and that the CPU runs the loop, and stands at `.command` with the space's margin
 /// held and the buffer refilled: until a margin, or a phase the chain or the checked path takes,
 /// with the loop, the state and the phase as the Zig phases would leave them. Returns the link the
 /// loop goes on with. Inline: a call that took the loop's address would keep the Zig loop's fields
 /// in memory for its whole frame.
 pub inline fn straight_commands(loop: *Loop, literal_tables: *fast.LiteralTables, state: *State, phase: *Phase) Link {
     assert(phase.* == .command and state.assembly);
-    assert(loop.count >= fast.refill_bits and loop.room(true) >= fast.output_margin);
+    assert(loop.count >= fast.refill_bits and loop.space(true) >= fast.output_margin);
     assert(loop.count <= @bitSizeOf(u64));
     const ic_blocks = commands.blocks_of(state, .insert_copy);
     const lit_blocks = commands.blocks_of(state, .literal);
@@ -258,7 +258,7 @@ noinline fn execute(machine: *Machine) u64 {
 /// the word's length, the reference past the reach less 1 and the meta-block's octets left: the
 /// octets written, or `word_refused` for a reference the checked path refuses or a word past MLEN.
 /// The wide transform stores `transform.wide_output_len` octets whatever the word's length, inside
-/// the margin's room.
+/// the margin's space.
 fn write_word(output: [*]u8, len: u64, word_id: u64, meta_block_left: u64) callconv(word_convention) u64 {
     @setRuntimeSafety(false);
     const reference = commands.word_reference_of(@intCast(len), @intCast(word_id)) catch return word_refused;
@@ -306,7 +306,7 @@ comptime {
     // A distance's tree table, whose size the text multiplies by.
     assert(@sizeOf(@TypeOf(@as(State, undefined).distance_codes[0])) == constants.distance_table_len_max * @sizeOf(prefix.Entry));
     assert(constants.distance_context_copy_len_min == 2 and constants.distance_context_last_copy_len == 5);
-    // A word's transform stores inside the margin's room.
+    // A word's transform stores inside the margin's space.
     assert(transform.wide_output_len <= fast.output_margin and constants.transformed_word_len_max <= fast.output_margin);
     // The reserve holds the chunks a copy stores whatever its length, inside the margin.
     assert(fast.copy_store_reserve == chunks_unconditional * constants.copy_chunk_len and fast.copy_store_reserve <= fast.output_margin);

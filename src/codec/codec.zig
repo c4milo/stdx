@@ -14,7 +14,7 @@
 //!   behind its `std.Io.Writer` (decision 56).
 //! - `testing`: what stdx's own tests, tools and benchmarks use, and no part of the API (decision
 //!   64): `split`, the seeded split driver every codec's tests run their streams under (decision
-//!   15), and `io_parts`, the source and the destination the `std.Io` tests give octets and room
+//!   15), and `io_parts`, the source and the destination the `std.Io` tests give octets and space
 //!   to in parts.
 //! - `proofs`: sapo's proofs of the types above, which only `zig build verify` compiles (decision 97 as
 //!   amended).

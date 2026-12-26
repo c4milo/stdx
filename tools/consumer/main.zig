@@ -62,7 +62,7 @@ fn gunzip(features: stdx.platform.CpuFeatures, body: []const u8, output: []u8) !
 }
 
 /// Decodes the gzip file that arrives as `pieces` into `output`, and returns the decoded bytes.
-/// Each call takes the input and the room that the program has, and says what it needs next.
+/// Each call takes the input and the space that the program has, and says what it needs next.
 fn gunzip_pieces(features: stdx.platform.CpuFeatures, pieces: []const []const u8, output: []u8) ![]u8 {
     var decoder: stdx.compress.gzip.Decoder = undefined;
     decoder.init(features);
@@ -72,7 +72,7 @@ fn gunzip_pieces(features: stdx.platform.CpuFeatures, pieces: []const []const u8
         written += progress.written;
         switch (progress.status) {
             .needs_input => {},
-            .needs_room => return error.NoSpaceLeft,
+            .needs_space => return error.NoSpaceLeft,
             .done => return output[0..written],
         }
     }
@@ -204,7 +204,7 @@ fn string_member(features: stdx.platform.CpuFeatures, json: []const u8, name: []
 const Step = struct { name: []const u8, seconds: u32, note: ?[]const u8 };
 const Report = struct { job: []const u8, steps: []const Step };
 
-/// The room that `write_report` gives the encoder for each call.
+/// The space that `write_report` gives the encoder for each call.
 const report_chunk_len = 4096;
 
 /// Writes `report` to `writer` as an indented JSON text, `report_chunk_len` bytes at a time. It
@@ -312,8 +312,8 @@ const event_with_array = "{\"message\":[1,\"x\"]}";
 const event_code = 1001;
 const piece_split = 7;
 
-/// The room each JSON and base 64 example writes into.
-const small_room_len = 128;
+/// The space each JSON and base 64 example writes into.
+const small_space_len = 128;
 
 /// The report that the JSON value example writes, and its text.
 const nightly_report: Report = .{
@@ -385,12 +385,12 @@ fn check_data(features: stdx.platform.CpuFeatures) !void {
     if ((Record{ .id = 1, .len = 2, .reserved = .{ 0, 0, 0, 1 } }).valid()) return error.RecordTaken;
     if (crc32_of(features, "123456789") != crc32_of_digits) return error.Crc32Differs;
     if (crc32c_of(features, &.{ "1234", "56789" }) != crc32c_of_digits) return error.Crc32cDiffers;
-    var letters: [small_room_len]u8 = undefined;
-    var bytes: [small_room_len]u8 = undefined;
+    var letters: [small_space_len]u8 = undefined;
+    var bytes: [small_space_len]u8 = undefined;
     const encoded = try base64_text(features, text, &letters);
     if (!std.mem.eql(u8, try base64_bytes(features, encoded, &bytes), text)) return error.Base64GaveOtherBytes;
-    var room: [small_room_len]u8 = undefined;
-    const event = try write_event(features, event_code, "disk full", &room);
+    var space: [small_space_len]u8 = undefined;
+    const event = try write_event(features, event_code, "disk full", &space);
     if (!std.mem.eql(u8, event, "{\"code\":1001,\"message\":\"disk full\"}")) return error.JsonTextDiffers;
     const message = try string_member(features, event, "message", &bytes) orelse return error.JsonHoldsNoMessage;
     if (!std.mem.eql(u8, message, "disk full")) return error.JsonMessageDiffers;
@@ -399,12 +399,12 @@ fn check_data(features: stdx.platform.CpuFeatures) !void {
 
 /// The report's text must be `report_text`, and the bytes that `std.json` prints for it.
 fn check_report(features: stdx.platform.CpuFeatures) !void {
-    var room: [2 * small_room_len]u8 = undefined;
-    var writer: std.Io.Writer = .fixed(&room);
+    var space: [2 * small_space_len]u8 = undefined;
+    var writer: std.Io.Writer = .fixed(&space);
     try write_report(features, &nightly_report, &writer);
     if (!std.mem.eql(u8, writer.buffered(), report_text)) return error.JsonReportDiffers;
-    var std_room: [2 * small_room_len]u8 = undefined;
-    var std_writer: std.Io.Writer = .fixed(&std_room);
+    var std_space: [2 * small_space_len]u8 = undefined;
+    var std_writer: std.Io.Writer = .fixed(&std_space);
     try std_writer.print("{f}", .{std.json.fmt(nightly_report, .{ .whitespace = .indent_2, .emit_null_optional_fields = false })});
     if (!std.mem.eql(u8, writer.buffered(), std_writer.buffered())) return error.JsonReportDiffersFromStd;
 }
@@ -423,7 +423,7 @@ fn check_text(gpa: std.mem.Allocator, features: stdx.platform.CpuFeatures) !void
 
 fn check_fuzz_corpus() !void {
     const texts = [_][]const u8{ "Wikipedia", "Zg==" };
-    var buffer: [small_room_len]u8 = undefined;
+    var buffer: [small_space_len]u8 = undefined;
     for (fuzz_corpus, texts) |entry, expected| {
         if (!std.mem.eql(u8, first_slice(entry, &buffer), expected)) return error.SeedDiffers;
     }

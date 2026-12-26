@@ -292,13 +292,13 @@ test "four streams that hold more bits than their literals take stop at their ou
         const tree = if (which < trees.len) trees[which] else deepening_tree(@intCast(which - trees.len + 1), &octets);
         var table: huffman.Table = undefined;
         _ = try huffman.read_tree(tree, &table);
-        // One literal a lookup, then pairs (Z2), whose stores need twice the room.
+        // One literal a lookup, then pairs (Z2), whose stores need twice the space.
         for (0..2) |_| {
             var generator = codec.testing.split.Generator.init(which);
             var set: Streams = .{};
             set.write_drawn(&generator, &table, deepest_literal);
             // Outputs of half the literals, and of a few: the streams' bits outlast them, so only the
-            // outputs' room may stop the loops.
+            // outputs' space may stop the loops.
             var halves: [streams]usize = undefined;
             var few: [streams]usize = undefined;
             for (&halves, &few, set.counts) |*half, *some, count| {
@@ -307,7 +307,7 @@ test "four streams that hold more bits than their literals take stop at their ou
             }
             try expect_alike(streams, .{}, &table, four_of(&set), halves);
             try expect_alike(streams, .{}, &table, four_of(&set), few);
-            // Outputs of whole passes, where a pass of pairs of one literal each leaves room for
+            // Outputs of whole passes, where a pass of pairs of one literal each leaves space for
             // one more pass of literals but not of pairs' stores.
             const pass = aarch64.per_pass(table.bits_max);
             var whole: [streams]usize = undefined;

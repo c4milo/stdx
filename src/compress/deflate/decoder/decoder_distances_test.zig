@@ -18,7 +18,7 @@ const test_stream = @import("../test_stream.zig");
 /// The block's codes, both complete: 63 literal/length symbols of 6 bits, every length and the end
 /// of the block among them, then one each of 7 to 10 bits and two of 11, whose longest makes the
 /// table 11 bits wide; and 16 distance symbols of 4 bits. A length of 18 or less takes 7 bits with
-/// its extra bits, which leave a distance's code room in the table, so its entry combines; a longer
+/// its extra bits, which leave a distance's code space in the table, so its entry combines; a longer
 /// one's does not.
 const literal_bits = 6;
 const distance_bits = 4;
@@ -33,19 +33,19 @@ const code_ends = 2;
 const distances_max = near_distances + code_ends * distance_symbols;
 
 /// The octets of history before the pairs, a stride through the literals that varies them, and
-/// the room past the output a decode leaves, so the fast path's margins hold through the end.
+/// the space past the output a decode leaves, so the fast path's margins hold through the end.
 const history_len = 256;
 const history_stride = 7;
-const room_extra = 512;
+const space_extra = 512;
 const input_padding = 16;
 /// The lengths a stream takes at most, and the octets its output and input hold at most.
 const lens_max = 128;
 const output_len_max = history_len + lens_max * (constants.match_len_max + 1);
 const input_len_max = test_stream.stream_len_max + input_padding;
-/// The room a call of `expect_separate_buffers` has, at least and at most, and its calls beyond one
-/// per `room_min` octets: the history's, and the last, which may write fewer.
-const room_min = 300;
-const room_max = 600;
+/// The space a call of `expect_separate_buffers` has, at least and at most, and its calls beyond one
+/// per `space_min` octets: the history's, and the last, which may write fewer.
+const space_min = 300;
+const space_max = 600;
 const calls_extra = 2;
 
 fn block() Dynamic {
@@ -53,7 +53,7 @@ fn block() Dynamic {
     for (literals) |octet| dynamic.literal_lengths[octet] = literal_bits;
     dynamic.literal_lengths[constants.end_of_block] = literal_bits;
     for (constants.first_length_symbol..constants.literal_length_used) |symbol| dynamic.literal_lengths[symbol] = literal_bits;
-    // Each longer code takes half the room of the one before, and the last two share the last.
+    // Each longer code takes half the space of the one before, and the last two share the last.
     for (long_literals, 0..) |octet, index| {
         dynamic.literal_lengths[octet] = @intCast(@min(literal_bits + 1 + index, constants.literal_length_table_bits));
     }
@@ -129,11 +129,11 @@ fn padded(stream: *const Stream, buffer: []u8) []const u8 {
     return buffer[0 .. input.len + input_padding];
 }
 
-/// Decodes `input` in one call with `options` into room past `expected`, and requires its octets.
+/// Decodes `input` in one call with `options` into space past `expected`, and requires its octets.
 fn expect_whole(comptime options: deflate.DecodePaths, input: []const u8, expected: []const u8) !void {
     var decoder: deflate.Decoder = undefined;
     decoder.init(platform.CpuFeatures.detect());
-    var output: [output_len_max + room_extra]u8 = undefined;
+    var output: [output_len_max + space_extra]u8 = undefined;
     const progress = try decoder.decode_with(options, input, &output);
     try testing.expectEqual(codec.Status.done, progress.status);
     try testing.expectEqualSlices(u8, expected, output[0..progress.written]);
@@ -149,7 +149,7 @@ fn decode_call(comptime options: deflate.DecodePaths, comptime zig_loop: bool, d
 
 /// Decodes `input` in calls whose output goes to a buffer of the call's own: the history alone
 /// first, so the next call starts at the pairs, each of which reaches before the call's output,
-/// then rooms a seed draws, each ending inside a match. Requires the octets the calls append
+/// then spaces a seed draws, each ending inside a match. Requires the octets the calls append
 /// together to be `expected`.
 fn expect_separate_buffers(comptime options: deflate.DecodePaths, comptime zig_loop: bool, input: []const u8, expected: []const u8, seed: u64) !void {
     var decoder: deflate.Decoder = undefined;
@@ -158,12 +158,12 @@ fn expect_separate_buffers(comptime options: deflate.DecodePaths, comptime zig_l
     var joined: [output_len_max]u8 = undefined;
     var joined_len: usize = 0;
     var consumed: usize = 0;
-    // Each call before the last fills its room, so the expected octets bound the calls.
-    for (0..expected.len / room_min + calls_extra) |call| {
-        var own: [room_max]u8 = @splat(0);
-        const drawn = room_min + @as(usize, @intCast(generator.below(room_max - room_min)));
-        const room = if (call == 0) history_len else drawn;
-        const progress = try decode_call(options, zig_loop, &decoder, input[consumed..], own[0..room]);
+    // Each call before the last fills its space, so the expected octets bound the calls.
+    for (0..expected.len / space_min + calls_extra) |call| {
+        var own: [space_max]u8 = @splat(0);
+        const drawn = space_min + @as(usize, @intCast(generator.below(space_max - space_min)));
+        const space = if (call == 0) history_len else drawn;
+        const progress = try decode_call(options, zig_loop, &decoder, input[consumed..], own[0..space]);
         @memcpy(joined[joined_len..][0..progress.written], own[0..progress.written]);
         joined_len += progress.written;
         consumed += progress.consumed;
@@ -190,7 +190,7 @@ test "every distance to 256 copies each length as the checked path does, in one 
             try expect_separate_buffers(.{}, false, input, expected[0..len], seed);
             try expect_separate_buffers(decoder_test.combining, false, input, expected[0..len], seed);
         }
-        // The Zig loop too, whose output margin the calls' rooms end inside.
+        // The Zig loop too, whose output margin the calls' spaces end inside.
         try expect_separate_buffers(decoder_test.combining, true, input, expected[0..len], 0);
     }
 }
@@ -232,7 +232,7 @@ test "a distance past the window a container declares is refused from combined a
                 var decoder: deflate.Decoder = undefined;
                 decoder.init(platform.CpuFeatures.detect());
                 decoder.limit_window(window_len);
-                var output: [output_len_max + room_extra]u8 = undefined;
+                var output: [output_len_max + space_extra]u8 = undefined;
                 try testing.expectError(error.DistanceTooFar, decode_call(options, zig_loop, &decoder, input, &output));
             }
         }
@@ -272,7 +272,7 @@ fn longest_matches(stream: *Stream, history: usize, expected: *[output_len_max]u
 fn expect_within(comptime options: deflate.DecodePaths, input: []const u8, expected: []const u8, output_len: usize) !void {
     var decoder: deflate.Decoder = undefined;
     decoder.init(platform.CpuFeatures.detect());
-    var output: [output_len_max + room_extra]u8 = @splat(canary);
+    var output: [output_len_max + space_extra]u8 = @splat(canary);
     const progress = try decoder.decode_with(options, input, output[0..output_len]);
     try testing.expectEqualSlices(u8, expected[0..progress.written], output[0..progress.written]);
     for (output[output_len..]) |octet| try testing.expectEqual(canary, octet);
@@ -283,14 +283,14 @@ test "invariant 6: a call writes nothing past its output, where a run of literal
     // of 5, then pairs of 258 octets back to back. Outputs of every length from the history to
     // the stream's end make the loop meet its margin at each place a write past the output could
     // come, after runs of literals and after runs of longest matches.
-    const room_extra_max = longest_pairs * constants.match_len_max + constants.match_len_max;
+    const space_extra_max = longest_pairs * constants.match_len_max + constants.match_len_max;
     for ([_]usize{ 258, 259 }) |history| {
         var stream: Stream = .{};
         var expected: [output_len_max]u8 = undefined;
         const len = longest_matches(&stream, history, &expected);
         var buffer: [input_len_max]u8 = undefined;
         const input = padded(&stream, &buffer);
-        for (history..history + room_extra_max) |output_len| {
+        for (history..history + space_extra_max) |output_len| {
             try expect_within(.{}, input, expected[0..len], output_len);
             try expect_within(decoder_test.combining, input, expected[0..len], output_len);
         }

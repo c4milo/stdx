@@ -320,7 +320,7 @@ pub const work_per_written_max = 1;
 
 /// Invariant 17's bound per call, beyond the bounds per octet: the call that completes a block's
 /// octets builds its tables and decodes its literals, at most Block_Maximum_Size of them, and a call
-/// can decode one sequence it has no room to write.
+/// can decode one sequence it has no space to write.
 pub const work_per_call_max = block_table_work_max + block_len_max + 1;
 
 // The encoder's limits (design §8 step 13).
@@ -340,12 +340,12 @@ pub const huffman_direct_symbols_max = 128;
 /// above the 7 a store may leave.
 pub const huffman_codes_per_store = 5;
 
-/// The output room, in octets, for which the sequences bitstream writes one sequence through two
+/// The output space, in octets, for which the sequences bitstream writes one sequence through two
 /// stores of the bit writer (decision 14, E5): 8 octets each. The first store moves the output at
 /// most 7 octets, so the second still has its 8. After the first, at most 7 bits stay; the three
 /// state updates and the Literals_Length extra bits add at most 8 + 9 + 9 + 16. After the second,
 /// the Match_Length and offset extra bits add at most 16 + 31. Both stay within the 64-bit buffer.
-pub const sequence_stored_room_min = 2 * 8;
+pub const sequence_stored_space_min = 2 * 8;
 
 /// The most sequences a block holds: each takes a match of at least 3 octets of the block's
 /// Block_Maximum_Size (RFC 8878 §3.1.1.2.4, §3.1.1.3.2.1.1).

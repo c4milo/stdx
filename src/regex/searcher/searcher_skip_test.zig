@@ -36,9 +36,9 @@ fn fill(generator: *codec.testing.split.Generator, haystack: []u8) void {
     }
 }
 
-/// Compiles `pattern` and gives the searcher room for thousands of states, with claim R4 off so
+/// Compiles `pattern` and gives the searcher space for thousands of states, with claim R4 off so
 /// that the forward DFA reads the text and skips.
-fn init_roomy(fixture: *Fixture, pattern: []const u8) !void {
+fn init_ample(fixture: *Fixture, pattern: []const u8) !void {
     try fixture.init(pattern, 0);
     try fixture.init_claims(pattern, searcher_test.no_suffix, searcher_test.cache_sizes(&fixture.program).most);
 }
@@ -71,21 +71,21 @@ test "a searcher skips only where one state waits for a match to start" {
     const haystack = "x" ** haystack_len;
     // One octet starts a match, and the state that waits is known after a search. A pattern that
     // starts with a literal of two octets goes to claim R2 instead.
-    try init_roomy(&fixture, "P[hi]");
+    try init_ample(&fixture, "P[hi]");
     try fixture.expect_agree(haystack, 0);
     try testing.expect(fixture.searcher.forward.skip_known);
     try testing.expect(fixture.searcher.forward.idle != constants.dfa_unknown);
     for (0..constants.octet_values) |octet| try testing.expectEqual(octet == 'P', fixture.searcher.forward.skip.starts[octet]);
     // A pattern that matches the empty string: a match starts at every octet but one that
     // continues a character of UTF-8.
-    try init_roomy(&fixture, "b*");
+    try init_ample(&fixture, "b*");
     try fixture.expect_agree(haystack, 0);
     for (0..constants.octet_values) |octet| {
         const continues = octet >= constants.continuation_min and octet <= constants.continuation_max;
         try testing.expectEqual(!continues, fixture.searcher.forward.skip.starts[octet]);
     }
     // A pattern with an assertion: the state that waits differs by the octet behind it.
-    try init_roomy(&fixture, "\\bq");
+    try init_ample(&fixture, "\\bq");
     try fixture.expect_agree(haystack, 0);
     try testing.expect(!fixture.searcher.forward.skip_known);
     // The reverse DFA starts at a match's end and waits for nothing.
@@ -97,7 +97,7 @@ test "a searcher with the claim off learns no start octet and gives the same mat
     var generator = codec.testing.split.Generator.init(0x0FF);
     var haystack: [haystack_len]u8 = undefined;
     for (patterns) |pattern| {
-        try init_roomy(&fixture, pattern);
+        try init_ample(&fixture, pattern);
         const cache_words = searcher_test.cache_sizes(&fixture.program).most;
         var plain_memory: [searcher_test.memory_len]u64 = undefined;
         var plain: Searcher = undefined;
@@ -131,7 +131,7 @@ const holding_step_words = 8;
 /// DFA holds `states` states.
 fn init_holding(fixture: *Fixture, pattern: []const u8, states: u32) !void {
     var cache_words = searcher_test.cache_sizes(&fixture.program).least;
-    // Each try adds at least one word of room for a state, so the tries are at most as many as
+    // Each try adds at least one word of space for a state, so the tries are at most as many as
     // the words that many states take.
     for (0..states * fixture.program.class_count) |_| {
         try fixture.init_claims(pattern, searcher_test.no_suffix, cache_words);
@@ -187,7 +187,7 @@ test "a skip that passes few octets a visit rests and is tried again, and one th
     // visit to the state that waits passes one octet or none.
     var dense: [32 * constants.skip_trial_visits]u8 = undefined;
     for (&dense, 0..) |*octet, index| octet.* = if (index % 4 == 3) ' ' else "abc"[index % 3];
-    try init_roomy(&fixture, "[a-c]+z");
+    try init_ample(&fixture, "[a-c]+z");
     try fixture.expect_agree(&dense, 0);
     try testing.expect(fixture.searcher.forward.skip_off);
     try testing.expectEqual(@as(u32, constants.dfa_unknown), fixture.searcher.forward.idle);
@@ -227,7 +227,7 @@ test "a skip that passes few octets a visit rests and is tried again, and one th
     // A `q` after each long gap: a visit passes the gap.
     var sparse: [4 * constants.skip_octets_per_visit_min * constants.skip_trial_visits]u8 = undefined;
     for (&sparse, 0..) |*octet, index| octet.* = if (index % (2 * constants.skip_octets_per_visit_min) == 0) 'q' else 'x';
-    try init_roomy(&fixture, "q[yz]");
+    try init_ample(&fixture, "q[yz]");
     try fixture.expect_agree(&sparse, 0);
     try testing.expect(!fixture.searcher.forward.skip_off);
     try testing.expect(fixture.searcher.forward.idle != constants.dfa_unknown);

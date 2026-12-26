@@ -17,7 +17,7 @@ const testing = std.testing;
 const authority_pem = @embedFile("testdata/authority.pem");
 const authority_key_pem = @embedFile("testdata/authority.key.pem");
 const name = "db.example.com";
-/// The room of the authority's DER, and of the anchor read from it.
+/// The buffer of the authority's DER, and of the anchor read from it.
 const authority_der_len = 1024;
 /// 2027-01-15 08:00:00 UTC, in the life of the authority, and the certificate's life around it.
 const now = 1_800_000_000;
@@ -33,7 +33,7 @@ const Signed = struct {
     authority: []const u8 = &.{},
     authority_key: certificate_request.Key = .{},
     key: certificate_request.Key = .{},
-    request_room: [certificate_request.request_len_max(name.len, 1)]u8 = undefined,
+    request_buffer: [certificate_request.request_len_max(name.len, 1)]u8 = undefined,
     request: []const u8 = &.{},
     der: [certificate_request.certificate_len_max(authority_der_len, name.len)]u8 = undefined,
     certificate: []const u8 = &.{},
@@ -44,7 +44,7 @@ const Signed = struct {
         self.authority = chain.leaf();
         try tls.init_from_pem(self.context, &self.authority_key, authority_key_pem, self.authority);
         try self.context.certificate_request.generate_key(&self.key);
-        self.request = try self.context.certificate_request.write(&self.request_room, &.{
+        self.request = try self.context.certificate_request.write(&self.request_buffer, &.{
             .private_key = &self.key.private_key,
             .names = &.{name},
         });
@@ -83,8 +83,8 @@ const Signed = struct {
         };
         try server_options.check(self.context);
         var anchor_der: [authority_der_len]u8 = undefined;
-        var anchor_room: [1]tls.Anchors.Entry = undefined;
-        const anchors = try tls.Anchors.from_pem(authority_pem, &anchor_der, &anchor_room);
+        var anchor_buffer: [1]tls.Anchors.Entry = undefined;
+        const anchors = try tls.Anchors.from_pem(authority_pem, &anchor_der, &anchor_buffer);
         var time = clock_time;
         const client_options: tls.ClientOptions = .{
             .trust = .{ .web_pki = .{
@@ -134,8 +134,8 @@ test "a signed certificate holds the drawn serial number, and its channel bindin
     for (second.serial, 100..) |byte, drawn| try testing.expectEqual(drawn, byte);
 
     // RFC 5929 §4.1: the hash of the certificate's signature, ecdsa-with-SHA256.
-    var binding_room: [crypto.scram.tls_server_end_point_len_max]u8 = undefined;
-    const binding = try signed.context.scram.tls_server_end_point(&binding_room, signed.certificate);
+    var binding_buffer: [crypto.scram.tls_server_end_point_len_max]u8 = undefined;
+    const binding = try signed.context.scram.tls_server_end_point(&binding_buffer, signed.certificate);
     var digest: [crypto.hash.sha256_len]u8 = undefined;
     try signed.context.hash.sha256(&digest, signed.certificate);
     try testing.expectEqualSlices(u8, &digest, binding);
@@ -149,7 +149,7 @@ test "sign_certificate refuses a changed request, another authority's key, a bad
     const sign = &signed.context.certificate_request;
     var der: [signed.der.len]u8 = undefined;
 
-    var changed = signed.request_room;
+    var changed = signed.request_buffer;
     changed[signed.request.len - 1] ^= 1;
     var options = signed.sign_options();
     options.request = changed[0..signed.request.len];

@@ -2,9 +2,9 @@
 //! match copy of S4, which decision 16's table names.
 //!
 //! The loop runs while at least `input_slack` octets of input and `output_slack` octets of output
-//! room remain, checked once in each iteration. It refills a 64-bit bit buffer with one 8-octet
+//! space remain, checked once in each iteration. It refills a 64-bit bit buffer with one 8-octet
 //! little-endian load (S1), decodes each symbol with one lookup in the block's tables (S2), and
-//! copies a match in chunks of `constants.copy_chunk_len` octets, overrunning into the room the
+//! copies a match in chunks of `constants.copy_chunk_len` octets, overrunning into the space the
 //! margin leaves (S4). It writes straight into the caller's output and reads history from the
 //! output and, for what the window holds, from the window; the decoder appends the call's last
 //! octets to the window once, when the call ends or the checked path needs it (S5).
@@ -38,7 +38,7 @@ const How = options_module.How;
 /// Decision 16's margins: the input one iteration may read, a refill of 8 octets, and the output
 /// it may write, a longest match and the overrun of its last chunk.
 pub const input_slack = @sizeOf(u64);
-pub const output_slack = fast_copy.room_len;
+pub const output_slack = fast_copy.space_len;
 
 /// The bits a refill leaves in the buffer at least: an iteration uses at most `pair_bits_max`.
 pub const refill_bits = @bitSizeOf(u64) - @bitSizeOf(u8);
@@ -57,13 +57,13 @@ comptime {
 
 /// The two loops: the wide one, which the margins let read 8 octets at a time and write chunks
 /// past a match's end, and the tail, which takes octets one at a time through the input's end and
-/// checks the room each symbol writes, so the octets of a call that the margins leave out need
+/// checks the space each symbol writes, so the octets of a call that the margins leave out need
 /// not go through the checked path.
 pub const Mode = enum { wide, tail };
 
 /// Why the loop stopped.
 pub const End = enum(u2) {
-    /// Too little input or output room was left for an iteration.
+    /// Too little input or output space was left for an iteration.
     margin,
     /// It used a block's end-of-block symbol.
     end_of_block,
@@ -161,7 +161,7 @@ pub const Loop = struct {
     /// next octets, which a later load writes again unchanged. The buffer holds at most 63 bits
     /// before it.
     pub inline fn refill(self: *Loop, word: *const [@sizeOf(u64)]u8) void {
-        // The count fits six bits here, and its complement is the room left: 63 less the count.
+        // The count fits six bits here, and its complement is the space left: 63 less the count.
         const held: u6 = @truncate(self.count);
         self.buffer |= std.mem.readInt(u64, word, .little) << held;
         self.rest = self.rest[~held / @bitSizeOf(u8) ..];
@@ -180,8 +180,8 @@ pub const Loop = struct {
         }
     }
 
-    /// The room left in the output.
-    pub inline fn room(self: *const Loop) usize {
+    /// The space left in the output.
+    pub inline fn space(self: *const Loop) usize {
         return self.output.len - self.written;
     }
 
@@ -286,21 +286,21 @@ inline fn common(comptime options: DecodePaths, loop: *Loop, codes: Codes, histo
 /// Whether a CPU with `features` runs the x86-64 assembly of the common loop.
 pub const assembly_runs = fast_x86_64.runs;
 
-/// The input and the output room of one iteration of the wide loop, which its margins bound.
+/// The input and the output space of one iteration of the wide loop, which its margins bound.
 const Margins = struct {
     /// The next 8 input octets, which the refill at the iteration's end takes.
     word: *const [@sizeOf(u64)]u8,
-    /// The output room from the iteration's first octet.
-    room: *[output_slack]u8,
+    /// The output space from the iteration's first octet.
+    space: *[output_slack]u8,
 };
 
-/// The margins of the next iteration, or null when too little input or output room is left.
+/// The margins of the next iteration, or null when too little input or output space is left.
 /// Each slice is taken from the length the margin compares, so neither needs another check.
 inline fn margins(loop: *const Loop) ?Margins {
     if (loop.rest.len < input_slack) return null;
-    const room = loop.output[loop.written..];
-    if (room.len < output_slack) return null;
-    return .{ .word = loop.rest[0..input_slack], .room = room[0..output_slack] };
+    const space = loop.output[loop.written..];
+    if (space.len < output_slack) return null;
+    return .{ .word = loop.rest[0..input_slack], .space = space[0..output_slack] };
 }
 
 /// Decodes the common symbols until a margin, or a symbol it leaves for `decode_rare`: with the
@@ -321,12 +321,12 @@ inline fn decode_common(comptime options: DecodePaths, state: *Loop) Stop {
     const iterations_max = @bitSizeOf(u8) * loop.rest.len + @bitSizeOf(u64) + 1;
     for (0..iterations_max) |_| {
         // The margins, checked before the iteration's first access, bound every access in it: the
-        // refill at its end takes `word`, and the iteration writes into `room`.
+        // refill at its end takes `word`, and the iteration writes into `space`.
         const iteration = margins(&loop) orelse return .margin;
         // The buffer holds at least `refill_bits` bits, and `entry` is the next symbol's.
         var known: ?lookup.Entry = null;
         if (entry.literal) {
-            known = literal_run(options, &loop, iteration.room, entry);
+            known = literal_run(options, &loop, iteration.space, entry);
         } else if (entry.combined) {
             if (!copy_combined(options, &loop, entry)) return .rare;
         } else if (!entry.direct or !copy_common(options, &loop, entry)) {
@@ -369,12 +369,12 @@ inline fn refill(comptime options: DecodePaths, loop: *Loop, word: *const [@size
     if (options.claims.word_refill) loop.refill(word) else loop.refill_exact();
 }
 
-/// Writes the literal `first` and the literals after it, up to `literals_per_refill`, into `room`,
+/// Writes the literal `first` and the literals after it, up to `literals_per_refill`, into `space`,
 /// and returns the entry of the symbol after them when it looked it up, or null when the run
 /// filled. The bit count drops once, by the run's bits.
-inline fn literal_run(comptime options: DecodePaths, loop: *Loop, room: *[output_slack]u8, first: lookup.Entry) ?lookup.Entry {
+inline fn literal_run(comptime options: DecodePaths, loop: *Loop, space: *[output_slack]u8, first: lookup.Entry) ?lookup.Entry {
     var run_bits: u32 = 0;
-    write_literal(options, loop, room, 0, first, &run_bits);
+    write_literal(options, loop, space, 0, first, &run_bits);
     inline for (1..literals_per_refill) |index| {
         const next = loop.look_up();
         if (!next.literal) {
@@ -382,17 +382,17 @@ inline fn literal_run(comptime options: DecodePaths, loop: *Loop, room: *[output
             loop.written += index;
             return next;
         }
-        write_literal(options, loop, room, index, next, &run_bits);
+        write_literal(options, loop, space, index, next, &run_bits);
     }
     loop.count -= run_bits;
     loop.written += literals_per_refill;
     return null;
 }
 
-/// Writes a literal at `index` of the iteration's room, and adds its bits to the run's.
-inline fn write_literal(comptime options: DecodePaths, loop: *Loop, room: *[output_slack]u8, comptime index: usize, entry: lookup.Entry, run_bits: *u32) void {
+/// Writes a literal at `index` of the iteration's space, and adds its bits to the run's.
+inline fn write_literal(comptime options: DecodePaths, loop: *Loop, space: *[output_slack]u8, comptime index: usize, entry: lookup.Entry, run_bits: *u32) void {
     if (options.count_lookups) count_symbol(loop, .table);
-    room[index] = @truncate(entry.value);
+    space[index] = @truncate(entry.value);
     loop.buffer = past(loop.buffer, entry);
     run_bits.* += entry.used_bits;
     if (builtin.is_test) loop.decoded += 1;

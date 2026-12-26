@@ -1,7 +1,7 @@
 //! The tests of a logger with a writer (logger_writer.zig): a record reaches the writer's buffer
 //! whole or not at all, a record that does not go out drops and the logger counts it, and the
 //! record after a drop follows a record of the count (decision 91 as amended on 2026-12-08). A
-//! fixed writer has no sink, so its flush frees no room. The writer `Sink` drains into an array,
+//! fixed writer has no sink, so its flush frees no space. The writer `Sink` drains into an array,
 //! and records where each drain ends.
 
 const std = @import("std");
@@ -98,15 +98,15 @@ test "a logger with a writer writes each record after the records that the write
     try testing.expectEqual(0, logger.dropped_records + quiet.dropped_records);
 }
 
-test "a fixed writer with too little room drops the record and counts it, at each length" {
+test "a fixed writer with too little space drops the record and counts it, at each length" {
     var buffer: [constants.record_len_max + 1]u8 = @splat('#');
     var writer: Writer = .fixed(buffer[0..constants.record_len_max]);
-    for (0..served.len) |room| {
+    for (0..served.len) |space| {
         var logger: Plain = undefined;
         logger.init(.{ .writer = &writer }, &.{});
-        writer.end = constants.record_len_max - room;
+        writer.end = constants.record_len_max - space;
         log_served(&logger);
-        try testing.expectEqual(constants.record_len_max - room, writer.end);
+        try testing.expectEqual(constants.record_len_max - space, writer.end);
         try testing.expectEqual(1, logger.dropped_records);
         // The encoder may write into the free buffer, and never past it.
         try testing.expectEqual('#', buffer[constants.record_len_max]);
@@ -130,7 +130,7 @@ test "the record after a drop follows a record of the count, and that record can
     writer.end = buffer.len - 1;
     log_served(&logger);
     try testing.expectEqual(1, logger.dropped_records);
-    // Room for the call's record, but not for the record of the count before it.
+    // Space for the call's record, but not for the record of the count before it.
     writer.end = buffer.len - short.len;
     logger.info(&.{}, "x", .{});
     try testing.expectEqual(2, logger.dropped_records);

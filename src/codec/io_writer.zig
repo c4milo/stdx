@@ -9,7 +9,7 @@
 //!
 //! The encoder writes into the destination's buffer, with no copy between. The writer keeps the
 //! encoder's state when the destination fails with `error.WriteFailed`. The call fails the same
-//! way, and the caller calls again when the destination has room. Each call of `drain` makes at
+//! way, and the caller calls again when the destination has space. Each call of `drain` makes at
 //! most one call of the encoder, so its work stays bounded by the octets that call takes and
 //! writes (decision 11).
 
@@ -55,7 +55,7 @@ pub fn IoWriter(comptime Encoder: type, comptime held_len_max: usize) type {
 
         /// Ends the stream: encodes every octet written, writes the format's end, and flushes the
         /// destination. A call that fails with `error.WriteFailed` keeps the state, and the caller
-        /// calls `finish` again when the destination has room.
+        /// calls `finish` again when the destination has space.
         pub fn finish(self: *Self) Writer.Error!void {
             if (self.phase != .done) {
                 self.phase = .finishing;
