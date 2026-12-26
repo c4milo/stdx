@@ -333,9 +333,10 @@ Change this section when a step adds or renames a command.
   as amended). The file-length and magic-numbers rules leave the file out by its basename, and
   the file-length rule leaves out `bench/regex/regex_rebar.zig` the same way.
 - Model checks: `zig build verify` proves the files `<name>_proofs.zig` of `utf8`, `codec`, `uuid`,
-  `rate_limit`, `zlib` and `gzip` with sapo under CBMC (decision 97 as amended). `utf8.zig` and `codec.zig`
-  name theirs as `pub const proofs`. The proofs of `zlib` and `gzip` read private functions
-  of their module, with `src/compress/deflate/deflate_stand_in.zig` in place of `deflate`. The step
+  `rate_limit`, `zlib`, `gzip` and `json` with sapo under CBMC (decision 97 as amended). `utf8.zig` and
+  `codec.zig` name theirs as `pub const proofs`. The proofs of `zlib`, `gzip` and `json` read private
+  functions of their module, the first two with `src/compress/deflate/deflate_stand_in.zig` in place of
+  `deflate`. `src/encoding/json/string_rules.zig` holds the RFC's rules for the proofs alone. The step
   makes modules of its own and gives them `sapo`; the library's modules receive no package.
   `build/proofs.zig` lists them. `-- <part>` proves the proofs whose names hold the part, and fails
   where no name in any module holds it. sapo's build takes `cbmc` from the path, and then `z3` too, or

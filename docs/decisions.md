@@ -9486,6 +9486,35 @@ last part lists what still waits on a ruling.
       over the parts, `run`.
     - The encoders.
 
+    **Amended on 2026-12-26: the readers of numbers and strings of `json` hold proofs too.** The owner
+    chose them because they read text from outside.
+    - `number_proofs.zig` holds 6 proofs. RFC 8259 §6 is there a second time, one rule after another. The
+      machine of `number.zig` takes the same texts, up to 10 bytes. The count of digits a word at a
+      time is right for each text that it can read. The decoder reads a number in pieces, from any
+      place in it and into any room.
+    - `string_proofs.zig` holds 3 proofs of the decoder's checked path, with its vectors off. One proof
+      takes a byte, from any place in a character or an escape. The decoder then stands one byte
+      further, or it wrote the character that the escape names, or it names the rule that the byte
+      breaks. So it holds for each string and for each split of it into calls. Another proof shows
+      that a full output loses nothing.
+    - `escape_proofs.zig` holds 4 proofs of claim J12, which reads one `\u` escape or two in one word. It
+      takes them exactly when each names a character, and writes nothing past the room.
+    - `scan_proofs.zig` holds 7 proofs of the scans: the runs of plain bytes at 16 and 32 lanes, the
+      runs of whole UTF-8 characters, whitespace, and the copy of a token by moves that overlap.
+    - `string_rules.zig` holds RFC 8259 §7 and RFC 3629 §4 a second time. It holds no state and reads no
+      constant of the module.
+    - Each of 55 mutations of these files failed a proof.
+    - On an x86-64 Linux machine with 4 CPUs, the 70 proofs of the step took 539 s, with no result in
+      the cache. Of the 20 new ones, the longest, `proof_plain_len_wide_vector`, took 37 s and held
+      789 MiB.
+    - The proofs found no fault.
+
+    **What it leaves out.**
+    - The loops that join these steps: the walk over a string's blocks, claim J14's blocks of
+      escapes, and the token loops. A proof of one call on 7 free bytes needed more than 1024 MiB.
+    - The variant objects of AVX2, and the paths of aarch64: sapo reads the C for x86-64.
+    - The encoder, and the order of the tokens in a text.
+
 98. **Two options of the `json` encoder: an indented text, and no member for a null optional.**
     Ruled by the owner on 2026-12-20. The owner asked for an option that writes an indented
     text, and then for one that leaves out a member that is null. The owner chose three points
