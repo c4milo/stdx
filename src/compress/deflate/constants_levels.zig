@@ -56,7 +56,7 @@ pub const Level = struct {
     /// check and the blocks it adds cost its speed more than they take off its output.
     block_checks: bool,
     /// Whether the level takes matches of `match_len_min` octets, 3, in a block after one whose
-    /// literals are dear (decision 50, `encoder_match_three.zig`). The lazy levels do.
+    /// literals are costly (decision 50, `encoder_match_three.zig`). The lazy levels do.
     three: bool,
     /// Whether the lazy step compares matches by bits (`keeps_waiting`) in place of the distance
     /// penalty: `lazy_length_weight` an octet less the distance's bit length.
@@ -159,12 +159,12 @@ pub const three_hash_bits = 14;
 pub const three_distance_max = 8191;
 
 /// A block after one that took no 3-octet matches takes them when that block's literals were
-/// dear: when their codes took at least `dear_literal_cost_min` a literal at the mean, six and a
-/// half bits, and at least `dear_symbol_cost_min` for each of the block's literal/length
+/// costly: when their codes took at least `costly_literal_cost_min` a literal at the mean, six and a
+/// half bits, and at least `costly_symbol_cost_min` for each of the block's literal/length
 /// symbols, five bits, both in eighths of a bit. Each literal costs many bits, and the literals
 /// are most of what the block's symbols are.
-pub const dear_literal_cost_min = 6 * cost_eighths_per_bit + cost_eighths_per_bit / 2;
-pub const dear_symbol_cost_min = 5 * cost_eighths_per_bit;
+pub const costly_literal_cost_min = 6 * cost_eighths_per_bit + cost_eighths_per_bit / 2;
+pub const costly_symbol_cost_min = 5 * cost_eighths_per_bit;
 
 /// A block after one that took 3-octet matches takes them too when they saved that block at
 /// least 1 part in this many of what its symbols cost without them, by an estimate from the

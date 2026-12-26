@@ -31,7 +31,7 @@ const best = walk.best;
 const best_inline = walk.best_inline;
 const skips_search = walk.skips_search;
 const greedy = @import("encoder_match_greedy.zig");
-const dear = @import("encoder_match_dear.zig");
+const costly = @import("encoder_match_costly.zig");
 const Three = @import("encoder_match_three.zig").Three;
 const advance_greedy = greedy.advance_greedy;
 const lazy_aarch64 = @import("encoder_match_lazy_aarch64.zig");
@@ -146,11 +146,11 @@ pub fn Matcher(comptime level: constants.Level) type {
             if (level.block_checks) advance_rounds(level, true, false, self, block, ending, costs) else advance_positions(level, true, false, false, self, block, ending, costs);
         }
 
-        /// `advance` in a block after one with dear literals, which takes matches of 3 octets
-        /// from `three`'s table: a third copy of the steps (`encoder_match_dear.zig`).
-        pub fn advance_dear(self: *Self, block: *Block, ending: bool, three: *Three) void {
+        /// `advance` in a block after one with costly literals, which takes matches of 3 octets
+        /// from `three`'s table: a third copy of the steps (`encoder_match_costly.zig`).
+        pub fn advance_costly(self: *Self, block: *Block, ending: bool, three: *Three) void {
             @setRuntimeSafety(level.runtime_safety);
-            dear.advance(level, self, block, ending, three);
+            costly.advance(level, self, block, ending, three);
         }
 
         /// Adds the lazy step's waiting symbol when the stream flushes or ends. Returns false, and

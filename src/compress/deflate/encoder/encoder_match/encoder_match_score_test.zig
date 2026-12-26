@@ -1,7 +1,7 @@
 //! Tests of the match a lazy step holds (decision 72, `encoder_match_score.zig`): what level 9
 //! decides at the second position after a match, that a block which takes 3-octet matches holds
 //! none and decides one held before it, that the gate stops the holds, and that level 6 holds no
-//! match. The scenes are `encoder_match_dear_test.zig`'s: octets that do not repeat, where a scene
+//! match. The scenes are `encoder_match_costly_test.zig`'s: octets that do not repeat, where a scene
 //! plants its repeats, run with input enough after them that the loop decides them, and again
 //! with little, where the last positions' steps do.
 
@@ -15,7 +15,7 @@ const Matcher = match.Matcher;
 const Match = match.Match;
 const score = @import("encoder_match_score.zig");
 const Three = @import("encoder_match_three.zig").Three;
-const scenes = @import("encoder_match_dear_test.zig");
+const scenes = @import("encoder_match_costly_test.zig");
 const Plant = scenes.Plant;
 const Pair = scenes.Pair;
 
@@ -42,7 +42,7 @@ fn decide_plain(comptime level_number: u4, input: []const u8, block: *Block, liv
 
 /// Which steps decide a scene: those of a block of no special kind, with the gate live or not,
 /// or those of a block that takes 3-octet matches.
-const Steps = enum { live, stopped, dear };
+const Steps = enum { live, stopped, costly };
 
 /// Runs a scene at `level_number` with both tails and requires the block's pairs to be `expected`.
 fn expect_pairs(comptime level_number: u4, steps: Steps, plants: []const Plant, expected: []const Pair) !void {
@@ -52,7 +52,7 @@ fn expect_pairs(comptime level_number: u4, steps: Steps, plants: []const Plant, 
         const used = input[0..scenes.used_len(plants, tail)];
         var block: Block = undefined;
         var buffer: [scenes.pairs_max]Pair = undefined;
-        if (steps == .dear) {
+        if (steps == .costly) {
             var three: Three = undefined;
             try scenes.decide(level_number, used, &block, &three);
         } else {
@@ -108,9 +108,9 @@ test "a held match is taken unless the match two positions on scores more than 6
 test "a step holds no match at level 6, behind a stopped gate, or in a block of 3-octet matches" {
     const plants = second_scene(second_text.len);
     try expect_pairs(plain, .live, &plants, &unheld);
-    try expect_pairs(plain, .dear, &plants, &unheld);
+    try expect_pairs(plain, .costly, &plants, &unheld);
     try expect_pairs(holding, .stopped, &plants, &unheld);
-    try expect_pairs(holding, .dear, &plants, &unheld);
+    try expect_pairs(holding, .costly, &plants, &unheld);
 }
 
 /// The symbols the scene's block holds when the step decides the match at `held_at`: a literal
@@ -182,7 +182,7 @@ test "a block that takes 3-octet matches decides the match the block before it h
             three.start();
             three.live = true;
             @memset(&three.heads, 0);
-            matcher.advance_dear(&block, true, &three);
+            matcher.advance_costly(&block, true, &three);
             try testing.expect(matcher.settle(&block));
             try testing.expectEqual(matcher.filled, block.input_len);
             try expect_symbols_give(input[0..matcher.filled], &block);
@@ -365,7 +365,7 @@ test "a held match decided before a block's loop joins its position to the chain
     // the match held at `held_at`. The repeat at 900 then finds the second position.
     const level = comptime constants.level(holding);
     const plants = [_]Plant{repeat_plant} ++ second_scene(second_text.len);
-    for ([_]bool{ false, true }) |dear| {
+    for ([_]bool{ false, true }) |costly| {
         var input: [scenes.input_len_max]u8 = undefined;
         scenes.build(&input, &plants, &.{});
         var matcher: Matcher(level) = undefined;
@@ -379,12 +379,12 @@ test "a held match decided before a block's loop joins its position to the chain
         try testing.expect(matcher.held);
         try testing.expectEqual(input.len - shown, matcher.fill(input[shown..]));
         matcher.gate.live = false;
-        if (dear) {
+        if (costly) {
             var three: Three = undefined;
             three.start();
             three.live = true;
             @memset(&three.heads, 0);
-            matcher.advance_dear(&block, true, &three);
+            matcher.advance_costly(&block, true, &three);
         } else {
             matcher.advance(&block, true);
         }
@@ -418,7 +418,7 @@ test "a block of 3-octet matches that starts with a match held shows the positio
     three.start();
     three.live = true;
     @memset(&three.heads, 0);
-    matcher.advance_dear(&block, false, &three);
+    matcher.advance_costly(&block, false, &three);
     try testing.expectEqual(block.limit, block.symbol_count);
     try testing.expectEqual(@as(u8, 'b'), block.symbols[block.symbol_count - 1].value);
     try testing.expectEqual(matcher.pending_start(), block.input_len);

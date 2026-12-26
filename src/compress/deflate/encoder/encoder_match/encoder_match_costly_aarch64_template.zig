@@ -1,7 +1,7 @@
-//! The text of the loop of `encoder_match_dear_aarch64.zig`: the dear blocks' lazy loop (decision
+//! The text of the loop of `encoder_match_costly_aarch64.zig`: the costly blocks' lazy loop (decision
 //! 59), in pieces its `template` joins. The search, its links, its compare and its moves are
 //! `encoder_match_lazy_aarch64_template.zig`'s, with the registers that file names; the pieces
-//! here are the dear blocks' own.
+//! here are the costly blocks' own.
 //!
 //! Registers as that file's, and beside them: x6 the 3-octet table's candidate through `find`.
 //! The table's head, its counts and the table's 3-octet match stay in the state.

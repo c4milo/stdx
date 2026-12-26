@@ -38,8 +38,8 @@ const literal_values = 6;
 /// other lengths and distances tie.
 const tie_cost = 26;
 const cheap_cost = 24;
-const dear_cost = 40;
-const literal_costs = [_]u32{ constants.encoder_literal_cost_initial, tie_cost, cheap_cost, dear_cost };
+const costly_cost = 40;
+const literal_costs = [_]u32{ constants.encoder_literal_cost_initial, tie_cost, cheap_cost, costly_cost };
 
 /// State that outlives one test's stack frame. The `guard_octets` before the window are readable,
 /// so a step back or a candidate before the window's start reads them, not another variable; the
