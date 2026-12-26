@@ -82,19 +82,42 @@ var der: [certificate_request.request_len_max(24, 2)]u8 = undefined;
 const request = try crypto.certificate_request.write(&der, &.{ .private_key = &key.private_key, .names = &names });
 ```
 
-A program that stores a secret encrypts it first. Each seal draws a new nonce, so no program uses one
-twice, and `aad` binds the secret to its name:
+A program that stores a secret encrypts it first, with `cose`. COSE ([RFC 9052](https://www.rfc-editor.org/rfc/rfc9052))
+is the IETF's format for encrypted data. A changed secret does not open. The `aad` binds the secret to
+its name, so it does not open in another place:
 
 ```zig
-// The key's PEM file, encrypted where it lies. The program stores the nonce and the tag beside it.
+// The key that seals, from 32 random bytes that the program keeps away from what it stores.
+var storage_key = crypto.cose.key_from(&program_key);
+defer storage_key.wipe();
+// The key's PEM file, encrypted. The program stores `sealed` as it is.
 var file: [certificate_request.key_pem_len]u8 = undefined;
+defer std.crypto.secureZero(u8, &file);
 try crypto.certificate_request.key_to_pem(&key.private_key, &file);
-var nonce: [xchacha20.nonce_len]u8 = undefined;
-var tag: [xchacha20.tag_len]u8 = undefined;
-try crypto.xchacha20.seal(&nonce, &file, &tag, &.{ .key = &storage_key, .aad = "example.com", .plaintext = &file });
-// The same file, back in clear. error.Auth when any byte of it changed.
-try crypto.xchacha20.open(&file, &.{ .key = &storage_key, .nonce = &nonce, .aad = "example.com", .ciphertext = &file, .tag = &tag });
+var buffer: [cose.sealed_len(file.len)]u8 = undefined;
+const sealed = try crypto.cose.seal(&buffer, &.{ .key = &storage_key, .aad = "example.com", .secret = &file });
+// The same file, back in clear. An error when any byte of `sealed` changed.
+_ = try crypto.cose.open(&file, &.{ .keys = &.{&storage_key}, .aad = "example.com", .sealed = sealed });
 ```
+
+Each secret gets a key of its own, which `seal` derives from the program's key and a new random salt
+(direct+HKDF-SHA-256). ChaCha20-Poly1305 encrypts the secret with it. Another COSE library that has the
+two algorithms opens the sealed bytes with the same key. They take 91 bytes more than the secret, or
+less.
+
+The sealed bytes name their key, so a program can change its key, and what it stored before still opens:
+
+1. The program passes both keys to `open`.
+2. It seals again each secret for which `new_key.is_named_by(sealed)` is false.
+3. It opens each secret with the new key alone, and then deletes the old key.
+
+This order does not help after somebody else read the old key: that person could write secrets of their own
+until step 3. The `aad` has limits too. Two places need two different `aad`s, so put a separator
+between the parts of a name. An older sealed secret of the same place still opens there.
+
+A secret has 65,519 bytes or fewer, and an `aad` 1,024 or fewer. `open` reads the form that `seal` writes
+alone, which `src/crypto/crypto_cose.zig` states. It refuses a message whose parts another library wrote in
+another order.
 
 `init` computes chapulin's descriptions of the CPU once, so a call of `hash` does no mapping:
 a hash of "abc" spends 22 instructions outside chapulin's own code, where stdx spent 57 when it mapped
@@ -182,6 +205,7 @@ the object it comes from.
 | `scram` | PBKDF2, a compare in constant time, base 64, and RFC 5929's tls-server-end-point ([RFC 7677](https://www.rfc-editor.org/rfc/rfc7677)). SCRAM's H() and HMAC() are `hash`'s. The value's field `scram` calls them, as `crypto.scram.pbkdf2_hmac_sha256` | `tcp.scram` |
 | `hash` | SHA-256, SHA-384, SHA-512 and SHA-512/256 as a stream and over a whole input, SHA3-256 and SHA3-512, SHAKE128 and SHAKE256, HMAC over the three SHA-2 hashes, and HKDF's Extract and Expand ([RFC 5869](https://www.rfc-editor.org/rfc/rfc5869)). The value's field `hash` calls them, as `crypto.hash.sha256`, and a stream's `init` takes the value | `tcp.hash` |
 | `xchacha20` | XChaCha20-Poly1305 for data a program stores ([draft-irtf-cfrg-xchacha](https://datatracker.ietf.org/doc/html/draft-irtf-cfrg-xchacha-03)). The value's field `xchacha20` seals, under a nonce that it draws, and opens | `tcp.xchacha20` |
+| `cose` | Each secret a program stores, encrypted in COSE ([RFC 9052](https://www.rfc-editor.org/rfc/rfc9052), [RFC 9053](https://www.rfc-editor.org/rfc/rfc9053)): ChaCha20-Poly1305 under a new key for each secret. The value's field `cose` makes the key, seals and opens | `tcp.chacha20_poly1305`, and `hash` |
 | `certificate_request` | A new P-256 key, its PEM file, and a request for its certificate ([RFC 2986](https://www.rfc-editor.org/rfc/rfc2986)). The value's field `certificate_request` calls them | `tcp.certificate_request` |
 | `init` and `Context` | The value a program makes once from its CPU features, [`stdx.platform.CpuFeatures`](../platform/README.md), and its random source | none: stdx's own |
 
@@ -200,7 +224,7 @@ A QUIC session takes the QUIC object's types: `quic.ClientOptions`, never `tls.C
 
 - chapulin builds `jws`, `dnssec`, `scram`, `hash`, `xchacha20` and `certificate_request` for an
   arm64 target with NEON or an x86-64 target with SSE2 alone. On any other target each names that in a compile error, and TLS runs
-  TLS_CHACHA20_POLY1305_SHA256 alone.
+  TLS_CHACHA20_POLY1305_SHA256 alone. `cose` has the same limit, because it calls `hash` and ChaCha20-Poly1305.
 - chapulin's module defines `ch_assert_fail`, the hook its C calls on a failed assertion. The root
   `stdx` references the module in a build with `.crypto = true`. So every program over that build
   keeps the hook, and a program that names no `stdx.crypto` keeps it too. A program must not

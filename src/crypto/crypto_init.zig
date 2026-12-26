@@ -21,6 +21,7 @@ const jws_file = @import("crypto_jws.zig");
 const scram_file = @import("crypto_scram.zig");
 const dnssec_file = @import("crypto_dnssec.zig");
 const xchacha20_file = @import("crypto_xchacha20.zig");
+const cose_file = @import("crypto_cose.zig");
 const certificate_request_file = @import("crypto_certificate_request.zig");
 
 /// What `init` returns, which a program calls through.
@@ -35,6 +36,8 @@ pub const Context = struct {
     dnssec: dnssec_file,
     /// XChaCha20-Poly1305 for stored data: `crypto.xchacha20.seal(...)`.
     xchacha20: xchacha20_file,
+    /// Secrets that a program stores, encrypted in COSE: `crypto.cose.seal(...)`.
+    cose: cose_file,
     /// New P-256 keys and requests for their certificates: `crypto.certificate_request.write(...)`.
     certificate_request: certificate_request_file,
     /// The program's one `stdx.platform.CpuFeatures.detect()`, which its codecs take too.
@@ -105,6 +108,7 @@ pub fn init(features: platform.CpuFeatures, random: chapulin.tcp.RandomSource) C
         .scram = .{ .description = tcp },
         .dnssec = .{ .description = tcp },
         .xchacha20 = .{ .description = tcp, .random = random },
+        .cose = .{ .description = tcp, .random = random },
         .certificate_request = .{ .description = tcp, .random = random },
         .features = features,
         .random = random,

@@ -7973,7 +7973,35 @@ last part lists what still waits on a ruling.
         - A seal that takes a nonce too. No program needs it, and it is the one way to misuse the
           cipher.
         - The nonce, the ciphertext and the tag in one buffer. That is a file format, which the
-          program owns.
+          program owns. The eighteenth amendment reverses this.
+    - Amended an eighteenth time on 2026-12-26: `cose` (design §8 step 74). The owner ruled that day that
+      stored secrets have the form of COSE, the IETF's standard, with ChaCha20-Poly1305 and a new key for
+      each secret. Before it, each program chose its own form, and none named the key or the algorithm.
+      - The form is a `COSE_Encrypt` (RFC 9052 §5.1) with one recipient. Its algorithms are
+        ChaCha20/Poly1305 (RFC 9053 §4.3) and direct+HKDF-SHA-256 (§6.1.2). A salt of 32 random bytes
+        gives each secret a key of its own, so a nonce of 12 bytes cannot repeat under one key.
+      - stdx writes and reads one order of CBOR's bytes, at places that the length of the message alone
+        fixes. So stdx needs no module for CBOR, and no length from the storage is an index. A message
+        that another library wrote in another order does not open.
+      - HKDF-Expand makes the key ID from the program's key, so a program stores no ID beside its key.
+      - `open` takes several keys, so a program reads old secrets while it changes its key. It takes
+        pointers, because a copy of a key would outlive its `wipe`.
+      - Two limits: 65,519 bytes of secret, which a length of 2 bytes counts with the tag, and 1,024
+        bytes of `aad`, which `seal` and `open` copy to the stack.
+      - `crypto` does not import `codec`, and `codec`'s reader would add an edge for these few places.
+      - chapulin's `chacha20_poly1305` gets no name of its own in stdx. Its nonce has 12 bytes, so a
+        program could repeat one. `xchacha20` stays, for a program whose form is not its own to choose.
+      - The alternatives refused:
+        - XChaCha20-Poly1305 in COSE. COSE's registry has no number for it (read on 2026-12-26).
+        - AES-256-GCM in COSE. It needs AES instructions, and chapulin gives programs no such call. NIST
+          approves it, but FIPS 140-3 validates a module, and chapulin has no validation.
+        - COSE_Encrypt0, which has no recipient. Its key seals many secrets, and a random nonce of 12
+          bytes limits such a key to 2^32 of them.
+        - Tink's form (https://developers.google.com/tink/wire-format). It adds 45 bytes and not 90, and
+          one company defines it.
+        - A form of stdx's own. No other program could read it.
+        - age (https://c2sp.org/age). It is for files: a header of about 200 bytes, and no `aad`.
+        - A key ID that the program numbers itself. Two keys could get one number by mistake.
     - **owner** Still open (https://github.com/c4milo/stdx/issues/42): AEGIS, which stompy's
       checksum runs on through `std.crypto`, and which chapulin does not hold: chapulin adds it, or
       stompy keeps Zig's.

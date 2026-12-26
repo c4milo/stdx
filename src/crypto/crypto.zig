@@ -206,6 +206,10 @@ pub const hash = @import("crypto_hash.zig");
 /// XChaCha20-Poly1305 for data a program stores, under a nonce each seal draws. The type is also the
 /// value's field `xchacha20`: a program calls `crypto.xchacha20.seal(...)`.
 pub const xchacha20 = @import("crypto_xchacha20.zig");
+/// Each secret that a program stores, encrypted in COSE (RFC 9052), the IETF's format. Its bytes name the
+/// key and the algorithms, so both can change later. The type is also the value's field `cose`: a program
+/// calls `crypto.cose.seal(...)`.
+pub const cose = @import("crypto_cose.zig");
 /// What a program needs to ask an authority for a P-256 certificate: a new key pair, its PEM file
 /// and a PKCS #10 request (RFC 2986). The type is also the value's field `certificate_request`.
 pub const certificate_request = @import("crypto_certificate_request.zig");
@@ -235,9 +239,9 @@ const platform = @import("platform");
 
 /// The names of chapulin's object roots that `tls`, `quic`, `jws` and `hash` do not repeat: the
 /// two session modules, which each namespace flattens, the calls `stdx.crypto` names once, the
-/// API's own test helper, and chapulin's description of the CPU, which stdx maps from
-/// `CpuFeatures` and no program names.
-const left_out = [_][]const u8{ "tcp", "quic", "jws", "dnssec", "scram", "hash", "xchacha20", "certificate_request", "testing", "Cpu", "cpu_bits", "SignOptions" };
+/// API's own test helper, chapulin's description of the CPU, which stdx maps from `CpuFeatures` and no
+/// program names, and ChaCha20-Poly1305, whose key seals one message, so `cose` alone calls it.
+const left_out = [_][]const u8{ "tcp", "quic", "jws", "dnssec", "scram", "hash", "xchacha20", "chacha20_poly1305", "certificate_request", "testing", "Cpu", "cpu_bits", "SignOptions" };
 
 fn left_out_name(name: []const u8) bool {
     for (left_out) |out| {
@@ -315,6 +319,7 @@ test {
     _ = scram;
     _ = dnssec;
     _ = xchacha20;
+    _ = cose;
     _ = certificate_request;
     _ = @import("crypto_session_test.zig");
     _ = @import("crypto_session_client_auth_test.zig");
