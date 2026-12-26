@@ -89,7 +89,7 @@ threads, and formats that are not the four HTTP codings, but for JSON (decision 
 | `template` | Pages of HTML from template files, which the compiler turns into the code that writes them (decision 102) | nothing | none; WHATWG HTML §13 and Mustache |
 | `rate_limit` | How often each network may ask a server for something: a stock of permits for each IPv4 address, IPv6 network and IPv6 site, in a table of a fixed size (decision 106) | nothing | 791, 1122, 4291, 6177 |
 | `bytes` | Two checks of bytes in memory: whether each is zero, and whether a type has padding (decision 103) | nothing | none |
-| `crypto` | chapulin's Zig module under stdx's names: TLS 1.3 over TCP and QUIC, JSON Web Signatures, DNSSEC, SCRAM's calls, the hashes, HMAC and HKDF of chapulin's key schedule, XChaCha20-Poly1305, P-256 keys with their certificate requests, stored secrets in COSE, and `init`, the value of the CPU and the random source each call takes, for a dependent that passes `.crypto = true` (decision 87) | the package chapulin, `platform` | 8949, 9052 and 9053, for `cose` |
+| `crypto` | chapulin's Zig module under stdx's names: TLS 1.3 over TCP and QUIC, JSON Web Signatures, DNSSEC, SCRAM's calls, the hashes, HMAC and HKDF of chapulin's key schedule, XChaCha20-Poly1305, P-256 keys with their certificate requests, the certificates that answer them, stored secrets in COSE, and `init`, the value of the CPU and the random source each call takes, for a dependent that passes `.crypto = true` (decision 87) | the package chapulin, `platform` | 8949, 9052 and 9053, for `cose` |
 | `stdx` | The root a program imports: every module above under its category, `compress`, `hash`, `unicode`, `json`, `base64`, `toml`, `regex`, `log`, `trace`, `uuid`, `template`, `bytes`, `rate_limit`, `platform`, `codec`, `testing` and `crypto`, as `std` groups its own (decision 6 as amended) | every module above, and the build's options | none |
 
 The wrappers build on `deflate`, and `deflate` never reaches them. No codec reaches another codec,
@@ -15757,6 +15757,22 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     either header, a key of 128 bits in the KDF's context, a seal that ignores its `aad`, an IV or a salt that
     is not drawn, each compare of `open` left out, an `open` without the longest length, an `is_named_by`
     that ignores the ID, a key ID that shows part of the key, and a `wipe` that does nothing.
+
+- **Step 75: certificates that a program signs (decision 87 as amended a nineteenth time).** New public
+  names in `stdx.crypto.certificate_request`: `sign_certificate` with `SignCertificateOptions`,
+  `certificate_len_max`, `authority_len_max`, `certificate_to_pem` and `certificate_pem_len`. It moves
+  chapulin's pin to the commit of its decision 364.
+  **Check:**
+  - `zig build test-crypto` runs a TLS handshake between a server that presents a signed certificate, read
+    back from its PEM file, and a client that trusts the authority alone. The client refuses the same
+    certificate for another name, before its first second and after its last. The tests hold the channel binding of RFC 5929 to
+    the certificate's SHA-256, and the PEM file to the one that openssl wrote. They change the request, the
+    authority's key, the name, the order of the times and the length of the buffer.
+  - openssl 3 accepted the certificate by hand with `openssl verify -x509_strict -purpose sslserver
+    -verify_hostname`, and refused it for another name.
+  - `zig build readme-check` signs a certificate in a program that depends on stdx.
+  - Mutations, against `zig build test-crypto`: 8 of 8 `CAUGHT`. They are a constant serial number, a constant
+    noise, a serial number made of the noise, a first second one hour early, a last second one hour late, lines of 60 characters, and two errors in the length of the PEM file.
 
 ## 9. Performance
 

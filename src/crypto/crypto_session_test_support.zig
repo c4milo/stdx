@@ -1,6 +1,5 @@
-//! The harness of stdx's session tests, which crypto_session_test.zig and
-//! crypto_session_client_auth_test.zig share: a fixed random source, an identity, a pipe each way
-//! and a TCP pair.
+//! The harness of stdx's session tests: a fixed random source, an identity, a pipe each way and a
+//! TCP pair.
 //!
 //! The identity in testdata/ is a self-signed P-256 certificate for localhost, which a peer trusts
 //! by the SHA-256 of its SubjectPublicKeyInfo alone, so no clock or anchor takes part. These

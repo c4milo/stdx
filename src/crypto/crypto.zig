@@ -211,7 +211,8 @@ pub const xchacha20 = @import("crypto_xchacha20.zig");
 /// calls `crypto.cose.seal(...)`.
 pub const cose = @import("crypto_cose.zig");
 /// What a program needs to ask an authority for a P-256 certificate: a new key pair, its PEM file
-/// and a PKCS #10 request (RFC 2986). The type is also the value's field `certificate_request`.
+/// and a PKCS #10 request (RFC 2986). A program that is an authority itself signs the certificate that
+/// answers one, and writes its PEM file. The type is also the value's field `certificate_request`.
 pub const certificate_request = @import("crypto_certificate_request.zig");
 
 /// The value a program makes once, when it starts, from its `stdx.platform.CpuFeatures` and its
@@ -270,10 +271,11 @@ test "tls and quic name every public name of chapulin's two objects" {
     try std.testing.expectEqualStrings("", first_missing(scram, chapulin.tcp.scram));
     try std.testing.expectEqualStrings("", first_missing(dnssec, chapulin.tcp.dnssec));
     try std.testing.expectEqualStrings("", first_missing(xchacha20, chapulin.tcp.xchacha20));
-    // `certificate_request` names `room` as `request_len_max`, and draws the two lengths of random bytes itself.
+    // `certificate_request` names `room` as `request_len_max` and `CertificateOrder` as
+    // `SignCertificateOptions`, and draws the three lengths of random bytes itself.
     const request = chapulin.tcp.certificate_request;
     inline for (@typeInfo(request).@"struct".decls) |decl| {
-        const other_name = for ([_][]const u8{ "room", "key_random_len", "noise_len" }) |name| {
+        const other_name = for ([_][]const u8{ "room", "key_random_len", "noise_len", "serial_len", "CertificateOrder" }) |name| {
             if (std.mem.eql(u8, name, decl.name)) break true;
         } else false;
         if (!other_name and !@hasDecl(certificate_request, decl.name)) return error.TestUnexpectedResult;
@@ -323,6 +325,7 @@ test {
     _ = certificate_request;
     _ = @import("crypto_session_test.zig");
     _ = @import("crypto_session_client_auth_test.zig");
+    _ = @import("crypto_sign_certificate_test.zig");
 }
 
 test "each session names every call of chapulin's session" {

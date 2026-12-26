@@ -8002,6 +8002,20 @@ last part lists what still waits on a ruling.
         - A form of stdx's own. No other program could read it.
         - age (https://c2sp.org/age). It is for files: a header of about 200 bytes, and no `aad`.
         - A key ID that the program numbers itself. Two keys could get one number by mistake.
+    - Amended a nineteenth time on 2026-12-26: `certificate_request.sign_certificate` and
+      `certificate_to_pem` (design §8 step 75). Before it, a program that is a private authority for its
+      own servers had no call that signs a certificate, and Zig's `std` has none.
+      - chapulin writes the certificate and checks the request and the authority (its decision 364). stdx
+        draws the serial number and the signature's noise, so no program repeats a serial number by mistake.
+      - The call takes one name from the program and ignores the names of the request. A requester that
+        could choose its own name could take the name of another server.
+      - `certificate_to_pem` is stdx's own. It writes a public text around chapulin's base 64, which
+        `crypto` holds already. The module `base64` would add an edge to the graph for one call.
+      - The alternatives refused:
+        - A module of its own, `stdx.crypto.certificate`. The one input that is not the authority's is the
+          request, and both sides use the same key type and the same limits for a name.
+        - A certificate for several names, for a client, or for another authority. No program needs one.
+        - The options as chapulin's type, which holds the serial number and the noise.
     - **owner** Still open (https://github.com/c4milo/stdx/issues/42): AEGIS, which stompy's
       checksum runs on through `std.crypto`, and which chapulin does not hold: chapulin adds it, or
       stompy keeps Zig's.

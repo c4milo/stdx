@@ -41,7 +41,8 @@ pub fn main(init: std.process.Init) !void {
     try ask_for_certificate(crypto);
 }
 
-/// Makes a key, writes the request for its certificate, and keeps the key's file encrypted.
+/// Makes a key, writes the request for its certificate, keeps the key's file encrypted, and signs the
+/// certificate that answers the request.
 fn ask_for_certificate(crypto: stdx.crypto.Context) !void {
     const certificate_request = stdx.crypto.certificate_request;
     const cose = stdx.crypto.cose;
@@ -70,4 +71,45 @@ fn ask_for_certificate(crypto: stdx.crypto.Context) !void {
     _ = try crypto.cose.open(&file, &.{ .keys = &.{&storage_key}, .aad = "example.com", .sealed = sealed });
 
     if (request.len == 0 or !std.mem.startsWith(u8, &file, "-----BEGIN PRIVATE KEY-----")) return error.WrongRequest;
+    try sign_certificate(crypto, request);
+}
+
+/// An authority's certificate in DER, and its private key.
+const Authority = struct {
+    certificate: []const u8,
+    private_key: *const [stdx.crypto.certificate_request.private_key_len]u8,
+};
+
+/// Signs, as a private authority, the certificate that answers a request.
+fn sign_certificate(crypto: stdx.crypto.Context, request: []const u8) !void {
+    const certificate_request = stdx.crypto.certificate_request;
+    const tls = stdx.crypto.tls;
+    var authority_der: [certificate_request.authority_len_max]u8 = undefined;
+    var authority_slices: [1][]const u8 = undefined;
+    const chain = try tls.Chain.from_pem(@embedFile("authority.pem"), &authority_der, &authority_slices);
+    var authority_key: certificate_request.Key = .{};
+    defer authority_key.wipe();
+    try tls.init_from_pem(crypto, &authority_key, @embedFile("authority.key.pem"), chain.leaf());
+    const authority: Authority = .{ .certificate = chain.leaf(), .private_key = &authority_key.private_key };
+
+    // 2027-01-15, in the life of the authority's certificate.
+    const now = 1_800_000_000;
+
+    // The program decides that the requester may have this name: the request proves only that the
+    // requester holds the key. The certificate is valid for one day.
+    const name = "db.example.com";
+    var certificate_der: [certificate_request.certificate_len_max(certificate_request.authority_len_max, name.len)]u8 = undefined;
+    const certificate = try crypto.certificate_request.sign_certificate(&certificate_der, &.{
+        .request = request,
+        .authority = authority.certificate,
+        .authority_private_key = authority.private_key,
+        .name = name,
+        .not_before = now,
+        .not_after = now + 24 * 60 * 60,
+    });
+    // The certificate's PEM file, which most servers read.
+    var certificate_file: [certificate_request.certificate_pem_len(certificate_der.len)]u8 = undefined;
+    const certificate_pem = try certificate_request.certificate_to_pem(&certificate_file, certificate);
+
+    if (!std.mem.startsWith(u8, certificate_pem, "-----BEGIN CERTIFICATE-----")) return error.WrongCertificate;
 }
