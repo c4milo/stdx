@@ -49,16 +49,17 @@ make the kernel of Linux refuse the connections of an address that opens or hold
 nft --define port=443 --file connections.nft
 ```
 
-Each IPv4 address, and each IPv6 network of 64 bits, holds 64 connections. The file states its other
-numbers and what it does not do. The two limits do different work. The kernel counts connections, and cannot see what a request
-inside TLS asks for. The server knows that, and can tell the person to wait.
+Each IPv4 address, and each IPv6 network of 64 bits, holds 64 connections. An IPv6 site of
+48 bits holds 128. The file states its other numbers and what it does not do. The two limits do
+different work. The kernel counts connections, and cannot see what a request inside TLS asks for. The
+server knows that, and can tell the person to wait.
 
 ## Limits
 
 - Many people can share one IPv4 address, such as an office. Give them a stock that is large enough. The
   64 connections of the firewall count for them together too.
 - Some providers give each home or phone a part of one IPv6 site. Eight of them can use up its stock,
-  and then the others wait too.
+  and two can hold its 128 connections. Then the others wait too.
 - An IPv6 server behind a NAT64 translator sees all IPv4 clients as one network.
 - A flood from many networks passes, because each one has a stock.
 - A full table forgets the networks that asked least. `networks_max` is 8,192, which takes 128 KiB.

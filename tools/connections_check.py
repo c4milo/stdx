@@ -13,8 +13,11 @@ SERVERS = {"ipv4": "192.0.2.1", "ipv6": "2001:db8:1::1"}
 HOLDERS = {"ipv4": "192.0.2.2", "ipv6": "2001:db8:2::2"}
 OPENERS = {"ipv4": "192.0.2.3", "ipv6": "2001:db8:3:0::2"}
 SITE = [f"2001:db8:3:{network}::2" for network in range(1, 10)]
+# The networks of a site that hold their connections.
+HOLDING_SITE = [f"2001:db8:4:{network}::2" for network in range(3)]
 # The numbers of connections.nft.
 HELD_MAX = 64
+SITE_HELD_MAX = 128
 OPENED_MAX, OPENED_PER_SECOND = 500, 50
 SITE_MAX, SITE_PER_SECOND = 4000, 400
 # A dropped connection is known by no answer in this time. The kernel asks again after a second.
@@ -88,7 +91,7 @@ def check(name, count, least, most):
 
 def check_family(family):
     server = SERVERS[family]
-    for source in [HOLDERS[family], OPENERS[family]] + (SITE if family == "ipv6" else []):
+    for source in [HOLDERS[family], OPENERS[family]] + (SITE + HOLDING_SITE if family == "ipv6" else []):
         wait_for_path(source, server)
     held = [connect(HOLDERS[family], server) for _ in range(HELD_MAX + 20)]
     check(f"{family}, held", sum(connection is not None for connection in held), HELD_MAX, HELD_MAX)
@@ -98,6 +101,7 @@ def check_family(family):
     check(f"{family}, opened", count, OPENED_MAX, OPENED_MAX + OPENED_PER_SECOND * seconds + 1)
     if family == "ipv6":
         check_site(count, started)
+        check_held_by_site()
 
 
 def check_site(opened, started):
@@ -112,6 +116,12 @@ def check_site(opened, started):
             break
     seconds = time.monotonic() - started
     check("ipv6, opened by a site", count, SITE_MAX - opened, SITE_MAX - opened + SITE_PER_SECOND * seconds + 1)
+
+
+def check_held_by_site():
+    """No network of the site asks for all that it may hold, so a refusal is the site's."""
+    held = [connect(source, SERVERS["ipv6"]) for source in HOLDING_SITE for _ in range(HELD_MAX - 10)]
+    check("ipv6, held by a site", sum(connection is not None for connection in held), SITE_HELD_MAX, SITE_HELD_MAX)
 
 
 if __name__ == "__main__":

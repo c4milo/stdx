@@ -5,7 +5,8 @@
 #
 # - Each IPv4 address and each IPv6 network of 64 bits opens 500 at once, and then 50 more in each
 #   second. It holds 64 connections of TCP.
-# - Each IPv6 site of 48 bits opens 4,000 at once, and then 400 more in each second.
+# - Each IPv6 site of 48 bits opens 4,000 at once, and then 400 more in each second. It holds 128
+#   connections of TCP, because one customer can have all of its 65,536 networks.
 # - For UDP, a connection is a new pair of addresses and ports, as QUIC opens one. Each packet
 #   counts until the server answers.
 #
@@ -49,6 +50,11 @@ table inet connections {
     size 65535
     flags dynamic
   }
+  set held_sites {
+    type ipv6_addr
+    size 65535
+    flags dynamic
+  }
   chain input {
     type filter hook input priority filter; policy accept;
     iifname "lo" accept
@@ -63,5 +69,6 @@ table inet connections {
   chain limit_held {
     add @held_ipv4 { ip saddr ct count over 64 } reject with tcp reset
     add @held_ipv6 { ip6 saddr and ffff:ffff:ffff:ffff:: ct count over 64 } reject with tcp reset
+    add @held_sites { ip6 saddr and ffff:ffff:ffff:: ct count over 128 } reject with tcp reset
   }
 }
