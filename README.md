@@ -35,7 +35,7 @@ Each module's folder holds a README with its examples, its options, its limits a
 | [`stdx.unicode`](src/unicode/README.md) | Unicode 17.0.0's categories, scripts and case folding |
 | [`stdx.unicode.utf8`](src/unicode/utf8/README.md) | UTF-8 ([RFC 3629](https://www.rfc-editor.org/rfc/rfc3629)), with a validator proved in Lean |
 | [`stdx.platform`](src/platform/README.md) | What the CPU offers, which a program detects once when it starts, and a clock with no system call |
-| [`stdx.crypto`](src/crypto/README.md) | chapulin's TLS 1.3, JSON Web Signatures, DNSSEC, SCRAM's calls, its hashes, HMAC and HKDF, encryption for stored data, and P-256 keys with their certificate requests, for a dependent that passes `.crypto = true` |
+| [`stdx.crypto`](src/crypto/README.md) | chapulin's TLS 1.3, JSON Web Signatures, DNSSEC, SCRAM's calls, its hashes, HMAC and HKDF, encryption for stored data, and P-256 keys with their certificate requests and certificates, for a dependent that passes `.crypto = true` |
 | [`stdx.codec`](src/codec/README.md) | The streaming contract that every codec shares |
 | [`stdx.testing.fuzz_input`](src/testing/fuzz_input/README.md) | The corpus of a fuzz property, in the form `std.testing.Smith` reads, for a test |
 

@@ -21,6 +21,10 @@ pub fn build(b: *std.Build) void {
     });
     const stdx_crypto = b.dependency("stdx", .{ .target = target, .release = true, .crypto = true });
     crypto_exe.root_module.addImport("stdx", stdx_crypto.module("stdx"));
+    // The private authority of its example is the one of stdx's own tests.
+    for ([_][]const u8{ "authority.pem", "authority.key.pem" }) |name| {
+        crypto_exe.root_module.addAnonymousImport(name, .{ .root_source_file = stdx_crypto.path(b.fmt("src/crypto/testdata/{s}", .{name})) });
+    }
     b.installArtifact(crypto_exe);
 
     // The adapter of `stdx.log` to `std.log` (src/log/README.md): a program of its own, since

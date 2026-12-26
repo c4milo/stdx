@@ -1,13 +1,15 @@
 //! `stdx.crypto.certificate_request`: what a program needs to ask an authority for a P-256
 //! certificate, as an ACME client does (RFC 8555 §7.4): a new key pair, the PEM file of its private
-//! key, and a PKCS #10 request (RFC 2986), all chapulin's (its decision 363). The type is also the
-//! value's field `certificate_request`, so a program calls
+//! key, and a PKCS #10 request (RFC 2986), all chapulin's (its decision 363). A program that is an
+//! authority itself answers a request with `sign_certificate` (chapulin's decision 364). The type is
+//! also the value's field `certificate_request`, so a program calls
 //! `crypto.certificate_request.write(...)`. Each call draws what it needs from the value's random
-//! source, and wipes it. chapulin builds the calls for a host target alone, and on another each names
+//! source, and wipes what is secret. chapulin builds the calls for a host target alone, and on another each names
 //! that in a compile error.
 const std = @import("std");
 const chapulin = @import("chapulin");
 const chapulin_request = chapulin.tcp.certificate_request;
+const chapulin_base64 = chapulin.tcp.scram;
 const init_file = @import("crypto_init.zig");
 const CertificateRequest = @This();
 
@@ -28,11 +30,31 @@ pub const names_max = chapulin_request.names_max;
 pub const name_len_max = chapulin_request.name_len_max;
 /// The bytes that hold any request of `names_count` names that are `names_len` bytes together.
 pub const request_len_max = chapulin_request.room;
+/// The longest certificate of an authority that `sign_certificate` takes, in bytes of DER.
+pub const authority_len_max = chapulin_request.authority_len_max;
+/// The bytes that hold any certificate for a name of `name_len` bytes, under an authority whose own
+/// certificate is `authority_len` bytes of DER.
+pub const certificate_len_max = chapulin_request.certificate_len_max;
 
 /// What `write` takes: the private key, and the names, as "example.com" or "*.example.com".
 pub const WriteOptions = struct {
     private_key: *const [private_key_len]u8,
     names: []const []const u8,
+};
+
+/// What `sign_certificate` takes. Every byte is public but the authority's private key.
+pub const SignCertificateOptions = struct {
+    /// The DER of the request, whose public key the certificate is for.
+    request: []const u8,
+    /// The DER of the authority's own certificate, and the private key of that certificate.
+    authority: []const u8,
+    authority_private_key: *const [private_key_len]u8,
+    /// The one name of the certificate, as "example.com" or "*.example.com". The program chooses it:
+    /// the call ignores the names that the request asks for.
+    name: []const u8,
+    /// The first and the last second at which the certificate is valid, in seconds since 1970.
+    not_before: u64,
+    not_after: u64,
 };
 
 /// A new key pair, in `key`. error.Invalid when the random source gives bytes that hold no key, as
@@ -69,6 +91,68 @@ pub fn write(self: *const CertificateRequest, der: []u8, options: *const WriteOp
         .noise = &noise,
         .names = options.names,
     });
+}
+
+/// The DER of a server certificate for one name and the key of a request, signed by the authority: the
+/// start of `der`, which `certificate_len_max` gives a length for and which overlaps no input. The call
+/// draws the serial number. It checks that whoever wrote the request holds its private key, and not
+/// that they may have the name, which the program decides. error.Cap for a `der` that is too short.
+/// error.Invalid for:
+/// - a request with a wrong signature or a key that is not P-256;
+/// - an authority's certificate that this module's README does not admit, and a private key that is not
+///   its own;
+/// - a name that `write` refuses;
+/// - a `not_before` that is not before `not_after`, and a `not_after` past the authority's last second or
+///   past the year 9999;
+/// - a random source that writes zeros.
+/// The call reads no clock, so it does not refuse an authority whose life ended or did not start.
+pub fn sign_certificate(self: *const CertificateRequest, der: []u8, options: *const SignCertificateOptions) error{ Cap, Invalid }![]const u8 {
+    var serial: [chapulin_request.serial_len]u8 = undefined;
+    self.random.bytes(&serial);
+    var noise: [chapulin_request.noise_len]u8 = undefined;
+    self.random.bytes(&noise);
+    defer std.crypto.secureZero(u8, &noise);
+    return chapulin_request.sign_certificate(self.description.on_thread(), der, &.{
+        .request = options.request,
+        .authority = options.authority,
+        .authority_private_key = options.authority_private_key,
+        .noise = &noise,
+        .serial = &serial,
+        .name = options.name,
+        .not_before = options.not_before,
+        .not_after = options.not_after,
+    });
+}
+
+const pem_begin = "-----BEGIN CERTIFICATE-----\n";
+const pem_end = "-----END CERTIFICATE-----\n";
+/// The bytes of DER in one line of a PEM file, which RFC 7468 §2 writes as 64 characters.
+const pem_line_der_len = 48;
+
+/// The length of the PEM file of a certificate of `der_len` bytes.
+pub fn certificate_pem_len(der_len: usize) usize {
+    const lines = std.math.divCeil(usize, der_len, pem_line_der_len) catch unreachable;
+    return pem_begin.len + chapulin_base64.base64_len(der_len) + lines + pem_end.len;
+}
+
+/// The PEM file of a certificate (RFC 7468 §5), which most servers read: the start of `pem`, which
+/// `certificate_pem_len` gives the length of and which overlaps no byte of `der`. The call copies `der` and checks none of it. error.Cap for a
+/// `pem` that is too short, and then nothing is written.
+pub fn certificate_to_pem(pem: []u8, der: []const u8) error{Cap}![]const u8 {
+    // RFC 7468 §2: each line but the last has 64 characters, so the length is known before the text.
+    if (pem.len < certificate_pem_len(der.len)) return error.Cap;
+    var file: std.ArrayList(u8) = .initBuffer(pem);
+    file.appendSliceAssumeCapacity(pem_begin);
+    var lines = std.mem.window(u8, der, pem_line_der_len, pem_line_der_len);
+    while (lines.next()) |line| {
+        if (line.len == 0) break;
+        const text = try chapulin_base64.base64_encode(file.unusedCapacitySlice(), line);
+        file.items.len += text.len;
+        file.appendAssumeCapacity('\n');
+    }
+    file.appendSliceAssumeCapacity(pem_end);
+    std.debug.assert(file.items.len == certificate_pem_len(der.len));
+    return file.items;
 }
 
 // Tests.

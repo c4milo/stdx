@@ -38,7 +38,7 @@ pub const Context = struct {
     xchacha20: xchacha20_file,
     /// Secrets that a program stores, encrypted in COSE: `crypto.cose.seal(...)`.
     cose: cose_file,
-    /// New P-256 keys and requests for their certificates: `crypto.certificate_request.write(...)`.
+    /// New P-256 keys, requests for their certificates, and the certificates that answer them: `crypto.certificate_request.write(...)`.
     certificate_request: certificate_request_file,
     /// The program's one `stdx.platform.CpuFeatures.detect()`, which its codecs take too.
     features: platform.CpuFeatures,
