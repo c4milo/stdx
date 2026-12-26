@@ -89,6 +89,14 @@ jobs:
           set -euo pipefail
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends valgrind
+      # nft loads the rules of decision 106, which tools/ci.sh checks with real connections. Without
+      # it, the script skips that check.
+      - name: Install nftables
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends nftables
       - name: Run tools/ci.sh
         run: tools/ci.sh ci-report.md
       - name: Summarize

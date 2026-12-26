@@ -9826,7 +9826,9 @@ last part lists what still waits on a ruling.
 
      **What it does not do.** A connection costs a server work before the first request, for the keys of
      TLS. A firewall can drop it before that, and this module cannot. `connections.nft` holds rules for the
-     firewall of Linux, and `tools/connections_check.sh` checks them with real connections.
+     firewall of Linux, and `tools/connections_check.sh` checks them with real connections. They also limit
+     what an IPv6 site holds. Without that, four of its networks could hold 256 connections, which is all
+     that a small server has.
 
      The alternatives refused:
      - A count for each window of time. A client can use two windows' counts around the change of the

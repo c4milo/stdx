@@ -29,9 +29,10 @@ families=(ipv4)
 if [[ -e /proc/net/if_inet6 ]]; then
   families+=(ipv6)
   ip -n "$server" address add 2001:db8:1::1/32 dev wire nodad
-  # One network of another site, and ten networks of one site.
+  # One network of another site, ten networks of one site, and three of one more.
   ip -n "$client" address add 2001:db8:2::2/32 dev wire nodad
   for network in {0..9}; do ip -n "$client" address add "2001:db8:3:$network::2/32" dev wire nodad; done
+  for network in {0..2}; do ip -n "$client" address add "2001:db8:4:$network::2/32" dev wire nodad; done
 else
   echo "connections_check: this kernel has no IPv6, so only IPv4 is checked"
 fi
