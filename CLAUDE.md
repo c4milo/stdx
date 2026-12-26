@@ -691,11 +691,11 @@ Change this section when a step adds or renames a command.
   `tools/ci.sh`, and the GIF goes to `media/` as the other eleven do.
 - README examples: `zig build readme-check` builds `tools/consumer/`, a project of its own that
   depends on this tree the way the README says, with a nested `zig build`, and runs its programs.
-  One of them is the tests of `src/log/examples/server.zig`, which the project builds from this
-  tree. Another, `std_log.zig`, sets `stdx.log.std_log_fn` as the `logFn` of its `std_options`,
+  Two of them are the tests of `src/log/examples/server.zig` and of
+  `src/rate_limit/examples/server.zig`, which the project builds from this tree. Another, `std_log.zig`, sets `stdx.log.std_log_fn` as the `logFn` of its `std_options`,
   and requires the records of the messages of `std.log`, without a ring and with one. The step
   then requires every Zig block of README.md, and of each module's README, to be an excerpt of that
-  project's `build.zig`, `main.zig`, `crypto.zig`, `std_log.zig` or `trace.zig`, or of `server.zig`
+  project's `build.zig`, `main.zig`, `crypto.zig`, `std_log.zig` or `trace.zig`, or of a `server.zig`
   (`tools/readme_examples.zig`). Each ```text block must be whole lines of one string of those
   files, as Zig decodes it, with `ESC` for the byte 0x1B. The project's program over
   `stdx.crypto` depends on stdx with `.crypto = true`, and the nested build reads this tree's

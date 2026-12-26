@@ -76,6 +76,14 @@ pub fn build(b: *std.Build) void {
     log_examples.root_module.addImport("stdx", stdx_crypto.module("stdx"));
     b.installArtifact(log_examples);
 
+    // `stdx.rate_limit`'s examples (src/rate_limit/README.md), built as those of `stdx.log`.
+    const rate_limit_examples = b.addTest(.{
+        .name = "rate-limit-examples",
+        .root_module = b.createModule(.{ .root_source_file = stdx.path("src/rate_limit/examples/server.zig"), .target = target }),
+    });
+    rate_limit_examples.root_module.addImport("stdx", stdx.module("stdx"));
+    b.installArtifact(rate_limit_examples);
+
     // The first program over the stdx of `.crypto = true`: it names no `stdx.crypto`, but it links
     // chapulin's objects, and with them their hook, `ch_assert_fail`.
     const unnamed_exe = b.addExecutable(.{
