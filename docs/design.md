@@ -15712,6 +15712,8 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     namespaces. On Ubuntu's Linux on x86-64 and aarch64, a client held 64 and opened 500 at once, over IPv4
     and over IPv6. The networks of one IPv6 site stopped at the limit of the site. The two rules for IPv4
     were left out in turn, and the check failed each time: `CAUGHT`.
+  - The owner asked for examples on 2026-12-26. `src/rate_limit/examples/server.zig` holds each one with
+    its test: a sign-in, a guess that costs more, a limiter for each thread, and a client behind a proxy.
 
 ## 9. Performance
 
