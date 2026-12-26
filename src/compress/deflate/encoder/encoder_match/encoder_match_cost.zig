@@ -4,7 +4,7 @@
 //!
 //! A literal's code carries the bits of the literals' share of the block's literal/length symbols,
 //! log2 of all symbols over the literals. A parse that takes many short matches makes literals
-//! rare, and so dear, and the next block's parse, priced by them, takes as many: on DNA's four
+//! rare, and so costly, and the next block's parse, priced by them, takes as many: on DNA's four
 //! letters that parse is 7% larger than one of mostly literals. The prices leave the share out, so
 //! a literal costs what it costs among literals.
 

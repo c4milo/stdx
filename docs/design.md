@@ -3067,7 +3067,7 @@ to 12 are reordered and nothing else changes.
     is reported beside it: level 6 stands at 1.06 to 1.08 of libdeflate's speed on the N2 and at
     0.97 to 0.99 on the EPYCs, so its speed work goes on. And decision 17's sentence on wrapping
     operators is amended to say what the encoder's loops hold.
-  - Matches of 3 octets after dear literals, 2026-10-12 (decision 50), the third of the owner's
+  - Matches of 3 octets after costly literals, 2026-10-12 (decision 50), the third of the owner's
     rulings of 2026-10-11: such matches may be tried in blocks whose literals cost many bits,
     measured first, and brought back before anything lands.
 
@@ -3087,14 +3087,14 @@ to 12 are reordered and nothing else changes.
       1.07. The table kept and no match taken costs 1.13, 1.05 and 1.04.
     - On mr each of its 3-octet matches cost 15.4 bits where its literals cost 20.5, and the
       stream came out 1.34% larger. A parse that takes many short matches makes the literals
-      left rare, and so dear, and the next block's matches then look cheaper still: decision
+      left rare, and so costly, and the next block's matches then look cheaper still: decision
       42's finding on E.coli, here with the matches doing the harm. libdeflate's own mr is 1.2%
       larger than main's. So no price of one match can admit them; a block's symbols must be
       priced with them and without.
 
     The gate, three rules in `encoder_match_three.zig` (decision 50 holds each limit).
     - The trigger: a block's literals took 6.5 bits each at the mean and 5 bits for each of the
-      block's literal/length symbols. The second bound keeps out blocks whose literals are dear
+      block's literal/length symbols. The second bound keeps out blocks whose literals are costly
       and few: with the first alone, xml tried the matches and came out 0.06% larger.
     - The verdict: the block's symbols priced by their own frequencies with the matches, and
       with each turned back into three literals, must differ by 1%. `log2_eighths`, which the
@@ -3106,7 +3106,7 @@ to 12 are reordered and nothing else changes.
       60.7%; sum 38.4% and 38.5%, osdb 4.8%, mr 2.0% and 2.2%, samba 1.6% and 0.8% and reymont
       0.7% and 0.3%, where every try ended at its first verdict; and never on the other 30 rows.
 
-    The steps, `encoder_match_dear.zig`, a third copy of the lazy steps. What the copy's search
+    The steps, `encoder_match_costly.zig`, a third copy of the lazy steps. What the copy's search
     reads decided its speed, in three forms paired with main on the runners at level 6
     (decision 50 lists each with its runs), as x-ray's speed over main's on a Neoverse N2:
     - Short chains read whole, as in any other block: 0.69.
@@ -3214,7 +3214,7 @@ to 12 are reordered and nothing else changes.
       symbols a cut carries, and each rule of the wait.
     - 24 by the encoder's recorded outputs and round trips (`encoder_test.zig`), 8 by the
       recorded outputs for seeded strings of 3 octets (`encoder_three_test.zig`), 6 by the
-      steps' scenes (`encoder_match_dear_test.zig`), 2 by the fuzz test's seeded inputs and 1 by
+      steps' scenes (`encoder_match_costly_test.zig`), 2 by the fuzz test's seeded inputs and 1 by
       the split test: the steps' rules, the table's hash, its clear and its slide, each named
       limit, and each line that joins the encoder to the gate.
     - Not caught: a waiting match that meets no match scored all the same, which writes the
@@ -3422,14 +3422,14 @@ to 12 are reordered and nothing else changes.
       form against itself, which read no row slower past 1%. The median was 1.002. E.coli, ptt5
       and sum read slower; 9 runs again read E.coli at 0.969, and ptt5 and sum at 0.995 and
       1.038.
-    - Mutations, by `deflate_mutate.py` on `keeps_waiting`, `bits_score` and the dear blocks'
+    - Mutations, by `deflate_mutate.py` on `keeps_waiting`, `bits_score` and the costly blocks'
       compare: 8 of 8 CAUGHT. They move the margin by one either way, let a shorter match win,
       keep every equal one, weigh an octet 5, drop the distance's bits, give level 6 decision
-      36's penalty back, and give the dear blocks the rule.
+      36's penalty back, and give the costly blocks the rule.
   - Level 6's lazy loop in aarch64 assembly, 2026-10-25 (decision 53).
     `encoder_match_lazy_aarch64.zig` holds the loop's state and its call, and
     `encoder_match_lazy_aarch64_template.zig` its text. `advance_lazy` calls it at level 6 outside
-    the cheap and dear blocks, on aarch64 built by LLVM, and runs `advance_lazy_zig` elsewhere.
+    the cheap and costly blocks, on aarch64 built by LLVM, and runs `advance_lazy_zig` elsewhere.
     - The pairs at be101d8, runs 40261381739 and 40261383705, ran main (5fd03aa) first, on a
       Neoverse N2 in both; the x86-64 jobs ran the Zig loop. The commit that lands holds
       be101d8's text and loop. Decision 53 holds the figures, the first form's among them, and
@@ -3501,20 +3501,20 @@ to 12 are reordered and nothing else changes.
     flushes of `encoder_test.zig` and `encoder_split_test.zig` pass; the outputs recorded for level
     9 change. differential-encode decodes every output through stdx, zlib and Wuffs, and fails only
     level 9's recorded hashes. Decision 58 holds the sizes and the cost.
-  - Level 6's dear-block loop in aarch64 assembly, 2026-10-27 (decision 59).
-    `encoder_match_dear_aarch64.zig` holds the loop's state and its call, and
-    `encoder_match_dear_aarch64_template.zig` the dear blocks' own pieces; the search, its links,
-    its compare and its moves are decision 53's text. `advance_lazy` in `encoder_match_dear.zig`
+  - Level 6's costly-block loop in aarch64 assembly, 2026-10-27 (decision 59).
+    `encoder_match_costly_aarch64.zig` holds the loop's state and its call, and
+    `encoder_match_costly_aarch64_template.zig` the costly blocks' own pieces; the search, its links,
+    its compare and its moves are decision 53's text. `advance_lazy` in `encoder_match_costly.zig`
     calls it where decision 53's loop runs, and runs `advance_lazy_zig` elsewhere.
     - The pairs at 5bf1eae, runs 40502111438 and 40502114668, ran main (5aa7845) first, on a
       Neoverse N2 in both; the x86-64 jobs ran the Zig loop. Decision 59 holds the figures, and
       `bench/results/2026-10-27-deflate-encoder-level6-dear-asm-*` the reports.
-    - `encoder_match_dear_aarch64_test.zig` runs both loops on copies of one matcher, one block and
+    - `encoder_match_costly_aarch64_test.zig` runs both loops on copies of one matcher, one block and
       one 3-octet table and requires every field equal: seven kinds of seeded window, 280 streams
       the Zig loop stopped, a match of 3 octets waiting at some, nearly full blocks, a candidate
       at the reach's edge that only the chain's nearest holds, and a fuzz test.
     - differential-encode passes in its ReleaseSafe build with main's hashes.
-    - Mutations of the dear pieces, by `deflate_mutate.py`: 16 of 18 CAUGHT, one of them after the
+    - Mutations of the costly pieces, by `deflate_mutate.py`: 16 of 18 CAUGHT, one of them after the
       edge test was added. The 2 others change no output: a position whose table entry is empty,
       or whose table candidate lies one octet past the reach, searches where it would not, and its
       walk finds nothing, as no nearer position holds even 3 of its octets.
@@ -3522,7 +3522,7 @@ to 12 are reordered and nothing else changes.
     speed work". These gaps against libdeflate stay open:
     - Level 6 on the Neoverse N2, in decision 59's pairs: mr runs at 0.969 of libdeflate's speed,
       x-ray at 0.976 and ooffice at 0.992.
-    - Level 6 on AMD runs the dear blocks in Zig. An x86-64 loop for them needs a ruling under
+    - Level 6 on AMD runs the costly blocks in Zig. An x86-64 loop for them needs a ruling under
       decision 54, which takes assembly by the CPU's vendor.
     - The block writer runs 16.8 instructions an octet of x-ray, and libdeflate's about 11.
     - Level 1 runs at 0.94 to 0.96 of libdeflate's speed on the N2 and 0.87 to 0.92 on x86-64

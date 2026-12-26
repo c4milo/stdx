@@ -1,5 +1,5 @@
-//! Level 6's dear blocks' lazy loop in aarch64 assembly (decision 59, which amends decision 53 for
-//! this loop): `advance_lazy` in `encoder_match_dear.zig`, with its 3-octet table, its `find`, its
+//! Level 6's costly blocks' lazy loop in aarch64 assembly (decision 59, which amends decision 53 for
+//! this loop): `advance_lazy` in `encoder_match_costly.zig`, with its 3-octet table, its `find`, its
 //! lazy step by decision 36's score and the tail's walk inline, deciding the positions the Zig
 //! loop decides into the same symbols. Its search, links, compare and moves are decision 53's
 //! text.
@@ -16,7 +16,7 @@ const Block = block_module.Block;
 const match = @import("encoder_match.zig");
 const Matcher = match.Matcher;
 const loop_text = @import("encoder_match_lazy_aarch64_template.zig");
-const dear_text = @import("encoder_match_dear_aarch64_template.zig");
+const costly_text = @import("encoder_match_costly_aarch64_template.zig");
 const three_module = @import("encoder_match_three.zig");
 const Three = three_module.Three;
 const lazy_aarch64 = @import("encoder_match_lazy_aarch64.zig");
@@ -24,7 +24,7 @@ const lazy_aarch64 = @import("encoder_match_lazy_aarch64.zig");
 /// The level the assembly decides for: decision 53's.
 pub const level_number = lazy_aarch64.level_number;
 
-/// Whether the assembly takes the dear blocks' loop: where decision 53's loop takes the plain one.
+/// Whether the assembly takes the costly blocks' loop: where decision 53's loop takes the plain one.
 pub fn takes(comptime level: constants.Level) bool {
     return lazy_aarch64.takes(level, false);
 }
@@ -59,7 +59,7 @@ const State = extern struct {
     three_distance: u64,
 };
 
-/// `advance_lazy` of the dear blocks for a caller that checked `takes`.
+/// `advance_lazy` of the costly blocks for a caller that checked `takes`.
 pub fn advance(comptime level: constants.Level, self: *Matcher(level), block: *Block, three: *Three) void {
     @setRuntimeSafety(level.runtime_safety);
     comptime assert(takes(level));
@@ -189,7 +189,7 @@ comptime {
     assert(constants.first_length_symbol == 257 and constants.match_len_min == 3);
     // The tail's skips the text unrolls.
     assert(constants.tail_skips_max == 4);
-    // The dear text's pairs and the table: a hash of `three_hash_bits` bits from the product's bits
+    // The costly text's pairs and the table: a hash of `three_hash_bits` bits from the product's bits
     // above `three_shift`, heads of 2 octets, counts of 2 octets per octet and per distance code.
     assert(@offsetOf(State, "three_distance") == @offsetOf(State, "three_len") + @sizeOf(u64));
     assert(three_shift == @bitSizeOf(u32) - @bitSizeOf(u8) - constants.three_hash_bits and constants.three_distance_max < 1 << 16);
@@ -203,11 +203,11 @@ comptime {
 
 /// The loop's text, with the offsets and constants it names filled in.
 const template = fill(text: {
-    var text: []const u8 = loop_text.prologue ++ "\n" ++ dear_text.position ++ "\n" ++ dear_text.find ++ "\n" ++ loop_text.search ++ "\n" ++ loop_text.link ++ "\n";
+    var text: []const u8 = loop_text.prologue ++ "\n" ++ costly_text.position ++ "\n" ++ costly_text.find ++ "\n" ++ loop_text.search ++ "\n" ++ loop_text.link ++ "\n";
     for (0..words_len / @sizeOf(u64)) |_| text = text ++ loop_text.compare_word ++ "\n";
     text = text ++ loop_text.compare_end ++ "\n" ++ loop_text.longer ++ "\n";
     for (0..constants.tail_skips_max) |_| text = text ++ loop_text.skip ++ "\n";
-    break :text text ++ loop_text.moved ++ "\n" ++ dear_text.decide ++ "\n" ++ dear_text.take ++ "\n" ++ loop_text.exit ++ "\n";
+    break :text text ++ loop_text.moved ++ "\n" ++ costly_text.decide ++ "\n" ++ costly_text.take ++ "\n" ++ loop_text.exit ++ "\n";
 }, template_arguments);
 
 /// The shift of the 3-octet hash in the word's product (`Three.insert`).
@@ -282,5 +282,5 @@ const template_arguments = .{
 };
 
 test {
-    _ = @import("encoder_match_dear_aarch64_test.zig");
+    _ = @import("encoder_match_costly_aarch64_test.zig");
 }
