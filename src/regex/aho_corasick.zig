@@ -4,7 +4,7 @@
 //!
 //! A pattern that is an alternation of more literals than claim R5 takes compiles as a trie
 //! (literal_trie.zig). Its DFAs' lists hold a member for each node of its program, so a dictionary
-//! of 43,029 words leaves no room in the default cache for its reverse DFA, and the matcher reads
+//! of 43,029 words leaves no space in the default cache for its reverse DFA, and the matcher reads
 //! the text at about 1 MB/s. Where the DFAs cannot answer, the searcher builds this automaton in
 //! their cache's words (aho_corasick_build.zig, searcher_automaton.zig).
 //!

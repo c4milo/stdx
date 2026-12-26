@@ -2,7 +2,7 @@
 //!
 //! A codec's output must not depend on how its caller splits the input and the output across calls
 //! (invariant 5). The driver proves that for one seed at a time: it feeds a streaming call pieces of
-//! input and pieces of room whose sizes the seed draws, from the kinds decision 15 names: empty,
+//! input and pieces of space whose sizes the seed draws, from the kinds decision 15 names: empty,
 //! one octet, short, long, or everything left. Before the second call, and before about one later
 //! call in `constants.state_move_period`, it copies the state to its other slot and fills the old
 //! slot with `constants.moved_state_fill`, so a state that kept a pointer into itself reads garbage
@@ -108,13 +108,13 @@ pub const Outcome = struct {
     consumed: usize,
     written: usize,
     /// The status of the last call: `done`, or `needs_input` with all the input given, or
-    /// `needs_room` with all the output given.
+    /// `needs_space` with all the output given.
     status: @import("status.zig").Status,
     calls: usize,
 };
 
 /// Drives `step(state, input_piece, output_piece)` over all of `input` and `output`, with the pieces
-/// `seed` draws, until the stream is done or has nothing more to take or no more room. The state
+/// `seed` draws, until the stream is done or has nothing more to take or no more space. The state
 /// starts in `states[0]` and moves between the two slots. Returns `error.TestNoProgress` when the
 /// calls outrun `constants.driver_calls_per_octet_max` per octet (invariant 8).
 pub fn drive(
@@ -135,15 +135,15 @@ pub fn drive(
         // call moves at least once; later moves are drawn.
         if (outcome.calls == 1 or (outcome.calls > 1 and schedule.move_state())) slot = move(State, states, slot);
         const input_left = input.len - outcome.consumed;
-        const room_left = output.len - outcome.written;
+        const space_left = output.len - outcome.written;
         const input_piece = input[outcome.consumed..][0..schedule.piece_len(input_left)];
-        const output_piece = output[outcome.written..][0..schedule.piece_len(room_left)];
+        const output_piece = output[outcome.written..][0..schedule.piece_len(space_left)];
         const progress: Progress = try step(&states[slot], input_piece, output_piece);
         check_progress(input_piece.len, output_piece.len, progress);
         outcome.consumed += progress.consumed;
         outcome.written += progress.written;
         outcome.status = progress.status;
-        if (is_final(progress, input_piece.len == input_left, output_piece.len == room_left)) {
+        if (is_final(progress, input_piece.len == input_left, output_piece.len == space_left)) {
             outcome.calls += 1;
             return outcome;
         }
@@ -152,7 +152,7 @@ pub fn drive(
 }
 
 /// Drives an encoder's `step(state, input_piece, output_piece, flush)` over all of `input` and
-/// `output`, with the pieces `seed` draws, until the stream is done or the output has no more room.
+/// `output`, with the pieces `seed` draws, until the stream is done or the output has no more space.
 /// A piece never crosses the next of `flush_points`, which ascend and lie before the input's end,
 /// where `finish` falls: the call whose piece reaches one passes `flush`, and so does every call
 /// after it until one returns `needs_input` there. The call whose piece reaches the input's end
@@ -179,14 +179,14 @@ pub fn drive_encoder(
     while (outcome.calls < calls_max) : (outcome.calls += 1) {
         if (outcome.calls == 1 or (outcome.calls > 1 and schedule.move_state())) slot = move(State, states, slot);
         const input_piece, const flush = encoder_call(&schedule, input, outcome.consumed, flush_points[next_point..], &ends);
-        const room_left = output.len - outcome.written;
-        const output_piece = output[outcome.written..][0..schedule.piece_len(room_left)];
+        const space_left = output.len - outcome.written;
+        const output_piece = output[outcome.written..][0..schedule.piece_len(space_left)];
         const progress: Progress = step(&states[slot], input_piece, output_piece, flush);
         check_progress(input_piece.len, output_piece.len, progress);
         outcome.consumed += progress.consumed;
         outcome.written += progress.written;
         outcome.status = progress.status;
-        if (progress.status == .done or (progress.status == .needs_room and output_piece.len == room_left)) {
+        if (progress.status == .done or (progress.status == .needs_space and output_piece.len == space_left)) {
             outcome.calls += 1;
             return outcome;
         }
@@ -225,11 +225,11 @@ fn encoder_call(schedule: *Schedule, input: []const u8, consumed: usize, points:
 
 /// True when a call's status ends the drive: the stream is done, or it wants what is no longer
 /// there to give.
-fn is_final(progress: Progress, gave_all_input: bool, gave_all_room: bool) bool {
+fn is_final(progress: Progress, gave_all_input: bool, gave_all_space: bool) bool {
     return switch (progress.status) {
         .done => true,
         .needs_input => gave_all_input,
-        .needs_room => gave_all_room,
+        .needs_space => gave_all_space,
     };
 }
 

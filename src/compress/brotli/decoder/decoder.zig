@@ -5,7 +5,7 @@
 //!
 //! A step reads one whole field, one code or one symbol with its extra bits, or writes one octet.
 //! A step that lacks bits leaves them in the state, and the call returns `needs_input` having taken
-//! every octet of its input; a step that must write with no room left returns `needs_room`. A step
+//! every octet of its input; a step that must write with no space left returns `needs_space`. A step
 //! takes its bits only once all of them are present, so the state never holds half of a field.
 
 const std = @import("std");
@@ -135,8 +135,8 @@ fn step(comptime options: DecoderOptions, state: *State, bits: *codec.BitReader,
         if (try fast_header.read_header(state, bits)) |status| return status;
     }
     if (options.paths.fast_paths and fast.takes(state.phase) and fast.has_margin(state.phase, bits, out.writer)) {
-        switch (fast.room_of(out.writer)) {
-            inline else => |room| fast.run(options.paths.claims, room, state, out.window, bits, out.writer),
+        switch (fast.space_of(out.writer)) {
+            inline else => |space| fast.run(options.paths.claims, space, state, out.window, bits, out.writer),
         }
     }
     return switch (state.phase) {

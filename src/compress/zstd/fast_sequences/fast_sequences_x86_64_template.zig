@@ -111,9 +111,9 @@ pub const checks =
     \\    sub cl, byte ptr [r11 + r9*8 + {[offset_cells]} + {[bits_at]}]
     \\    cmp cl, {[bits_left_min]}
     \\    jl 9f
-    \\    cmp r13, qword ptr [rdi + {[literals_room]}]
+    \\    cmp r13, qword ptr [rdi + {[literals_space]}]
     \\    ja 9f
-    \\    cmp r12, qword ptr [rdi + {[promised_room]}]
+    \\    cmp r12, qword ptr [rdi + {[promised_space]}]
     \\    ja 9f
     \\    lea rcx, [r15 + r13]
     \\    add rcx, r12
@@ -176,8 +176,8 @@ pub const copies =
     \\    lea r9, [rsi + rcx]
     \\    // The position less the bits read, which the word's bits below the fields leave.
     \\    lea r14, [r14 + rdx - {[word_bits]}]
-    \\    sub qword ptr [rdi + {[literals_room]}], r13
-    \\    sub qword ptr [rdi + {[promised_room]}], r12
+    \\    sub qword ptr [rdi + {[literals_space]}], r13
+    \\    sub qword ptr [rdi + {[promised_space]}], r12
     \\    // Its literals, two chunks, then the rest.
     \\    mov rcx, qword ptr [rdi + {[literals]}]
     \\    movdqu xmm0, xmmword ptr [rcx]

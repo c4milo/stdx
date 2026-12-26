@@ -5,7 +5,7 @@
 //! slower than simdjson's on the N2 (design §8 step 18).
 //!
 //! Anything else leaves the string, whole, to the checked path, which names every refusal: a
-//! character UTF-8 rules out or that the string cuts, and a room too short for the string. It reads
+//! character UTF-8 rules out or that the string cuts, and a space too short for the string. It reads
 //! and writes the slices it is given, whose bounds Zig checks (ReleaseSafe) unless the caller turns
 //! the checks off at its call site (decision 35). The walk it takes keeps its checks.
 
@@ -54,29 +54,29 @@ comptime {
 }
 
 /// What the variant object's `copy_escaped` returns for a string left to the checked path: more
-/// than any room holds.
+/// than any space holds.
 pub const left = std.math.maxInt(usize);
 
 /// `copy_escaped` compiled into the AVX2 variant object (variants/loop_string.zig), where the UTF-8
 /// check takes decision 37's lookup, VPSHUFB, which the baseline target lacks, and the walk's
 /// blocks past a run's ASCII are 32 octets (string_walk_wide.zig): with every claim on, and with
 /// claim J11's runtime safety off at the caller's choice (decision 35).
-extern fn stdx_json_copy_escaped_x86_64_avx2(octets: [*]const u8, len: usize, room: [*]u8, room_len: usize) callconv(.c) usize;
-extern fn stdx_json_copy_escaped_unchecked_x86_64_avx2(octets: [*]const u8, len: usize, room: [*]u8, room_len: usize) callconv(.c) usize;
+extern fn stdx_json_copy_escaped_x86_64_avx2(octets: [*]const u8, len: usize, space: [*]u8, space_len: usize) callconv(.c) usize;
+extern fn stdx_json_copy_escaped_unchecked_x86_64_avx2(octets: [*]const u8, len: usize, space: [*]u8, space_len: usize) callconv(.c) usize;
 
 /// `copy_escaped`, in the variant object of `level` on x86-64 with every claim on, and here for
 /// every other target, level and set of claims. On x86-64 the choice is made out of line, so that
 /// the kernel's call site stays out of the token loop (decoder_loop_string.zig's `copy_rest_at`).
-pub inline fn copy_escaped_at(comptime claims: Claims, level: wide.Level, octets: []const u8, room: []u8) ?usize {
-    if (comptime wide.has_kernels and std.meta.eql(claims, Claims{})) return copy_escaped_kernel_or_here(true, level, octets, room);
-    if (comptime wide.has_kernels and std.meta.eql(claims, Claims{ .encoder_token_loop_runtime_safety = false })) return copy_escaped_kernel_or_here(false, level, octets, room);
-    return copy_escaped(claims, constants.vector_len, level, octets, room);
+pub inline fn copy_escaped_at(comptime claims: Claims, level: wide.Level, octets: []const u8, space: []u8) ?usize {
+    if (comptime wide.has_kernels and std.meta.eql(claims, Claims{})) return copy_escaped_kernel_or_here(true, level, octets, space);
+    if (comptime wide.has_kernels and std.meta.eql(claims, Claims{ .encoder_token_loop_runtime_safety = false })) return copy_escaped_kernel_or_here(false, level, octets, space);
+    return copy_escaped(claims, constants.vector_len, level, octets, space);
 }
 
-noinline fn copy_escaped_kernel_or_here(comptime checked: bool, level: wide.Level, octets: []const u8, room: []u8) ?usize {
+noinline fn copy_escaped_kernel_or_here(comptime checked: bool, level: wide.Level, octets: []const u8, space: []u8) ?usize {
     const claims: Claims = .{ .encoder_token_loop_runtime_safety = checked };
-    if (level != .avx2) return copy_escaped(claims, constants.vector_len, level, octets, room);
-    const written = if (checked) stdx_json_copy_escaped_x86_64_avx2(octets.ptr, octets.len, room.ptr, room.len) else stdx_json_copy_escaped_unchecked_x86_64_avx2(octets.ptr, octets.len, room.ptr, room.len);
+    if (level != .avx2) return copy_escaped(claims, constants.vector_len, level, octets, space);
+    const written = if (checked) stdx_json_copy_escaped_x86_64_avx2(octets.ptr, octets.len, space.ptr, space.len) else stdx_json_copy_escaped_unchecked_x86_64_avx2(octets.ptr, octets.len, space.ptr, space.len);
     return if (written == left) null else written;
 }
 
@@ -93,12 +93,12 @@ fn ascii_loop(comptime block_len: usize) bool {
     return two_loops or block_len == wide_walk.block_len;
 }
 
-/// Writes the content of a string whose octets are `octets` into `room`, escaped as RFC 8259 §7
+/// Writes the content of a string whose octets are `octets` into `space`, escaped as RFC 8259 §7
 /// requires, and returns how many octets it wrote; or null where the checked path must take it.
 /// `block_len` is the walk's block past a run's ASCII (string_walk.zig's `take_to_stop`).
-pub fn copy_escaped(comptime claims: Claims, comptime block_len: usize, level: wide.Level, octets: []const u8, room: []u8) align(constants.kernel_alignment) ?usize {
+pub fn copy_escaped(comptime claims: Claims, comptime block_len: usize, level: wide.Level, octets: []const u8, space: []u8) align(constants.kernel_alignment) ?usize {
     @setRuntimeSafety(claims.encoder_token_loop_runtime_safety or runtime_safety_kept);
-    var walk: Walk = .{ .input = octets, .output = room };
+    var walk: Walk = .{ .input = octets, .output = space };
     var hand: Hand = .{};
     // Each pass takes at least one octet, or returns.
     for (0..octets.len + 1) |_| {
@@ -106,8 +106,8 @@ pub fn copy_escaped(comptime claims: Claims, comptime block_len: usize, level: w
         // find it: a text of lines that end in a carriage return and a line feed has two at each
         // line's end.
         if (walk.input.len == 0 or escape_letters[walk.input[0]] == 0) {
-            if (!walk.take_to_stop(claims, comptime ascii_loop(block_len), block_len, false, level, octets, room)) return null;
-            if (walk.input.len == 0) return room.len - walk.output.len;
+            if (!walk.take_to_stop(claims, comptime ascii_loop(block_len), block_len, false, level, octets, space)) return null;
+            if (walk.input.len == 0) return space.len - walk.output.len;
             hand.ascii = walk.ascii_so_far;
         }
         if (!take_escaped_and_blocks(claims, &walk, &hand)) return null;
@@ -137,7 +137,7 @@ pub const Hand = struct {
     pub inline fn take(self: *Hand, comptime claims: Claims, walk: *Walk) void {
         @setRuntimeSafety(claims.encoder_token_loop_runtime_safety or runtime_safety_kept);
         if (!self.ascii or walk.input.len > self.from_len) return;
-        if (walk.input.len < escape_blocks.input_len or walk.output.len < escape_blocks.room_len) return;
+        if (walk.input.len < escape_blocks.input_len or walk.output.len < escape_blocks.space_len) return;
         const took = escape_blocks.take(claims, walk.input, walk.output);
         if (took.input_len == 0) self.from_len = walk.input.len -| constants.escape_look_len_min;
         walk.take(took.input_len, took.output_len);
@@ -160,8 +160,8 @@ pub fn has_blocks(comptime claims: Claims) bool {
 
 /// Writes the escape of the octet the walk stands at and moves the walk past both, and returns
 /// true. Returns false, with nothing written, where the checked path must take the string: at a
-/// character UTF-8 rules out or the string cuts, at an octet the room stopped, and where the
-/// room is too short for the escape.
+/// character UTF-8 rules out or the string cuts, at an octet the space stopped, and where the
+/// space is too short for the escape.
 inline fn take_escaped(comptime claims: Claims, walk: *Walk) bool {
     @setRuntimeSafety(claims.encoder_token_loop_runtime_safety or runtime_safety_kept);
     const letter = escape_letters[walk.input[0]];
@@ -178,15 +178,15 @@ inline fn take_escaped(comptime claims: Claims, walk: *Walk) bool {
 }
 
 /// Writes the escape of `octet`, a control character with no letter of its own (RFC 8259 §7), at
-/// the start of `room`: `\u00` and two lowercase digits. Returns its length, or null when `room`
+/// the start of `space`: `\u00` and two lowercase digits. Returns its length, or null when `space`
 /// is too short for it.
-fn escape_control(comptime claims: Claims, octet: u8, room: []u8) ?usize {
+fn escape_control(comptime claims: Claims, octet: u8, space: []u8) ?usize {
     @setRuntimeSafety(claims.encoder_token_loop_runtime_safety or runtime_safety_kept);
     assert(octet < constants.unescaped_min);
     assert(escape_letters[octet] == control_mark);
-    if (room.len < control_escape_len) return null;
-    room[0..constants.control_escape_prefix.len].* = constants.control_escape_prefix.*;
-    room[constants.control_escape_prefix.len..][0..constants.hex_digits_per_octet].* = .{
+    if (space.len < control_escape_len) return null;
+    space[0..constants.control_escape_prefix.len].* = constants.control_escape_prefix.*;
+    space[constants.control_escape_prefix.len..][0..constants.hex_digits_per_octet].* = .{
         constants.hex_digits_lower[octet >> constants.nibble_bits],
         constants.hex_digits_lower[octet & constants.nibble_mask],
     };

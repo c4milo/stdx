@@ -269,7 +269,7 @@ fn push_repeats(runs: *Runs, len: u8, count: usize, symbol: u8, extra_bits: u2) 
 }
 
 fn put(writer: *codec.BitWriter, value: u64, count: u7) Error!void {
-    if (!writer.make_room(count)) return error.NoSpaceLeft;
+    if (!writer.make_space(count)) return error.NoSpaceLeft;
     writer.put(value, count);
 }
 

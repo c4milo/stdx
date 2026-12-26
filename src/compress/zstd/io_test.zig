@@ -1,4 +1,4 @@
-//! The tests of the Zstandard IoReader and IoWriter, the octets and the room given in parts, over
+//! The tests of the Zstandard IoReader and IoWriter, the octets and the space given in parts, over
 //! frames written here and frames the encoder writes.
 
 const std = @import("std");

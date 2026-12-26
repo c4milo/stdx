@@ -4,7 +4,7 @@
 //! `.omitted` what `.emit_null_optional_fields = false` gives. A program that stores the output
 //! of `std.json.fmt(value, .{ .whitespace = .indent_2 })` then keeps its bytes.
 //!
-//! Each text is written whole, in rooms of 4 KiB, and under seeded splits of the output, and
+//! Each text is written whole, in spaces of 4 KiB, and under seeded splits of the output, and
 //! each must be the same bytes. `std.json` comes with Zig, so the check needs no package:
 //! `zig build test` runs it, and `zig build test-differential-json` runs it alone.
 //!
@@ -23,18 +23,18 @@ const json = @import("json");
 
 const Generator = codec.testing.split.Generator;
 
-/// The room of the longest text of one drawn value, and of the long text.
+/// The space of the longest text of one drawn value, and of the long text.
 const text_len_max = 16 * 1024;
 const long_text_len_max = 512 * 1024;
 
-/// The room a caller gives each call when it writes a text a chunk at a time.
+/// The space a caller gives each call when it writes a text a chunk at a time.
 const chunk_len = 4096;
 
 /// The drawn values, and the seeded splits each one's text is written under.
 const drawn_values = 400;
 const split_seeds = 4;
-/// The most bytes of room one call of a seeded split gets.
-const split_room_max = 40;
+/// The most bytes of space one call of a seeded split gets.
+const split_space_max = 40;
 
 /// The four pairs of the two options, each with the options `std.json` takes for the same text.
 const Pair = struct { stdx: json.ValueEncoderOptions, std: std.json.Stringify.Options };
@@ -64,20 +64,20 @@ fn std_text(value: anytype, options: std.json.Stringify.Options, buffer: []u8) !
     return writer.buffered();
 }
 
-/// The text of `value` with at most `room_max` bytes of room a call: all of it where `generator`
+/// The text of `value` with at most `space_max` bytes of space a call: all of it where `generator`
 /// is null, and else as many as it draws.
-fn stdx_text(comptime T: type, value: *const T, options: json.ValueEncoderOptions, output: []u8, room_max: usize, generator: ?*Generator) ![]const u8 {
+fn stdx_text(comptime T: type, value: *const T, options: json.ValueEncoderOptions, output: []u8, space_max: usize, generator: ?*Generator) ![]const u8 {
     var state: json.ValueEncoder(T) = undefined;
     state.init(options, platform.CpuFeatures.detect());
     var written: usize = 0;
-    // A drawn room may be empty, so a text takes more calls than it has bytes.
+    // A drawn space may be empty, so a text takes more calls than it has bytes.
     for (0..split_calls_per_byte * (output.len + 1)) |_| {
-        const room_len = if (generator) |drawn| drawn.between(0, room_max) else room_max;
-        const room = output[written..][0..@min(room_len, output.len - written)];
-        const progress = try state.encode(value, room);
+        const space_len = if (generator) |drawn| drawn.between(0, space_max) else space_max;
+        const space = output[written..][0..@min(space_len, output.len - written)];
+        const progress = try state.encode(value, space);
         written += progress.written;
         if (progress.status == .done) return output[0..written];
-        try testing.expectEqual(codec.Status.needs_room, progress.status);
+        try testing.expectEqual(codec.Status.needs_space, progress.status);
     }
     return error.TestNoProgress;
 }
@@ -96,7 +96,7 @@ fn expect_alike(comptime T: type, value: *const T, comptime len_max: usize, seed
         try testing.expectEqualStrings(expected, try json.encode_value(T, value, &output, pair.stdx, platform.CpuFeatures.detect()));
         try testing.expectEqualStrings(expected, try stdx_text(T, value, pair.stdx, &output, chunk_len, null));
         for (0..split_seeds) |_| {
-            try testing.expectEqualStrings(expected, try stdx_text(T, value, pair.stdx, output[0..expected.len], split_room_max, &generator));
+            try testing.expectEqualStrings(expected, try stdx_text(T, value, pair.stdx, output[0..expected.len], split_space_max, &generator));
         }
     }
 }

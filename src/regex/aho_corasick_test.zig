@@ -176,7 +176,7 @@ test "the automaton gives the same matches with any count of full rows" {
     try testing.expect(try shared.init(pattern, .bytes, memory_words));
     const nodes = shared.automaton.nodes;
     try testing.expectEqual(nodes, shared.automaton.row_nodes);
-    // The words for the nodes and their classes, then room for one row more each time.
+    // The words for the nodes and their classes, then space for one row more each time.
     const base = aho.words_per_node * @as(usize, nodes) + aho.classes_words;
     const class_count = shared.program.class_count;
     for ([_]usize{ 1, 2, 7, nodes / 2, nodes - 1 }) |rows| {

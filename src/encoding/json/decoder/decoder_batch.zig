@@ -48,7 +48,7 @@ pub const Status = enum {
     /// ended before its value did.
     needs_input,
     /// The output is full, inside a name, a string or a number whose octets go on.
-    needs_room,
+    needs_space,
     /// Every slot is filled, and the text goes on.
     needs_slots,
     /// The text ended, and every rule it carries passed.
@@ -120,7 +120,7 @@ inline fn pass(
     return switch (outcome.status) {
         .token => if (filled.* == slots.len) .needs_slots else null,
         .needs_input => .needs_input,
-        .needs_room => .needs_room,
+        .needs_space => .needs_space,
         .done => .done,
     };
 }
@@ -136,7 +136,7 @@ fn after_loop(claims: Claims) Claims {
 }
 
 /// The checks every batch makes at its exit: invariant 7 for the counts, the slots filled against
-/// the slots given, a last slot that did not end only in a batch that ran out of input or room, and
+/// the slots given, a last slot that did not end only in a batch that ran out of input or space, and
 /// the last slot's octets ending where the batch's do. The slots before the last start where the
 /// one before ended, as the token loop and `decoder_file.run` write them from one position in the
 /// output, which decoder_loop_test.zig's lockstep compares at every batch: read back here, they
@@ -144,15 +144,15 @@ fn after_loop(claims: Claims) Claims {
 fn check_batch(input_len: usize, output_len: usize, slots: []const Slot, batch: Batch) void {
     const status: codec.Status = switch (batch.status) {
         .needs_input => .needs_input,
-        .needs_room => .needs_room,
+        .needs_space => .needs_space,
         .needs_slots, .done => .done,
     };
     codec.check_progress(input_len, output_len, .{ .consumed = batch.consumed, .written = batch.written, .status = status });
     assert(batch.filled <= slots.len and (batch.status != .needs_slots or batch.filled == slots.len));
-    if (batch.filled == 0) return assert(batch.written == 0 and batch.status != .needs_room);
+    if (batch.filled == 0) return assert(batch.written == 0 and batch.status != .needs_space);
     const last = slots[batch.filled - 1];
-    const ran_out = batch.status == .needs_input or batch.status == .needs_room;
+    const ran_out = batch.status == .needs_input or batch.status == .needs_space;
     assert(last.ended or ran_out);
-    assert(batch.status != .needs_room or !last.ended);
+    assert(batch.status != .needs_space or !last.ended);
     assert(last.start + last.len == batch.written);
 }

@@ -22,7 +22,7 @@ test {
 
 /// A verdict of any decoder: the stream ended and every check passed; the input was refused; the
 /// input ended before the stream did; or the output filled first.
-pub const Kind = enum { ok, refused, incomplete, no_room };
+pub const Kind = enum { ok, refused, incomplete, no_space };
 
 /// What the differential check knows about an input: its octets, and where stdx's DEFLATE decoder
 /// stopped in it.

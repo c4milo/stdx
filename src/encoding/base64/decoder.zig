@@ -94,7 +94,7 @@ pub const Decoder = struct {
     held_len: u8,
     /// The pad characters the final quantum still needs, once its first came.
     pads_left: u8,
-    /// The octets of a quantum the output had no room for, `pending_written` of them written: a
+    /// The octets of a quantum the output had no space for, `pending_written` of them written: a
     /// group's three, or the final quantum's one or two.
     pending: [constants.group_octets]u8,
     pending_len: u8,
@@ -181,7 +181,7 @@ pub const Decoder = struct {
         return whole.written;
     }
 
-    /// The octets `text` decodes to, from its length and its pad characters alone: the room
+    /// The octets `text` decodes to, from its length and its pad characters alone: the space
     /// `decode_all` needs. It reads no letter, so a text it accepts may still be refused.
     pub fn decoded_len(text: []const u8) Error!usize {
         var letters = text.len;
@@ -198,17 +198,17 @@ pub const Decoder = struct {
     }
 
     fn run(self: *Decoder, comptime claims: Claims, reader: *codec.Reader, writer: *codec.Writer, piece: Piece) Error!codec.Status {
-        if (!self.write_pending(writer)) return .needs_room;
+        if (!self.write_pending(writer)) return .needs_space;
         if (self.part == .tail) return self.finish();
         while (reader.remaining_len() > 0) {
             if (claims.whole_quanta) self.quanta(reader, writer);
             if (reader.remaining_len() == 0) break;
             try self.take(reader.take_octet() catch unreachable);
-            if (!self.write_pending(writer)) return .needs_room;
+            if (!self.write_pending(writer)) return .needs_space;
         }
         if (piece == .more) return .needs_input;
         try self.end();
-        if (!self.write_pending(writer)) return .needs_room;
+        if (!self.write_pending(writer)) return .needs_space;
         return self.finish();
     }
 

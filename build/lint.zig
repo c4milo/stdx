@@ -31,6 +31,7 @@ const canary_rules = [_][]const u8{
     "rfc-citation",
     "input-index",
     "fuzz-seeds",
+    "standard-terms",
 };
 
 /// The most lines a hand-written file may hold (tools/lint/file_length.zig).
@@ -55,6 +56,8 @@ const canary_source =
     \\    _ = &buffer;
     \\    if (buffer.len == 0) return error.Empty;
     \\    _ = .{ .corpus = &texts };
+    \\    const room_len = 0;
+    \\    _ = room_len;
     \\}
     \\pub fn parse(reader: *Reader, buffer: []u8) !void {
     \\    _ = buffer[0..try reader.take_octet()];

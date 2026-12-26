@@ -128,7 +128,7 @@ fn limit_lengths(code: *Code, order: []const u16) void {
         sum -= whole >> @intCast(code.lengths[literal] + 1);
         code.lengths[literal] += 1;
     }
-    // A code with room left: the heaviest leaves whose rise fits the room come up a level.
+    // A code with space left: the heaviest leaves whose rise fits the space come up a level.
     for (0..whole) |_| {
         if (sum == whole) break;
         const literal = heaviest_fitting(code, order, whole - sum);
@@ -149,14 +149,14 @@ fn deepest_under_max(code: *const Code, order: []const u16) u16 {
     return best.?;
 }
 
-/// The heaviest literal whose length, one shorter, adds no more than `room` to the sum.
-fn heaviest_fitting(code: *const Code, order: []const u16, room: u32) u16 {
+/// The heaviest literal whose length, one shorter, adds no more than `space` to the sum.
+fn heaviest_fitting(code: *const Code, order: []const u16, space: u32) u16 {
     var index = order.len;
     for (0..order.len) |_| {
         index -= 1;
         const literal = order[index];
         const length = code.lengths[literal];
-        if (length > 1 and (@as(u32, 1) << bits_max) >> @intCast(length) <= room) return literal;
+        if (length > 1 and (@as(u32, 1) << bits_max) >> @intCast(length) <= space) return literal;
     }
     unreachable;
 }
@@ -295,7 +295,7 @@ pub fn write_stream(writer: *codec.BitWriter, code: *const Code, literals: []con
     if (!writer.drain()) return error.NoSpaceLeft;
     const batch = constants.huffman_codes_per_store;
     for (0..literals.len / batch) |_| {
-        if (!writer.has_store_room()) break;
+        if (!writer.has_store_space()) break;
         // The batch's codes joined, the last literal's in the low bits, go into the buffer in one
         // put. One slice of the batch bounds every read, and the count, under 64, needs no check.
         index -= batch;
@@ -326,7 +326,7 @@ pub fn put_final_bit(writer: *codec.BitWriter) Error!void {
 }
 
 fn put(writer: *codec.BitWriter, value: u64, count: u7) Error!void {
-    if (!writer.make_room(count)) return error.NoSpaceLeft;
+    if (!writer.make_space(count)) return error.NoSpaceLeft;
     writer.put(value, count);
 }
 

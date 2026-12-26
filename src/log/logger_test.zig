@@ -229,7 +229,7 @@ test "a text child writes the blocks of each context after the first line, in or
     try testing.expectEqualStrings("level=info hosts=[a,b] note=\"x\\ny\"\n", records.of(&plain, .info, &.{}, "", .{}));
 }
 
-test "a record with no room returns an error, and writes nothing past the output" {
+test "a record with no space returns an error, and writes nothing past the output" {
     var records: RecordWriter = undefined;
     records.init();
     var logger: Logger(.{ .level = .debug }) = undefined;

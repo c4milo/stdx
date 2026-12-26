@@ -141,14 +141,14 @@ comptime {
     std.debug.assert(batch_len >= log.constants.record_len_max);
 }
 
-/// The bytes of the ring that the drain thread empties: room for the records of a long pause of
+/// The bytes of the ring that the drain thread empties: space for the records of a long pause of
 /// the drain.
 pub const drained_ring_len = 1 << 20;
 
 /// The records of one run of `Alone`.
 pub const alone_records = 64;
 
-/// The bytes of the ring that each run of `Alone` starts anew: room for each record of a run.
+/// The bytes of the ring that each run of `Alone` starts anew: space for each record of a run.
 const restarted_ring_len = 1 << 16;
 
 /// The most bytes that one record of a strategy takes in a ring.

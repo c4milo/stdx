@@ -23,9 +23,9 @@ const flips_max = 4;
 
 /// The shorter storages each text is read into: every length that cuts a short token, one that
 /// cuts a string in the queue's second block of 16, and one that cuts a string past two blocks.
-const short_room_len_max = 8;
-const block_room_len = 20;
-const long_room_len = 40;
+const short_space_len_max = 8;
+const block_space_len = 20;
+const long_space_len = 40;
 
 /// Reads one text through `one.next` and through `many.next_items`. Returns true when both read
 /// it to its end, and false when both stopped at the same error.
@@ -52,12 +52,12 @@ fn expect_text(one: *TextReader, many: *TextReader, input_len: usize) !bool {
     return error.TestNoProgress;
 }
 
-/// Reads the texts of `input` both ways, each with `room_len` octets of storage.
-fn expect_items(framing: Framing, input: []const u8, room_len: usize) !void {
+/// Reads the texts of `input` both ways, each with `space_len` octets of storage.
+fn expect_items(framing: Framing, input: []const u8, space_len: usize) !void {
     var storage: [content_len_max]u8 = undefined;
     var items_storage: [content_len_max]u8 = undefined;
-    var one = TextReader.init(input, storage[0..room_len], framing, platform.CpuFeatures.detect());
-    var many = TextReader.init(input, items_storage[0..room_len], framing, platform.CpuFeatures.detect());
+    var one = TextReader.init(input, storage[0..space_len], framing, platform.CpuFeatures.detect());
+    var many = TextReader.init(input, items_storage[0..space_len], framing, platform.CpuFeatures.detect());
     // A text takes an octet at least, so one call more than the input's octets finds none.
     for (0..input.len + 1) |_| {
         const more = one.next_text();
@@ -71,9 +71,9 @@ fn expect_items(framing: Framing, input: []const u8, room_len: usize) !void {
 /// Requires the property of `input` with all the storage and with each shorter one.
 fn check(framing: Framing, input: []const u8) !void {
     try expect_items(framing, input, content_len_max);
-    for (0..short_room_len_max + 1) |room_len| try expect_items(framing, input, room_len);
-    try expect_items(framing, input, block_room_len);
-    try expect_items(framing, input, long_room_len);
+    for (0..short_space_len_max + 1) |space_len| try expect_items(framing, input, space_len);
+    try expect_items(framing, input, block_space_len);
+    try expect_items(framing, input, long_space_len);
 }
 
 test "next_items gives the tokens next gives, of the texts and of the sequences" {

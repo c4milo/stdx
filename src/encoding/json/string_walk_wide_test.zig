@@ -3,7 +3,7 @@
 //! checked path, at both widths; the encoder's `copy_escaped` must write the same octets, or leave
 //! the string, at both. Seeded strings of Cyrillic and CJK characters, ASCII, escapes and octets
 //! UTF-8 rules out; a stop at every lane of two blocks; characters across a block's edge; short
-//! inputs and rooms; and the hand-off from the ASCII loop at every lane. On x86-64 with AVX2 the
+//! inputs and spaces; and the hand-off from the ASCII loop at every lane. On x86-64 with AVX2 the
 //! wide walk judges UTF-8 by the lookup, and elsewhere by the compares.
 
 const std = @import("std");
@@ -20,7 +20,7 @@ const encoder_string = @import("encoder/encoder_loop/encoder_loop_string.zig");
 const narrow_len = constants.vector_len;
 const wide_len = wide_walk.block_len;
 
-/// The longest string a test walks, and its room: unescaping never writes more than it reads.
+/// The longest string a test walks, and its space: unescaping never writes more than it reads.
 const string_blocks_max = 8;
 const string_len_max = string_blocks_max * wide_len;
 
@@ -28,16 +28,16 @@ fn level_here() wide.Level {
     return wide.Level.of(platform.CpuFeatures.detect());
 }
 
-/// Requires `copy_rest` to copy `rest` alike at both widths into `room_len` octets: the same
+/// Requires `copy_rest` to copy `rest` alike at both widths into `space_len` octets: the same
 /// octets taken and written, or the string left to the checked path at both.
-pub fn expect_same_copy(rest: []const u8, room_len: usize) !void {
-    var narrow_room: [string_len_max]u8 = undefined;
-    var wide_room: [string_len_max]u8 = undefined;
+pub fn expect_same_copy(rest: []const u8, space_len: usize) !void {
+    var narrow_space: [string_len_max]u8 = undefined;
+    var wide_space: [string_len_max]u8 = undefined;
     const level = level_here();
-    const by_narrow = loop_string.copy_rest(claims.vector, narrow_len, level, rest, narrow_room[0..room_len]);
-    const by_wide = loop_string.copy_rest(claims.vector, wide_len, level, rest, wide_room[0..room_len]);
+    const by_narrow = loop_string.copy_rest(claims.vector, narrow_len, level, rest, narrow_space[0..space_len]);
+    const by_wide = loop_string.copy_rest(claims.vector, wide_len, level, rest, wide_space[0..space_len]);
     try testing.expectEqual(by_narrow, by_wide);
-    if (by_narrow) |copied| try testing.expectEqualSlices(u8, narrow_room[0..copied.output_len], wide_room[0..copied.output_len]);
+    if (by_narrow) |copied| try testing.expectEqualSlices(u8, narrow_space[0..copied.output_len], wide_space[0..copied.output_len]);
 }
 
 /// A string of `len` octets that starts with a Cyrillic character, so the walk goes to its blocks
@@ -66,7 +66,7 @@ test "a stop at every lane of two wide blocks stops both widths alike" {
             const string = led_string(&storage, 4 * wide_len, 'a');
             const at = @max(lane, "д".len);
             @memcpy(string[at..][0..stop.len], stop);
-            for ([_]usize{ string.len, string.len / 2, wide_len + 1 }) |room_len| try expect_same_copy(string, room_len);
+            for ([_]usize{ string.len, string.len / 2, wide_len + 1 }) |space_len| try expect_same_copy(string, space_len);
         }
     }
 }
@@ -89,23 +89,23 @@ test "a character across a wide block's edge is judged alike at both widths" {
 
 /// Requires the walk to stop alike at both widths over `stretch`, whether or not a quotation mark
 /// closes it: where it stopped, and the octets it wrote.
-pub fn expect_same_walk(stretch: []const u8, room_len: usize) !void {
-    var narrow_room: [string_len_max]u8 = undefined;
-    var wide_room: [string_len_max]u8 = undefined;
+pub fn expect_same_walk(stretch: []const u8, space_len: usize) !void {
+    var narrow_space: [string_len_max]u8 = undefined;
+    var wide_space: [string_len_max]u8 = undefined;
     const level = level_here();
-    const by_narrow = loop_string.walk_stretch(claims.vector, narrow_len, level, stretch, narrow_room[0..room_len]);
-    const by_wide = loop_string.walk_stretch(claims.vector, wide_len, level, stretch, wide_room[0..room_len]);
+    const by_narrow = loop_string.walk_stretch(claims.vector, narrow_len, level, stretch, narrow_space[0..space_len]);
+    const by_wide = loop_string.walk_stretch(claims.vector, wide_len, level, stretch, wide_space[0..space_len]);
     try testing.expectEqual(by_narrow, by_wide);
-    const written = room_len - by_narrow.output_left;
-    try testing.expectEqualSlices(u8, narrow_room[0..written], wide_room[0..written]);
+    const written = space_len - by_narrow.output_left;
+    try testing.expectEqualSlices(u8, narrow_space[0..written], wide_space[0..written]);
 }
 
-test "short strings and rooms, cut at every octet, stop both walks at the same octet" {
+test "short strings and spaces, cut at every octet, stop both walks at the same octet" {
     // Runs of 56 octets between escapes, so a wide block passes a character's edge before each.
     const text = ("дж中😀 ab" ** 4 ++ "\\n") ** 4;
     for (0..3 * wide_len) |len| {
-        for ([_]usize{ len, len / 2, len -| 1, len + 1 }) |room_len| {
-            try expect_same_walk(text[0..len], @min(room_len, string_len_max));
+        for ([_]usize{ len, len / 2, len -| 1, len + 1 }) |space_len| {
+            try expect_same_walk(text[0..len], @min(space_len, string_len_max));
         }
     }
 }
@@ -139,8 +139,8 @@ test "seeded strings of Cyrillic and CJK characters, escapes and refused octets 
             if (generator.below(string_len_max) == 0) break;
         }
         storage[len] = constants.quotation_mark;
-        const room_len: usize = @intCast(generator.below(len + 2));
-        try expect_same_copy(storage[0 .. len + 1], room_len);
+        const space_len: usize = @intCast(generator.below(len + 2));
+        try expect_same_copy(storage[0 .. len + 1], space_len);
     }
 }
 
@@ -158,17 +158,17 @@ const without_runtime_safety: claims.Claims = changed: {
 /// octets (RFC 8259 §7).
 const escaped_len_max = (constants.control_escape_prefix.len + constants.hex_digits_per_octet) * string_len_max;
 
-/// Requires `copy_escaped` to write `octets` alike at both widths into `room_len` octets: the same
+/// Requires `copy_escaped` to write `octets` alike at both widths into `space_len` octets: the same
 /// octets, or the string left to the checked path at both.
-pub fn expect_same_escape(octets: []const u8, room_len: usize) !void {
+pub fn expect_same_escape(octets: []const u8, space_len: usize) !void {
     const level = level_here();
     inline for (encoder_claims) |run| {
-        var narrow_room: [escaped_len_max]u8 = undefined;
-        var wide_room: [escaped_len_max]u8 = undefined;
-        const by_narrow = encoder_string.copy_escaped(run, narrow_len, level, octets, narrow_room[0..room_len]);
-        const by_wide = encoder_string.copy_escaped(run, wide_len, level, octets, wide_room[0..room_len]);
+        var narrow_space: [escaped_len_max]u8 = undefined;
+        var wide_space: [escaped_len_max]u8 = undefined;
+        const by_narrow = encoder_string.copy_escaped(run, narrow_len, level, octets, narrow_space[0..space_len]);
+        const by_wide = encoder_string.copy_escaped(run, wide_len, level, octets, wide_space[0..space_len]);
         try testing.expectEqual(by_narrow, by_wide);
-        if (by_narrow) |written| try testing.expectEqualSlices(u8, narrow_room[0..written], wide_room[0..written]);
+        if (by_narrow) |written| try testing.expectEqualSlices(u8, narrow_space[0..written], wide_space[0..written]);
     }
 }
 
@@ -189,7 +189,7 @@ test "the encoder escapes or leaves a stop at every lane of two wide blocks alik
             const string = led_string(&storage, 4 * wide_len, 'a')[0 .. 4 * wide_len];
             const at = @max(lane, "д".len);
             @memcpy(string[at..][0..stop.len], stop);
-            for ([_]usize{ escaped_len_max, string.len + 1, string.len, wide_len + 1 }) |room_len| try expect_same_escape(string, room_len);
+            for ([_]usize{ escaped_len_max, string.len + 1, string.len, wide_len + 1 }) |space_len| try expect_same_escape(string, space_len);
         }
     }
 }
@@ -207,12 +207,12 @@ test "the encoder judges a character across a wide block's edge alike at both wi
     }
 }
 
-test "the encoder writes short strings into short rooms, cut at every octet, alike at both widths" {
+test "the encoder writes short strings into short spaces, cut at every octet, alike at both widths" {
     // Runs of 56 octets between line feeds, so a wide block passes a character's edge before each.
     const text = ("дж中😀 ab" ** 4 ++ "\n") ** 4;
     for (0..3 * wide_len) |len| {
-        for ([_]usize{ escaped_len_max, 2 * len, len + 1, len, len -| 1, len / 2 }) |room_len| {
-            try expect_same_escape(text[0..len], room_len);
+        for ([_]usize{ escaped_len_max, 2 * len, len + 1, len, len -| 1, len / 2 }) |space_len| {
+            try expect_same_escape(text[0..len], space_len);
         }
     }
 }
@@ -244,8 +244,8 @@ test "the encoder writes seeded strings of Cyrillic and CJK characters, escapes 
             len += piece.len;
             if (generator.below(string_len_max) == 0) break;
         }
-        // Half of the rooms hold any string; the others are drawn around the string's own length.
-        const room_len: usize = if (generator.below(2) == 0) escaped_len_max else @intCast(generator.below(2 * len + 2));
-        try expect_same_escape(storage[0..len], room_len);
+        // Half of the spaces hold any string; the others are drawn around the string's own length.
+        const space_len: usize = if (generator.below(2) == 0) escaped_len_max else @intCast(generator.below(2 * len + 2));
+        try expect_same_escape(storage[0..len], space_len);
     }
 }

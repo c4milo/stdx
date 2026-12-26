@@ -22,7 +22,7 @@
 //! VPSHUFB, which the AVX2 variant object alone has (decision 37). It reads and writes the
 //! walk's slices, whose bounds Zig checks (ReleaseSafe) unless the caller turns the checks off
 //! at its call site (decision 35), and a block's stores run past what it reports written, inside
-//! the room it was given (decision 11).
+//! the space it was given (decision 11).
 
 const std = @import("std");
 const builtin = @import("builtin");
@@ -62,9 +62,9 @@ const Pair = Lanes(pair_len);
 const pair_blocks = pair_len / width;
 const pair_halves = pair_blocks * halves;
 
-/// The room a pass's stores reach into: each half's store is a block wide, the last from where
+/// The space a pass's stores reach into: each half's store is a block wide, the last from where
 /// the three halves before it end, at most three blocks in.
-const pair_room_len = (pair_halves - 1) * half_len * letter_escape_len + width;
+const pair_space_len = (pair_halves - 1) * half_len * letter_escape_len + width;
 
 comptime {
     assert(pair_blocks * width == pair_len);
@@ -84,10 +84,10 @@ const few_stops_max = 2;
 /// stop, loaded again a place later.
 pub const input_len = if (few_stops) width + width else width;
 
-/// The room a block's stores reach into: each store is a block wide. The lookup's second starts
+/// The space a block's stores reach into: each store is a block wide. The lookup's second starts
 /// where the first half's octets end, at most a block in; a stop's starts past its escape, at
 /// most a block and the stops before it in.
-pub const room_len = if (few_stops) width + few_stops_max + width else half_len * letter_escape_len + width;
+pub const space_len = if (few_stops) width + few_stops_max + width else half_len * letter_escape_len + width;
 
 /// The bits of a `scan.LaneWord` a lane takes, and the word with each lane's lowest bit alone:
 /// a word of those loses its first lane when its lowest set bit is cleared.
@@ -272,9 +272,9 @@ inline fn half_then_solidi(text: Block, comptime low: bool) Block {
 }
 
 /// Writes `text` with a reverse solidus before each lane of `escaped_bits`, one bit a lane, at
-/// the start of `room`, and returns how many octets it wrote. Each half's store is a block wide,
+/// the start of `space`, and returns how many octets it wrote. Each half's store is a block wide,
 /// the second from where the first half's octets end.
-inline fn write_escaped(comptime claims: Claims, room: *[half_len * letter_escape_len + width]u8, text: Block, escaped_bits: usize) usize {
+inline fn write_escaped(comptime claims: Claims, space: *[half_len * letter_escape_len + width]u8, text: Block, escaped_bits: usize) usize {
     @setRuntimeSafety(claims.encoder_token_loop_runtime_safety or runtime_safety_kept);
     const low: u8 = @truncate(escaped_bits);
     const high: u8 = @truncate(escaped_bits >> half_len);
@@ -283,19 +283,19 @@ inline fn write_escaped(comptime claims: Claims, room: *[half_len * letter_escap
     const low_written: [width]u8 = lookup_file.lookup(width, half_then_solidi(text, true), low_lanes);
     const high_written: [width]u8 = lookup_file.lookup(width, half_then_solidi(text, false), high_lanes);
     const low_count: usize = written_counts[low];
-    room[0..width].* = low_written;
-    room[low_count..][0..width].* = high_written;
+    space[0..width].* = low_written;
+    space[low_count..][0..width].* = high_written;
     return low_count + written_counts[high];
 }
 
 /// Writes a block whose stops are `stops`, one bit a lane and two lanes at most, at the start of
-/// `room`: the block as it is, then at each stop its letter's escape and after it the 16 octets
+/// `space`: the block as it is, then at each stop its letter's escape and after it the 16 octets
 /// that follow the stop, loaded again from `input`. Returns how many octets the block wrote, or
 /// zero where a stop is an octet the blocks do not take. It runs no vector instruction of its
 /// own, and its stores wait on no lookup.
-inline fn write_few(comptime claims: Claims, input: *const [input_len]u8, room: *[room_len]u8, block: Block, stops: scan.LaneWord) usize {
+inline fn write_few(comptime claims: Claims, input: *const [input_len]u8, space: *[space_len]u8, block: Block, stops: scan.LaneWord) usize {
     @setRuntimeSafety(claims.encoder_token_loop_runtime_safety or runtime_safety_kept);
-    room[0..width].* = block;
+    space[0..width].* = block;
     var left = stops;
     var escapes: usize = 0;
     inline for (0..few_stops_max) |_| {
@@ -305,8 +305,8 @@ inline fn write_few(comptime claims: Claims, input: *const [input_len]u8, room: 
             // A control character with no letter, or a non-ASCII octet.
             if (letter <= loop_string.control_mark) return 0;
             const at = lane + escapes;
-            room[at..][0..letter_escape_len].* = .{ constants.reverse_solidus, letter };
-            room[at + letter_escape_len ..][0..width].* = input[lane + 1 ..][0..width].*;
+            space[at..][0..letter_escape_len].* = .{ constants.reverse_solidus, letter };
+            space[at + letter_escape_len ..][0..width].* = input[lane + 1 ..][0..width].*;
             escapes += 1;
             left &= left - 1;
         }
@@ -317,11 +317,11 @@ inline fn write_few(comptime claims: Claims, input: *const [input_len]u8, room: 
 
 /// Writes a block with stops by the lookup, or returns zero where it holds an octet the blocks do
 /// not take.
-inline fn write_many(comptime claims: Claims, room: *[room_len]u8, block: Block) usize {
+inline fn write_many(comptime claims: Claims, space: *[space_len]u8, block: Block) usize {
     @setRuntimeSafety(claims.encoder_token_loop_runtime_safety or runtime_safety_kept);
     const parts = parts_of(width, block);
     if (scan.masks_word(parts.bad) != 0) return 0;
-    return write_escaped(claims, room[0 .. half_len * letter_escape_len + width], parts.text, lane_bits(width, parts.escaped));
+    return write_escaped(claims, space[0 .. half_len * letter_escape_len + width], parts.text, lane_bits(width, parts.escaped));
 }
 
 /// For a pair's two lookups: each block's first half, or with `first` false its second, in the
@@ -356,10 +356,10 @@ inline fn joined(first: Block, second: Block) Pair {
 }
 
 /// Writes a pair's `text` with a reverse solidus before each lane of `escaped_bits`, one bit a
-/// lane, at the start of `room`, and returns how many octets it wrote. One lookup writes the two
+/// lane, at the start of `space`, and returns how many octets it wrote. One lookup writes the two
 /// blocks' first halves and another their second halves; each half is stored a block wide from
 /// where the halves before it end.
-inline fn write_pair(comptime claims: Claims, room: *[pair_room_len]u8, text: Pair, escaped_bits: usize) usize {
+inline fn write_pair(comptime claims: Claims, space: *[pair_space_len]u8, text: Pair, escaped_bits: usize) usize {
     @setRuntimeSafety(claims.encoder_token_loop_runtime_safety or runtime_safety_kept);
     var entries: [pair_halves]usize = undefined;
     inline for (&entries, 0..) |*entry, half| entry.* = entry_of(escaped_bits, half);
@@ -371,7 +371,7 @@ inline fn write_pair(comptime claims: Claims, room: *[pair_room_len]u8, text: Pa
     var starts: [pair_halves + 1]usize = undefined;
     starts[0] = 0;
     inline for (entries, 0..) |entry, half| starts[half + 1] = starts[half] + written_entries[entry + entry_count_at];
-    const reach = room[0 .. starts[pair_halves - 1] + width];
+    const reach = space[0 .. starts[pair_halves - 1] + width];
     inline for (0..pair_blocks) |block| {
         reach[starts[block * halves]..][0..width].* = firsts[block];
         reach[starts[block * halves + 1]..][0..width].* = seconds[block];
@@ -383,7 +383,7 @@ inline fn write_pair(comptime claims: Claims, room: *[pair_room_len]u8, text: Pa
 pub const Took = packed struct { input_len: usize, output_len: usize };
 
 /// Takes a string on from `input`, a block of 16 at a time while the input holds `input_len`
-/// octets and the output `room_len`: a block of plain ASCII as it is, and a block of plain ASCII
+/// octets and the output `space_len`: a block of plain ASCII as it is, and a block of plain ASCII
 /// and of characters a letter escapes with each escape written. It ends at the first block that
 /// holds another octet, or short of a block. Out of line, so the walk's own loop holds none of
 /// its values, and from the start of a 64-octet line: with the function 20 octets further into
@@ -391,7 +391,7 @@ pub const Took = packed struct { input_len: usize, output_len: usize };
 /// §8 step 18).
 ///
 /// With `pairs`, the blocks go two a pass while the input holds a pair and the output a pair's
-/// room, and one at a time from the pair that ends that loop.
+/// space, and one at a time from the pair that ends that loop.
 pub noinline fn take(comptime claims: Claims, input: []const u8, output: []u8) align(constants.kernel_alignment) Took {
     @setRuntimeSafety(claims.encoder_token_loop_runtime_safety or runtime_safety_kept);
     if (comptime !pairs) return take_blocks(claims, input, output);
@@ -411,13 +411,13 @@ inline fn pair_stops(pair: Pair) u32 {
 }
 
 /// Takes pairs of blocks from the start of `input` while it holds a pair and `output` a pair's
-/// room: a pair of plain ASCII as it is, and any other through the lookup. It ends before a
+/// space: a pair of plain ASCII as it is, and any other through the lookup. It ends before a
 /// pair that holds an octet the blocks do not take.
 inline fn take_pairs(comptime claims: Claims, input: []const u8, output: []u8) Took {
     @setRuntimeSafety(claims.encoder_token_loop_runtime_safety or runtime_safety_kept);
     var input_left = input;
     var output_left = output;
-    while (input_left.len >= pair_len and output_left.len >= pair_room_len) {
+    while (input_left.len >= pair_len and output_left.len >= pair_space_len) {
         const pair: Pair = input_left[0..pair_len].*;
         if (pair_stops(pair) == 0) {
             output_left[0..pair_len].* = pair;
@@ -427,7 +427,7 @@ inline fn take_pairs(comptime claims: Claims, input: []const u8, output: []u8) T
         }
         const parts = parts_of(pair_len, pair);
         if (lane_bits(pair_len, parts.bad) != 0) break;
-        const written = write_pair(claims, output_left[0..pair_room_len], parts.text, lane_bits(pair_len, parts.escaped));
+        const written = write_pair(claims, output_left[0..pair_space_len], parts.text, lane_bits(pair_len, parts.escaped));
         input_left = input_left[pair_len..];
         output_left = output_left[written..];
     }
@@ -439,7 +439,7 @@ inline fn take_blocks(comptime claims: Claims, input: []const u8, output: []u8) 
     @setRuntimeSafety(claims.encoder_token_loop_runtime_safety or runtime_safety_kept);
     var input_left = input;
     var output_left = output;
-    while (input_left.len >= input_len and output_left.len >= room_len) {
+    while (input_left.len >= input_len and output_left.len >= space_len) {
         const block = lookup_file.loaded(width, input_left[0..width].*);
         const stops = scan.ascii_stops(block);
         if (stops == 0) {
@@ -452,9 +452,9 @@ inline fn take_blocks(comptime claims: Claims, input: []const u8, output: []u8) 
             if (comptime few_stops) {
                 const lanes = stops & lanes_lowest_bits;
                 const past_one = lanes & (lanes - 1);
-                if (past_one & (past_one -% 1) == 0) break :written write_few(claims, input_left[0..input_len], output_left[0..room_len], block, lanes);
+                if (past_one & (past_one -% 1) == 0) break :written write_few(claims, input_left[0..input_len], output_left[0..space_len], block, lanes);
             }
-            break :written write_many(claims, output_left[0..room_len], block);
+            break :written write_many(claims, output_left[0..space_len], block);
         };
         if (written == 0) break;
         input_left = input_left[width..];

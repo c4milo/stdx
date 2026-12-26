@@ -6,7 +6,7 @@
 //!
 //! Registers: rdi the machine; rsi the input's next octet and rdx the output's; r8 the bit buffer
 //! and r9 its count, which never passes 64 and so changes as its low octet; r10 the meta-block's
-//! octets left, or the room's where the room is shorter (97). Between literal runs, r13 holds the
+//! octets left, or the space's where the space is shorter (97). Between literal runs, r13 holds the
 //! command's packed code with bit 63 set when it reuses the last distance, r14 its copy length and
 //! r15 its literals left, and then its distance. From a copy's or a word's end, through the next
 //! command's symbol and its literal runs, r11 and r12 hold p1 and p2; the distance and the copy
@@ -25,7 +25,7 @@
 //! The numbered labels are those of the aarch64 text, and 65 the run's start past its checks, 70 to
 //! 73 the run of the entries' mode, 58 and 59 its second level. The common path falls through: the
 //! refills that need the slack checked (12, 28, 29, 32 and 73), each lookup's second level (50 to
-//! 53 and 58, back at 54 to 57 and 59), a word's room (93) and the room taken as the octets left
+//! 53 and 58, back at 54 to 57 and 59), a word's space (93) and the space taken as the octets left
 //! where the margin is gone (94, 95 and 97, with 98) stand after the word, in `cold`.
 //!
 //! The accesses (decision 24), each with the check that bounds it:
@@ -47,9 +47,9 @@
 //!   two: at or past the source's first octet, since a copy writes 2 at least, and before the copy's
 //!   end. After a word, one and two octets before the output's next, which the word's octets gate.
 //! - A literal's store, and a copy's or a word's, past the output's next octet: with the margin's
-//!   room, rdx at most `output_limit`, a command's literals write at most 256; its copy starts only
-//!   with the room checked again after them, writes at most 256 and overruns by a chunk at most.
-//!   With less room, r10 holds at most the room's octets less `copy_store_reserve`, the two chunks
+//!   space, rdx at most `output_limit`, a command's literals write at most 256; its copy starts only
+//!   with the space checked again after them, writes at most 256 and overruns by a chunk at most.
+//!   With less space, r10 holds at most the space's octets less `copy_store_reserve`, the two chunks
 //!   that hold the most a copy stores past its length, so the checks of the literals and of the
 //!   copy against r10 (RFC 7932 §9.3) keep both inside the output. A word starts only where the
 //!   `transform.wide_output_len` octets its transform takes end inside the output (93); the
@@ -138,8 +138,8 @@ pub const prologue =
 /// A command: the margins, the refill, its block, its symbol (RFC 7932 §5) and its extra bits.
 pub const command =
     \\1:
-    \\    // Decision 16's margins: the room of a chain, and the 8 octets of a refill. With less room
-    \\    // the loop goes on with the room as the octets left (97).
+    \\    // Decision 16's margins: the space of a chain, and the 8 octets of a refill. With less space
+    \\    // the loop goes on with the space as the octets left (97).
     \\    cmp rdx, qword ptr [rdi + {[output_limit]}]
     \\    ja 97f
     \\    cmp rsi, qword ptr [rdi + {[input_limit]}]
@@ -299,7 +299,7 @@ pub const literals =
     \\    jnz 26b
     \\23:
     \\    // The run's octets: off the block, the insert and the meta-block. Literals left take the
-    \\    // next run while the room's margin holds, or the room as the octets left (94); so does
+    \\    // next run while the space's margin holds, or the space as the octets left (94); so does
     \\    // the copy (95).
     \\    mov rax, qword ptr [rdi + {[batch]}]
     \\    sub eax, ebx

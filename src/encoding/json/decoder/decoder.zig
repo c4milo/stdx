@@ -38,7 +38,7 @@ pub const Status = enum {
     /// ended before its value did.
     needs_input,
     /// The output is full, inside a name, a string or a number whose octets go on.
-    needs_room,
+    needs_space,
     /// A token ended: `Progress.kind` names it.
     token,
     /// The text ended, and every rule it carries passed.
@@ -53,7 +53,7 @@ pub const Progress = struct {
     written: usize,
     status: Status,
     /// The token that ended (`token`), or the name, string or number whose octets the call wrote
-    /// before it ran out of input or room. Null otherwise.
+    /// before it ran out of input or space. Null otherwise.
     kind: ?Kind,
 };
 
@@ -157,7 +157,7 @@ pub const Decoder = struct {
     utf8: Validator,
     /// Where a number stands in RFC 8259 §6's grammar.
     number: number_grammar.Number,
-    /// The UTF-8 of an escaped character that the output had no room for: `pending[written..len]`.
+    /// The UTF-8 of an escaped character that the output had no space for: `pending[written..len]`.
     pending: [constants.utf8_len_max]u8,
     pending_len: u8,
     pending_written: u8,
@@ -463,14 +463,14 @@ pub inline fn skip_whitespace(reader: *codec.Reader) usize {
 fn check_progress(input_len: usize, output_len: usize, progress: Progress) void {
     const status: codec.Status = switch (progress.status) {
         .needs_input => .needs_input,
-        .needs_room => .needs_room,
+        .needs_space => .needs_space,
         .token, .done => .done,
     };
     codec.check_progress(input_len, output_len, .{ .consumed = progress.consumed, .written = progress.written, .status = status });
     switch (progress.status) {
         .token => assert(progress.kind != null),
         .done => assert(progress.kind == null and progress.written == 0),
-        .needs_room => assert(progress.kind == .name or progress.kind == .string or progress.kind == .number),
+        .needs_space => assert(progress.kind == .name or progress.kind == .string or progress.kind == .number),
         .needs_input => {},
     }
 }

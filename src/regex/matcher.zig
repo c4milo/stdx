@@ -110,7 +110,7 @@ pub const OnePassTable = enum { none, held, absent };
 pub const Matcher = struct {
     program: Program,
     options: Options,
-    /// The slots each thread keeps, and the most the matcher's memory has room for.
+    /// The slots each thread keeps, and the most the matcher's memory has space for.
     slots_len: u32,
     slots_max: u32,
     /// The instructions to start from at the position, in order of preference, before any

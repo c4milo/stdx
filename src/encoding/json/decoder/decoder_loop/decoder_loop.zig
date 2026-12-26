@@ -10,7 +10,7 @@
 //!
 //! It reads and writes the slices directly, as decision 16's table lets it: a string's octets go
 //! out a block of 16 at a time, or of 32 in the walk past a run's ASCII in the AVX2 variant
-//! object, and the last store runs past the string's end into room the call does not report
+//! object, and the last store runs past the string's end into space the call does not report
 //! written, which only `output[0..written]` means anything in (decision 11). Zig's
 //! bounds checks stay on (ReleaseSafe), and each access stays inside its slice by the checks before
 //! it; a token's slot is written through a pointer an assertion tests against the slots' end. The
@@ -71,9 +71,9 @@ pub fn take(decoder: *Decoder, comptime claims: Claims, input: []const u8, outpu
         filled = grammar.fill(&loop, claims, slots, filled, output);
         const long = loop.long_string orelse break;
         loop.long_string = null;
-        const room_len = loop.out.len;
+        const space_len = loop.out.len;
         if (!loop.take_long_string(claims, long)) break;
-        slots[filled] = .{ .kind = long.kind, .ended = true, .start = output.len - room_len, .len = room_len - loop.out.len };
+        slots[filled] = .{ .kind = long.kind, .ended = true, .start = output.len - space_len, .len = space_len - loop.out.len };
         filled += 1;
         // A string that ends the text's value, as one long string does a text of its own, needs
         // no second pass of the loop to find the text's end.
@@ -340,7 +340,7 @@ pub const Loop = struct {
 
     /// In place (decision 76): the item of the name or string at the start of `in` past its first
     /// `head_len` octets of plain ASCII, which the walk left: plain ASCII up to its closing
-    /// quotation mark and no longer than the room, its octets left in `input`. Else null, and
+    /// quotation mark and no longer than the space, its octets left in `input`. Else null, and
     /// claim J8's line or the checked path takes it.
     fn take_long_in_place(self: *Loop, comptime claims: Claims, comptime holder: Holder, long: LongString, input: []const u8) ?Item {
         _ = holder;
@@ -359,7 +359,7 @@ pub const Loop = struct {
         return .{ .string = octets };
     }
 
-    /// In place (decision 76): `number` with the octets left in the input. The room still bounds
+    /// In place (decision 76): `number` with the octets left in the input. The space still bounds
     /// the number, as the checked path refuses one longer than its output.
     pub inline fn number_in_place(self: *Loop) ?usize {
         const len = @call(.always_inline, number_grammar.plain_len, .{self.in}) orelse

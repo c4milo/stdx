@@ -72,7 +72,7 @@ static int encode_piece(BrotliEncoderState* state, BrotliEncoderOperation operat
 
 // Encodes `input` into `output` as one stream, with a flush after every `flush_every` octets (0 for
 // none), each of which ends a meta-block. Returns the octets written, or SIZE_MAX when Google's
-// encoder failed or `output` had no room.
+// encoder failed or `output` had no space.
 size_t oracle_brotli_encode(int quality, int window_bits, int large_window, int postfix_bits,
                             int direct_count, size_t flush_every, const uint8_t* input,
                             size_t input_len, uint8_t* output, size_t output_len) {
@@ -99,7 +99,7 @@ size_t oracle_brotli_encode(int quality, int window_bits, int large_window, int 
 }
 
 // Google's verdict on `input` through its streaming decoder, given all of the input and all of the
-// output at once: the stream ended, it refused the input, it needs more input, or more room.
+// output at once: the stream ended, it refused the input, it needs more input, or more space.
 oracle_brotli_result oracle_brotli_decode_verdict(const uint8_t* input, size_t input_len,
                                                   uint8_t* output, size_t output_len) {
   oracle_brotli_result result = {ORACLE_BROTLI_FAILED, 0, 0};

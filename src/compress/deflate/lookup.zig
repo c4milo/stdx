@@ -350,7 +350,7 @@ pub fn combine(literal_length: *LiteralLengthTable, literal_length_code: *const 
     var written: usize = 0;
     var code: u16 = 0;
     var placed: u16 = 0;
-    // A code as long as the table leaves no room for a distance's.
+    // A code as long as the table leaves no space for a distance's.
     for (1..literal_length.bits) |len| {
         // RFC 1951 §3.2.2, step 2: the first code of this length.
         code = (code + literal_length_code.counts[len - 1]) << 1;
@@ -386,7 +386,7 @@ const Distances = struct {
 };
 
 /// `combine` for the codes of `len` bits, `first_code` and on, whose symbols are `group`: each
-/// length among them, which sort last, whose code and extra bits leave room for a distance's code.
+/// length among them, which sort last, whose code and extra bits leave space for a distance's code.
 fn combine_group(table: *LiteralLengthTable, group: []const u16, len: u4, first_code: u16, distances: *const Distances) usize {
     var written: usize = 0;
     for (0..group.len) |from_end| {

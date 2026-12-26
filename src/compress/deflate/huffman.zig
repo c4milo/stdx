@@ -21,7 +21,7 @@ pub const work_zero: Work = if (builtin.is_test) 0 else {};
 
 /// How a set of code lengths fails to form a code the decoder accepts.
 pub const BuildError = error{
-    /// More codes of some length than the lengths before them leave room for (RFC 1951 §3.2.2).
+    /// More codes of some length than the lengths before them leave space for (RFC 1951 §3.2.2).
     OverSubscribedCode,
     /// Codes that leave values unused, which decision 15 refuses but for the distance code's two
     /// cases RFC 1951 §3.2.7 describes.

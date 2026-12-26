@@ -7,7 +7,7 @@
 //! object or an array goes on a line of its own, at the level of its beginning. An object or an
 //! array with nothing in it stays `{}` or `[]`, and no line feed follows the text.
 //!
-//! A line's spaces can pass the room of `Encoder.pending`, so the encoder counts them in
+//! A line's spaces can pass the space of `Encoder.pending`, so the encoder counts them in
 //! `indent_len` and writes what each call's output takes.
 
 const std = @import("std");

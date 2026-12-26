@@ -4,7 +4,7 @@
 //! The encoder places the separators, so a caller passes values, names and the ends of objects and
 //! arrays. It writes the insignificant whitespace that `Whitespace` names and no other, so its
 //! output is a pure function of the tokens, their input, the framing, the escapes and the
-//! whitespace, whatever the output room of each call (invariant 5). What a call cannot write, it
+//! whitespace, whatever the output space of each call (invariant 5). What a call cannot write, it
 //! holds in `pending` for the next: a token's opening, an escape, a pair of hex digits, a number,
 //! or a token's closing. It counts the spaces that start a line of an indented text in
 //! `indent_len` (encoder_whitespace.zig).
@@ -169,7 +169,7 @@ pub const Encoder = struct {
     /// string, a hex string or a number (decision 11). The status is:
     /// - `needs_input` when the token is written, or all of `input` is taken and the token goes on
     ///   in the next call's (`Piece.more`), and the text is not finished;
-    /// - `needs_room` when `output` is full first: call again with the same token and the input
+    /// - `needs_space` when `output` is full first: call again with the same token and the input
     ///   not consumed;
     /// - `done` when the token ended the text.
     ///
@@ -290,7 +290,7 @@ pub const Encoder = struct {
 
 /// Claim J15: `token` whole through the token loop's step, with all of its octets in `input`. Null,
 /// with nothing written and the state as it was, when the loop leaves the token to the checked
-/// path: an output without the room, a token that goes on in a later call, and every refusal.
+/// path: an output without the space, a token that goes on in a later call, and every refusal.
 inline fn whole(encoder: *Encoder, comptime claims: Claims, token: Token, input: []const u8, output: []u8) ?codec.Progress {
     const item: batch.Item = .{ .token = token, .octets = input };
     var written: usize = 0;
@@ -312,9 +312,9 @@ fn after_entry(claims: Claims) Claims {
 /// call of its own.
 pub inline fn run(encoder: *Encoder, comptime claims: Claims, token: Token, reader: *codec.Reader, writer: *codec.Writer) Error!codec.Status {
     if (try encoder.start(claims, token, reader, writer)) |status| return status;
-    if (encoder.part == .indent and !start_line(encoder, token, writer)) return .needs_room;
+    if (encoder.part == .indent and !start_line(encoder, token, writer)) return .needs_space;
     for (0..constants.token_parts) |_| {
-        if (!write_pending(encoder, writer)) return .needs_room;
+        if (!write_pending(encoder, writer)) return .needs_space;
         switch (encoder.part) {
             .opening => if (takes_input(token)) {
                 encoder.part = .content;
@@ -336,7 +336,7 @@ pub inline fn run(encoder: *Encoder, comptime claims: Claims, token: Token, read
 }
 
 /// Writes the line feed and the spaces of a token that starts a line, then holds the token's
-/// opening. False when `writer` has no room for all of them: the next call goes on from there.
+/// opening. False when `writer` has no space for all of them: the next call goes on from there.
 fn start_line(encoder: *Encoder, token: Token, writer: *codec.Writer) bool {
     assert(encoder.part == .indent);
     if (!layout.write_indent(encoder, writer)) return false;

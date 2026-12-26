@@ -128,7 +128,7 @@ pub const body_copy_len = 32;
 const omitted_len_max = Kind.omit_last_9.omitted_len();
 
 /// What `apply_wide` reads from a word's first octet in DICT, the most an omitted head and a body's
-/// copy take; and the room it writes into, the longest prefix and a body's copy, or the longest
+/// copy take; and the space it writes into, the longest prefix and a body's copy, or the longest
 /// prefix and body and a suffix's copy.
 pub const wide_input_len = omitted_len_max + body_copy_len;
 pub const wide_output_len = 64;
@@ -161,7 +161,7 @@ comptime {
 }
 
 /// As `apply`, with the prefix, the body and the suffix each moved in one copy of fixed length, for
-/// the fast path, whose margin holds the room past the word (decision 16). `head` is DICT from the
+/// the fast path, whose margin holds the space past the word (decision 16). `head` is DICT from the
 /// word's first octet, and the word is `word_len` octets of it.
 pub fn apply_wide(id: usize, head: *const [wide_input_len]u8, word_len: usize, output: *[wide_output_len]u8) align(constants.hot_function_alignment) usize {
     assert(id < constants.transforms_count);

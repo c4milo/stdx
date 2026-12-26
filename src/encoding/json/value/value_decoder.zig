@@ -68,7 +68,7 @@ pub fn ValueDecoder(comptime T: type) type {
                         if (progress.kind != null) self.pending += progress.written;
                         return .{ .consumed = consumed, .written = 0, .status = .needs_input };
                     },
-                    .needs_room => return error.NoSpaceLeft,
+                    .needs_space => return error.NoSpaceLeft,
                     .done => return .{ .consumed = consumed, .written = 0, .status = .done },
                     .token => try self.take(progress.kind.?, storage[self.kept..][0 .. self.pending + progress.written], result),
                 }

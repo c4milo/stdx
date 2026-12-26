@@ -41,7 +41,7 @@ comptime {
     // `hits` takes the bucket's checks as one mask of 16 bits.
     assert(ways == @bitSizeOf(u16));
     assert((@as(usize, 1) << constants.encoder_level5.window_bits) + constants.encoder_level5.slack_len < @as(usize, 1) << position_bits);
-    // A position lies below an entry's check with room for an offset: `offset_max` is 1 at least.
+    // A position lies below an entry's check with space for an offset: `offset_max` is 1 at least.
     assert(position_bits < check_shift);
     assert(std.math.isPowerOfTwo(bucket_len));
 }

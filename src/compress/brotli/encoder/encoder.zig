@@ -7,7 +7,7 @@
 //! it arrives; a flush ends a meta-block at the input's end and brings the stream to an octet
 //! boundary, and a finish ends the last. So where a meta-block ends depends on the input and its
 //! flush points alone, never on how the caller split them across calls (invariant 5). A meta-block
-//! goes into the encoder's own buffer and leaves it as the caller's output has room.
+//! goes into the encoder's own buffer and leaves it as the caller's output has space.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -97,7 +97,7 @@ pub fn Encoder(comptime options: EncoderOptions) type {
         /// The match finder's level, and whether the parse runs in level 1's own loop.
         pub const finder_level = parts.finder_level;
         pub const lean_parse = options.lean_parse;
-        /// The window's room past its history, for meta-blocks not yet encoded: a meta-block, or
+        /// The window's space past its history, for meta-blocks not yet encoded: a meta-block, or
         /// level 5's slack.
         pub const slack_len = parts.slack_len;
         const window_capacity = (@as(usize, 1) << window_bits) + slack_len;
@@ -106,7 +106,7 @@ pub fn Encoder(comptime options: EncoderOptions) type {
         matcher: parts.Matcher,
         commands: parts.Commands,
         codes: parts.Codes,
-        /// The stream header and a meta-block, as they wait for the caller's room.
+        /// The stream header and a meta-block, as they wait for the caller's space.
         out: [constants.encoder_out_len]u8,
         out_start: usize,
         out_end: usize,
@@ -162,7 +162,7 @@ pub fn Encoder(comptime options: EncoderOptions) type {
             const progress = self.encode(input, output, .finish);
             return switch (progress.status) {
                 .done => progress.written,
-                .needs_room => error.NoSpaceLeft,
+                .needs_space => error.NoSpaceLeft,
                 // `finish` takes all the input it is given.
                 .needs_input => unreachable,
             };
@@ -202,7 +202,7 @@ fn run(self: anytype, input: []const u8, writer: *codec.Writer, consumed: *usize
     for (0..rounds_max) |_| {
         if (self.out_start < self.out_end) {
             self.out_start += writer.write_partial(self.out[self.out_start..self.out_end]);
-            if (self.out_start < self.out_end) return .needs_room;
+            if (self.out_start < self.out_end) return .needs_space;
         }
         if (self.last_written) {
             self.done = true;
@@ -242,12 +242,12 @@ fn end_input(self: anytype, flush: codec.Flush, pending: usize) bool {
     return true;
 }
 
-/// Copies as much of `input` into the window as the meta-block not yet encoded has room for,
+/// Copies as much of `input` into the window as the meta-block not yet encoded has space for,
 /// sliding the window first when it is full. Returns the octets taken.
 fn take(self: anytype, input: []const u8) usize {
     if (self.encoded_end + constants.encoder_meta_block_len_max > self.window.len) slide(self);
-    const room = self.encoded_end + constants.encoder_meta_block_len_max - self.filled_end;
-    const len = @min(room, input.len);
+    const space = self.encoded_end + constants.encoder_meta_block_len_max - self.filled_end;
+    const len = @min(space, input.len);
     @memcpy(self.window[self.filled_end..][0..len], input[0..len]);
     self.filled_end += len;
     return len;

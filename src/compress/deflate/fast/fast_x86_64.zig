@@ -80,7 +80,7 @@ const distance_codes: [fast.distance_codes.len]DistanceCode = codes: {
 /// CPU runs the assembly: until a margin, or a symbol it leaves for `decode_rare` with the margins
 /// held, at least `fast.refill_bits` bits in the buffer, and none of that symbol's bits used.
 pub fn decode_common(loop: *fast.Loop, codes: fast.Codes) fast.Stop {
-    if (loop.rest.len < fast.input_slack or loop.room() < fast.output_slack) return .margin;
+    if (loop.rest.len < fast.input_slack or loop.space() < fast.output_slack) return .margin;
     assert(loop.count <= @bitSizeOf(u64));
     // The masks index no entry past their tables.
     assert(loop.literal_length_mask < lookup.LiteralLengthTable.len and loop.distance_mask < lookup.DistanceTable.len);
@@ -207,7 +207,7 @@ comptime {
     assert(std.mem.indexOfAny(u8, long_code, "{}") == null);
 }
 
-/// The comptime branches that check takes: two per octet of the piece, and room.
+/// The comptime branches that check takes: two per octet of the piece, and space.
 const long_code_check_quota = 10_000;
 
 /// The instructions that count symbols in a test build, and nothing in another.

@@ -135,9 +135,9 @@ fn read_header(decoder: *Decoder, input: []const u8, cursor: *Cursor) Error!?cod
 }
 
 fn decode_stream(decoder: *Decoder, input: []const u8, output: []u8, cursor: *Cursor) Error!?codec.Status {
-    const room = output[cursor.written..];
-    const progress = try decoder.stream.decode(input[cursor.consumed..], room);
-    decoder.adler32 = checksum.adler32(decoder.adler32_path, decoder.adler32, room[0..progress.written]);
+    const space = output[cursor.written..];
+    const progress = try decoder.stream.decode(input[cursor.consumed..], space);
+    decoder.adler32 = checksum.adler32(decoder.adler32_path, decoder.adler32, space[0..progress.written]);
     cursor.consumed += progress.consumed;
     cursor.written += progress.written;
     if (progress.status != .done) return progress.status;

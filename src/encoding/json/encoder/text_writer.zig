@@ -1,5 +1,5 @@
 //! The encoder's whole-buffer helper (decision 11): one text, one token per call, into one buffer
-//! the caller owns. Each call hands the encoder all of the token's octets and all the room left,
+//! the caller owns. Each call hands the encoder all of the token's octets and all the space left,
 //! so a token either fits whole or the helper fails with `error.NoSpaceLeft`, having written
 //! nothing past the buffer. A caller that writes records into the free part of a buffer keeps a
 //! record only when `written` returns, and its length is the octets to keep.
@@ -49,7 +49,7 @@ pub const TextWriter = struct {
     pub fn write_items(self: *TextWriter, items: []const Encoder.Item) Error!void {
         const batch = try self.encoder.encode_batch(items, self.output[self.len..]);
         self.len += batch.written;
-        if (batch.status == .needs_room) return error.NoSpaceLeft;
+        if (batch.status == .needs_space) return error.NoSpaceLeft;
     }
 
     /// Writes one token, with `octets` holding all of a name's, a string's, a hex string's or a
@@ -58,13 +58,13 @@ pub const TextWriter = struct {
     pub fn write(self: *TextWriter, token: Token, octets: []const u8) Error!void {
         const progress = try self.encoder.encode(token, octets, self.output[self.len..]);
         self.len += progress.written;
-        if (progress.status == .needs_room) return error.NoSpaceLeft;
+        if (progress.status == .needs_space) return error.NoSpaceLeft;
         assert(progress.consumed == octets.len);
     }
 
     /// One token whose kind the calling method fixes (claim J15). The token loop's step for that
     /// kind alone compiles into the method, and writes the token whole at `output[len..]`. A token
-    /// the step leaves, one to escape past its room or to refuse, takes the checked path.
+    /// the step leaves, one to escape past its space or to refuse, takes the checked path.
     inline fn whole(self: *TextWriter, comptime kind: Kind, token: Token, octets: []const u8) Error!void {
         if (self.encoder.part == .between_tokens) {
             const item: Encoder.Item = .{ .token = token, .octets = octets };
@@ -81,7 +81,7 @@ pub const TextWriter = struct {
     noinline fn checked(self: *TextWriter, token: Token, octets: []const u8) Error!void {
         const progress = try self.encoder.encode_with(.{ .encoder_token_entry = false, .encoder_fast_path = false }, token, octets, self.output[self.len..]);
         self.len += progress.written;
-        if (progress.status == .needs_room) return error.NoSpaceLeft;
+        if (progress.status == .needs_space) return error.NoSpaceLeft;
         assert(progress.consumed == octets.len);
     }
 
@@ -114,7 +114,7 @@ pub const TextWriter = struct {
     }
 
     /// An empty container's `octets` as one value. One the token loop's step leaves, past the
-    /// output's room or the depth limit, takes the checked path as its opening and its end.
+    /// output's space or the depth limit, takes the checked path as its opening and its end.
     inline fn empty(self: *TextWriter, comptime octets: []const u8, comptime opening: Token, comptime closing: Token) Error!void {
         if (self.encoder.part == .between_tokens) {
             var end = self.len;
@@ -156,7 +156,7 @@ pub const TextWriter = struct {
         return self.letters_in_pieces(octets);
     }
 
-    /// `base64` through the checked path, where the output has no room for the whole string: the
+    /// `base64` through the checked path, where the output has no space for the whole string: the
     /// letters of `constants.base64_piece_octets` octets at a time, each a piece of one string. The
     /// output then holds what the checked path writes for a string of all the letters, up to the
     /// octet where it stops with `error.NoSpaceLeft`.
@@ -170,7 +170,7 @@ pub const TextWriter = struct {
             const piece = rest[0..@min(rest.len, constants.base64_piece_octets)];
             const last = piece.len == rest.len;
             const progress = letters.encode(piece, &buffer, if (last) .finish else .none);
-            assert(progress.consumed == piece.len and progress.status != .needs_room);
+            assert(progress.consumed == piece.len and progress.status != .needs_space);
             consumed += piece.len;
             try self.write(if (last) .{ .string = .last } else .{ .string = .more }, buffer[0..progress.written]);
             if (last) return;

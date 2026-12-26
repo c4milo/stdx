@@ -317,7 +317,7 @@ fn Encoding(comptime Table: type) type {
             try put(writer, bits.value, bits.count);
         }
 
-        /// `step` after a store, which left room for it (`constants.sequence_stored_room_min`):
+        /// `step` after a store, which left space for it (`constants.sequence_stored_space_min`):
         /// the bits join the sequence's other bits before one put.
         inline fn step_stored(self: *@This(), joined: *Joined, symbol: u8) void {
             const t = self.table orelse return;
@@ -346,7 +346,7 @@ fn write_bitstream(writer: *codec.BitWriter, sequences: *const Sequences, codes:
     var index = last;
     for (0..last) |_| {
         index -= 1;
-        if (writer.writer.room_len() >= constants.sequence_stored_room_min) {
+        if (writer.writer.space_len() >= constants.sequence_stored_space_min) {
             writer.store();
             var joined: Joined = .{};
             offset.step_stored(&joined, codes.offset[index]);
@@ -381,7 +381,7 @@ fn write_extra(writer: *codec.BitWriter, sequences: *const Sequences, codes: *co
 
 /// One sequence's extra bits, as `write_extra` orders them, with a store between Literals_Length's
 /// and Match_Length's (decision 14, E5). The caller stored before the state updates, which
-/// `joined` holds, and had room for both stores (`constants.sequence_stored_room_min`). Each side
+/// `joined` holds, and had space for both stores (`constants.sequence_stored_space_min`). Each side
 /// of the second store goes into the buffer in one put.
 fn write_extra_stored(writer: *codec.BitWriter, joined: *Joined, sequences: *const Sequences, codes: *const Codes, index: usize) void {
     const literals_length = codes.literals_length[index];
@@ -398,7 +398,7 @@ fn write_extra_stored(writer: *codec.BitWriter, joined: *Joined, sequences: *con
 
 /// Bits joined for one put, the first added in the low bits. Each value has no bit above its
 /// count, which `put` asserts of the whole. The counts stay within the 64-bit buffer
-/// (`constants.sequence_stored_room_min`), so the count needs no check until the put narrows it.
+/// (`constants.sequence_stored_space_min`), so the count needs no check until the put narrows it.
 const Joined = struct {
     value: u64 = 0,
     count: u64 = 0,
@@ -410,7 +410,7 @@ const Joined = struct {
 };
 
 fn put(writer: *codec.BitWriter, value: u64, count: u7) Error!void {
-    if (!writer.make_room(count)) return error.NoSpaceLeft;
+    if (!writer.make_space(count)) return error.NoSpaceLeft;
     writer.put(value, count);
 }
 

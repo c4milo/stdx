@@ -27,7 +27,7 @@ const lane_bits = constants.crc32_lane_len * @bitSizeOf(u8);
 const top_bit: u32 = 0x8000_0000;
 
 /// The comptime branches every `x_power_mod` evaluated together may take: one per power of x, for
-/// every multiplier of a variant object, with room to spare.
+/// every multiplier of a variant object, with space to spare.
 const x_power_quota = 4_000_000;
 
 /// x^n modulo the CRC polynomial, bit d the coefficient of x^d.

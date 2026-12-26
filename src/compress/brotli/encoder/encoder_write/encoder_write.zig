@@ -3,9 +3,9 @@
 //! out. A piece of encoder_meta_block.zig.
 //!
 //! The loop works on a copy of the bit writer, as DEFLATE's encoder does (decision 14, E5): the
-//! buffer, its count and the room left stay in registers. Each put adds at most
+//! buffer, its count and the space left stay in registers. Each put adds at most
 //! `constants.encoder_put_bits_max` bits on the fewer than 8 a store leaves, and a store follows
-//! it, so no put tests the buffer. The room is checked once a command and once a chunk of
+//! it, so no put tests the buffer. The space is checked once a command and once a chunk of
 //! literals; a meta-block that runs out goes out uncompressed.
 
 const std = @import("std");
@@ -21,11 +21,11 @@ pub const Error = encoder_prefix.Error;
 
 const store_len = codec.BitWriter.store_len;
 
-/// The writer's state in the loop: the buffer and its count, and the output's room.
+/// The writer's state in the loop: the buffer and its count, and the output's space.
 const Bits = struct {
     buffer: u64,
     count: usize,
-    room: []u8,
+    space: []u8,
 
     /// Puts `count` bits, `constants.encoder_put_bits_max` at most, then stores the buffer whole:
     /// its whole octets count as written, and fewer than 8 bits stay.
@@ -33,17 +33,17 @@ const Bits = struct {
         @setRuntimeSafety(safety);
         self.buffer |= value << @intCast(self.count);
         self.count += count;
-        std.mem.writeInt(u64, self.room[0..store_len], self.buffer, .little);
+        std.mem.writeInt(u64, self.space[0..store_len], self.buffer, .little);
         const whole = self.count / @bitSizeOf(u8);
-        self.room = self.room[whole..];
+        self.space = self.space[whole..];
         self.buffer >>= @intCast(whole * @bitSizeOf(u8));
         self.count %= @bitSizeOf(u8);
     }
 
-    /// Fails when the room cannot take `bits` more bits and the store after them.
+    /// Fails when the space cannot take `bits` more bits and the store after them.
     inline fn check(self: *const Bits, comptime safety: bool, bits: usize) Error!void {
         @setRuntimeSafety(safety);
-        if (self.room.len < (self.count + bits) / @bitSizeOf(u8) + store_len) return error.NoSpaceLeft;
+        if (self.space.len < (self.count + bits) / @bitSizeOf(u8) + store_len) return error.NoSpaceLeft;
     }
 };
 
@@ -137,10 +137,10 @@ fn BlockCodes(comptime Codes: type) type {
 fn write_loop(comptime safety: bool, writer: *codec.BitWriter, input: []const u8, commands: anytype, codes: anytype, literals: anytype) Error!void {
     @setRuntimeSafety(safety);
     // The first store drops the whole octets the header left, so the loop starts below 8 bits.
-    if (!writer.has_store_room()) return error.NoSpaceLeft;
+    if (!writer.has_store_space()) return error.NoSpaceLeft;
     writer.store();
     const octets = writer.writer.octets;
-    var bits: Bits = .{ .buffer = writer.bits.buffer, .count = writer.bits.count, .room = octets[writer.writer.position..] };
+    var bits: Bits = .{ .buffer = writer.bits.buffer, .count = writer.bits.count, .space = octets[writer.writer.position..] };
     var produced: usize = 0;
     for (commands.commands[0..commands.count]) |command| {
         const coded = encoder_commands.coded_of(safety, command);
@@ -156,7 +156,7 @@ fn write_loop(comptime safety: bool, writer: *codec.BitWriter, input: []const u8
         bits.put(safety, codes.distance.codes[code] | @as(u64, coded.distance_extra) << @intCast(code_len), code_len + coded.distance_extra_bits);
     }
     assert(produced == input.len);
-    writer.writer.position = octets.len - bits.room.len;
+    writer.writer.position = octets.len - bits.space.len;
     writer.bits = .{ .buffer = bits.buffer, .count = @intCast(bits.count) };
 }
 
@@ -175,7 +175,7 @@ inline fn put_lengths(comptime safety: bool, bits: *Bits, code: anytype, coded: 
 }
 
 /// The literals, `constants.encoder_literals_per_put` a put, a chunk at a time. Each check leaves
-/// room for a command's other codes after the chunk, so the distance after the last chunk needs
+/// space for a command's other codes after the chunk, so the distance after the last chunk needs
 /// none.
 inline fn put_literals(comptime safety: bool, bits: *Bits, literals: []const u8, code: anytype) Error!void {
     @setRuntimeSafety(safety);

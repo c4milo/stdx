@@ -1,6 +1,6 @@
 //! The tests of `IoReader`, over a decoder of a toy format: each octet decodes to itself twice,
 //! octet 0 ends a stream, and octet 0xff is refused. A decoded octet can wait in the state for
-//! room after the decoder took all its input, as a back-reference does in a real format. The
+//! space after the decoder took all its input, as a back-reference does in a real format. The
 //! refusal's name starts with `Test`, which tells the rfc-citation rule that no RFC states it.
 
 const std = @import("std");
@@ -35,7 +35,7 @@ const Twice = struct {
         var written: usize = 0;
         for (0..input.len + output.len + 1) |_| {
             if (self.pending_count > 0) {
-                if (written == output.len) return .{ .consumed = consumed, .written = written, .status = .needs_room };
+                if (written == output.len) return .{ .consumed = consumed, .written = written, .status = .needs_space };
                 output[written] = self.pending;
                 written += 1;
                 self.pending_count -= 1;

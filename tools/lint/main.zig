@@ -16,7 +16,7 @@
 //! Exit status: 0 when nothing was found, 1 when any finding was reported or a file failed to read,
 //! 2 on a usage error.
 //!
-//! Twelve rules are pepegrillo's, configured in the file named after each. `module-graph`,
+//! Thirteen rules are pepegrillo's, configured in the file named after each. `module-graph`,
 //! `rfc-citation` and `input-index` are stdx's own, written against pepegrillo's readers.
 //!
 //! This tool is developer tooling. It is never linked into the library, so it allocates, reads the
@@ -43,6 +43,7 @@ const rules = .{
     @import("rfc_citation.zig"),
     @import("input_index.zig"),
     @import("fuzz_seeds.zig"),
+    @import("standard_terms.zig"),
 };
 
 const Linter = pepegrillo.lint.Linter(rules);
@@ -72,6 +73,7 @@ test "the registered rules are exactly the rules CLAUDE.md names" {
         "rfc-citation",
         "input-index",
         "fuzz-seeds",
+        "standard-terms",
     };
     try testing.expectEqual(expected.len, Linter.count);
     inline for (rules, 0..) |rule, index| {

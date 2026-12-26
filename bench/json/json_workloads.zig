@@ -102,7 +102,7 @@ fn tokens_of(arena: std.mem.Allocator, text: []const u8, content_len_max: *usize
                 try items.append(arena, item);
             },
             .done => return items.toOwnedSlice(arena),
-            .needs_input, .needs_room => return error.Truncated,
+            .needs_input, .needs_space => return error.Truncated,
         }
     }
     unreachable;
@@ -359,32 +359,32 @@ fn one_token_texts(arena: std.mem.Allocator, name: []const u8, items: []const It
 }
 
 /// The workload whose texts are `texts`' tokens, encoded with every claim off. Each text is
-/// encoded into one room, then copied to the end of the text before it. In a room of its own of
+/// encoded into one space, then copied to the end of the text before it. In a space of its own of
 /// `encoded_len_max`, a text of 256 bytes started about 1.6 KiB past the end of the text before
 /// it, for stdx and each baseline but simdjson, which reads packed copies (design §8 step 58).
 fn finish(arena: std.mem.Allocator, name: []const u8, framing: json.Framing, items: []const []const Item, content_len_max: usize) !Workload {
     const texts = try arena.alloc([]const u8, items.len);
-    var room_len: usize = 0;
-    for (items) |text_items| room_len = @max(room_len, encoded_len_max(text_items));
-    const room = try arena.alloc(u8, room_len);
+    var space_len: usize = 0;
+    for (items) |text_items| space_len = @max(space_len, encoded_len_max(text_items));
+    const space = try arena.alloc(u8, space_len);
     const lens = try arena.alloc(usize, items.len);
     var octets: usize = 0;
     for (items, lens) |text_items, *len| {
-        len.* = try encode_scalar(framing, text_items, room);
+        len.* = try encode_scalar(framing, text_items, space);
         octets += len.*;
     }
     const packed_texts = try arena.alloc(u8, octets);
     var start: usize = 0;
     for (items, texts, lens) |text_items, *text, len| {
-        std.debug.assert(try encode_scalar(framing, text_items, room) == len);
-        @memcpy(packed_texts[start..][0..len], room[0..len]);
+        std.debug.assert(try encode_scalar(framing, text_items, space) == len);
+        @memcpy(packed_texts[start..][0..len], space[0..len]);
         text.* = packed_texts[start..][0..len];
         start += len;
     }
     return .{ .name = name, .framing = framing, .texts = texts, .octets = octets, .items = items, .content_len_max = content_len_max };
 }
 
-/// More room than the tokens of one text can take: six octets for each octet of their input, the
+/// More space than the tokens of one text can take: six octets for each octet of their input, the
 /// longest escape, and a number's longest text and its separators for each token.
 pub fn encoded_len_max(items: []const Item) usize {
     var len: usize = 0;
@@ -399,7 +399,7 @@ fn encode_scalar(framing: json.Framing, items: []const Item, output: []u8) !usiz
     for (items) |item| {
         const progress = try encoder.encode_with(setup_claims, item.token, item.octets, output[written..]);
         written += progress.written;
-        std.debug.assert(progress.status != .needs_room and progress.consumed == item.octets.len);
+        std.debug.assert(progress.status != .needs_space and progress.consumed == item.octets.len);
     }
     std.debug.assert(encoder.is_done());
     return written;

@@ -33,12 +33,12 @@ const EncodeDrive = struct {
     taken: usize = 0,
     written: usize = 0,
 
-    /// Makes one call with `count` items and `room_len` octets of room. Returns true once the text
+    /// Makes one call with `count` items and `space_len` octets of space. Returns true once the text
     /// ended.
-    fn call(self: *EncodeDrive, encoder: *Encoder, count: usize, room_len: usize) !bool {
+    fn call(self: *EncodeDrive, encoder: *Encoder, count: usize, space_len: usize) !bool {
         for (self.call_items[0..count], self.items[self.index..][0..count]) |*call_item, item| call_item.* = .{ .token = item.token, .octets = item.octets };
         self.call_items[0].octets = self.call_items[0].octets[self.taken..];
-        const batch = try encoder.encode_batch(self.call_items[0..count], self.output[self.written..][0..room_len]);
+        const batch = try encoder.encode_batch(self.call_items[0..count], self.output[self.written..][0..space_len]);
         self.written += batch.written;
         if (batch.status == .done) return true;
         if (batch.items > 0) self.taken = 0;
@@ -49,8 +49,8 @@ const EncodeDrive = struct {
     }
 };
 
-/// Encodes `items` in batches, all of the rest a call with all the room left when `seed` is null,
-/// and else as many items and as much room as its schedule draws, with the state moved to the
+/// Encodes `items` in batches, all of the rest a call with all the space left when `seed` is null,
+/// and else as many items and as much space as its schedule draws, with the state moved to the
 /// other slot at drawn calls. Returns the octets written.
 fn encode_batches(framing: Framing, items: []const encoder_test.Item, output: []u8, seed: ?u64) !usize {
     var drive: EncodeDrive = .{ .items = items, .output = output };
@@ -62,9 +62,9 @@ fn encode_batches(framing: Framing, items: []const encoder_test.Item, output: []
     for (0..calls_max) |call| {
         const left = items.len - drive.index;
         const count = if (seed == null) left else @max(1, schedule.piece_len(left));
-        const room_len = if (seed == null) output.len - drive.written else schedule.piece_len(output.len - drive.written);
+        const space_len = if (seed == null) output.len - drive.written else schedule.piece_len(output.len - drive.written);
         if (seed != null and call > 0 and schedule.move_state()) slot = move(&states, slot);
-        if (try drive.call(&states[slot], count, room_len)) return drive.written;
+        if (try drive.call(&states[slot], count, space_len)) return drive.written;
     }
     return error.TestNoProgress;
 }
@@ -111,7 +111,7 @@ test "a batch that fills the output stops inside its item, and the next takes th
     var output: [16]u8 = undefined;
     const items = [_]Encoder.Item{ .{ .token = .begin_array }, .{ .token = .{ .string = .last }, .octets = "abcdef" }, .{ .token = .end_array } };
     var batch = try encoder.encode_batch(&items, output[0..5]);
-    try testing.expectEqual(Encoder.Batch{ .items = 1, .consumed = 3, .written = 5, .status = .needs_room }, batch);
+    try testing.expectEqual(Encoder.Batch{ .items = 1, .consumed = 3, .written = 5, .status = .needs_space }, batch);
     const rest = [_]Encoder.Item{ .{ .token = .{ .string = .last }, .octets = "def" }, .{ .token = .end_array } };
     batch = try encoder.encode_batch(&rest, output[5..]);
     try testing.expectEqual(Encoder.Batch{ .items = 2, .consumed = 0, .written = 5, .status = .done }, batch);

@@ -21,17 +21,17 @@ const leaf_pem = @embedFile("testdata/leaf.pem");
 const key_pem = @embedFile("testdata/leaf.key.pem");
 const pin_hex = @embedFile("testdata/leaf.spki.sha256");
 
-/// The room of a TCP session's handshake buffer, the length chapulin's docs/zig.md gives.
+/// The length of a TCP session's handshake buffer, the length chapulin's docs/zig.md gives.
 pub const handshake_len = 20_480;
-/// The room for the server_name the client sends, which the server's session copies.
+/// The length of the buffer for the server_name the client sends, which the server's session copies.
 pub const server_name_len_max = 255;
-/// The room of a QUIC session's receive buffer.
+/// The length of a QUIC session's receive buffer.
 pub const receive_len = 20_480;
 pub const alpn = [_][]const u8{"h2"};
 pub const server_name = "localhost";
-/// The room for the leaf certificate's DER, which is under 1 KiB.
+/// The length of the buffer for the leaf certificate's DER, which is under 1 KiB.
 const der_len_max = 2048;
-/// The room of each direction's pipe, which holds a whole flight.
+/// The length of the buffer for each direction's pipe, which holds a whole flight.
 const pipe_len = 32_768;
 /// The rounds of a TCP handshake: the ClientHello, then the client's Finished.
 const handshake_rounds_max = 4;

@@ -109,12 +109,12 @@ fn letters_of(comptime alphabet: Alphabet, values: Letters) Letters {
     return values +% offset;
 }
 
-/// Decodes 32 letters into the first 24 octets of `room`, when every letter is one `alphabet`
-/// holds, or one both alphabets share when `alphabet` is null. It stores all 32 octets of `room`,
+/// Decodes 32 letters into the first 24 octets of `space`, when every letter is one `alphabet`
+/// holds, or one both alphabets share when `alphabet` is null. It stores all 32 octets of `space`,
 /// so the store is whole vectors: the caller reports the first 24 written, and the 8 after them
 /// are scratch (decision 11). Returns false, having written nothing, otherwise.
-pub fn decode_block(comptime alphabet: ?Alphabet, letters: *const [block_letters]u8, room: *[block_letters]u8) bool {
-    if (nibble_path) return decode_block_by_nibbles(alphabet, letters, room);
+pub fn decode_block(comptime alphabet: ?Alphabet, letters: *const [block_letters]u8, space: *[block_letters]u8) bool {
+    if (nibble_path) return decode_block_by_nibbles(alphabet, letters, space);
     const values = values_of(alphabet, letters.*) orelse return false;
     const words: Words = @bitCast(values);
     const byte_mask: Words = @splat(std.math.maxInt(u8));
@@ -145,7 +145,7 @@ pub fn decode_block(comptime alphabet: ?Alphabet, letters: *const [block_letters
         break :blk mask;
     };
     const unused: @Vector(1, u8) = @splat(0);
-    room.* = @shuffle(u8, source, unused, order);
+    space.* = @shuffle(u8, source, unused, order);
     return true;
 }
 
@@ -318,7 +318,7 @@ const half_order: Nibbles = blk: {
 /// `decode_block` on aarch64, which is little-endian: the nibble tables give the values, two
 /// letters join in each 16-bit lane and two pairs in each 32-bit lane, and one lookup a half puts
 /// each lane's three octets in order. The second half's store overwrites the first's spare four.
-fn decode_block_by_nibbles(comptime alphabet: ?Alphabet, letters: *const [block_letters]u8, room: *[block_letters]u8) bool {
+fn decode_block_by_nibbles(comptime alphabet: ?Alphabet, letters: *const [block_letters]u8, space: *[block_letters]u8) bool {
     comptime std.debug.assert(builtin.cpu.arch.endian() == .little);
     const values = values_by_nibbles(alphabet, letters.*) orelse return false;
     const Pairs = @Vector(block_letters / letters_per_pair, u16);
@@ -332,12 +332,12 @@ fn decode_block_by_nibbles(comptime alphabet: ?Alphabet, letters: *const [block_
     const half_octets = nibble_values / @sizeOf(u32) * constants.group_octets;
     if (has_avx2) {
         const ordered: [halves_per_block]Nibbles = @bitCast(reorder(@bitCast(bits), half_order));
-        room[0..nibble_values].* = ordered[0];
-        room[half_octets..][0..nibble_values].* = ordered[1];
+        space[0..nibble_values].* = ordered[0];
+        space[half_octets..][0..nibble_values].* = ordered[1];
     } else {
         const halves: [halves_per_block]Nibbles = @bitCast(bits);
-        room[0..nibble_values].* = lookup_half(halves[0], half_order);
-        room[half_octets..][0..nibble_values].* = lookup_half(halves[1], half_order);
+        space[0..nibble_values].* = lookup_half(halves[0], half_order);
+        space[half_octets..][0..nibble_values].* = lookup_half(halves[1], half_order);
     }
     return true;
 }
@@ -374,16 +374,16 @@ test "a block takes every letter of its alphabet, and the shared letters with no
         const all = letters.letters(alphabet);
         for (0..constants.alphabet_len / block_letters) |half| {
             const block = all[half * block_letters ..][0..block_letters];
-            var room: [block_letters]u8 = undefined;
-            try std.testing.expect(decode_block(alphabet, block, &room));
+            var space: [block_letters]u8 = undefined;
+            try std.testing.expect(decode_block(alphabet, block, &space));
             var back: [block_letters]u8 = undefined;
-            encode_block(alphabet, room[0..block_octets], &back);
+            encode_block(alphabet, space[0..block_octets], &back);
             try std.testing.expectEqualSlices(u8, block, &back);
         }
         // The first half holds no letter of values 62 and 63, so it needs no alphabet.
-        var room: [block_letters]u8 = undefined;
-        try std.testing.expect(decode_block(null, all[0..block_letters], &room));
-        try std.testing.expect(!decode_block(null, all[block_letters..][0..block_letters], &room));
+        var space: [block_letters]u8 = undefined;
+        try std.testing.expect(decode_block(null, all[0..block_letters], &space));
+        try std.testing.expect(!decode_block(null, all[block_letters..][0..block_letters], &space));
     }
 }
 
@@ -400,8 +400,8 @@ test "a block refuses each octet its mode does not take, at every place" {
             for (0..block_letters) |place| {
                 var block: [block_letters]u8 = base.*;
                 block[place] = @intCast(octet);
-                var room: [block_letters]u8 = undefined;
-                try std.testing.expect(!decode_block(mode, &block, &room));
+                var space: [block_letters]u8 = undefined;
+                try std.testing.expect(!decode_block(mode, &block, &space));
             }
         }
     }

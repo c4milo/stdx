@@ -1,6 +1,6 @@
 //! A compressed block's decoding (RFC 8878 §3.1.1.3, §3.1.1.4): reading its literals and
 //! sequences sections from the whole block, then executing its sequences into the caller's
-//! output as the output has room, resuming in the next call where the room ran out.
+//! output as the output has space, resuming in the next call where the space ran out.
 //!
 //! Executing a sequence copies its literals, then its match from the history: the window, then
 //! the call's own output, which the decoder moves into the window and the checksum when the call
@@ -57,7 +57,7 @@ pub fn Sink(comptime Window: type) type {
         frame_len: *u64,
         window_each: bool,
 
-        pub fn room(self: *const @This()) usize {
+        pub fn space(self: *const @This()) usize {
             return self.output.len - self.written;
         }
 
@@ -197,9 +197,9 @@ fn next_sequence(run: *Run, context: Context) Error!void {
     if (run.offset > context.window_len) return error.OffsetTooFar;
 }
 
-/// Copies as many of the sequence's literals as the output has room for.
+/// Copies as many of the sequence's literals as the output has space for.
 fn copy_literals(comptime Window: type, run: *Run, context: Context, sink: *Sink(Window)) void {
-    const len: u32 = @intCast(@min(run.literals_left, sink.room()));
+    const len: u32 = @intCast(@min(run.literals_left, sink.space()));
     const into = sink.output[sink.written..][0..len];
     switch (run.section.source) {
         .block => @memcpy(into, literal_octets(context.block, run.section.offset + run.literals_used, len)),
@@ -216,13 +216,13 @@ fn literal_octets(octets: []const u8, start: u32, len: u32) []const u8 {
     return octets[start..][0..len];
 }
 
-/// Copies as much of the sequence's match as the output has room for, from `offset` back, at
+/// Copies as much of the sequence's match as the output has space for, from `offset` back, at
 /// most `offset` octets at a time so every octet copied was written before (RFC 8878 §3.1.1.4).
 fn copy_match(comptime Window: type, run: *Run, sink: *Sink(Window)) Error!void {
     // Invariant 10, RFC 8878 §3.1.1.3: an offset reaches no octet before the frame's first.
     if (run.offset > sink.reach()) return error.OffsetTooFar;
     for (0..run.match_left) |_| {
-        const len: u32 = @intCast(@min(run.match_left, sink.room(), run.offset));
+        const len: u32 = @intCast(@min(run.match_left, sink.space(), run.offset));
         if (len == 0) return;
         sink.copy_back(run.offset, sink.output[sink.written..][0..len]);
         sink.commit(len);

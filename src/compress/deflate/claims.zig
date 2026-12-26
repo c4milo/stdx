@@ -36,7 +36,7 @@ pub const Claims = struct {
     /// over every length twice.
     tallied_codes: bool = true,
     /// S15: the tail loop refills with one 8-octet load while 8 octets of input remain, and copies
-    /// a match in chunks while the room holds what the copy stores (decision 16). Off, it takes
+    /// a match in chunks while the space holds what the copy stores (decision 16). Off, it takes
     /// and copies an octet at a time. The refill needs S1, and the copy S4.
     wide_tail: bool = true,
 };

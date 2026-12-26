@@ -29,7 +29,7 @@ const input_len_max = 300;
 const seeded_cases = 3000;
 
 /// Requires every vector path to return what its scalar path returns for `input`, at every width,
-/// and the hexadecimal paths at every room from none to two digits per octet.
+/// and the hexadecimal paths at every space from none to two digits per octet.
 fn expect_same(input: []const u8) !void {
     inline for (widths) |width| {
         try testing.expectEqual(scan.plain_len_scalar(input), scan.plain_len_vector(width, input));
@@ -48,20 +48,20 @@ fn levels_run() []const wide.Level {
 fn expect_same_hex(input: []const u8) !void {
     var scalar_output: [constants.hex_digits_per_octet * input_len_max]u8 = undefined;
     var vector_output: [constants.hex_digits_per_octet * input_len_max]u8 = undefined;
-    const rooms = [_]usize{ 0, 1, input.len, constants.hex_digits_per_octet * input.len - @min(input.len, 1), constants.hex_digits_per_octet * input.len };
+    const spaces = [_]usize{ 0, 1, input.len, constants.hex_digits_per_octet * input.len - @min(input.len, 1), constants.hex_digits_per_octet * input.len };
     inline for (widths) |width| {
-        for (rooms) |room| {
-            const scalar_len = scan.hex_len_scalar(input, scalar_output[0..room]);
-            const vector_len = scan.hex_len_vector(width, input, vector_output[0..room]);
+        for (spaces) |space| {
+            const scalar_len = scan.hex_len_scalar(input, scalar_output[0..space]);
+            const vector_len = scan.hex_len_vector(width, input, vector_output[0..space]);
             try testing.expectEqual(scalar_len, vector_len);
             const digits_len = constants.hex_digits_per_octet * scalar_len;
             try testing.expectEqualSlices(u8, scalar_output[0..digits_len], vector_output[0..digits_len]);
         }
     }
     for (levels_run()) |level| {
-        for (rooms) |room| {
-            const scalar_len = scan.hex_len_scalar(input, scalar_output[0..room]);
-            try testing.expectEqual(scalar_len, wide.hex_len(level, input, vector_output[0..room]));
+        for (spaces) |space| {
+            const scalar_len = scan.hex_len_scalar(input, scalar_output[0..space]);
+            try testing.expectEqual(scalar_len, wide.hex_len(level, input, vector_output[0..space]));
             const digits_len = constants.hex_digits_per_octet * scalar_len;
             try testing.expectEqualSlices(u8, scalar_output[0..digits_len], vector_output[0..digits_len]);
         }

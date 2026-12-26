@@ -136,7 +136,7 @@ fn write_compressed(writer: *codec.Writer, literals: []const u8, stream_count: u
     // A Compressed_Size at most Regenerated_Size, as a larger one goes out raw, fits the same width.
     const format = compressed_format(literals.len, stream_count);
     const header_at = writer.position;
-    if (writer.room_len() < format.header_len) return error.NoSpaceLeft;
+    if (writer.space_len() < format.header_len) return error.NoSpaceLeft;
     writer.position += format.header_len;
     const content_at = writer.position;
     try encoder_huffman.write_tree(writer, &scratch.code, &scratch.huffman);
@@ -167,7 +167,7 @@ fn write_four_streams(writer: *codec.Writer, code: *const encoder_huffman.Code, 
     const segment_len = (literals.len + constants.literal_streams - 1) / constants.literal_streams;
     assert(literals.len > (constants.literal_streams - 1) * segment_len);
     const table_at = writer.position;
-    if (writer.room_len() < constants.jump_table_len) return error.NoSpaceLeft;
+    if (writer.space_len() < constants.jump_table_len) return error.NoSpaceLeft;
     writer.position += constants.jump_table_len;
     var table = codec.Writer.init(writer.octets[table_at..][0..constants.jump_table_len]);
     for (0..constants.literal_streams) |stream| {

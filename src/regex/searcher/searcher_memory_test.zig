@@ -166,10 +166,10 @@ test "a DFA's lists cover its own program, and not the other one" {
 }
 
 /// The instructions of each program, forward and reverse, that `cache_words_default` must give
-/// both DFAs room for: rebar's date pattern under `(?i)` compiled to 14,247 forward instructions,
+/// both DFAs space for: rebar's date pattern under `(?i)` compiled to 14,247 forward instructions,
 /// and its DFAs did not start in the 512 kB the default was before the owner's ruling of
 /// 2026-11-22 (decision 86 as amended).
-const default_room_instructions = 40_000;
+const default_space_instructions = 40_000;
 
 test "the default cache gives both DFAs of a large program their least" {
     var fixture: Fixture = .{};
@@ -177,10 +177,10 @@ test "the default cache gives both DFAs of a large program their least" {
     // The least reads the program's lengths and its counts of nodes alone, so its instructions
     // need not exist. Each instruction is a node, the most a DFA's lists hold.
     const many: [*]const Instruction = @ptrCast(&fixture.storage);
-    program.instructions = many[0 .. 2 * default_room_instructions];
-    program.forward_len = default_room_instructions;
-    program.forward_nodes = default_room_instructions;
-    program.reverse_nodes = default_room_instructions;
+    program.instructions = many[0 .. 2 * default_space_instructions];
+    program.forward_len = default_space_instructions;
+    program.forward_nodes = default_space_instructions;
+    program.reverse_nodes = default_space_instructions;
     const cache_len = constants.cache_words_default * narrow_per_word;
     try testing.expect(least_of(&program) <= cache_len);
 }

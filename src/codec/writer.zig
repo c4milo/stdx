@@ -1,9 +1,9 @@
 //! The checked octet writer every codec writes through (CLAUDE.md, Conventions; decision 16).
 //!
 //! It fills a slice the caller owns, from the front, and never past its end: a whole write checks
-//! the room left first and returns `error.NoSpaceLeft` when too little is, and a partial write
+//! the space left first and returns `error.NoSpaceLeft` when too little is, and a partial write
 //! writes what fits and says how much. A streaming codec keeps what it could not write in its own
-//! state and returns `needs_room`, so any room, down to one octet, makes progress (decision 11).
+//! state and returns `needs_space`, so any space, down to one octet, makes progress (decision 11).
 //!
 //! A short copy can make no call (decision 70): `write_all_short` and `write_partial_short` copy
 //! up to 16 octets inline, and `write_first` moves a token's octets from a longer window in one
@@ -22,8 +22,8 @@ pub const Writer = struct {
         return .{ .octets = octets };
     }
 
-    /// The room left.
-    pub fn room_len(self: *const Writer) usize {
+    /// The space left.
+    pub fn space_len(self: *const Writer) usize {
         assert(self.position <= self.octets.len);
         return self.octets.len - self.position;
     }
@@ -36,30 +36,30 @@ pub const Writer = struct {
 
     /// Writes one octet, or returns `error.NoSpaceLeft` when the output is full.
     pub fn write_octet(self: *Writer, octet: u8) error{NoSpaceLeft}!void {
-        if (self.room_len() == 0) return error.NoSpaceLeft;
+        if (self.space_len() == 0) return error.NoSpaceLeft;
         self.octets[self.position] = octet;
         self.position += 1;
     }
 
     /// Writes all of `octets`, or returns `error.NoSpaceLeft` and writes nothing.
     pub fn write_all(self: *Writer, octets: []const u8) error{NoSpaceLeft}!void {
-        if (octets.len > self.room_len()) return error.NoSpaceLeft;
+        if (octets.len > self.space_len()) return error.NoSpaceLeft;
         @memcpy(self.octets[self.position..][0..octets.len], octets);
         self.position += octets.len;
         assert(self.position <= self.octets.len);
     }
 
     /// Writes the first `len` octets of `window`, or returns `error.NoSpaceLeft` and writes nothing.
-    /// Where `window` and the room both hold `constants.write_first_move_len` octets and `len` is
+    /// Where `window` and the space both hold `constants.write_first_move_len` octets and `len` is
     /// no more, it moves that many in one load and one store, with no call: the octets past `len`
-    /// land in room the writer does not count as written, and the next write goes over them
+    /// land in space the writer does not count as written, and the next write goes over them
     /// (decision 11). A longer copy takes `@memcpy`, a call.
     pub inline fn write_first(self: *Writer, window: []const u8, len: usize) error{NoSpaceLeft}!void {
         assert(len <= window.len);
-        const room = self.room_len();
-        if (len > room) return error.NoSpaceLeft;
+        const space = self.space_len();
+        if (len > space) return error.NoSpaceLeft;
         const move_len = constants.write_first_move_len;
-        if (len <= move_len and window.len >= move_len and room >= move_len) {
+        if (len <= move_len and window.len >= move_len and space >= move_len) {
             self.octets[self.position..][0..move_len].* = window[0..move_len].*;
         } else {
             @memcpy(self.octets[self.position..][0..len], window[0..len]);
@@ -70,7 +70,7 @@ pub const Writer = struct {
 
     /// Writes as much of `octets` as fits and returns how many it wrote.
     pub fn write_partial(self: *Writer, octets: []const u8) usize {
-        const len = @min(octets.len, self.room_len());
+        const len = @min(octets.len, self.space_len());
         @memcpy(self.octets[self.position..][0..len], octets[0..len]);
         self.position += len;
         return len;
@@ -80,7 +80,7 @@ pub const Writer = struct {
     /// they copy inline, with no call (decision 70). A codec whose writes are long or few keeps
     /// `write_all`: inline, the copy made the Zstandard encoder's small frames slower on x86-64.
     pub fn write_all_short(self: *Writer, octets: []const u8) error{NoSpaceLeft}!void {
-        if (octets.len > self.room_len()) return error.NoSpaceLeft;
+        if (octets.len > self.space_len()) return error.NoSpaceLeft;
         copy(self.octets[self.position..][0..octets.len], octets);
         self.position += octets.len;
         assert(self.position <= self.octets.len);
@@ -88,7 +88,7 @@ pub const Writer = struct {
 
     /// `write_partial`, for octets that are most often short, as `write_all_short` is.
     pub fn write_partial_short(self: *Writer, octets: []const u8) usize {
-        const len = @min(octets.len, self.room_len());
+        const len = @min(octets.len, self.space_len());
         copy(self.octets[self.position..][0..len], octets[0..len]);
         self.position += len;
         return len;
@@ -143,7 +143,7 @@ test "write_all refuses what does not fit and writes nothing of it" {
     var writer = Writer.init(&buffer);
     try writer.write_all("oct");
     try testing.expectError(error.NoSpaceLeft, writer.write_all("ets"));
-    try testing.expectEqual(2, writer.room_len());
+    try testing.expectEqual(2, writer.space_len());
     try testing.expectEqualStrings("oct", writer.written());
 }
 
@@ -169,7 +169,7 @@ test "write_all_short refuses what does not fit and writes nothing of it" {
     var writer = Writer.init(&buffer);
     try writer.write_all_short("oct");
     try testing.expectError(error.NoSpaceLeft, writer.write_all_short("ets"));
-    try testing.expectEqual(2, writer.room_len());
+    try testing.expectEqual(2, writer.space_len());
     try testing.expectEqualStrings("oct", writer.written());
 }
 
@@ -216,7 +216,7 @@ fn first_test_source() []const u8 {
     return source;
 }
 
-test "write_first writes a window's first octets, moving past them only into room it does not count" {
+test "write_first writes a window's first octets, moving past them only into space it does not count" {
     const source = first_test_source();
     var buffer: [first_test_window.len]u8 = @splat(0);
     var writer = Writer.init(&buffer);
@@ -232,19 +232,19 @@ test "write_first writes a window's first octets, moving past them only into roo
     try testing.expectEqualStrings(first_test_window, long_writer.written());
 }
 
-test "write_first refuses what does not fit, and copies alone where the window or the room is short" {
+test "write_first refuses what does not fit, and copies alone where the window or the space is short" {
     const source = first_test_source();
     var buffer: [constants.write_first_move_len]u8 = @splat(0);
     var writer = Writer.init(&buffer);
-    // The first write has a whole move's room, and leaves the window's next octets past its own.
+    // The first write has a whole move's space, and leaves the window's next octets past its own.
     try writer.write_first(source, 4);
     try testing.expectEqualStrings(source[0..constants.write_first_move_len], &buffer);
-    // The room left is shorter than a move: the copy writes the token's octets alone, and leaves
+    // The space left is shorter than a move: the copy writes the token's octets alone, and leaves
     // the first move's octets past them.
     try writer.write_first(source[20..], 3);
     try testing.expectEqualStrings("abcduvw", writer.written());
     try testing.expectEqual(first_test_window[writer.position], buffer[writer.position]);
-    try testing.expectError(error.NoSpaceLeft, writer.write_first(source, writer.room_len() + 1));
+    try testing.expectError(error.NoSpaceLeft, writer.write_first(source, writer.space_len() + 1));
     try testing.expectEqualStrings("abcduvw", writer.written());
     // A window shorter than a move, and one a move long at the source's end: the copy reads the
     // window's octets alone.

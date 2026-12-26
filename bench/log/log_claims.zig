@@ -177,7 +177,7 @@ pub fn report_served(arena: std.mem.Allocator, io: std.Io, out: *std.Io.Writer, 
     try out.print("\n", .{});
 }
 
-/// The bytes of a record of one value of text: room for each byte of the value as an escape.
+/// The bytes of a record of one value of text: space for each byte of the value as an escape.
 const text_buffer_len = 1 << 13;
 
 /// The longest text that a row takes from one corpus file, and the shortest it takes at all, as

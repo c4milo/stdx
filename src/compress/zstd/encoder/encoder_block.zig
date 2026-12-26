@@ -75,7 +75,7 @@ fn repeats_one_octet(block: []const u8) bool {
     return true;
 }
 
-/// Parses `block` and writes it as a Compressed_Block's sections into room one octet short of
+/// Parses `block` and writes it as a Compressed_Block's sections into space one octet short of
 /// the block's own length. Returns false, and puts the state back, when the sections do not fit.
 fn try_compressed(self: anytype, writer: *codec.Writer, block: []const u8) bool {
     const saved_repeats = self.repeats;
@@ -83,13 +83,13 @@ fn try_compressed(self: anytype, writer: *codec.Writer, block: []const u8) bool 
     var parsed: encoder_match.Block = .{ .sequences = &self.sequences, .literals = &self.literals, .literals_len = 0, .repeats = &self.repeats };
     self.matcher.parse(&self.window, self.encoded_end, self.filled_end, &parsed);
     // RFC 8878 §3.1.1.2.4 advises a Raw_Block where the compressed one is no smaller.
-    var room = codec.Writer.init(writer.octets[writer.position..][0 .. block.len - 1]);
-    write_sections(self, &room, parsed.literals[0..parsed.literals_len]) catch {
+    var space = codec.Writer.init(writer.octets[writer.position..][0 .. block.len - 1]);
+    write_sections(self, &space, parsed.literals[0..parsed.literals_len]) catch {
         self.repeats = saved_repeats;
         return false;
     };
     if (self.sequences.count > 0) self.tables.commit();
-    writer.position += room.position;
+    writer.position += space.position;
     return true;
 }
 

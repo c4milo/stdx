@@ -2,7 +2,7 @@
 //! (decision 80), against the walks at 16. The decoder's `copy_rest` and `walk_stretch` must take
 //! and write the same octets, or leave the string to the checked path, at both widths; the
 //! encoder's `copy_escaped` must write the same octets, or leave the string, at both. Plain ASCII
-//! with a stop at every lane of three passes; inputs and rooms of every length around a pass's
+//! with a stop at every lane of three passes; inputs and spaces of every length around a pass's
 //! edge; and seeded text whose runs between escapes vary in length, as silesia/reymont's do.
 
 const std = @import("std");
@@ -25,8 +25,8 @@ const passes = 3;
 /// The longest string a test walks: `passes` passes and a block of 16 past them.
 const string_len_max = passes * pass_len + constants.vector_len;
 
-/// The rooms each string is copied into.
-const room_count = 6;
+/// The spaces each string is copied into.
+const space_count = 6;
 
 /// A string of `len` octets of `filler`, closed by a quotation mark at `len`.
 fn ascii_string(storage: []u8, len: usize, filler: u8) []u8 {
@@ -35,8 +35,8 @@ fn ascii_string(storage: []u8, len: usize, filler: u8) []u8 {
     return storage[0 .. len + 1];
 }
 
-/// The rooms a string of `len` octets is copied into: every one, and those around a pass's edge.
-fn rooms(len: usize) [room_count]usize {
+/// The spaces a string of `len` octets is copied into: every one, and those around a pass's edge.
+fn spaces(len: usize) [space_count]usize {
     return .{ len + 1, len, len -| 1, pass_len + 1, pass_len, pass_len - 1 };
 }
 
@@ -46,18 +46,18 @@ test "a stop at every lane of three passes stops both widths alike" {
             var storage: [string_len_max + 8]u8 = undefined;
             const string = ascii_string(&storage, string_len_max, 'a');
             @memcpy(string[lane..][0..stop.len], stop);
-            for (rooms(string.len)) |room_len| try wide_test.expect_same_copy(string, @min(room_len, string.len));
+            for (spaces(string.len)) |space_len| try wide_test.expect_same_copy(string, @min(space_len, string.len));
         }
     }
 }
 
-test "inputs and rooms of every length around a pass's edge stop both walks alike" {
+test "inputs and spaces of every length around a pass's edge stop both walks alike" {
     var storage: [string_len_max + 8]u8 = undefined;
     // Escapes 40 octets apart, so a pass holds one or none, and a run crosses a pass's edge.
     const text = ("a" ** 38 ++ "\\n") ** 7;
     @memcpy(storage[0..string_len_max], text[0..string_len_max]);
     for (0..string_len_max + 1) |len| {
-        for (rooms(len)) |room_len| try wide_test.expect_same_walk(storage[0..len], @min(room_len, string_len_max));
+        for (spaces(len)) |space_len| try wide_test.expect_same_walk(storage[0..len], @min(space_len, string_len_max));
     }
 }
 
@@ -67,8 +67,8 @@ test "the encoder escapes or leaves a stop at every lane of three passes alike a
             var storage: [string_len_max + 8]u8 = undefined;
             const string = ascii_string(&storage, string_len_max, 'a')[0..string_len_max];
             @memcpy(string[lane..][0..stop.len], stop);
-            const room_lens = [_]usize{ 6 * string_len_max, string.len + 1, string.len, pass_len + 1, pass_len, pass_len - 1 };
-            for (room_lens) |room_len| try wide_test.expect_same_escape(string, room_len);
+            const space_lens = [_]usize{ 6 * string_len_max, string.len + 1, string.len, pass_len + 1, pass_len, pass_len - 1 };
+            for (space_lens) |space_len| try wide_test.expect_same_escape(string, space_len);
         }
     }
 }
@@ -110,8 +110,8 @@ test "seeded text with runs of every length between escapes copies alike at both
         var storage: [string_len_max + 8]u8 = undefined;
         const len = seeded_text(&generator, storage[0..string_len_max], &between);
         storage[len] = constants.quotation_mark;
-        const room_len: usize = @intCast(generator.below(len + 2));
-        try wide_test.expect_same_copy(storage[0 .. len + 1], room_len);
+        const space_len: usize = @intCast(generator.below(len + 2));
+        try wide_test.expect_same_copy(storage[0 .. len + 1], space_len);
     }
 }
 
@@ -120,8 +120,8 @@ test "the encoder writes seeded text with runs of every length alike at both wid
         var generator = codec.testing.split.Generator.init(seed);
         var storage: [string_len_max]u8 = undefined;
         const len = seeded_text(&generator, &storage, &raw_between);
-        const room_len: usize = if (generator.below(2) == 0) 6 * string_len_max else @intCast(generator.below(2 * len + 2));
-        try wide_test.expect_same_escape(storage[0..len], room_len);
+        const space_len: usize = if (generator.below(2) == 0) 6 * string_len_max else @intCast(generator.below(2 * len + 2));
+        try wide_test.expect_same_escape(storage[0..len], space_len);
     }
 }
 
@@ -135,14 +135,14 @@ test "a run of plain ASCII of 257 passes copies alike at both widths" {
     const level = wide.Level.of(platform.CpuFeatures.detect());
     var storage: [long_len + 1]u8 = undefined;
     const string = ascii_string(&storage, long_len, 'l');
-    var narrow_room: [long_len + 1]u8 = undefined;
-    var wide_room: [long_len + 1]u8 = undefined;
-    const by_narrow = loop_string.copy_rest(claims.vector, constants.vector_len, level, string, &narrow_room);
-    const by_wide = loop_string.copy_rest(claims.vector, wide_walk.block_len, level, string, &wide_room);
+    var narrow_space: [long_len + 1]u8 = undefined;
+    var wide_space: [long_len + 1]u8 = undefined;
+    const by_narrow = loop_string.copy_rest(claims.vector, constants.vector_len, level, string, &narrow_space);
+    const by_wide = loop_string.copy_rest(claims.vector, wide_walk.block_len, level, string, &wide_space);
     try testing.expectEqual(by_narrow, by_wide);
-    try testing.expectEqualSlices(u8, narrow_room[0..long_len], wide_room[0..long_len]);
-    const escaped_narrow = encoder_string.copy_escaped(claims.vector, constants.vector_len, level, string[0..long_len], &narrow_room);
-    const escaped_wide = encoder_string.copy_escaped(claims.vector, wide_walk.block_len, level, string[0..long_len], &wide_room);
+    try testing.expectEqualSlices(u8, narrow_space[0..long_len], wide_space[0..long_len]);
+    const escaped_narrow = encoder_string.copy_escaped(claims.vector, constants.vector_len, level, string[0..long_len], &narrow_space);
+    const escaped_wide = encoder_string.copy_escaped(claims.vector, wide_walk.block_len, level, string[0..long_len], &wide_space);
     try testing.expectEqual(escaped_narrow, escaped_wide);
-    try testing.expectEqualSlices(u8, narrow_room[0..long_len], wide_room[0..long_len]);
+    try testing.expectEqualSlices(u8, narrow_space[0..long_len], wide_space[0..long_len]);
 }

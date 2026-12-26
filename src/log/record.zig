@@ -217,7 +217,7 @@ pub fn caller_file(path: []const u8) []const u8 {
 const testing = std.testing;
 const claim_sets = @import("claims.zig").test_sets;
 
-/// The room of each record that a test writes.
+/// The space of each record that a test writes.
 const test_buffer_len = 256;
 
 fn expect_record(expected: []const u8, comptime level: Level, head: *const Head, stamp: *const Stamp, comptime message: []const u8, fields: anytype) !void {
@@ -319,7 +319,7 @@ test "the level's text and its filter" {
     }
 }
 
-test "a record with no room fails at each length, and writes nothing past the buffer" {
+test "a record with no space fails at each length, and writes nothing past the buffer" {
     const expected = "level=info prefix=api msg=served path=\"/a b\"\n";
     const head: Head = .{ .prefix = "api", .context = "", .value_len_max = 64, .keyed_hash = &mask.no_keyed_hash };
     for (0..expected.len) |len| {

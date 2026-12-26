@@ -1,6 +1,6 @@
 //! The copies of the Zstandard decoder's sequence execution fast path (decision 16, claim Z4 of
 //! decision 14): literal runs and matches moved `constants.copy_chunk_len` octets at a time into the
-//! caller's output, overrunning by less than a chunk into the room the fast path's margin leaves.
+//! caller's output, overrunning by less than a chunk into the space the fast path's margin leaves.
 //!
 //! A copy slices each side once for all its chunks, so one bounds check covers them, and asserts
 //! nothing: it runs once per sequence, and decision 17 keeps assertions out of per-symbol loops.
@@ -73,7 +73,7 @@ pub inline fn fill_run(comptime claims: Claims, output: []u8, target: usize, oct
 }
 
 /// Copies `len` octets to `target` from `distance` before it, a distance of 1 or more: in chunks
-/// of `copy_chunk_len` or `copy_word_len` where the distance leaves room for one, by
+/// of `copy_chunk_len` or `copy_word_len` where the distance leaves space for one, by
 /// `copy_pattern` below that, and exactly without the claim. A chunk may write less than its length
 /// past `len`, into the margin, and reads only octets written before.
 pub inline fn copy_within(comptime claims: Claims, output: []u8, target: usize, distance: usize, len: usize) void {
@@ -100,7 +100,7 @@ pub inline fn copy_within(comptime claims: Claims, output: []u8, target: usize, 
 pub const chunk_pair_len = constants.copy_chunk_len + constants.copy_chunk_len;
 
 /// Copies `len` octets to `target` from `distance` before it two chunks at a time, for a caller that
-/// found the distance and the output's room past the match at least `chunk_pair_len`: each pair
+/// found the distance and the output's space past the match at least `chunk_pair_len`: each pair
 /// reads octets written before it, and the last passes `len` by less than a pair. A long match
 /// moves half as many times as in single chunks.
 pub inline fn copy_chunk_pairs(output: []u8, target: usize, distance: usize, len: usize) void {
@@ -132,7 +132,7 @@ pub fn copy_from_window(comptime Window: type, comptime claims: Claims, window: 
 
 /// Whether `copy_from_window_chunks` can copy a match of `len` octets from `distance` before a
 /// target past the call's own `own_len` octets: the window reaches that far, and the window's part
-/// does not wrap past the end of its ring and leaves the ring a chunk's room past it.
+/// does not wrap past the end of its ring and leaves the ring a chunk's space past it.
 pub inline fn window_chunks_fit(comptime Window: type, comptime claims: Claims, window: *const Window, distance: usize, own_len: usize, len: usize) bool {
     if (!claims.chunk_copies or distance - own_len > window.reach()) return false;
     const copied = @min(len, distance - own_len);

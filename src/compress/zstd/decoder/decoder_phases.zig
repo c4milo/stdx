@@ -140,13 +140,13 @@ pub fn hash_output(comptime options: DecoderOptions, self: *Self(options), outpu
 /// A raw block's octets, from the input to the output as both allow (RFC 8878 §3.1.1.2.2).
 pub fn copy_raw(comptime options: DecoderOptions, self: *Self(options), reader: *codec.Reader, output: []u8, written: *usize) Error!?Status {
     var into = sink(options, self, output, written.*);
-    const octets = reader.take_partial(@min(self.block_left, into.room()));
+    const octets = reader.take_partial(@min(self.block_left, into.space()));
     @memcpy(into.output[into.written..][0..octets.len], octets);
     into.commit(octets.len);
     written.* = into.written;
     self.block_left -= @intCast(octets.len);
     if (self.block_left == 0) return end_block(options, self, output[0..written.*]);
-    return if (reader.remaining_len() == 0) .needs_input else .needs_room;
+    return if (reader.remaining_len() == 0) .needs_input else .needs_space;
 }
 
 /// A repeated block's one octet (RFC 8878 §3.1.1.2.2).
@@ -156,16 +156,16 @@ pub fn read_repeated_octet(comptime options: DecoderOptions, self: *Self(options
     return null;
 }
 
-/// A repeated block's octet, Block_Size times, as the output has room (RFC 8878 §3.1.1.2.2).
+/// A repeated block's octet, Block_Size times, as the output has space (RFC 8878 §3.1.1.2.2).
 pub fn write_repeated(comptime options: DecoderOptions, self: *Self(options), output: []u8, written: *usize) Error!?Status {
     var into = sink(options, self, output, written.*);
-    const len = @min(self.block_left, into.room());
+    const len = @min(self.block_left, into.space());
     @memset(into.output[into.written..][0..len], self.repeated);
     into.commit(len);
     written.* = into.written;
     self.block_left -= @intCast(len);
     if (self.block_left == 0) return end_block(options, self, output[0..written.*]);
-    return .needs_room;
+    return .needs_space;
 }
 
 /// A compressed block's octets, gathered until it is whole, then its sections read (RFC 8878
@@ -198,7 +198,7 @@ fn execute_in_input(comptime options: DecoderOptions, self: *Self(options), read
     if (ended) return end_block(options, self, output[0..written.*]);
     @memcpy(self.block_octets[0..octets.len], octets);
     self.phase = .execute;
-    return .needs_room;
+    return .needs_space;
 }
 
 /// The block's context, with its octets at `octets`: the state's, or the call's input (Z5).
@@ -217,12 +217,12 @@ fn context(comptime options: DecoderOptions, self: *Self(options), octets: []con
     };
 }
 
-/// A compressed block's sequences, as the output has room (RFC 8878 §3.1.1.4).
+/// A compressed block's sequences, as the output has space (RFC 8878 §3.1.1.4).
 pub fn execute(comptime options: DecoderOptions, self: *Self(options), output: []u8, written: *usize) Error!?Status {
     var into = sink(options, self, output, written.*);
     const ended = try block.execute(options.paths, @TypeOf(self.window), &self.run, context(options, self, self.block_octets[0..self.block_len]), &into);
     written.* = into.written;
-    if (!ended) return .needs_room;
+    if (!ended) return .needs_space;
     return end_block(options, self, output[0..written.*]);
 }
 

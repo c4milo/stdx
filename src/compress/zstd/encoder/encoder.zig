@@ -7,7 +7,7 @@
 //! ends a block at the input's end, and a finish ends the last. So where a block ends depends on
 //! the input and its flush points alone, never on how the caller split them across calls
 //! (invariant 5). A block goes into the encoder's own buffer, as its Block_Header states its size
-//! (decision 12), and leaves it as the caller's output has room.
+//! (decision 12), and leaves it as the caller's output has space.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -59,7 +59,7 @@ pub fn Encoder(comptime options: EncoderOptions) type {
         literals: [constants.block_len_max]u8,
         tables: encoder_sequences.State,
         literals_scratch: encoder_literals.Scratch,
-        /// The frame's header, a block and the checksum, as they wait for the caller's room.
+        /// The frame's header, a block and the checksum, as they wait for the caller's space.
         out: [constants.magic_len + constants.frame_header_len_max + constants.block_header_len + constants.block_len_max + constants.checksum_len]u8,
         out_start: usize,
         out_end: usize,
@@ -117,7 +117,7 @@ pub fn Encoder(comptime options: EncoderOptions) type {
             const progress = self.encode(input, output, .finish);
             return switch (progress.status) {
                 .done => progress.written,
-                .needs_room => error.NoSpaceLeft,
+                .needs_space => error.NoSpaceLeft,
                 // `finish` takes all the input it is given.
                 .needs_input => unreachable,
             };
@@ -157,7 +157,7 @@ fn run(self: anytype, input: []const u8, writer: *codec.Writer, consumed: *usize
     for (0..rounds_max) |_| {
         if (self.out_start < self.out_end) {
             self.out_start += writer.write_partial(self.out[self.out_start..self.out_end]);
-            if (self.out_start < self.out_end) return .needs_room;
+            if (self.out_start < self.out_end) return .needs_space;
         }
         if (self.last_written) {
             self.done = true;
@@ -186,12 +186,12 @@ fn run(self: anytype, input: []const u8, writer: *codec.Writer, consumed: *usize
     unreachable;
 }
 
-/// Copies as much of `input` into the window as the block not yet encoded has room for,
+/// Copies as much of `input` into the window as the block not yet encoded has space for,
 /// sliding the window first when it is full. Returns the octets taken.
 fn take(self: anytype, input: []const u8) usize {
     if (self.encoded_end + constants.block_len_max > self.window.len) slide(self);
-    const room = self.encoded_end + constants.block_len_max - self.filled_end;
-    const len = @min(room, input.len);
+    const space = self.encoded_end + constants.block_len_max - self.filled_end;
+    const len = @min(space, input.len);
     @memcpy(self.window[self.filled_end..][0..len], input[0..len]);
     self.filled_end += len;
     return len;

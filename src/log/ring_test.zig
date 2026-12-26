@@ -20,7 +20,7 @@ const log_at = @import("record_writer_test.zig").log_at;
 /// The storage of each ring of a test: the least that a ring takes.
 const Storage = [constants.record_len_max]u8;
 
-/// The room of the records of a test: four of the least buffer of a drain.
+/// The space of the records of a test: four of the least buffer of a drain.
 const buffers_per_test = 4;
 const buffer_len = buffers_per_test * constants.record_len_max;
 

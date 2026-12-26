@@ -134,7 +134,7 @@ fn moved_map_stream(stream: *Stream) u64 {
 /// The count of the calls that decode `input` an octet at a time, and the most one call took.
 const Calls = struct { work: u64, call_work_max: u64, written: usize };
 
-/// Decodes `input` an octet at a time into room for `output_len`, and requires every call to stay
+/// Decodes `input` an octet at a time into space for `output_len`, and requires every call to stay
 /// within the bound.
 fn decode_by_octets(input: []const u8, output_len: usize) !Calls {
     var decoder: Decoder = undefined;
@@ -321,9 +321,9 @@ test "literals of no bits cost one each, the bound per octet written" {
     var decoder: Decoder = undefined;
     decoder.init(platform.CpuFeatures.detect());
     var output: [free_literals]u8 = undefined;
-    // With no room, the call takes the whole stream and stops at the first literal.
+    // With no space, the call takes the whole stream and stops at the first literal.
     const first = try decoder.decode(stream.written(), output[0..0]);
-    try testing.expectEqual(.needs_room, first.status);
+    try testing.expectEqual(.needs_space, first.status);
     try testing.expectEqual(stream.written().len, first.consumed);
     try testing.expectEqual(header_work, decoder.state.work);
     const rest = try decoder.decode("", &output);

@@ -19,36 +19,36 @@ const indented: Options = .{ .framing = .text, .whitespace = .indent_2, .null_me
 const indented_omitted: Options = .{ .framing = .text, .whitespace = .indent_2, .null_members = .omitted };
 const compact_omitted: Options = .{ .framing = .text, .whitespace = .minified, .null_members = .omitted };
 
-/// The room of the longest text a test writes.
+/// The space of the longest text a test writes.
 const output_len = 1024;
-/// The seeded splits each text is written under, and the most bytes of room a call of one gets.
+/// The seeded splits each text is written under, and the most bytes of space a call of one gets.
 const split_cases = 200;
-const split_room_max = 9;
-/// The seed of the splits, and the calls a split takes for each byte of the room at the most.
+const split_space_max = 9;
+/// The seed of the splits, and the calls a split takes for each byte of the space at the most.
 const split_seed = 61;
 const split_calls_per_byte = 4;
 
-/// Writes `value` with as much room a call as `generator` draws, up to `room_max` bytes, and
+/// Writes `value` with as much space a call as `generator` draws, up to `space_max` bytes, and
 /// returns the text.
-fn encode_split(comptime T: type, value: *const T, options: Options, output: []u8, generator: *codec.testing.split.Generator, room_max: u64) ![]u8 {
+fn encode_split(comptime T: type, value: *const T, options: Options, output: []u8, generator: *codec.testing.split.Generator, space_max: u64) ![]u8 {
     var state: value_encoder.ValueEncoder(T) = undefined;
     state.init(options, platform.CpuFeatures.none());
     var written: usize = 0;
-    // A drawn piece may have no room, so the last call takes the rest whatever the draws were.
+    // A drawn piece may have no space, so the last call takes the rest whatever the draws were.
     const calls = split_calls_per_byte * output.len;
     for (0..calls) |call| {
-        const drawn = @min(written + @as(usize, @intCast(generator.between(0, room_max))), output.len);
+        const drawn = @min(written + @as(usize, @intCast(generator.between(0, space_max))), output.len);
         const end = if (call + 1 == calls) output.len else drawn;
         const progress = try state.encode(value, output[written..end]);
         written += progress.written;
         if (progress.status == .done) return output[0..written];
-        try testing.expectEqual(codec.Status.needs_room, progress.status);
+        try testing.expectEqual(codec.Status.needs_space, progress.status);
     }
     return error.TestNoProgress;
 }
 
-/// Requires `value` to encode to `expected` under `options`: whole, with one byte of room a call
-/// at the most, and under every seeded split of the output. A room one byte short of the text is
+/// Requires `value` to encode to `expected` under `options`: whole, with one byte of space a call
+/// at the most, and under every seeded split of the output. A space one byte short of the text is
 /// `error.NoSpaceLeft`.
 fn expect_text(comptime T: type, value: *const T, options: Options, expected: []const u8) !void {
     var output: [output_len]u8 = undefined;
@@ -57,7 +57,7 @@ fn expect_text(comptime T: type, value: *const T, options: Options, expected: []
     var generator = codec.testing.split.Generator.init(split_seed);
     try testing.expectEqualStrings(expected, try encode_split(T, value, options, &output, &generator, 1));
     for (0..split_cases) |_| {
-        try testing.expectEqualStrings(expected, try encode_split(T, value, options, &output, &generator, split_room_max));
+        try testing.expectEqualStrings(expected, try encode_split(T, value, options, &output, &generator, split_space_max));
     }
 }
 

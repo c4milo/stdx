@@ -138,7 +138,7 @@ pub fn operation(arena: std.mem.Allocator, candidate: anytype, inputs: []const [
 }
 
 /// One stream a part of `input`, each encoded once by `encoder`, whose `bound(part_len)` is the
-/// most octets a part's stream takes and whose `encode(part, room)` returns the octets it wrote,
+/// most octets a part's stream takes and whose `encode(part, space)` returns the octets it wrote,
 /// or null. The streams lie one after another in storage of their own.
 pub fn streams(arena: std.mem.Allocator, input: Input, encoder: anytype) ![]const []const u8 {
     const bound = encoder.bound(input.part_len);
@@ -323,10 +323,10 @@ const Doubling = struct {
         return 2 * part_len + 3;
     }
 
-    pub fn encode(self: Doubling, part: []const u8, room: []u8) ?usize {
+    pub fn encode(self: Doubling, part: []const u8, space: []u8) ?usize {
         if (self.refuses == part[0]) return null;
-        @memcpy(room[0..part.len], part);
-        @memcpy(room[part.len..][0..part.len], part);
+        @memcpy(space[0..part.len], part);
+        @memcpy(space[part.len..][0..part.len], part);
         return 2 * part.len;
     }
 

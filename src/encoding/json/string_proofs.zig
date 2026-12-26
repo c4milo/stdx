@@ -153,7 +153,7 @@ fn is_cut(text: []const u8, framing: json.Framing) bool {
     return item == null;
 }
 
-/// An output with no room for all of an escaped character. The call writes what fits and takes no byte,
+/// An output with no space for all of an escaped character. The call writes what fits and takes no byte,
 /// and the next call goes on where it stopped. With the rest written, the string goes on as before.
 pub fn proof_a_full_output_loses_nothing() void {
     var decoder = at_rest(.text);
@@ -168,20 +168,20 @@ pub fn proof_a_full_output_loses_nothing() void {
     sapo.assume(next[0] >= rules.rfc.first_unescaped and next[0] < rules.rfc.first_non_ascii and next[0] != '"' and next[0] != '\\');
 
     var output: [character_len_max + 1]u8 = undefined;
-    const room = sapo.any(usize);
-    sapo.assume(room <= output.len);
+    const space = sapo.any(usize);
+    sapo.assume(space <= output.len);
     var reader = codec.Reader.init(&next);
-    var writer = codec.Writer.init(output[0..room]);
+    var writer = codec.Writer.init(output[0..space]);
     const outcome = content(json.claims.scalar, &decoder, &reader, &writer) catch {
         return sapo.assert(false, "the output breaks no rule");
     };
     const rest = len - written;
     const place = sapo.any(usize);
-    if (place < @min(rest, room)) sapo.assert(output[place] == bytes[written + place], "the character goes on where it stopped");
-    if (room <= rest) {
-        sapo.assert(outcome.status == .needs_room and writer.position == room and reader.remaining_len() == 1, "a full output takes no byte of the text");
-        if (room < rest) sapo.assert(decoder.pending_len == len and decoder.pending_written == written + room and std.meta.eql(decoder.pending, bytes), "the rest waits for the next call");
-        if (room == rest) sapo.assert(is_after(&decoder, "", .text), "the decoder rests after the character");
+    if (place < @min(rest, space)) sapo.assert(output[place] == bytes[written + place], "the character goes on where it stopped");
+    if (space <= rest) {
+        sapo.assert(outcome.status == .needs_space and writer.position == space and reader.remaining_len() == 1, "a full output takes no byte of the text");
+        if (space < rest) sapo.assert(decoder.pending_len == len and decoder.pending_written == written + space and std.meta.eql(decoder.pending, bytes), "the rest waits for the next call");
+        if (space == rest) sapo.assert(is_after(&decoder, "", .text), "the decoder rests after the character");
     } else {
         sapo.assert(outcome.status == .needs_input and writer.position == rest + 1 and output[rest] == next[0], "the string goes on");
         sapo.assert(is_after(&decoder, "", .text), "the decoder rests after both characters");

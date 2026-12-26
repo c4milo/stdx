@@ -152,14 +152,14 @@ fn check_whole(comptime level: u4, comptime with_checksum: bool, run: *Run, name
     const state = try run.arena.create(E);
     defer run.arena.destroy(state);
     state.init(platform.CpuFeatures.detect());
-    const written = state.encode_all(input, run.encoded) catch return fail(run, name, level, "encode_all ran out of room");
+    const written = state.encode_all(input, run.encoded) catch return fail(run, name, level, "encode_all ran out of space");
     if (written > E.encoded_len_max(input.len)) return fail(run, name, level, "the output passed encoded_len_max");
     const frame = run.encoded[0..written];
     try check_decoders(level, run, name, input, frame);
     // The next frame begun with `start`, the last one's entries in the tables, writes the same
     // octets (decision 60).
     state.start();
-    const again = state.encode_all(input, run.split) catch return fail(run, name, level, "encode_all after start ran out of room");
+    const again = state.encode_all(input, run.split) catch return fail(run, name, level, "encode_all after start ran out of space");
     if (!std.mem.eql(u8, frame, run.split[0..again])) fail(run, name, level, "a frame begun with start wrote other octets");
     var digest: [std.crypto.hash.sha2.Sha256.digest_length]u8 = undefined;
     std.crypto.hash.sha2.Sha256.hash(frame, &digest, .{});

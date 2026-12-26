@@ -44,7 +44,7 @@ pub fn Encoder(comptime options: deflate.EncoderOptions) type {
             const progress = self.encode(input, output, .finish);
             return switch (progress.status) {
                 .done => progress.written,
-                .needs_room => error.NoSpaceLeft,
+                .needs_space => error.NoSpaceLeft,
                 .needs_input => unreachable,
             };
         }
@@ -82,7 +82,7 @@ fn run(comptime options: deflate.EncoderOptions, self: *Encoder(options), input:
         switch (self.phase) {
             .header => {
                 const octets = header(options.level);
-                if (!write_field(self, writer, &octets)) return .needs_room;
+                if (!write_field(self, writer, &octets)) return .needs_space;
                 self.phase = .stream;
             },
             .stream => {
@@ -97,7 +97,7 @@ fn run(comptime options: deflate.EncoderOptions, self: *Encoder(options), input:
                 var octets: [constants.trailer_len]u8 = undefined;
                 // RFC 1950 §2.2: ADLER32, most significant octet first (§2.1).
                 std.mem.writeInt(u32, &octets, self.adler32, .big);
-                if (!write_field(self, writer, &octets)) return .needs_room;
+                if (!write_field(self, writer, &octets)) return .needs_space;
                 self.phase = .done;
                 return .done;
             },

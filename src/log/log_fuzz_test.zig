@@ -435,16 +435,16 @@ fn expect_cut(bytes: []const u8, value_len_max: u32, read: []const u8) !void {
     try expect_cut_to(bytes, value_len_max, read);
 }
 
-/// Checks that `read` is a cut of `bytes`, longer than `room`, then the cut mark. A cut keeps `room`
+/// Checks that `read` is a cut of `bytes`, longer than `space`, then the cut mark. A cut keeps `space`
 /// bytes at most, and backs up over the continuation bytes of one character at most.
-fn expect_cut_to(bytes: []const u8, room: usize, read: []const u8) !void {
-    assert(bytes.len >= room);
+fn expect_cut_to(bytes: []const u8, space: usize, read: []const u8) !void {
+    assert(bytes.len >= space);
     var expected: [string_len_max * replacement.len]u8 = undefined;
     try testing.expect(std.mem.endsWith(u8, read, constants.cut_mark));
     const kept = read[0 .. read.len - constants.cut_mark.len];
     for (0..continuation_len_max + 1) |back| {
-        if (back > room) break;
-        const kept_len = room - back;
+        if (back > space) break;
+        const kept_len = space - back;
         if (!std.mem.eql(u8, replaced(bytes[0..kept_len], &expected), kept)) continue;
         // A cut of UTF-8 keeps whole characters (RFC 3629 §3).
         if (std.unicode.utf8ValidateSlice(bytes)) try testing.expect(std.unicode.utf8ValidateSlice(bytes[0..kept_len]));

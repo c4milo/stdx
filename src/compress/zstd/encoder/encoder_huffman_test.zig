@@ -96,7 +96,7 @@ test "literals over 128 take the FSE-compressed description" {
     try expect_round_trip(&message);
 }
 
-test "deep trees whose repair overshoots get their room back, and stay whole" {
+test "deep trees whose repair overshoots get their space back, and stay whole" {
     // Counts that grow by a seeded factor, reset now and then: Huffman's tree passes 11 bits, and
     // bringing its leaves up to 11 often leaves the code short, which the repair fills again.
     var generator = codec.testing.split.Generator.init(12);

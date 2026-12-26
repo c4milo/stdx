@@ -375,7 +375,7 @@ test "a stream that ends or flushes as the window fills gives the same octets un
 /// The lengths at which the input fills the window: the first fill, and the fill after a slide.
 const window_full_lens = [_]usize{ constants.encoder_window_len, constants.encoder_window_len + constants.window_len };
 
-/// Room for the stream of the longest input there with one flush in it. The flush adds at most two
+/// Space for the stream of the longest input there with one flush in it. The flush adds at most two
 /// blocks' headers, the block it cuts short and its empty stored block, which an empty stream's
 /// `encoded_len_max` counts.
 const window_full_output_len = encoder_module.Encoder(.{}).encoded_len_max(window_full_lens[window_full_lens.len - 1]) +

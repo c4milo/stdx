@@ -33,11 +33,11 @@ const orders_text =
 ;
 
 pub fn main() !void {
-    var room: [256]u8 = undefined;
-    var writer: std.Io.Writer = .fixed(&room);
+    var space: [256]u8 = undefined;
+    var writer: std.Io.Writer = .fixed(&space);
     try write_orders(&writer, &.{ .name = "Ada" }, &.{.{ .number = 7, .title = "Nuts & bolts", .is_late = true }});
     if (!std.mem.eql(u8, writer.buffered(), orders_text)) return error.PageDiffers;
-    writer = .fixed(&room);
+    writer = .fixed(&space);
     try template.Page("<b>{{price}}</b>", &.{}).write(&writer, &.{ .price = Price{ .cents = 1205 } });
     if (!std.mem.eql(u8, writer.buffered(), "<b>12.05</b>")) return error.PriceDiffers;
 }

@@ -104,7 +104,7 @@ inline fn found_at(comptime level: constants.Level, comptime cheap: bool, self: 
 }
 
 /// Takes the waiting match when it is worth at least the `current` one, or holds it where the
-/// gate and the block's room let it; else adds the position before as a literal and lets
+/// gate and the block's space let it; else adds the position before as a literal and lets
 /// `current` wait.
 fn decide_lazy(comptime level: constants.Level, comptime cheap: bool, self: *Matcher(level), costs: CostsOf(cheap), symbols: *Appender(level.runtime_safety), state: *State, current: Match) void {
     @setRuntimeSafety(level.runtime_safety);

@@ -152,7 +152,7 @@ while (true) {
 ```
 
 The rules the loop relies on are invariants 7, 8 and 11: `needs_input` means all input was taken,
-`needs_room` means the output is full, every call makes progress or says why not, and `done` comes
+`needs_space` means the output is full, every call makes progress or says why not, and `done` comes
 after the checksum.
 
 A caller whose bodies are a `std.Io.Reader` and a `std.Io.Writer` takes the adapters of decision 56
@@ -1104,7 +1104,7 @@ to 12 are reordered and nothing else changes.
 
   **The tail's words and chunks, 2026-10-04.** The fourth ruling measured: claim S15 of decision
   14, under decision 16's amendment for the DEFLATE tail loop. `refill_tail` loads 8 octets
-  while 8 remain and the buffer has room for a whole octet. `fast_copy.zig`'s `copy_in_room`
+  while 8 remain and the buffer has room for a whole octet. `fast_copy.zig`'s `copy_in_space`
   copies a match in chunks of 16 or 8 octets when the room holds what the chunks store, and
   octet by octet otherwise (650a1b7). The symbol loop and its assembly are as they were.
   - The pairs. `perf-deflate-tail`, a branch that never lands (decision 20), held the change at
@@ -1376,7 +1376,7 @@ to 12 are reordered and nothing else changes.
   runners.
   - The whole-buffer helpers of decision 11. `codec.whole` turns a call's progress into a
     `codec.Whole`, or into `error.Truncated` for `needs_input` and `error.NoSpaceLeft` for
-    `needs_room` (561a174). `decode_all` makes one call for raw DEFLATE and zlib (c564381,
+    `needs_space` (561a174). `decode_all` makes one call for raw DEFLATE and zlib (c564381,
     6d4136e). For gzip it calls `init` after each member and goes on while input remains, and the
     20 octets of the shortest member bound its loop (ff5b8e1). `encode_all` and
     `encoded_len_max` come with the encoders, from step 9.
@@ -3333,7 +3333,7 @@ to 12 are reordered and nothing else changes.
       loop loaded the match through a pointer to it. A test requires the two forms to give one
       match in three seeded inputs, at every position with more than `match_len_max` octets
       ahead. So aarch64's tests check x86-64's form.
-    - da797a7. The writer's store loop keeps the room left as one slice (`room`), and one compare
+    - da797a7. The writer's store loop keeps the room left as one slice (`space`), and one compare
       of its length is the loop's test of the room.
     - cf00305. The store loop asserted each pair's two code entries: each has code bits, and
       each value lies in its entry's range. Decision 17 rules no assertion per symbol in a fast
@@ -7876,7 +7876,7 @@ to 12 are reordered and nothing else changes.
   - `zig build test` exits 0.
   - 32 mutations, each applied, run against one module's tests or the tools' tests, and reverted.
     All 32 CAUGHT, each by a failed test, none by a compile error:
-    - `io_reader.zig`: the source read at `needs_room`; a restart without `init`; one stream
+    - `io_reader.zig`: the source read at `needs_space`; a restart without `init`; one stream
       restarted, or its trailing octets read as the end; a cut stream read as the end; a failure
       that does not stay; consumed octets not tossed; the limit ignored; the last status not kept;
       a call for no octets that decodes; the path for a writer with no buffer dropped; the reader's
@@ -7884,7 +7884,7 @@ to 12 are reordered and nothing else changes.
     - `io_writer.zig`: a flush that passes `none`; a flush or a `finish` that does not flush the
       destination; `finish` that encodes again after `done`; buffered octets not moved; buffered
       octets left behind new ones; the repeated slice ignored; written octets not advanced; a
-      flush that ends at `needs_room`; `drain` that counts octets it did not take.
+      flush that ends at `needs_space`; `drain` that counts octets it did not take.
     - The io rule: `std.Io` allowed by last segment; each of the three chains refused; the
       `Reader` chain open past its name.
     - `gzip` and `zstd` that stop after one member or frame; `deflate`, `zlib` and `brotli` that

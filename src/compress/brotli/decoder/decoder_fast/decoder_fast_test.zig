@@ -1,5 +1,5 @@
-//! The fast path's margins (decision 16): a long copy decoded into every room up to its length, so
-//! that an iteration starts at every room the output margin allows, and writes nothing past it.
+//! The fast path's margins (decision 16): a long copy decoded into every space up to its length, so
+//! that an iteration starts at every space the output margin allows, and writes nothing past it.
 
 const std = @import("std");
 const testing = std.testing;
@@ -52,27 +52,27 @@ fn long_copy_stream(stream: *Stream) void {
     for (trailer) |octet| stream.put(octet, @bitSizeOf(u8));
 }
 
-test "a long copy writes nothing past any room it is decoded into" {
+test "a long copy writes nothing past any space it is decoded into" {
     var stream: Stream = .{};
     long_copy_stream(&stream);
     const input = stream.written();
     var expected: [pattern.len + copy_len]u8 = undefined;
     for (&expected, 0..) |*octet, index| octet.* = pattern[index % pattern.len];
     var output: [expected.len]u8 = undefined;
-    for (0..expected.len + 1) |room| {
+    for (0..expected.len + 1) |space| {
         var decoder: Decoder = undefined;
         decoder.init(platform.CpuFeatures.detect());
-        const progress = try decoder.decode(input, output[0..room]);
-        try testing.expectEqual(room, progress.written);
-        try testing.expectEqualSlices(u8, expected[0..room], output[0..room]);
-        if (room == expected.len) {
+        const progress = try decoder.decode(input, output[0..space]);
+        try testing.expectEqual(space, progress.written);
+        try testing.expectEqualSlices(u8, expected[0..space], output[0..space]);
+        if (space == expected.len) {
             try testing.expectEqual(.done, progress.status);
             try testing.expectEqual(input.len - trailer.len, progress.consumed);
         }
     }
 }
 
-test "a long copy that ends the stream, past the input's margin, writes nothing past any room" {
+test "a long copy that ends the stream, past the input's margin, writes nothing past any space" {
     var stream: Stream = .{};
     long_copy_stream(&stream);
     // With no octets after the stream, the copy starts with fewer than a refill's 8 left, and the
@@ -81,13 +81,13 @@ test "a long copy that ends the stream, past the input's margin, writes nothing 
     var expected: [pattern.len + copy_len]u8 = undefined;
     for (&expected, 0..) |*octet, index| octet.* = pattern[index % pattern.len];
     var output: [expected.len]u8 = undefined;
-    for (0..expected.len + 1) |room| {
+    for (0..expected.len + 1) |space| {
         var decoder: Decoder = undefined;
         decoder.init(platform.CpuFeatures.detect());
-        const progress = try decoder.decode(input, output[0..room]);
-        try testing.expectEqual(room, progress.written);
-        try testing.expectEqualSlices(u8, expected[0..room], output[0..room]);
-        if (room == expected.len) try testing.expectEqual(.done, progress.status);
+        const progress = try decoder.decode(input, output[0..space]);
+        try testing.expectEqual(space, progress.written);
+        try testing.expectEqualSlices(u8, expected[0..space], output[0..space]);
+        if (space == expected.len) try testing.expectEqual(.done, progress.status);
     }
 }
 
@@ -100,21 +100,21 @@ test "a copy or a word's rest starts the fast path with the input short, a comma
     try testing.expect(fast.has_margin(.dictionary_copy, &bits, &writer));
     try testing.expect(!fast.has_margin(.command, &bits, &writer));
     try testing.expect(!fast.has_margin(.literal, &bits, &writer));
-    // Each needs an octet of room; each write then checks the room it stores into (decision 32).
-    var no_room = codec.Writer.init(output[1..]);
-    try testing.expect(!fast.has_margin(.copy, &bits, &no_room));
+    // Each needs an octet of space; each write then checks the space it stores into (decision 32).
+    var no_space = codec.Writer.init(output[1..]);
+    try testing.expect(!fast.has_margin(.copy, &bits, &no_space));
     const whole: [fast.input_slack]u8 = @splat(0);
     var whole_bits = codec.BitReader.init(&whole, .{});
     try testing.expect(fast.has_margin(.command, &whole_bits, &writer));
-    try testing.expect(!fast.has_margin(.command, &whole_bits, &no_room));
+    try testing.expect(!fast.has_margin(.command, &whole_bits, &no_space));
 }
 
-test "the loop checks each write once its room is short of the margin, and against the margin before" {
+test "the loop checks each write once its space is short of the margin, and against the margin before" {
     var output: [constants.chunk_len_max + constants.copy_chunk_len]u8 = undefined;
     var margin = codec.Writer.init(&output);
-    try testing.expectEqual(.margin, fast.room_of(&margin));
+    try testing.expectEqual(.margin, fast.space_of(&margin));
     var short = codec.Writer.init(output[1..]);
-    try testing.expectEqual(.each_write, fast.room_of(&short));
+    try testing.expectEqual(.each_write, fast.space_of(&short));
 }
 
 /// Symbol 389: insert length 0 and copy code 21, 582 and 9 extra bits, which takes a distance
@@ -136,19 +136,19 @@ fn straight_copy_stream(stream: *Stream) void {
     for (trailer) |octet| stream.put(octet, @bitSizeOf(u8));
 }
 
-test "a long copy of no literals writes nothing past any room it is decoded into" {
+test "a long copy of no literals writes nothing past any space it is decoded into" {
     var stream: Stream = .{};
     straight_copy_stream(&stream);
     const input = stream.written();
     var expected: [pattern.len + copy_len]u8 = undefined;
     for (&expected, 0..) |*octet, index| octet.* = pattern[index % pattern.len];
     var output: [expected.len]u8 = undefined;
-    for (pattern.len..expected.len + 1) |room| {
+    for (pattern.len..expected.len + 1) |space| {
         var decoder: Decoder = undefined;
         decoder.init(platform.CpuFeatures.detect());
-        const progress = try decoder.decode(input, output[0..room]);
-        try testing.expectEqual(room, progress.written);
-        try testing.expectEqualSlices(u8, expected[0..room], output[0..room]);
+        const progress = try decoder.decode(input, output[0..space]);
+        try testing.expectEqual(space, progress.written);
+        try testing.expectEqualSlices(u8, expected[0..space], output[0..space]);
     }
 }
 
@@ -199,12 +199,12 @@ test "a copy the fast path takes after checked octets reads what came before the
     const history = pattern ++ "xyz";
     var expected: [history.len + reaching_copy_len]u8 = undefined;
     for (&expected, 0..) |*octet, index| octet.* = history[index % history.len];
-    // Room past the stream's octets, so that the fast path's margin holds for the copy.
+    // Space past the stream's octets, so that the fast path's margin holds for the copy.
     var output: [1024]u8 = undefined;
     var decoder: Decoder = undefined;
     decoder.init(platform.CpuFeatures.detect());
     const first = try decoder.decode(input, output[0..pattern.len]);
-    try testing.expectEqual(.needs_room, first.status);
+    try testing.expectEqual(.needs_space, first.status);
     try testing.expectEqual(pattern.len, first.written);
     const rest = try decoder.decode(input[first.consumed..], output[pattern.len..]);
     try testing.expectEqual(.done, rest.status);
@@ -262,7 +262,7 @@ test "a command whose symbols and extra bits pass one refill decodes on the fast
     long_codes_stream(&stream, &history);
     var expected: [long_distance + wide_copy_len]u8 = undefined;
     for (&expected, 0..) |*octet, index| octet.* = history[index % long_distance];
-    // Room past the stream's octets, so that the fast path's margin holds for the command.
+    // Space past the stream's octets, so that the fast path's margin holds for the command.
     var output: [expected.len + 512]u8 = undefined;
     var decoder: Decoder = undefined;
     decoder.init(platform.CpuFeatures.detect());
@@ -320,28 +320,28 @@ test "the dictionary's last words decode on the fast path, the last from its exa
     try testing.expectEqualSlices(u8, dictionary.data[dictionary.data.len - last_words * last_word_len ..], output[0..whole.written]);
 }
 
-test "the dictionary's last words write nothing past any room, the wide word nor the exact one" {
+test "the dictionary's last words write nothing past any space, the wide word nor the exact one" {
     var stream: Stream = .{};
     last_words_stream(&stream);
     const dictionary = @import("../../dictionary.zig");
     const expected = dictionary.data[dictionary.data.len - last_words * last_word_len ..];
     var output: [last_words * last_word_len]u8 = undefined;
-    for (0..expected.len + 1) |room| {
+    for (0..expected.len + 1) |space| {
         var decoder: Decoder = undefined;
         decoder.init(platform.CpuFeatures.detect());
-        const progress = try decoder.decode(stream.written(), output[0..room]);
-        try testing.expectEqual(room, progress.written);
-        try testing.expectEqualSlices(u8, expected[0..room], output[0..room]);
+        const progress = try decoder.decode(stream.written(), output[0..space]);
+        try testing.expectEqual(space, progress.written);
+        try testing.expectEqualSlices(u8, expected[0..space], output[0..space]);
     }
 }
 
-test "the rest of a word the checked path started writes nothing past the next call's room" {
+test "the rest of a word the checked path started writes nothing past the next call's space" {
     var stream: Stream = .{};
     last_words_stream(&stream);
     const dictionary = @import("../../dictionary.zig");
     const expected = dictionary.data[dictionary.data.len - last_words * last_word_len ..];
     var output: [last_words * last_word_len]u8 = undefined;
-    // A first call cuts the first word; the second's room holds some of its rest, or all.
+    // A first call cuts the first word; the second's space holds some of its rest, or all.
     for (1..last_word_len) |first| {
         for (0..expected.len - first + 1) |second| {
             var decoder: Decoder = undefined;
@@ -380,7 +380,7 @@ fn distance_boundary_stream(stream: *Stream) void {
 test "the first symbol of a distance code takes its code, and the one before it the last distance" {
     var stream: Stream = .{};
     distance_boundary_stream(&stream);
-    // Room past the stream's octets, so that the fast path's margin holds.
+    // Space past the stream's octets, so that the fast path's margin holds.
     var output: [512]u8 = undefined;
     var decoder: Decoder = undefined;
     decoder.init(platform.CpuFeatures.detect());
@@ -400,7 +400,7 @@ const short_copies = 40;
 const last_distance_code = 0;
 
 /// The stream: an uncompressed `pattern`, then `short_copies` commands of one copy each, 2 bits a
-/// command, so that one pass of the loop takes many commands and the room ends inside them; zeros
+/// command, so that one pass of the loop takes many commands and the space ends inside them; zeros
 /// after the trailer keep the input's margin to the last command.
 fn short_copies_stream(stream: *Stream) void {
     stream.window_bits_16();
@@ -417,20 +417,20 @@ fn short_copies_stream(stream: *Stream) void {
     for (0..fast.input_slack) |_| stream.put(0, @bitSizeOf(u8));
 }
 
-test "many short copies write nothing past any room, the margin checked for each command" {
+test "many short copies write nothing past any space, the margin checked for each command" {
     var stream: Stream = .{};
     short_copies_stream(&stream);
     const input = stream.written();
     var expected: [pattern.len + short_copies * short_copy_len]u8 = undefined;
     for (&expected, 0..) |*octet, index| octet.* = pattern[index % pattern.len];
     var output: [expected.len]u8 = undefined;
-    for (0..expected.len + 1) |room| {
+    for (0..expected.len + 1) |space| {
         var decoder: Decoder = undefined;
         decoder.init(platform.CpuFeatures.detect());
-        const progress = try decoder.decode(input, output[0..room]);
-        try testing.expectEqual(room, progress.written);
-        try testing.expectEqualSlices(u8, expected[0..room], output[0..room]);
-        if (room == expected.len) try testing.expectEqual(.done, progress.status);
+        const progress = try decoder.decode(input, output[0..space]);
+        try testing.expectEqual(space, progress.written);
+        try testing.expectEqualSlices(u8, expected[0..space], output[0..space]);
+        if (space == expected.len) try testing.expectEqual(.done, progress.status);
     }
 }
 
@@ -459,7 +459,7 @@ fn long_insert_stream(stream: *Stream) void {
     for (0..fast.input_slack) |_| stream.put(0, @bitSizeOf(u8));
 }
 
-test "a long insert takes several runs, each within the room, and leaves p1 and p2 as the checked path does" {
+test "a long insert takes several runs, each within the space, and leaves p1 and p2 as the checked path does" {
     try testing.expectEqual(long_insert_code, commands.command_codes[long_insert_symbol].insert_code);
     try testing.expectEqual(0, commands.command_codes[long_insert_symbol].copy_code);
     var stream: Stream = .{};
@@ -468,13 +468,13 @@ test "a long insert takes several runs, each within the room, and leaves p1 and 
     var expected: [long_insert_len]u8 = undefined;
     for (&expected, 0..) |*octet, index| octet.* = pattern[index % pattern.len];
     var output: [expected.len]u8 = undefined;
-    for (0..expected.len + 1) |room| {
+    for (0..expected.len + 1) |space| {
         var decoder: Decoder = undefined;
         decoder.init(platform.CpuFeatures.detect());
-        const progress = try decoder.decode(input, output[0..room]);
-        try testing.expectEqual(room, progress.written);
-        try testing.expectEqualSlices(u8, expected[0..room], output[0..room]);
-        if (room < expected.len) continue;
+        const progress = try decoder.decode(input, output[0..space]);
+        try testing.expectEqual(space, progress.written);
+        try testing.expectEqualSlices(u8, expected[0..space], output[0..space]);
+        if (space < expected.len) continue;
         try testing.expectEqual(.done, progress.status);
         var checked: CheckedDecoder = undefined;
         checked.init(platform.CpuFeatures.detect());

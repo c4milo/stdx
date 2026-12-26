@@ -1,4 +1,4 @@
-//! The tests of the gzip IoReader and IoWriter, the octets and the room given in parts.
+//! The tests of the gzip IoReader and IoWriter, the octets and the space given in parts.
 
 const std = @import("std");
 const testing = std.testing;
@@ -9,7 +9,7 @@ const io_parts = codec.testing.io_parts;
 const header_len = @import("constants.zig").fixed_header_len;
 
 const plain_len_max = 6000;
-/// Room for the stream, which the text codes to fewer octets than its own.
+/// Space for the stream, which the text codes to fewer octets than its own.
 const coded_len_max = 12_000;
 
 test "a gzip stream round-trips through the IoWriter and the IoReader at levels 1, 6 and 9" {

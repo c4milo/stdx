@@ -115,7 +115,7 @@ pub const Drain = struct {
     /// ring holds no record before `end`. Before a record that follows a drop, it writes a record
     /// at `warn` that gives the count of dropped records. A record longer than the empty buffer
     /// drops, and the next such record counts it. Each call overwrites the bytes of the call
-    /// before, and frees the room of the records that it took.
+    /// before, and frees the space of the records that it took.
     pub fn next(drain: *Drain) ?[]const u8 {
         const consumer = &drain.ring.consumer;
         var writer: codec.Writer = .init(drain.buffer);
@@ -167,7 +167,7 @@ fn take(consumer: *Ring.Consumer, writer: *codec.Writer, index: usize) ?usize {
     return index +% header.len;
 }
 
-/// The room of a record that `reserve` gives, and that `commit` gives to the consumer.
+/// The space of a record that `reserve` gives, and that `commit` gives to the consumer.
 pub const Reserved = struct {
     /// The record's bytes, its header first.
     bytes: []align(constants.record_align) u8,
@@ -179,9 +179,9 @@ pub const Reserved = struct {
     }
 };
 
-/// The room of a record of `len` bytes, or null when the ring has no room for it. Call it on the
+/// The space of a record of `len` bytes, or null when the ring has no space for it. Call it on the
 /// producer's thread alone. It loads the consumer's index only when the producer's copy of that
-/// index shows too little room.
+/// index shows too little space.
 pub fn reserve(ring: *Ring, len: usize) ?Reserved {
     const producer = &ring.producer;
     const storage = producer.storage;
@@ -191,9 +191,9 @@ pub fn reserve(ring: *Ring, len: usize) ?Reserved {
     const offset = index & (storage.len - 1);
     const to_end = storage.len - offset;
     const skip = if (len <= to_end) 0 else to_end;
-    if (!has_room(producer, index, skip + len)) {
+    if (!has_space(producer, index, skip + len)) {
         producer.consumer_index = ring.consumer.index.load(.acquire);
-        if (!has_room(producer, index, skip + len)) return null;
+        if (!has_space(producer, index, skip + len)) return null;
     }
     if (skip >= header_len) {
         const skipped: *Header = @ptrCast(@alignCast(storage[offset..].ptr));
@@ -203,9 +203,9 @@ pub fn reserve(ring: *Ring, len: usize) ?Reserved {
     return .{ .bytes = @alignCast(storage[start..][0..len]), .end = index +% skip +% len };
 }
 
-/// Whether the ring has `len` bytes of room after `index`, by the producer's copy of the
+/// Whether the ring has `len` bytes of space after `index`, by the producer's copy of the
 /// consumer's index.
-fn has_room(producer: *const Ring.Producer, index: usize, len: usize) bool {
+fn has_space(producer: *const Ring.Producer, index: usize, len: usize) bool {
     const used = index -% producer.consumer_index;
     assert(used <= producer.storage.len);
     return len <= producer.storage.len - used;
@@ -223,7 +223,7 @@ pub fn commit(ring: *Ring, reserved: *const Reserved) void {
     producer.index.store(reserved.end, .release);
 }
 
-/// Counts a record that dropped, since the ring had no room for it.
+/// Counts a record that dropped, since the ring had no space for it.
 pub fn drop(ring: *Ring) void {
     ring.producer.dropped += 1;
 }

@@ -84,7 +84,7 @@ fn Value(comptime T: type) type {
 }
 
 /// The type of the attributes of the type `Attributes` in a ring. An attribute that the compiler
-/// knows stays a `comptime` field, which takes no room.
+/// knows stays a `comptime` field, which takes no space.
 pub fn Captured(comptime Attributes: type) type {
     check(Attributes);
     const fields = @typeInfo(Attributes).@"struct".fields;
@@ -128,7 +128,7 @@ pub inline fn strings_len(attributes: anytype, value_len_max: u32) usize {
 }
 
 /// Copies `attributes` into `captured`, and the bytes of their strings into `strings`, which has
-/// room for `strings_len` bytes or more.
+/// space for `strings_len` bytes or more.
 pub inline fn capture(comptime Attributes: type, captured: *Captured(Attributes), strings: *Writer, attributes: *const Attributes, value_len_max: u32) void {
     inline for (@typeInfo(@TypeOf(attributes.*)).@"struct".fields) |field| {
         if (field.is_comptime) continue;
@@ -316,7 +316,7 @@ test "make_utf8 keeps characters, replaces stray bytes and drops a cut character
     }
 }
 
-test "an attribute that the compiler knows takes no room in a ring" {
+test "an attribute that the compiler knows takes no space in a ring" {
     var number: u32 = 7;
     _ = &number;
     const Struct = Captured(@TypeOf(.{ .system = "postgresql", .status = 200, .count = number }));

@@ -143,7 +143,7 @@ pub const Tracer = struct {
         index: std.atomic.Value(usize),
         /// The consumer's index as the producer last loaded it.
         consumer_index: usize,
-        /// The spans that dropped because the ring had no room.
+        /// The spans that dropped because the ring had no space.
         dropped: std.atomic.Value(u64),
         storage: []align(constants.record_align) u8,
         ids: Ids,
@@ -199,7 +199,7 @@ pub const Tracer = struct {
         tracer.producer.options.unix_offset = unix_offset;
     }
 
-    /// The sampled spans that were lost since `init`: the ring had no room for them, or no batch
+    /// The sampled spans that were lost since `init`: the ring had no space for them, or no batch
     /// could hold them. Any thread may call it.
     pub fn dropped_spans(tracer: *const Tracer) u64 {
         return tracer.producer.dropped.load(.monotonic) +% tracer.consumer.dropped.load(.monotonic);
@@ -233,9 +233,9 @@ pub const Tracer = struct {
         return time +% @as(u64, @bitCast(tracer.producer.options.unix_offset));
     }
 
-    /// The room of a record of `len` bytes, or null when the ring has none, which counts the span
+    /// The space of a record of `len` bytes, or null when the ring has none, which counts the span
     /// as dropped. It loads the consumer's index only when the producer's copy of that index shows
-    /// too little room.
+    /// too little space.
     pub inline fn reserve(tracer: *Tracer, len: usize) ?Reserved {
         const producer = &tracer.producer;
         const storage = producer.storage;
@@ -277,7 +277,7 @@ pub const Tracer = struct {
     }
 };
 
-/// The room of a record, which `Tracer.commit` gives to the consumer.
+/// The space of a record, which `Tracer.commit` gives to the consumer.
 pub const Reserved = struct {
     bytes: []align(constants.record_align) u8,
     /// The producer's index after the record.

@@ -52,12 +52,12 @@ pub const Cut = struct {
 
     /// The part of `bytes`, the next item, that the record keeps.
     pub fn keep(cut: *Cut, bytes: []const u8) Kept {
-        const room = cut.take(bytes.len) orelse return .{ .bytes = bytes, .cut = false };
-        return .{ .bytes = bytes[0..logfmt.cut_len(bytes, room)], .cut = true };
+        const space = cut.take(bytes.len) orelse return .{ .bytes = bytes, .cut = false };
+        return .{ .bytes = bytes[0..logfmt.cut_len(bytes, space)], .cut = true };
     }
 
     /// Counts the next item, of `len` bytes. It returns null when the item fits whole. Otherwise it
-    /// returns the room after the item's comma, in which the cut keeps the item's first bytes.
+    /// returns the space after the item's comma, in which the cut keeps the item's first bytes.
     pub fn take(cut: *Cut, len: usize) ?u32 {
         assert(!cut.ended);
         // The one more that each item but the first counts: the "," before it in logfmt.
@@ -67,10 +67,10 @@ pub const Cut = struct {
             cut.left -= @intCast(len + separator);
             return null;
         }
-        const room = cut.left -| separator;
+        const space = cut.left -| separator;
         cut.ended = true;
         cut.left = 0;
-        return room;
+        return space;
     }
 };
 
@@ -169,7 +169,7 @@ fn write_item(writer: *codec.Writer, comptime claims: Claims, kept: Kept, all_ba
 const testing = std.testing;
 const claim_sets = @import("claims.zig").test_sets;
 
-/// The room of each value that a test writes.
+/// The space of each value that a test writes.
 const test_buffer_len = 256;
 
 /// Requires each set of claims to write `list` as `expected`.
@@ -231,7 +231,7 @@ test "a slice, an array and a pointer to an array are lists, of slices or of str
     try testing.expectEqual(2, items_of(&pointer).len);
 }
 
-test "a list with no room fails at each length, and writes nothing past the buffer" {
+test "a list with no space fails at each length, and writes nothing past the buffer" {
     const list = [_][]const u8{ "a b", "c" };
     const expected = "\"[\\\"a b\\\",c]\"";
     for (0..expected.len) |len| {

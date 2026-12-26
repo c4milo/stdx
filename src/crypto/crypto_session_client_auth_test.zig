@@ -15,12 +15,12 @@ const alpn = support.alpn;
 const server_name = support.server_name;
 const cookie_key = support.cookie_key;
 
-/// The room where a TCP session copies the certificates of its peer's path. chapulin requires at
+/// The buffer where a TCP session copies the certificates of its peer's path. chapulin requires at
 /// least the length of the session's handshake buffer (chapulin's webpki_cfg.h).
 const tcp_peer_chain_len = support.handshake_len;
-/// The same room for a QUIC session, at least the length of its receive buffer.
+/// The same buffer for a QUIC session, at least the length of its receive buffer.
 const quic_peer_chain_len = support.receive_len;
-/// The room of each QUIC level's CRYPTO bytes, which holds a whole flight.
+/// The buffer of each QUIC level's CRYPTO bytes, which holds a whole flight.
 const crypto_len = 4096;
 
 test "a TCP server that asks for a certificate reads the client's through stdx's sessions" {
@@ -29,22 +29,22 @@ test "a TCP server that asks for a certificate reads the client's through stdx's
     var identity: Identity = .{};
     try identity.load(context);
     defer identity.key.wipe();
-    var server_room: [tcp_peer_chain_len]u8 = undefined;
-    var client_room: [tcp_peer_chain_len]u8 = undefined;
+    var server_buffer: [tcp_peer_chain_len]u8 = undefined;
+    var client_buffer: [tcp_peer_chain_len]u8 = undefined;
     const server_options: tls.ServerOptions = .{
         .ecdsa_p256 = .{ .chain = identity.chain.certs, .public_key = &identity.key.public_key, .private_key = &identity.key.private_key },
         .cookie_key = &cookie_key,
         .alpn = &alpn,
         .client_auth = .required,
         .client_pins = &identity.pins,
-        .peer_chain = &server_room,
+        .peer_chain = &server_buffer,
     };
     try server_options.check(context);
     const client_options: tls.ClientOptions = .{
         .trust = .{ .pins = .{ .pins = &identity.pins, .server_name = server_name } },
         .alpn = &alpn,
         .ecdsa_p256 = .{ .chain = identity.chain.certs, .public_key = &identity.key.public_key, .private_key = &identity.key.private_key },
-        .peer_chain = &client_room,
+        .peer_chain = &client_buffer,
     };
     // The pair's client reads the server's flight through record_in_flight, since it presents.
     var pair: Pair = .{};
@@ -84,7 +84,7 @@ test "a QUIC server that asks for a certificate reads the client's through stdx'
     var identity: Identity = .{};
     try identity.load(context);
     defer identity.key.wipe();
-    var server_room: [quic_peer_chain_len]u8 = undefined;
+    var server_buffer: [quic_peer_chain_len]u8 = undefined;
     const server_options: quic.ServerOptions = .{
         .ecdsa_p256 = .{ .chain = identity.chain.certs, .public_key = &identity.key.public_key, .private_key = &identity.key.private_key },
         .cookie_key = &cookie_key,
@@ -92,7 +92,7 @@ test "a QUIC server that asks for a certificate reads the client's through stdx'
         .quic_version = .v1,
         .client_auth = .required,
         .client_pins = &identity.pins,
-        .peer_chain = &server_room,
+        .peer_chain = &server_buffer,
     };
     const client_options: quic.ClientOptions = .{
         .trust = .{ .pins = .{ .pins = &identity.pins, .server_name = server_name } },

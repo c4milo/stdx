@@ -108,7 +108,7 @@ test "the automaton answers a trie whose reverse DFA did not start, and the forw
     var fixture: Fixture = .{};
     const trie = trie_pattern(&generator, &octets, &pattern);
     try fixture.init(trie, 0);
-    // Room for the forward DFA alone: the searcher gives it the whole cache.
+    // Space for the forward DFA alone: the searcher gives it the whole cache.
     const dfa_file = @import("../dfa/dfa.zig");
     const forward_least = dfa_file.Dfa.memory_len_min(&fixture.program, fixture.program.forward);
     try fixture.init(trie, (forward_least + 1) / 2);

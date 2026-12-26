@@ -4,8 +4,8 @@
 //!
 //! It takes an aarch64 target built by LLVM; every other target runs the Zig writer. Its stores
 //! go by address, without Zig's bounds checks: before each command and each chunk of 64 literals
-//! it tests the output's room for every bit they can take and one whole store, as `Bits.check`
-//! does, and stops where the room runs out, which Zig then reports. Its loads read the meta-block
+//! it tests the output's space for every bit they can take and one whole store, as `Bits.check`
+//! does, and stops where the space runs out, which Zig then reports. Its loads read the meta-block
 //! below its length, the commands below their count, and the codes' arrays by a symbol or octet.
 
 const std = @import("std");

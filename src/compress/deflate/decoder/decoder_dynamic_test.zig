@@ -179,7 +179,7 @@ test "the window takes a call's octets unless the call ends the stream (decision
 /// The octets of a dynamic block's header the test above gives its first call: more than a pair's
 /// bits, and fewer than the header's counts and code length code take.
 const header_cut_len = 8;
-/// The zero octets after that test's stream, and the room it decodes into: more than the fast
+/// The zero octets after that test's stream, and the space it decodes into: more than the fast
 /// path's margins.
 const padding_len = 16;
 const output_len = 512;

@@ -128,7 +128,7 @@ test "a searcher finds the groups of a pattern that is not one-pass with no step
 }
 
 /// A line longer than the stack of a short program holds where each octet leaves the other
-/// alternatives of `.` behind it, and well under the room its visited bits take.
+/// alternatives of `.` behind it, and well under the space its visited bits take.
 const line_len = 100;
 
 test "the alternatives that fail at once leave no entry on the stack" {

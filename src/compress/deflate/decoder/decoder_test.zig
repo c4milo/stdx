@@ -381,10 +381,10 @@ test "a call that fills its output at a block's end leaves its octets in the win
     const input = padded(stream.slice(), &buffer);
     var output: [output_len_max]u8 = undefined;
     var decoder = fresh();
-    // Room for the first block alone: the fast path's tail decodes it whole and syncs nothing,
-    // and the stored block finds no room.
+    // Space for the first block alone: the fast path's tail decodes it whole and syncs nothing,
+    // and the stored block finds no space.
     const first = try decoder.decode(input, output[0..4]);
-    try testing.expectEqual(codec.Status.needs_room, first.status);
+    try testing.expectEqual(codec.Status.needs_space, first.status);
     try testing.expectEqual(4, first.written);
     try testing.expectEqual(4, decoder.window.reach());
     const second = try decoder.decode(input[first.consumed..], output[first.written..]);

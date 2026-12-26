@@ -237,9 +237,9 @@ fn read_header_crc(decoder: *Decoder, input: []const u8, cursor: *Cursor) Error!
 }
 
 fn decode_stream(decoder: *Decoder, input: []const u8, output: []u8, cursor: *Cursor) Error!?codec.Status {
-    const room = output[cursor.written..];
-    const progress = try decoder.stream.decode(input[cursor.consumed..], room);
-    decoder.crc32 = checksum.crc32(decoder.crc32_path, decoder.crc32, room[0..progress.written]);
+    const space = output[cursor.written..];
+    const progress = try decoder.stream.decode(input[cursor.consumed..], space);
+    decoder.crc32 = checksum.crc32(decoder.crc32_path, decoder.crc32, space[0..progress.written]);
     decoder.size +%= @truncate(progress.written);
     cursor.consumed += progress.consumed;
     cursor.written += progress.written;

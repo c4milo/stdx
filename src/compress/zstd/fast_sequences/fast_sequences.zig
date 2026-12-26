@@ -1,16 +1,16 @@
 //! The Zstandard decoder's sequence execution fast path (decision 16, claim Z4 of decision 14).
 //!
-//! The loop runs while the output has `constants.output_slack` octets of room, checked once at the
+//! The loop runs while the output has `constants.output_slack` octets of space, checked once at the
 //! top of each iteration. It reads a sequence's fields from one 8-octet little-endian load, which
 //! holds at least `constants.fast_read_position_min` bits below the stream's position, and keeps
 //! its state in locals. It copies literals and matches straight into the caller's output, 16 octets
-//! at a time and overrunning into the room the margin leaves (Z4), at most `constants.chunk_len_max`
+//! at a time and overrunning into the space the margin leaves (Z4), at most `constants.chunk_len_max`
 //! octets per iteration. A match reads the call's own output, and the window for what came before
 //! (Z6).
 //!
 //! A sequence the loop cannot take whole goes to `step`, one iteration at a time: the block's last,
 //! one whose bits lie in the stream's first `constants.fast_read_position_min` or outnumber the
-//! load's, one too long for an iteration, and one left over from a call whose room ran out. `step`
+//! load's, one too long for an iteration, and one left over from a call whose space ran out. `step`
 //! reads near the stream's start from the stream's first 8 octets, padded with zeros when the
 //! stream is shorter. It copies a sequence whole where the output holds it and its last chunk's
 //! overrun, and `chunk_len_max` octets an iteration where it does not. Within the margin of the
@@ -66,11 +66,11 @@ pub fn execute(comptime Window: type, comptime claims: Claims, run: *block.Run, 
         .head = fast_literals.head_of(stream_octets),
     };
     // Each iteration writes an octet or more, or decodes a sequence, which writes at least 3.
-    const iterations_max = sink.room() + run.stream.left + 1;
+    const iterations_max = sink.space() + run.stream.left + 1;
     for (0..iterations_max) |_| {
         // The loop checks its own margins: the assembly's reach to the output's end.
         if (run.literals_left == 0 and run.match_left == 0) run_whole(Window, claims, run, context, &found, sink);
-        if (sink.room() < constants.output_slack) return run_tail(Window, claims, run, context, &found, sink);
+        if (sink.space() < constants.output_slack) return run_tail(Window, claims, run, context, &found, sink);
         const written = sink.written;
         const left = run.stream.left;
         if (!step(Window, claims, run, context, &found, sink)) return;
@@ -300,7 +300,7 @@ inline fn step(comptime Window: type, comptime claims: Claims, run: *block.Run, 
     }
     if (run.literals_left > 0) {
         copy_literals(Window, claims, run, context, sink, @min(run.literals_left, constants.chunk_len_max));
-        if (run.literals_left > 0 or sink.room() < constants.output_slack) return true;
+        if (run.literals_left > 0 or sink.space() < constants.output_slack) return true;
     }
     if (run.match_left > 0) copy_match(Window, claims, run, sink, @min(run.match_left, constants.chunk_len_max));
     return true;
@@ -309,7 +309,7 @@ inline fn step(comptime Window: type, comptime claims: Claims, run: *block.Run, 
 /// Whether the output holds what is left of the sequence and the overrun of its last chunk past
 /// it, less than a chunk's.
 inline fn fits_whole(comptime Window: type, run: *const block.Run, sink: *const block.Sink(Window)) bool {
-    return @as(usize, run.literals_left) + run.match_left + constants.copy_chunk_len <= sink.room();
+    return @as(usize, run.literals_left) + run.match_left + constants.copy_chunk_len <= sink.space();
 }
 
 /// Copies what is left of the sequence, for a caller `fits_whole` answered: its literals, then its
@@ -320,8 +320,8 @@ inline fn copy_whole(comptime Window: type, comptime claims: Claims, run: *block
 }
 
 /// The sequences within `constants.output_slack` of the output's end, each decoded as `step` decodes
-/// it, and copied whole while the output has room for the overrun of its last chunk past it. Stops
-/// at a sequence the output has no such room for, which the checked path copies exactly.
+/// it, and copied whole while the output has space for the overrun of its last chunk past it. Stops
+/// at a sequence the output has no such space for, which the checked path copies exactly.
 fn run_tail(comptime Window: type, comptime claims: Claims, run: *block.Run, context: block.Context, found: *const Block, sink: *block.Sink(Window)) void {
     // Each pass copies a sequence: one `step` left, or the next.
     for (0..run.stream.left + 1) |_| {
@@ -406,7 +406,7 @@ fn copy_match(comptime Window: type, comptime claims: Claims, run: *block.Run, s
     const own_len = target - sink.synced.*;
     if (run.offset > own_len) {
         copy.copy_from_window(Window, claims, sink.window, sink.output, target, run.offset, own_len, len);
-    } else if (claims.chunk_copies and run.offset >= copy.chunk_pair_len and sink.room() - len >= copy.chunk_pair_len) {
+    } else if (claims.chunk_copies and run.offset >= copy.chunk_pair_len and sink.space() - len >= copy.chunk_pair_len) {
         copy.copy_chunk_pairs(sink.output, target, run.offset, len);
     } else copy.copy_within(claims, sink.output, target, run.offset, len);
     advance(Window, sink, len);

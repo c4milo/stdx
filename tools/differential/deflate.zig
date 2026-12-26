@@ -158,7 +158,7 @@ pub fn stdx_whole(container: oracle.Container, buffers: Buffers, input: []const 
             const kind: verdicts.Kind = switch (progress.status) {
                 .done => .ok,
                 .needs_input => .incomplete,
-                .needs_room => .no_room,
+                .needs_space => .no_space,
             };
             return stopped_at(decoder, .{ .kind = kind, .consumed = progress.consumed, .written = progress.written });
         },

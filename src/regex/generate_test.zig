@@ -28,7 +28,7 @@ const text_alphabet = [_][]const u8{ "a", "b", "c", "a", "b", "A", "B", "1", "_"
 pub const depth_max = 3;
 pub const groups_max = 6;
 
-/// The room a pattern keeps for the parentheses that close its open groups.
+/// The space a pattern keeps for the parentheses that close its open groups.
 const closers_len = depth_max;
 
 /// The longest piece a pattern is built from.

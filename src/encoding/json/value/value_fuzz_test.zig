@@ -30,12 +30,12 @@ const Record = struct {
 const pair_len = 2;
 const default_depth = 1;
 
-/// The largest input one case takes, the storage its strings take, and the room its text
+/// The largest input one case takes, the storage its strings take, and the space its text
 /// encodes into.
 const input_len_max = 256;
 const storage_len = 256;
 const output_len = 512;
-/// The room of a record's indented text: a line feed and the spaces of two levels for each of its
+/// The space of a record's indented text: a line feed and the spaces of two levels for each of its
 /// tokens, beside the text itself.
 const laid_out_len = output_len + output_len;
 
@@ -44,7 +44,7 @@ const laid_out_len = output_len + output_len;
 const seeded_cases = 2000;
 const flips_max = 3;
 const split_len_max = 9;
-/// The calls a split may take an octet of input, so that the empty pieces leave room for the rest.
+/// The calls a split may take an octet of input, so that the empty pieces leave space for the rest.
 const split_calls_per_octet = 4;
 
 /// Valid texts, whose flipped octets make most of the cases.

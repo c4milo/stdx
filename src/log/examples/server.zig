@@ -167,12 +167,12 @@ test "a server writes its records to its writer, and flushes the writer at its e
     );
 }
 
-test "a writer with no room drops a record, and the next record follows the count" {
+test "a writer with no space drops a record, and the next record follows the count" {
     var buffer: Buffer = undefined;
     var out: std.Io.Writer = .fixed(&buffer);
     var logger: Logger = undefined;
     logger.init(.{ .writer = &out }, &.{});
-    // A full writer whose flush frees no room, as a fixed writer's.
+    // A full writer whose flush frees no space, as a fixed writer's.
     try out.splatByteAll(' ', buffer.len);
     logger.info(&.{}, "served", .{ .status = 200 });
     try testing.expectEqual(1, logger.dropped_records);

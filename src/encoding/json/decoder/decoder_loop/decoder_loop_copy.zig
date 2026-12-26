@@ -3,7 +3,7 @@
 //! with plain ASCII before it (`string`), and past them out of the loop's run (`copy_blocks`): the
 //! rest of its plain ASCII a block at a time and then at the widest vector the caller's features
 //! allow, and its escapes and UTF-8 by decoder_loop_string.zig. A block's store runs past the
-//! string's end into room the call does not report written (decision 11).
+//! string's end into space the call does not report written (decision 11).
 
 const platform = @import("platform");
 const constants = @import("../../constants.zig");
@@ -48,12 +48,12 @@ pub inline fn string(loop: *Loop, comptime claims: Claims, comptime kind: Kind) 
 const quotation_marks = 2;
 
 /// In place (decision 76): takes a name or a string whose content is plain ASCII up to its
-/// closing quotation mark, and no longer than the loop's room, with that mark, and returns the
+/// closing quotation mark, and no longer than the loop's space, with that mark, and returns the
 /// content's length. Its octets stay in the input. It reads the content as `string` does, a block
 /// of 16 at a time for two blocks, with no store and no call. A string past two blocks it leaves
 /// to `Loop.take_long_in_place`, outside the walk. Else it returns null and takes nothing, and
 /// claim J8's line or the checked path takes the string: an escape, a non-ASCII octet, the
-/// input's end, or a string longer than the room, which the checked path refuses.
+/// input's end, or a string longer than the space, which the checked path refuses.
 pub inline fn string_in_place(loop: *Loop, comptime claims: Claims, comptime kind: Kind) ?usize {
     const content = loop.in[1..];
     if (!claims.decoder_string_vectors or loop.in.len <= constants.vector_len or loop.out.len < constants.vector_len) return short_in_place(loop, content);
@@ -77,7 +77,7 @@ inline fn second_block_in_place(loop: *Loop, comptime kind: Kind, content: []con
 }
 
 /// `string_in_place` an octet at a time: with claim J3 off, and where fewer than 16 octets of input
-/// or of room are left.
+/// or of space are left.
 inline fn short_in_place(loop: *Loop, content: []const u8) ?usize {
     const window = content[0..@min(content.len, loop.out.len)];
     const len = @call(.always_inline, scan.plain_len_scalar, .{window});
@@ -124,84 +124,84 @@ inline fn copy_scalar(loop: *Loop, content: []const u8) ?Copied {
 pub const LongString = struct { kind: Kind, head_len: usize };
 
 /// Copies a string's `content`, the input after its opening quotation mark, up to its closing
-/// one, into `room`, and returns what it took and wrote, or null where the checked path must take
+/// one, into `space`, and returns what it took and wrote, or null where the checked path must take
 /// it. Its first `constants.wide_run_len_min` octets of plain ASCII go a block of 16 at a time, a
 /// run past them to `plain_copy.copy_from`, which copies it as it scans it at the widest vector
-/// the caller's features allow (claim J7), and one that fewer than 16 octets of input or room
+/// the caller's features allow (claim J7), and one that fewer than 16 octets of input or space
 /// leave to `copy_short`. Scanned and then copied, a long hex string came through the cache
 /// twice (design §8 step 18). Past its plain ASCII, its escapes and UTF-8 go to decoder_loop_string.zig. It
 /// takes no `*Loop`, for the strings `Loop.string` leaves.
-pub fn copy_blocks(comptime claims: Claims, level: wide.Level, content: []const u8, room: []u8, head_len: usize) ?Copied {
+pub fn copy_blocks(comptime claims: Claims, level: wide.Level, content: []const u8, space: []u8, head_len: usize) ?Copied {
     var len: usize = head_len;
     for (0..constants.wide_run_len_min / constants.vector_len) |_| {
         // Each block's slices first: their lengths' test then proves the load and the store in
         // bounds, which a test of the lengths left over did not, and each paid a check again.
         const input_rest = content[len..];
-        const output_rest = room[len..];
-        if (input_rest.len < constants.vector_len or output_rest.len < constants.vector_len) return copy_short(claims, level, content, room, len);
+        const output_rest = space[len..];
+        if (input_rest.len < constants.vector_len or output_rest.len < constants.vector_len) return copy_short(claims, level, content, space, len);
         const block: @Vector(constants.vector_len, u8) = input_rest[0..constants.vector_len].*;
         output_rest[0..constants.vector_len].* = block;
         if (scan.plain_stop(block)) |lane| {
             if (scan.is_quotation_mark(block, lane)) return .{ .input_len = len + lane, .output_len = len + lane };
-            return copy_rest(claims, level, content, room, len + lane);
+            return copy_rest(claims, level, content, space, len + lane);
         }
         len += constants.vector_len;
     }
-    return after_run(claims, level, content, room, copy_long(level.with(claims), content, room, len));
+    return after_run(claims, level, content, space, copy_long(level.with(claims), content, space, len));
 }
 
 /// Where the run of plain ASCII ends that `content` holds past its first `head_len` octets, which
 /// are plain and copied: at its first octet a string must escape or that is not ASCII, or at the
-/// end of `content` or of `room`, whichever is shorter. The run goes into `room` as it is scanned
+/// end of `content` or of `space`, whichever is shorter. The run goes into `space` as it is scanned
 /// (plain_copy.zig).
-pub inline fn copy_long(level: wide.Level, content: []const u8, room: []u8, head_len: usize) usize {
-    const window_len = @min(content.len, room.len);
-    return plain_copy.copy_from(level, room[0..window_len], content[0..window_len], head_len);
+pub inline fn copy_long(level: wide.Level, content: []const u8, space: []u8, head_len: usize) usize {
+    const window_len = @min(content.len, space.len);
+    return plain_copy.copy_from(level, space[0..window_len], content[0..window_len], head_len);
 }
 
-/// The rest of a run past its first `head_len` octets, when fewer than 16 of input or of room
+/// The rest of a run past its first `head_len` octets, when fewer than 16 of input or of space
 /// are left: scanned up to the end of either as `scan.plain_len_vector` scans a short run, and
 /// copied. Claim J8's fast path took such a string, near the end of the input or of the output,
 /// where the loop left it.
-inline fn copy_short(comptime claims: Claims, level: wide.Level, content: []const u8, room: []u8, head_len: usize) ?Copied {
+inline fn copy_short(comptime claims: Claims, level: wide.Level, content: []const u8, space: []u8, head_len: usize) ?Copied {
     const rest = content[head_len..];
-    const rest_room = room[head_len..];
-    const window = rest[0..@min(rest.len, rest_room.len)];
+    const rest_space = space[head_len..];
+    const window = rest[0..@min(rest.len, rest_space.len)];
     const run_len = scan.plain_len_vector(constants.vector_len, window);
-    scan.copy(rest_room[0..run_len], window[0..run_len]);
-    return after_run(claims, level, content, room, head_len + run_len);
+    scan.copy(rest_space[0..run_len], window[0..run_len]);
+    return after_run(claims, level, content, space, head_len + run_len);
 }
 
 /// The string whose first `len` octets of content are copied and plain ASCII: whole at its
 /// closing quotation mark, and else taken on past them by `copy_rest`.
-inline fn after_run(comptime claims: Claims, level: wide.Level, content: []const u8, room: []u8, len: usize) ?Copied {
+inline fn after_run(comptime claims: Claims, level: wide.Level, content: []const u8, space: []u8, len: usize) ?Copied {
     if (len == content.len) return null;
     if (content[len] == constants.quotation_mark) return .{ .input_len = len, .output_len = len };
-    return copy_rest(claims, level, content, room, len);
+    return copy_rest(claims, level, content, space, len);
 }
 
 /// The string past its first `head_len` octets of content, copied and plain ASCII: its escapes,
 /// its UTF-8 and the runs between them (decoder_loop_string.zig).
-inline fn copy_rest(comptime claims: Claims, level: wide.Level, content: []const u8, room: []u8, head_len: usize) ?Copied {
-    const rest = loop_string.copy_rest_at(claims, level, content[head_len..], room[head_len..]) orelse return null;
+inline fn copy_rest(comptime claims: Claims, level: wide.Level, content: []const u8, space: []u8, head_len: usize) ?Copied {
+    const rest = loop_string.copy_rest_at(claims, level, content[head_len..], space[head_len..]) orelse return null;
     return .{ .input_len = head_len + rest.input_len, .output_len = head_len + rest.output_len };
 }
 
-test "the long run's copy ends at a stop, at the input's end or at the room's, and copies up to there" {
+test "the long run's copy ends at a stop, at the input's end or at the space's, and copies up to there" {
     const testing = @import("std").testing;
     const level = wide.Level.of(platform.CpuFeatures.detect());
     const head_len = constants.wide_run_len_min;
     var content: [5 * constants.wide_run_len_min]u8 = @splat('a');
-    var room: [content.len]u8 = @splat(0);
-    try testing.expectEqual(content.len, copy_long(level, &content, &room, head_len));
-    try testing.expectEqualSlices(u8, content[head_len..], room[head_len..]);
-    // A room shorter than the input ends the run where the room ends.
+    var space: [content.len]u8 = @splat(0);
+    try testing.expectEqual(content.len, copy_long(level, &content, &space, head_len));
+    try testing.expectEqualSlices(u8, content[head_len..], space[head_len..]);
+    // A space shorter than the input ends the run where the space ends.
     const short_len = content.len - constants.vector_len - 1;
-    try testing.expectEqual(short_len, copy_long(level, &content, room[0..short_len], head_len));
-    // The closing quotation mark ends it, in the last block the room holds and in the first.
+    try testing.expectEqual(short_len, copy_long(level, &content, space[0..short_len], head_len));
+    // The closing quotation mark ends it, in the last block the space holds and in the first.
     for ([_]usize{ short_len - 1, head_len }) |place| {
         content[place] = constants.quotation_mark;
-        try testing.expectEqual(place, copy_long(level, &content, room[0..short_len], head_len));
+        try testing.expectEqual(place, copy_long(level, &content, space[0..short_len], head_len));
         content[place] = 'a';
     }
 }

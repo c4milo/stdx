@@ -44,7 +44,7 @@ pub const Mode = enum(u8) {
     }
 };
 
-/// Encodes the whole groups of `input` that `output` has room for, two letters a lookup in `pairs`,
+/// Encodes the whole groups of `input` that `output` has space for, two letters a lookup in `pairs`,
 /// and returns how many it encoded.
 pub fn encode_groups(letters_of: alphabet.Alphabet, wide: bool, pairs: *const alphabet.PairTable, input: []const u8, output: []u8) usize {
     const count = @min(input.len / constants.group_octets, output.len / constants.quantum_letters);
@@ -79,7 +79,7 @@ pub fn encode_groups(letters_of: alphabet.Alphabet, wide: bool, pairs: *const al
     return count;
 }
 
-/// Decodes the whole quanta of `input` that `output` has room for, each the OR of one entry of each
+/// Decodes the whole quanta of `input` that `output` has space for, each the OR of one entry of each
 /// of `tables`' four places, and returns how many it decoded. It stops at the first quantum whose
 /// entries hold `quantum_refused`: a pad character, an octet in neither alphabet, or a letter of
 /// values 62 and 63 that `tables` does not take, which the checked path then reads.
@@ -133,7 +133,7 @@ pub fn first_alphabet(input: []const u8) ?alphabet.Alphabet {
 }
 
 /// A tail after at least one block takes one more step, over the last block's worth of `count`
-/// quanta, when the output has room for the step's whole store: the quanta it decodes again get the
+/// quanta, when the output has space for the step's whole store: the quanta it decodes again get the
 /// same octets. False, when it cannot take the tail whole, for the loop of `decode_quanta`.
 fn decode_tail(seen: ?alphabet.Alphabet, wide: bool, input: []const u8, output: []u8, count: usize) bool {
     const quanta_per_block = vector.block_letters / constants.quantum_letters;
@@ -144,13 +144,13 @@ fn decode_tail(seen: ?alphabet.Alphabet, wide: bool, input: []const u8, output: 
     return decode_one(seen, wide, letters, output[start * constants.group_octets ..][0..vector.block_letters]);
 }
 
-/// One vector step of `decode_quanta` this CPU takes over 32 letters, into 32 octets of room.
-fn decode_one(seen: ?alphabet.Alphabet, wide: bool, letters: *const [vector.block_letters]u8, room: *[vector.block_letters]u8) bool {
-    if (has_kernels and wide) return stdx_base64_decode_blocks_x86_64_avx2(@intFromEnum(Mode.of(seen)), letters, vector.block_letters, room, vector.block_letters) == 1;
+/// One vector step of `decode_quanta` this CPU takes over 32 letters, into 32 octets of space.
+fn decode_one(seen: ?alphabet.Alphabet, wide: bool, letters: *const [vector.block_letters]u8, space: *[vector.block_letters]u8) bool {
+    if (has_kernels and wide) return stdx_base64_decode_blocks_x86_64_avx2(@intFromEnum(Mode.of(seen)), letters, vector.block_letters, space, vector.block_letters) == 1;
     // Through the same call as the blocks, so each step has one call site and stays inlined.
-    const known = seen orelse return decode_blocks(null, letters, room) == 1;
+    const known = seen orelse return decode_blocks(null, letters, space) == 1;
     return switch (known) {
-        inline else => |comptime_known| decode_blocks(comptime_known, letters, room) == 1,
+        inline else => |comptime_known| decode_blocks(comptime_known, letters, space) == 1,
     };
 }
 
@@ -169,8 +169,8 @@ pub fn encode_blocks(comptime letters_of: alphabet.Alphabet, input: []const u8, 
 /// the blocks decoded, which stop at the first block a letter of it cannot take.
 pub fn decode_blocks(comptime seen: ?alphabet.Alphabet, input: []const u8, output: []u8) usize {
     // Each step stores a whole block of letters' width, past the octets it writes.
-    const room_past = vector.block_letters - vector.block_octets;
-    const blocks = @min(input.len / vector.block_letters, (output.len -| room_past) / vector.block_octets);
+    const space_past = vector.block_letters - vector.block_octets;
+    const blocks = @min(input.len / vector.block_letters, (output.len -| space_past) / vector.block_octets);
     var block: usize = 0;
     while (block < blocks) : (block += 1) {
         const letters = input[block * vector.block_letters ..][0..vector.block_letters];

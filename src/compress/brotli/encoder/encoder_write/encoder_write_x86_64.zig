@@ -1,5 +1,5 @@
 //! Level 1's writer in x86-64 assembly (decision 63's amendment): the port of
-//! `encoder_write_aarch64.zig`, whose comment describes the writer, its room tests and what it
+//! `encoder_write_aarch64.zig`, whose comment describes the writer, its space tests and what it
 //! reads and writes. Its text keeps the commands' end, the octets written so far and the codes in
 //! the state, as x86-64 has fewer registers.
 //!

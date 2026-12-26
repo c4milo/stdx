@@ -77,7 +77,7 @@ fn mixed_modes_stream(stream: *Stream) void {
 test "a block type of another mode than the entries' takes its own context IDs" {
     var stream: Stream = .{};
     mixed_modes_stream(&stream);
-    // Room past the stream's octets, so that the fast path's margin holds.
+    // Space past the stream's octets, so that the fast path's margin holds.
     var output: [512]u8 = undefined;
     var decoder: Decoder = undefined;
     decoder.init(platform.CpuFeatures.detect());
@@ -142,7 +142,7 @@ test "a block type of one tree leaves p1 and p2 for the context of the next bloc
     one_tree_then_utf8_stream(&stream);
     const input = stream.written();
     const expected = one_tree_literals ++ [_]u8{utf8_tree_literal};
-    // A room past the margin, so that the fast path takes the first block's run.
+    // A space past the margin, so that the fast path takes the first block's run.
     var output: [fast.output_margin + expected.len]u8 = undefined;
     var decoder: Decoder = undefined;
     decoder.init(platform.CpuFeatures.detect());
@@ -230,7 +230,7 @@ test "a run of a block type of another mode than the entries' moves p2 at each l
     var stream: Stream = .{};
     own_mode_stream(&stream);
     const input = stream.written();
-    // A room past the margin, so that the straight loop takes the second command.
+    // A space past the margin, so that the straight loop takes the second command.
     var output: [fast.output_margin + own_mode_literals.len]u8 = undefined;
     var decoder: Decoder = undefined;
     decoder.init(platform.CpuFeatures.detect());

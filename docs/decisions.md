@@ -263,7 +263,7 @@ last part lists what still waits on a ruling.
       `written` are scratch (decision 16); only `output[0..written]` carries meaning.
     - `needs_input`: the call took all of `input` and the stream is not finished. A caller with
       no more input has a truncated stream.
-    - `needs_room`: the call filled all of `output` and has more to write, or input left to
+    - `needs_space`: the call filled all of `output` and has more to write, or input left to
       process. The caller gives more room, and may give more input.
     - `done`: the stream ended, and every check its format carries has passed (invariant 11).
       `consumed` stops at the stream's last octet. Octets after it stay in `input[consumed..]`
@@ -275,7 +275,7 @@ last part lists what still waits on a ruling.
       all of them belong to the stream. So the octets after the end of a stream are always in the
       input of the call that returns `done`, and never in the state.
     - Progress: a call either consumes or writes at least one octet, or returns `done`, or
-      returns the status an empty slice explains (`needs_input` with empty `input`, `needs_room`
+      returns the status an empty slice explains (`needs_input` with empty `input`, `needs_space`
       with empty `output`). A caller loop therefore never spins (invariant 8).
     - An encoder cannot fail: every input is valid, and misuse is a programmer error that an
       assertion catches. `Flush.none` lets it hold input back to find matches; `Flush.flush` makes
@@ -352,7 +352,7 @@ last part lists what still waits on a ruling.
     ```
 
     `decode_all` makes one streaming call with all the input and all the output, and turns
-    `needs_input` into `error.Truncated` and `needs_room` into `error.NoSpaceLeft`, the two
+    `needs_input` into `error.Truncated` and `needs_space` into `error.NoSpaceLeft`, the two
     operational errors CLAUDE.md names. For gzip and Zstandard it calls `init` and continues while
     input remains, because a gzip file is a series of members (RFC 1952 §2.2) and Zstandard data is
     a series of frames (RFC 8878 §3). `encoded_len_max` bounds the encoded size of any input, so a
@@ -957,7 +957,7 @@ last part lists what still waits on a ruling.
     level 1 (entry 62) that run with `@setRuntimeSafety(false)` when `EncoderOptions.unchecked_loops`
     is on: the shared match finder's parse, through `Level.runtime_safety`; the `Commands` methods
     that record a match and its literals; and the meta-block writer's loops over commands and
-    literals. Their room checks stay: `check_room` before each command and each chunk of
+    literals. Their room checks stay: `check_space` before each command and each chunk of
     literals, and the bit writer's `put`, which keeps its assertions.
     - The measurement. Run [42153595323](https://github.com/c4milo/stdx/actions/runs/42153595323),
       at 71ab85b, times both settings beside Google's quality 1 in one job on each runner. The
@@ -1770,7 +1770,7 @@ last part lists what still waits on a ruling.
       name's, a string's, a hex string's or a number's octets are the call's input, all at once
       (`Piece.last`) or over several calls (`Piece.more`).
     - `needs_input` says the token is written, or all of a token's input so far is taken, and the
-      text goes on; `needs_room` says the output filled first, and the next call passes the same
+      text goes on; `needs_space` says the output filled first, and the next call passes the same
       token with the input not consumed; `done` says the token ended the text.
     - The encoder writes the value separators and the name separators itself, and no insignificant
       whitespace, so its output depends on the tokens and the framing alone, never on how the
@@ -1799,7 +1799,7 @@ last part lists what still waits on a ruling.
     call: `decode(input, output, piece)`, which returns a `Progress` whose status adds `token` to
     decision 11's three. A call returns at most one token, and `kind` names it.
     - A name's or a string's octets, unescaped into UTF-8, and a number's text are written into the
-      caller's output, over several calls when it fills (`needs_room`). Numbers are not converted:
+      caller's output, over several calls when it fills (`needs_space`). Numbers are not converted:
       their range and precision are the caller's to choose (§9), and no floating point enters.
     - `piece` says whether the input holds the text's last octets. Entry 11 refused a flag for the
       end of the input, because every compression format marks its own end. A JSON text does not:
@@ -4773,7 +4773,7 @@ last part lists what still waits on a ruling.
     **Streaming, as the owner chose.** `ValueEncoder(T)` and `ValueDecoder(T)` are structs the
     caller places, each started by `init(framing, features)`.
     - `encode(value, output)` writes as much of the text as fits and returns `codec.Progress`.
-      After `needs_room`, the next call passes the same value at the same address with more room.
+      After `needs_space`, the next call passes the same value at the same address with more room.
     - `decode(input, storage, piece, result)` fills `result` from as much of the text as the input
       holds. A string's octets go into `storage`, and the field holds a slice of it. The caller
       passes the same storage and result to each call. A number's text waits at the storage's end
@@ -9432,7 +9432,7 @@ last part lists what still waits on a ruling.
       ring, and no byte from before `init` (invariant 10).
     - `Field` holds its bytes in order. `overlap` finds each shared byte. Invariant 7 implies invariant 8.
     - Each of 29 mutations of the module failed a proof. Two of them passed the first form of the
-      proofs: one read began at the start of a call alone, and one refusal of `make_room` was taken
+      proofs: one read began at the start of a call alone, and one refusal of `make_space` was taken
       when the bits fitted. The proofs now begin in the middle of a call, and ask for the refusal's cause.
     - On an x86-64 Linux machine with 4 CPUs, the 22 proofs took 84 s together. The longest one,
       `proof_read_bits`, took 30 s, and the largest peak was 293 MiB.

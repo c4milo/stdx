@@ -4,7 +4,7 @@
 //! table that finds a state by its record; the table of entries, a row for each state; and the
 //! records, each a word of flags, a word of its length in octets, and the state's seeds packed in
 //! octets (dfa_record.zig). The rows take the region from its start and the records from its end,
-//! so a state of a long record takes room that a short one would leave to rows: read back,
+//! so a state of a long record takes space that a short one would leave to rows: read back,
 //! `\p{L}{8,13}` holds records of hundreds of seeds, where most patterns hold a few.
 //!
 //! A cache that is full forgets every state. It gives up when it fills again too soon after that:
@@ -184,7 +184,7 @@ pub const Cache = struct {
     }
 
     /// True when one more state fits: a row and a record of `octets_len` octets.
-    fn has_room(cache: *const Cache, octets_len: usize) bool {
+    fn has_space(cache: *const Cache, octets_len: usize) bool {
         if (cache.state_count == cache.states_max) return false;
         return cache.gap().len >= record_words(octets_len);
     }
@@ -196,8 +196,8 @@ pub const Cache = struct {
         const octets = cache.scratch[0..dfa_record.encode(instructions, cache.scratch).?];
         var slot = cache.slot_of(flags, octets);
         if (cache.slots[slot] != 0) return (cache.slots[slot] - 1) * cache.stride;
-        if (!cache.has_room(octets.len)) {
-            if (!cache.clear() or !cache.has_room(octets.len)) return null;
+        if (!cache.has_space(octets.len)) {
+            if (!cache.clear() or !cache.has_space(octets.len)) return null;
             slot = cache.slot_of(flags, octets);
         }
         if (cache.must_grow()) {
@@ -327,17 +327,17 @@ test "a record longer than the region is refused, with the cache left empty" {
     var cache: Cache = undefined;
     cache.init(&memory, test_stride, 0, &test_scratch);
     // Seeds one apart take one octet each: the region holds its octets less one row and a head.
-    const room = (cache.table.len - test_stride - constants.dfa_record_head) * word_octets;
+    const space = (cache.table.len - test_stride - constants.dfa_record_head) * word_octets;
     var long: [test_memory_len * word_octets]u32 = undefined;
     for (&long, 0..) |*seed, index| seed.* = @intCast(index);
-    try testing.expectEqual(@as(?u32, null), cache.intern(0, long[0 .. room + 1]));
+    try testing.expectEqual(@as(?u32, null), cache.intern(0, long[0 .. space + 1]));
     try testing.expectEqual(@as(u32, 0), cache.state_count);
-    try testing.expectEqual(@as(?u32, 0), cache.intern(0, long[0..room]));
+    try testing.expectEqual(@as(?u32, 0), cache.intern(0, long[0..space]));
     var buffer: [test_memory_len * word_octets]u32 = undefined;
-    try testing.expectEqualSlices(u32, long[0..room], seeds_of(&cache, 0, &buffer));
+    try testing.expectEqualSlices(u32, long[0..space], seeds_of(&cache, 0, &buffer));
 }
 
-test "long records take the room of rows that no state took" {
+test "long records take the space of rows that no state took" {
     var memory: [test_memory_len]u32 = undefined;
     var cache: Cache = undefined;
     cache.init(&memory, test_stride, 0, &test_scratch);

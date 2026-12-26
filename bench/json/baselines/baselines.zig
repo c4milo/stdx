@@ -51,13 +51,13 @@ extern fn stdx_bench_yyjson_read_pool_len(text_len: usize) usize;
 extern fn stdx_bench_yyjson_decode(text: [*]const u8, len: usize, pool: [*]u8, pool_len: usize, tally: *abi.Tally) c_int;
 extern fn stdx_bench_yyjson_encode(tokens: [*]const abi.Token, len: usize, out: [*]u8, out_len: usize, pool: [*]u8, pool_len: usize, scratch: [*]u8) usize;
 
-/// The room yyjson's document builder takes per token and per octet of the tokens, beyond its
+/// The space yyjson's document builder takes per token and per octet of the tokens, beyond its
 /// fixed start: generous, as its API documents no bound for a document it builds.
 const pool_per_token = 64;
 const pool_per_octet = 4;
 const pool_fixed = 1 << 16;
 
-/// The baselines' output room, as a multiple of what stdx's encoder can write: yyjson's writer
+/// The baselines' output space, as a multiple of what stdx's encoder can write: yyjson's writer
 /// needs 16 octets and six per octet of a string beyond the text it writes (doc/API.md), and a hex
 /// string's digits are twice its octets.
 const output_per_stdx_octet = 2;
@@ -346,7 +346,7 @@ fn tally_of(text: []const u8, framing: json.Framing, storage: []u8) !abi.Tally {
         switch (progress.status) {
             .token => count_token(&tally, progress.kind.?, progress.written),
             .done => return tally,
-            .needs_input, .needs_room => return error.Truncated,
+            .needs_input, .needs_space => return error.Truncated,
         }
     }
     return error.TooManyTokens;

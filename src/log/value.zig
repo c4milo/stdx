@@ -239,7 +239,7 @@ fn write_enumeration(writer: *codec.Writer, comptime claims: Claims, value: anyt
 const testing = std.testing;
 const claim_sets = @import("claims.zig").test_sets;
 
-/// The room of each value that a test writes, and the bytes of a string that it keeps.
+/// The space of each value that a test writes, and the bytes of a string that it keeps.
 const test_buffer_len = 128;
 const test_value_len_max = 64;
 

@@ -69,8 +69,8 @@ const picture_server = [_]Line{
 };
 
 test "the records of the picture of a server" {
-    var room: [stdx.log.constants.record_len_max]u8 = undefined;
-    var sink: std.Io.Writer = .fixed(&room);
+    var space: [stdx.log.constants.record_len_max]u8 = undefined;
+    var sink: std.Io.Writer = .fixed(&space);
     var root: Terminal = undefined;
     root.init(.{ .writer = &sink }, &.{ .prefix = "api", .color_profile = .ansi256 });
     var worker: Terminal = undefined;
@@ -95,8 +95,8 @@ const picture_levels = [_]Line{
 };
 
 test "the records of the picture of the levels" {
-    var room: [stdx.log.constants.record_len_max]u8 = undefined;
-    var sink: std.Io.Writer = .fixed(&room);
+    var space: [stdx.log.constants.record_len_max]u8 = undefined;
+    var sink: std.Io.Writer = .fixed(&space);
     var root: Terminal = undefined;
     root.init(.{ .writer = &sink }, &.{ .prefix = "api", .color_profile = .ansi256 });
     root.debug(&at(0), "cache miss", .{ .key = "user:42" });
@@ -116,8 +116,8 @@ const picture_fields = [_]Line{
 };
 
 test "the records of the picture of the fields" {
-    var room: [stdx.log.constants.record_len_max]u8 = undefined;
-    var sink: std.Io.Writer = .fixed(&room);
+    var space: [stdx.log.constants.record_len_max]u8 = undefined;
+    var sink: std.Io.Writer = .fixed(&space);
     var root: Terminal = undefined;
     root.init(.{ .writer = &sink }, &.{ .prefix = "api", .color_profile = .ansi256 });
     const user: ?[]const u8 = null;
@@ -141,8 +141,8 @@ const picture_children = [_]Line{
 };
 
 test "the records of the picture of the children" {
-    var room: [stdx.log.constants.record_len_max]u8 = undefined;
-    var sink: std.Io.Writer = .fixed(&room);
+    var space: [stdx.log.constants.record_len_max]u8 = undefined;
+    var sink: std.Io.Writer = .fixed(&space);
     var root: Terminal = undefined;
     root.init(.{ .writer = &sink }, &.{ .prefix = "api", .color_profile = .ansi256 });
     var first: Terminal = undefined;
@@ -171,8 +171,8 @@ const picture_formats = [_]Line{
 };
 
 test "the records of the picture of the formats" {
-    var room: [stdx.log.constants.record_len_max]u8 = undefined;
-    var sink: std.Io.Writer = .fixed(&room);
+    var space: [stdx.log.constants.record_len_max]u8 = undefined;
+    var sink: std.Io.Writer = .fixed(&space);
     inline for (.{ .logfmt, .json, .json_sequence, .text }) |format| {
         var logger: Formatted(format) = undefined;
         logger.init(.{ .writer = &sink }, &.{ .color_profile = .ansi256 });
@@ -198,8 +198,8 @@ const picture_profiles = [_]Line{
 };
 
 test "the records of the picture of the profiles" {
-    var room: [stdx.log.constants.record_len_max]u8 = undefined;
-    var sink: std.Io.Writer = .fixed(&room);
+    var space: [stdx.log.constants.record_len_max]u8 = undefined;
+    var sink: std.Io.Writer = .fixed(&space);
     for ([_]stdx.log.ColorProfile{ .none, .ascii, .ansi, .ansi256 }) |profile| {
         var root: Terminal = undefined;
         root.init(.{ .writer = &sink }, &.{ .prefix = "api", .color_profile = profile });
@@ -219,8 +219,8 @@ const picture_lists = [_]Line{
 };
 
 test "the records of the picture of lists and blocks" {
-    var room: [stdx.log.constants.record_len_max]u8 = undefined;
-    var sink: std.Io.Writer = .fixed(&room);
+    var space: [stdx.log.constants.record_len_max]u8 = undefined;
+    var sink: std.Io.Writer = .fixed(&space);
     var root: Terminal = undefined;
     root.init(.{ .writer = &sink }, &.{ .prefix = "api", .color_profile = .ansi256 });
     const hosts = [_][]const u8{ "10.0.0.1:9000", "10.0.0.2:9000" };
@@ -247,8 +247,8 @@ const picture_network = [_]Line{
 };
 
 test "the records of the picture of values from the network" {
-    var room: [stdx.log.constants.record_len_max]u8 = undefined;
-    var sink: std.Io.Writer = .fixed(&room);
+    var space: [stdx.log.constants.record_len_max]u8 = undefined;
+    var sink: std.Io.Writer = .fixed(&space);
     var root: Terminal = undefined;
     root.init(.{ .writer = &sink }, &.{ .prefix = "api", .color_profile = .ansi256 });
     root.info(&at(0), "request", .{ .path = "/a\nlevel=error msg=forged" });
@@ -266,8 +266,8 @@ const picture_masks = [_]Line{
 };
 
 test "the records of the picture of the masks" {
-    var room: [stdx.log.constants.record_len_max]u8 = undefined;
-    var sink: std.Io.Writer = .fixed(&room);
+    var space: [stdx.log.constants.record_len_max]u8 = undefined;
+    var sink: std.Io.Writer = .fixed(&space);
     var state: u8 = 0;
     const crypto = stdx.crypto.init(stdx.platform.CpuFeatures.detect(), .{ .ptr = &state, .fillFn = zeros });
     const key: [stdx.log.constants.keyed_hash_key_len]u8 = @splat(7);
@@ -318,8 +318,8 @@ fn log_query(db: *Terminal, milliseconds: i64) void {
 }
 
 test "the records of the picture of two scopes" {
-    var room: [stdx.log.constants.record_len_max]u8 = undefined;
-    var sink: std.Io.Writer = .fixed(&room);
+    var space: [stdx.log.constants.record_len_max]u8 = undefined;
+    var sink: std.Io.Writer = .fixed(&space);
     var http_level: stdx.log.LevelCell = undefined;
     http_level.init(.info);
     var db_level: stdx.log.LevelCell = undefined;

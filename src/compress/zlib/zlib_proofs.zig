@@ -158,9 +158,9 @@ pub fn proof_stream() void {
     const written = sapo.any(usize);
     sapo.assume(written <= earlier_len and written <= output.len);
     call.cursor.written = written;
-    const room = output[written..];
+    const space = output[written..];
     const given = sapo.any(codec.Progress);
-    sapo.assume(given.consumed <= call.stream.len and given.written <= room.len);
+    sapo.assume(given.consumed <= call.stream.len and given.written <= space.len);
     const stream = &call.decoder.stream;
     stream.progress = given;
     stream.refuses = sapo.any(bool);
@@ -168,9 +168,9 @@ pub fn proof_stream() void {
         return sapo.assert(stream.refuses, "a refusal is the DEFLATE decoder's");
     };
     sapo.assert(!stream.refuses, "a refusal of the DEFLATE decoder ends the stream");
-    sapo.assert(stream.took(call.stream, room), "it takes the rest of the input and of the output");
+    sapo.assert(stream.took(call.stream, space), "it takes the rest of the input and of the output");
     sapo.assert(call.end() == given.consumed and call.cursor.written == written + given.written, "the call counts what it took and wrote");
-    sapo.assert(hashed_from == call.adler32 and hashed.ptr == room.ptr and hashed.len == given.written, "the Adler-32 covers each byte written");
+    sapo.assert(hashed_from == call.adler32 and hashed.ptr == space.ptr and hashed.len == given.written, "the Adler-32 covers each byte written");
     sapo.assert(call.decoder.adler32 == hash, "the decoder keeps the Adler-32");
     sapo.assert(call.decoder.field.held().len == 0, "the trailer's field stays empty");
     if (given.status == .done) return sapo.assert(status == null and call.decoder.phase == .trailer, "the trailer follows the stream");

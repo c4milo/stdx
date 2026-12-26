@@ -265,15 +265,15 @@ fn expected_of(text: []const u8, storage: []u8) []const u8 {
 
 /// Two wide moves, and a block or less after them.
 const test_text_len = wide_len + wide_len + block_len - 1;
-const test_room_len = test_text_len * "&quot;".len;
+const test_space_len = test_text_len * "&quot;".len;
 
-fn expect_written(text: []const u8, room_len: usize) !void {
-    var expected: [test_room_len]u8 = undefined;
-    var room: [test_room_len + block_len]u8 = undefined;
-    var output: [test_room_len]u8 = undefined;
+fn expect_written(text: []const u8, space_len: usize) !void {
+    var expected: [test_space_len]u8 = undefined;
+    var space: [test_space_len + block_len]u8 = undefined;
+    var output: [test_space_len]u8 = undefined;
     var sink: Writer = .fixed(&output);
-    // A writer that keeps `room_len` bytes and gives the others to `sink`.
-    var through: Through = .init(&sink, room[0..room_len]);
+    // A writer that keeps `space_len` bytes and gives the others to `sink`.
+    var through: Through = .init(&sink, space[0..space_len]);
     try write(&through.writer, text);
     try through.writer.flush();
     try testing.expectEqualStrings(expected_of(text, &expected), sink.buffered());
@@ -308,11 +308,11 @@ test "each special character has its reference, and no other byte changes" {
 test "a special character at each place of each length, with buffers of each size" {
     var text: [test_text_len]u8 = @splat('a');
     for (0..test_text_len) |len| {
-        try expect_written(text[0..len], test_room_len);
+        try expect_written(text[0..len], test_space_len);
         for (0..len) |place| {
             text[place] = special[place % special.len];
             defer text[place] = 'a';
-            try expect_written(text[0..len], test_room_len);
+            try expect_written(text[0..len], test_space_len);
             try expect_written(text[0..len], len % (block_len * 2) + 1);
         }
     }
@@ -320,11 +320,11 @@ test "a special character at each place of each length, with buffers of each siz
 
 test "a special character at the end of four blocks, with a buffer that ends near it" {
     const text = [1]u8{'a'} ** (wide_len - 1) ++ "\"".*;
-    for (wide_len..wide_len + word_len + 1) |room_len| try expect_written(&text, room_len);
+    for (wide_len..wide_len + word_len + 1) |space_len| try expect_written(&text, space_len);
 }
 
 test "a text of special characters alone, and an output that is too short" {
-    try expect_written(special ** (test_text_len / special.len), test_room_len);
+    try expect_written(special ** (test_text_len / special.len), test_space_len);
     var output: [special.len]u8 = undefined;
     var writer: Writer = .fixed(&output);
     try testing.expectError(error.WriteFailed, write(&writer, special));

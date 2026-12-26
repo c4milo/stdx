@@ -67,23 +67,23 @@ pub fn ValueEncoder(comptime T: type) type {
             self.null_members = options.null_members;
         }
 
-        /// Writes as much of `value`'s text into `output` as fits. `needs_room` asks for another
-        /// call with the same value, at the same address, and more room; `done` says the text
+        /// Writes as much of `value`'s text into `output` as fits. `needs_space` asks for another
+        /// call with the same value, at the same address, and more space; `done` says the text
         /// ended. A value of strings that are not UTF-8 is `error.InvalidUtf8` (RFC 8259 §8.1).
         pub fn encode(self: *Self, value: *const T, output: []u8) Error!codec.Progress {
             // The value moves or changes between calls only by the caller's error.
             assert(self.root == null or self.root.? == value);
             self.root = value;
             var written: usize = 0;
-            // Every token writes an octet at least, so the output's room bounds the tokens.
+            // Every token writes an octet at least, so the output's space bounds the tokens.
             for (0..output.len + 1) |_| {
                 const emit = current(T, value, &self.positions, 0);
                 const progress = try self.encoder.encode(emit.token, emit.octets[self.taken..], output[written..]);
                 written += progress.written;
                 switch (progress.status) {
-                    .needs_room => {
+                    .needs_space => {
                         self.taken += progress.consumed;
-                        return .{ .consumed = 0, .written = written, .status = .needs_room };
+                        return .{ .consumed = 0, .written = written, .status = .needs_space };
                     },
                     .done => return .{ .consumed = 0, .written = written, .status = .done },
                     .needs_input => {

@@ -10,7 +10,7 @@
 //! Its reads and writes go by address, without Zig's bounds checks. Every position it probes lies
 //! below the search's end, 8 octets before the block's end, so each read of 8 octets stays in the
 //! block; a hash's top 14 bits keep each entry inside its table; a command copies 4 octets or
-//! more, so the count stays below the commands' room; and an octet or a symbol indexes its counts.
+//! more, so the count stays below the commands' space; and an octet or a symbol indexes its counts.
 
 const std = @import("std");
 const builtin = @import("builtin");

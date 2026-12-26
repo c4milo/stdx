@@ -30,7 +30,7 @@ pub fn encode_resource(buffer: []u8, attributes: anytype) ResourceError![]const 
 pub const Taken = enum {
     /// The tracer has no more spans of those that it held when the call began.
     all,
-    /// The batch has no room for the next span. Send it, start another, and take again.
+    /// The batch has no space for the next span. Send it, start another, and take again.
     full,
 };
 

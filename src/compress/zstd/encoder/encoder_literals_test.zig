@@ -10,7 +10,7 @@ const encoder_literals = @import("encoder_literals.zig");
 
 /// State that outlives one test's stack frame: a block's literals and buffers are large.
 threadlocal var scratch: encoder_literals.Scratch = undefined;
-/// Room for a section of a block's literals: the raw ones and their header.
+/// Space for a section of a block's literals: the raw ones and their header.
 const section_len_max = constants.block_len_max + section_header_len_max;
 const section_header_len_max = 5;
 

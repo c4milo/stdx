@@ -249,11 +249,11 @@ pub const value_decode_calls_per_octet = 2;
 /// The longest number the encoder formats: a minus sign, 20 digits, a decimal point and 19 more.
 pub const number_text_len_max = 1 + unsigned_digits_max + 1 + fraction_digits_max;
 
-/// The most octets the encoder holds back when the output has no room for them: a record
+/// The most octets the encoder holds back when the output has no space for them: a record
 /// separator, a value separator, and the longest number or literal name.
 pub const pending_len_max = 1 + 1 + number_text_len_max;
 
-/// The octets `TextWriter.base64` takes a piece where the output has no room for the whole value,
+/// The octets `TextWriter.base64` takes a piece where the output has no space for the whole value,
 /// and the letters they become: 15 groups of RFC 4648 §4, whole, so no piece but the last holds a
 /// pad (decision 73).
 pub const base64_piece_octets: usize = 45;

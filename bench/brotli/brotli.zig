@@ -54,8 +54,8 @@ const Streams = struct {
         return oracle.brotli_bound(part_len);
     }
 
-    pub fn encode(_: Streams, part: []const u8, room: []u8) ?usize {
-        return oracle.brotli_encode(.{ .quality = decode_quality, .window_bits = decode_window_bits }, part, room);
+    pub fn encode(_: Streams, part: []const u8, space: []u8) ?usize {
+        return oracle.brotli_encode(.{ .quality = decode_quality, .window_bits = decode_window_bits }, part, space);
     }
 };
 

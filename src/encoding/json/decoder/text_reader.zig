@@ -243,7 +243,7 @@ pub const TextReader = struct {
                 return null;
             },
             .needs_input => error.Truncated,
-            .needs_room => error.NoSpaceLeft,
+            .needs_space => error.NoSpaceLeft,
         };
     }
 

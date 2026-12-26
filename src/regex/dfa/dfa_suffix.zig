@@ -17,7 +17,7 @@
 //! - No match starts before the start that the first such place gives. A match that ends at an
 //!   earlier place would have been found from that place. A match that ends at a later place
 //!   and starts earlier would hold the first place's literal in its part before its own. The
-//!   first rule and the third leave no room for that, and under the second rule a later place
+//!   first rule and the third leave no space for that, and under the second rule a later place
 //!   has a later start.
 //! - Every match from that start ends at the place's end, so the search needs no forward scan.
 //! - A search reads each byte a bounded number of times, so it stays linear in the text. Under

@@ -153,12 +153,12 @@ pub fn copy_uncompressed(state: *State, bits: *codec.BitReader, out: anytype) Er
         state.phase = .meta_block_end;
         return null;
     }
-    if (!out.has_room()) return .needs_room;
+    if (!out.has_space()) return .needs_space;
     if (bits.bits.count > 0) {
         out.emit(state, @intCast(bits.read(@bitSizeOf(u8)).?));
         return null;
     }
-    const octets = bits.reader.take_partial(@min(state.meta_block_left, out.writer.room_len()));
+    const octets = bits.reader.take_partial(@min(state.meta_block_left, out.writer.space_len()));
     if (octets.len == 0) return .needs_input;
     for (octets) |octet| out.emit(state, octet);
     return null;

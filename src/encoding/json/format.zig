@@ -32,7 +32,7 @@ const powers_of_ten = powers: {
     break :powers table;
 };
 
-/// The room one number's text takes at most.
+/// The space one number's text takes at most.
 pub const Buffer = [constants.number_text_len_max]u8;
 
 /// The digits a table entry holds, and the values one entry covers: 100, "00" to "99".

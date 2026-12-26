@@ -67,9 +67,9 @@ const Streams = struct {
         return oracle.zlib_bound(self.container, part_len);
     }
 
-    pub fn encode(self: Streams, part: []const u8, room: []u8) ?usize {
+    pub fn encode(self: Streams, part: []const u8, space: []u8) ?usize {
         const encoding: oracle.Encoding = .{ .container = self.container, .level = decode_level, .strategy = self.strategy };
-        const result = oracle.zlib_encode(encoding, part, room);
+        const result = oracle.zlib_encode(encoding, part, space);
         return if (result.verdict == .ok) result.written else null;
     }
 };
@@ -304,14 +304,14 @@ const SplitDecode = struct {
         return split(gzip.Decoder, self.gzip_decoder, gzip.Decoder.decode, stream, self.output);
     }
 
-    /// Decodes the whole stream into `output`, `split_output_len` octets of room a call. Returns the
+    /// Decodes the whole stream into `output`, `split_output_len` octets of space a call. Returns the
     /// octets written.
     fn split(comptime Decoder: type, decoder: *Decoder, decode: anytype, stream: []const u8, output: []u8) usize {
         var consumed: usize = 0;
         var written: usize = 0;
         for (0..output.len / split_output_len + 2) |_| {
-            const room = output[written..@min(output.len, written + split_output_len)];
-            const progress = decode(decoder, stream[consumed..], room) catch unreachable;
+            const space = output[written..@min(output.len, written + split_output_len)];
+            const progress = decode(decoder, stream[consumed..], space) catch unreachable;
             consumed += progress.consumed;
             written += progress.written;
             if (progress.status == .done) return written;

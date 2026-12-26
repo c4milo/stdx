@@ -15,7 +15,7 @@ const threshold_per_mille = 20;
 const claim_off_end_len = "-l1-off".len;
 
 /// The rounds of a short run of a case whose call costs 20 instructions or fewer. The two short
-/// runs must agree within a tenth of the threshold's room, and the start of the program moves by a
+/// runs must agree within a tenth of the threshold's space, and the start of the program moves by a
 /// few instructions from run to run. So such a case needs more rounds than 1000.
 const few_instructions_rounds = 100_000;
 

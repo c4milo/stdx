@@ -1,7 +1,7 @@
 //! The tests of decision 63's writers, on the target's own: the assembly and the Zig writer, given
-//! one meta-block's commands and codes, agree on whether the output's room runs out, and where it
+//! one meta-block's commands and codes, agree on whether the output's space runs out, and where it
 //! does not, on the octets, the output's position and the bits left in the buffer. The commands
-//! come from seeded meta-blocks; the outputs run from too short for a command to room for all.
+//! come from seeded meta-blocks; the outputs run from too short for a command to space for all.
 
 const std = @import("std");
 const testing = std.testing;
@@ -18,7 +18,7 @@ const x86_64 = @import("encoder_write_x86_64.zig");
 const level = encoder.Encoder(.{ .level = 1, .window_bits = constants.encoder_window_bits_min }).finder_level;
 
 /// The seeded meta-blocks, the octets they draw from, and the output sizes tried: every
-/// `room_step`th from the least that holds a store to `encoder_out_len`.
+/// `space_step`th from the least that holds a store to `encoder_out_len`.
 const seeds = 8;
 const block_len = 4096;
 /// The long meta-block: a command of an insert and a copy with 24 extra bits each, beside random
@@ -26,14 +26,14 @@ const block_len = 4096;
 const long_len = constants.encoder_meta_block_len_max;
 const long_insert = 23_000;
 const long_copy = 2_200;
-const long_room_step = 4093;
+const long_space_step = 4093;
 /// The sizes, every one, that end inside the long insert's chunks of 64 literals.
-const long_room_fine = 4000;
+const long_space_fine = 4000;
 const random_insert_max = 40;
 const random_copy_max = 40;
 const literal_values = 24;
 const copy_len_max = 40;
-const room_step = 37;
+const space_step = 37;
 /// The bits the header left, which the writer's first store takes: none, a few below an octet,
 /// the most below one, and more than one.
 const few_bits = 3;
@@ -51,14 +51,14 @@ threadlocal var outputs: [sides][constants.encoder_out_len]u8 = undefined;
 
 test "the assembly writes the octets, position and bits of the Zig writer, or runs out with it" {
     if (comptime !aarch64.takes and !x86_64.takes) return error.SkipZigTest;
-    // The first seed tries every output size, so a room test's place shows; the rest a few.
+    // The first seed tries every output size, so a space test's place shows; the rest a few.
     for (0..seeds) |seed| {
         fill(seed);
         matcher.init();
         commands.init();
         commands.reset();
         encoder_parse.parse(level, true, &matcher, &window, 0, block_len, &commands);
-        try expect_block(block_len, if (seed == 0) 1 else room_step, constants.encoder_out_len);
+        try expect_block(block_len, if (seed == 0) 1 else space_step, constants.encoder_out_len);
     }
     // The writer reads only the inserts' octets, so the commands need not copy what they name.
     var generator = codec.testing.split.Generator.init(seeds);
@@ -75,23 +75,23 @@ test "the assembly writes the octets, position and bits of the Zig writer, or ru
         at = position + copy;
     }
     commands.add_literals(true, window[at..long_len]);
-    try expect_block(long_len, long_room_step, constants.encoder_out_len);
-    try expect_block(long_len, 1, long_room_fine);
+    try expect_block(long_len, long_space_step, constants.encoder_out_len);
+    try expect_block(long_len, 1, long_space_fine);
 }
 
-fn expect_block(len: usize, step: usize, room_max: usize) !void {
+fn expect_block(len: usize, step: usize, space_max: usize) !void {
     if (commands.inserted < commands.literals_len) commands.close();
     encoder_meta_block.build_codes(&commands, &codes);
-    for (start_bits) |bits| try expect_rooms(window[0..len], bits, step, room_max);
+    for (start_bits) |bits| try expect_spaces(window[0..len], bits, step, space_max);
 }
 
-fn expect_rooms(input: []const u8, start: u7, step: usize, room_max: usize) !void {
-    var room: usize = codec.BitWriter.store_len;
-    for (0..room_max) |_| {
-        if (room > room_max) break;
+fn expect_spaces(input: []const u8, start: u7, step: usize, space_max: usize) !void {
+    var space: usize = codec.BitWriter.store_len;
+    for (0..space_max) |_| {
+        if (space > space_max) break;
         var writers: [sides]codec.BitWriter = undefined;
         for (&writers, &outputs) |*writer, *output| {
-            writer.* = codec.BitWriter.init(output[0..room], .{});
+            writer.* = codec.BitWriter.init(output[0..space], .{});
             writer.put(0, start);
         }
         const got = encoder_write.write_commands(true, &writers[0], input, &commands, &codes);
@@ -103,7 +103,7 @@ fn expect_rooms(input: []const u8, start: u7, step: usize, room_max: usize) !voi
             try testing.expectEqual(writers[1].bits.buffer, writers[0].bits.buffer);
             try testing.expectEqual(writers[1].bits.count, writers[0].bits.count);
         } else |err| try testing.expectError(err, got);
-        room += step;
+        space += step;
     }
 }
 

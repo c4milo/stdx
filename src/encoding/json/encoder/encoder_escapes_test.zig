@@ -86,9 +86,9 @@ test "each code point to U+00A0 escapes as RFC 8259 §7 asks, and DEL and C1 as 
     try expect_escaped(&.{with(.string, octets[0..octets_len])}, expected[0..expected_len]);
 }
 
-/// The octets RFC 8259 §7 and decision 94 write for `code_point`, written into `room`: the oracle
+/// The octets RFC 8259 §7 and decision 94 write for `code_point`, written into `space`: the oracle
 /// of the test above, which names each case apart from the code it tests.
-fn expected_escape(code_point: u8, character: []const u8, room: []u8) []const u8 {
+fn expected_escape(code_point: u8, character: []const u8, space: []u8) []const u8 {
     const short = switch (code_point) {
         '"' => "\\\"",
         '\\' => "\\\\",
@@ -100,14 +100,14 @@ fn expected_escape(code_point: u8, character: []const u8, room: []u8) []const u8
         else => "",
     };
     if (short.len > 0) {
-        @memcpy(room[0..short.len], short);
-        return room[0..short.len];
+        @memcpy(space[0..short.len], short);
+        return space[0..short.len];
     }
     if (code_point < ' ' or (code_point >= '\x7f' and code_point <= '\x9f')) {
-        return std.fmt.bufPrint(room, "\\u{x:0>4}", .{code_point}) catch unreachable;
+        return std.fmt.bufPrint(space, "\\u{x:0>4}", .{code_point}) catch unreachable;
     }
-    @memcpy(room[0..character.len], character);
-    return room[0..character.len];
+    @memcpy(space[0..character.len], character);
+    return space[0..character.len];
 }
 
 test "U+2028 and U+2029 escape, and their neighbours go out as they are" {

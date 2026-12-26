@@ -128,7 +128,7 @@ fn put_value(writer: *codec.BitWriter, value: u32, left: u32) Error!void {
 }
 
 fn put(writer: *codec.BitWriter, value: u64, count: u7) Error!void {
-    if (!writer.make_room(count)) return error.NoSpaceLeft;
+    if (!writer.make_space(count)) return error.NoSpaceLeft;
     writer.put(value, count);
 }
 

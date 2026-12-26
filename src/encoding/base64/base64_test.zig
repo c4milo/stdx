@@ -30,12 +30,12 @@ const vectors = [_]struct { []const u8, []const u8 }{
     .{ "foobar", "Zm9vYmFy" },
 };
 
-/// The most octets an exhaustive sweep encodes, and the room every test gives.
+/// The most octets an exhaustive sweep encodes, and the space every test gives.
 const sweep_octets_max = 2;
-const room_len = 64;
+const space_len = 64;
 
-/// The room the paths' comparison gives: a text of 512 octets decodes into it.
-const paths_room_len = 512;
+/// The space the paths' comparison gives: a text of 512 octets decodes into it.
+const paths_space_len = 512;
 
 fn encode(input: []const u8, output: []u8, options: encoder_file.EncoderOptions) ![]const u8 {
     var state: Encoder = undefined;
@@ -50,8 +50,8 @@ fn decode(text: []const u8, output: []u8, options: decoder_file.DecoderOptions) 
 }
 
 test "RFC 4648 §10's vectors encode and decode" {
-    var buffer: [room_len]u8 = undefined;
-    var octets: [room_len]u8 = undefined;
+    var buffer: [space_len]u8 = undefined;
+    var octets: [space_len]u8 = undefined;
     for (vectors) |vector| {
         const text = try encode(vector[0], &buffer, .{});
         try testing.expectEqualStrings(vector[1], text);
@@ -74,8 +74,8 @@ test "every input of up to two octets encodes as std.base64 does, in both alphab
         .{ std.base64.url_safe_no_pad, .url_safe, false },
     };
     var input: [sweep_octets_max]u8 = undefined;
-    var ours: [room_len]u8 = undefined;
-    var theirs: [room_len]u8 = undefined;
+    var ours: [space_len]u8 = undefined;
+    var theirs: [space_len]u8 = undefined;
     for (0..sweep_octets_max + 1) |len| {
         const count = @as(usize, 1) << @intCast(len * constants.octet_bits);
         for (0..count) |value| {
@@ -115,8 +115,8 @@ test "every short text decodes as one of std.base64's four decoders does, or is 
 /// and to refuse it when every one of them does.
 fn expect_as_std(text: []const u8) !void {
     const codecs = [_]std.base64.Codecs{ std.base64.standard, std.base64.standard_no_pad, std.base64.url_safe, std.base64.url_safe_no_pad };
-    var theirs: [room_len]u8 = undefined;
-    var ours: [room_len]u8 = undefined;
+    var theirs: [space_len]u8 = undefined;
+    var ours: [space_len]u8 = undefined;
     var expected: ?[]const u8 = null;
     for (codecs) |entry| {
         const len = entry.Decoder.calcSizeForSlice(text) catch continue;
@@ -141,8 +141,8 @@ fn decode_claims(comptime claims: decoder_file.Claims, text: []const u8, output:
 
 /// Requires decision 16's fast path to give the checked path's octets and verdict for `text`.
 pub fn expect_paths_agree(text: []const u8) !void {
-    var fast_out: [paths_room_len]u8 = undefined;
-    var checked_out: [paths_room_len]u8 = undefined;
+    var fast_out: [paths_space_len]u8 = undefined;
+    var checked_out: [paths_space_len]u8 = undefined;
     const checked = decode_claims(.{ .whole_quanta = false }, text, &checked_out);
     const fast = decode_claims(.{}, text, &fast_out);
     if (checked) |octets| {
@@ -151,10 +151,10 @@ pub fn expect_paths_agree(text: []const u8) !void {
 }
 
 test "the encoder's fast path writes the checked path's letters for every length and offset" {
-    var input: [paths_room_len / 2]u8 = undefined;
+    var input: [paths_space_len / 2]u8 = undefined;
     for (&input, 0..) |*octet, index| octet.* = @truncate(index *% 2654435761 >> 7);
-    var fast_text: [paths_room_len]u8 = undefined;
-    var checked_text: [paths_room_len]u8 = undefined;
+    var fast_text: [paths_space_len]u8 = undefined;
+    var checked_text: [paths_space_len]u8 = undefined;
     for (0..input.len) |len| {
         inline for (.{ Alphabet.standard, Alphabet.url_safe }) |alphabet| {
             var fast_state: Encoder = undefined;
@@ -171,7 +171,7 @@ test "the encoder's fast path writes the checked path's letters for every length
 }
 
 test "each refusal names its cause" {
-    var octets: [room_len]u8 = undefined;
+    var octets: [space_len]u8 = undefined;
     const cases = [_]struct { []const u8, decoder_file.Error }{
         .{ "Zm9v Yg==", error.InvalidCharacter },
         .{ "Zm9vYg==\n", error.InvalidPadding },
@@ -195,7 +195,7 @@ test "each refusal names its cause" {
 }
 
 test "pad_bits .drop takes a final quantum whose unused bits are set, and clears them" {
-    var octets: [room_len]u8 = undefined;
+    var octets: [space_len]u8 = undefined;
     const cases = [_]struct { []const u8, []const u8 }{
         .{ "Zh==", "f" },
         .{ "Zm9=", "fo" },
@@ -237,8 +237,8 @@ test "pad_bits .drop agrees with the default on every final quantum of two or th
 /// Where the default refuses the pad bits, `.drop` takes the text, and its octets encode back to the
 /// text in every letter but the final quantum's last.
 pub fn expect_drop_agrees(text: []const u8) !void {
-    var strict_out: [paths_room_len]u8 = undefined;
-    var drop_out: [paths_room_len]u8 = undefined;
+    var strict_out: [paths_space_len]u8 = undefined;
+    var drop_out: [paths_space_len]u8 = undefined;
     var dropping: Decoder = undefined;
     dropping.init(.{ .pad_bits = .drop }, features);
     const strict = decode(text, &strict_out, .{});
@@ -247,7 +247,7 @@ pub fn expect_drop_agrees(text: []const u8) !void {
         if (err != error.NonCanonical) return testing.expectError(err, dropped);
         const octets = drop_out[0..try dropped];
         const padding = text[text.len - 1] == constants.pad;
-        var back: [paths_room_len]u8 = undefined;
+        var back: [paths_space_len]u8 = undefined;
         const encoded = try encode(octets, &back, .{ .alphabet = dropping.alphabet() orelse .standard, .padding = padding });
         try testing.expectEqual(text.len, encoded.len);
         const last = std.mem.lastIndexOfNone(u8, text, &.{constants.pad}).?;
@@ -263,7 +263,7 @@ test "a text is refused for its pad bits only where every other rule holds" {
     // characters. Its pad bits are not zero, and its padding is short, which `.drop` refuses too.
     const texts = [_][]const u8{ "YYYYYYYY+YYYYY=", "YY=", "YYY=x", "YY=x=", "YY==Y", "Zh=", "Zh==Zh==", "Zh==" };
     for (texts) |text| try expect_drop_agrees(text);
-    var out: [paths_room_len]u8 = undefined;
+    var out: [paths_space_len]u8 = undefined;
     try testing.expectError(error.InvalidPadding, decode("YYYYYYYY+YYYYY=", &out, .{}));
     try testing.expectError(error.InvalidPadding, decode("YYY=x", &out, .{}));
     try testing.expectError(error.NonCanonical, decode("Zh==", &out, .{}));
@@ -278,7 +278,7 @@ test "decoded_len refuses the lengths no text has" {
 
 test "the decoder says which alphabet a text used" {
     var state: Decoder = undefined;
-    var octets: [room_len]u8 = undefined;
+    var octets: [space_len]u8 = undefined;
     inline for (.{ .{ "ab+/", Alphabet.standard }, .{ "ab-_", Alphabet.url_safe } }) |case| {
         state.init(.{}, features);
         _ = try state.decode_all(case[0], &octets);

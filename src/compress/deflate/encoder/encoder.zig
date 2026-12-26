@@ -78,7 +78,7 @@ pub fn Encoder(comptime options: EncoderOptions) type {
         /// Whether the block being written is the last, and whether a flush's empty stored block
         /// waits to be written after it.
         emitting_final: bool,
-        marker_owed: bool,
+        marker_pending: bool,
         /// The input taken since `init`, and how much of it a flush has ended.
         taken: u64,
         flushed: u64,
@@ -102,7 +102,7 @@ pub fn Encoder(comptime options: EncoderOptions) type {
             self.bits = .{};
             self.stage = .encoding;
             self.emitting_final = false;
-            self.marker_owed = false;
+            self.marker_pending = false;
             self.taken = 0;
             self.flushed = 0;
             self.finishing = false;
@@ -119,7 +119,7 @@ pub fn Encoder(comptime options: EncoderOptions) type {
             const progress = self.encode(input, output, .finish);
             return switch (progress.status) {
                 .done => progress.written,
-                .needs_room => error.NoSpaceLeft,
+                .needs_space => error.NoSpaceLeft,
                 // `finish` takes all the input it is given.
                 .needs_input => unreachable,
             };
@@ -153,7 +153,7 @@ fn run(comptime options: EncoderOptions, self: *Encoder(options), input: []const
     const steps_max = constants.encoder_steps_per_octet * (input.len + writer.writer.octets.len) + constants.encoder_steps_floor;
     for (0..steps_max) |_| {
         if (self.emit.active()) {
-            if (!emit_module.write(comptime level_of(options).runtime_safety, &self.emit, &self.plan, &self.block, self.matcher.window[0..constants.encoder_window_len], writer)) return .needs_room;
+            if (!emit_module.write(comptime level_of(options).runtime_safety, &self.emit, &self.plan, &self.block, self.matcher.window[0..constants.encoder_window_len], writer)) return .needs_space;
             written(options, self, writer);
             continue;
         }
@@ -162,8 +162,8 @@ fn run(comptime options: EncoderOptions, self: *Encoder(options), input: []const
             .final_padding => return pad(options, self, writer),
             .done => unreachable,
         }
-        if (self.marker_owed) {
-            self.marker_owed = false;
+        if (self.marker_pending) {
+            self.marker_pending = false;
             block_module.plan_empty_stored(@intCast(writer.bits.count % @bitSizeOf(u8)), &self.plan);
             self.emit.start();
             continue;
@@ -285,10 +285,10 @@ fn start_block(comptime options: EncoderOptions, self: *Encoder(options), input_
 }
 
 /// Starts the next block with the symbols a cut held back. When a flush's empty stored block is
-/// owed, they end their block at once, as the flush asks for every symbol so far before it.
+/// pending, they end their block at once, as the flush asks for every symbol so far before it.
 fn carry(comptime options: EncoderOptions, self: *Encoder(options), writer: *const codec.BitWriter) void {
     split_module.carry(&self.block, &self.split);
-    if (self.marker_owed) _ = end_block(options, self, false, writer);
+    if (self.marker_pending) _ = end_block(options, self, false, writer);
 }
 
 /// Keeps whether level 6 runs its x86-64 assembly loop: on an Intel CPU, as the caller's features
@@ -316,7 +316,7 @@ inline fn advance(comptime options: EncoderOptions, self: *Encoder(options), end
 fn flush_point(comptime options: EncoderOptions, self: *Encoder(options), writer: *codec.BitWriter) ?codec.Status {
     if (self.taken == self.flushed and self.block.symbol_count == 0) return .needs_input;
     self.flushed = self.taken;
-    self.marker_owed = true;
+    self.marker_pending = true;
     if (self.block.symbol_count > 0) {
         _ = cut_newest(options, self);
         return end_block(options, self, false, writer);
@@ -364,9 +364,9 @@ fn ends_at_slide(comptime options: EncoderOptions, self: *Encoder(options), bit_
 
 /// Pads the last octet with zeros and writes it (RFC 1951 §3.2.3 ends the stream there).
 fn pad(comptime options: EncoderOptions, self: *Encoder(options), writer: *codec.BitWriter) codec.Status {
-    if (!writer.make_room(writer.bits_to_octet())) return .needs_room;
+    if (!writer.make_space(writer.bits_to_octet())) return .needs_space;
     writer.put(0, writer.bits_to_octet());
-    if (!writer.drain()) return .needs_room;
+    if (!writer.drain()) return .needs_space;
     assert(writer.bits.count == 0);
     self.stage = .done;
     return .done;

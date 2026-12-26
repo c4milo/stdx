@@ -35,7 +35,7 @@ pub fn with(comptime kind: std.meta.Tag(Token), octets: []const u8) Item {
     return .{ .token = @unionInit(Token, @tagName(kind), .last), .octets = octets };
 }
 
-/// Encodes `items` one call each, with all the room left, under `claims_used` and the host's
+/// Encodes `items` one call each, with all the space left, under `claims_used` and the host's
 /// features.
 pub fn encode_whole(comptime claims_used: claims.Claims, framing: Framing, items: []const Item, output: []u8) !usize {
     return encode_whole_with(claims_used, platform.CpuFeatures.detect(), framing, items, output);
@@ -106,15 +106,15 @@ const EncodeDrive = struct {
             self.calls += 1;
             const input = item.octets[consumed..][0..self.schedule.piece_len(item.octets.len - consumed)];
             const last = consumed + input.len == item.octets.len;
-            const room = self.output[self.written..][0..self.schedule.piece_len(self.output.len - self.written)];
-            const progress = try self.states[self.slot].encode(piece_token(item.token, last), input, room);
+            const space = self.output[self.written..][0..self.schedule.piece_len(self.output.len - self.written)];
+            const progress = try self.states[self.slot].encode(piece_token(item.token, last), input, space);
             consumed += progress.consumed;
             self.written += progress.written;
             switch (progress.status) {
                 .done => return true,
                 // With the last piece, `needs_input` says the token is written.
                 .needs_input => if (last) return false,
-                .needs_room => if (self.written == self.output.len) return error.TestOutputFull,
+                .needs_space => if (self.written == self.output.len) return error.TestOutputFull,
             }
         }
         return error.TestNoProgress;

@@ -115,7 +115,7 @@ check lands with its step.
 ### INV-7: the counts stay inside the slices, and the status matches them
 
 - **Claim.** On every return, `consumed <= input.len` and `written <= output.len`. A call that
-  returns `needs_input` consumed all of `input`. A call that returns `needs_room` wrote all of
+  returns `needs_input` consumed all of `input`. A call that returns `needs_space` wrote all of
   `output`.
 - **Mechanism.** The streaming call's exit (decision 11).
 - **Check.** Runtime assertion at every public call's exit, step 3 for the shared helper and each
@@ -127,18 +127,18 @@ check lands with its step.
 ### INV-8: a call makes progress, or its status says why not
 
 - **Claim.** A call consumes or writes at least one octet, or returns `done`, or returns
-  `needs_input` with an empty `input`, or `needs_room` with an empty `output`. The `json`
+  `needs_input` with an empty `input`, or `needs_space` with an empty `output`. The `json`
   decoder's `token` counts as progress: a number the text's end ends may take no octet, and the
   token is what the call did (decision 27).
 - **Mechanism.** The status rules of decision 11. It follows from invariant 7: a call that returns
-  `needs_input` took all of its input, and one that returns `needs_room` filled all of its output,
+  `needs_input` took all of its input, and one that returns `needs_space` filled all of its output,
   so either made progress unless its slice was empty. Step 3 found this when a test for a separate
   violation turned out to have no case.
 - **Check.** Invariant 7's runtime assertion, `codec.check_progress`, at every public call's exit;
   the split driver's bound on calls per octet; seeded check with empty calls in the split
   schedule. Steps 3 and 5. `proof_a_call_makes_progress` proves that invariant 7 implies this one
   (decision 97 as amended).
-- **Violation.** A decoder that returns `needs_room` with room left, so a caller loops forever.
+- **Violation.** A decoder that returns `needs_space` with room left, so a caller loops forever.
 
 ### INV-9: every loop over input-derived counts is bounded
 

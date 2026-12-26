@@ -268,19 +268,19 @@ test "the blocks stop at a quotation mark that is the input's last octet, after 
     try testing.expectEqualStrings("\n" ++ "a" ** (width - letter_escape_len - 1), output[0 .. output.len - left.output.len]);
 }
 
-test "the blocks take nothing where the input or the room holds less than a block" {
+test "the blocks take nothing where the input or the space holds less than a block" {
     if (comptime !escapes.available) return error.SkipZigTest;
     const input = "a\\nb" ** width;
     var output: [text_len_max]u8 = undefined;
-    const cases = [_]struct { input_len: usize, room_len: usize }{
-        .{ .input_len = width - 1, .room_len = text_len_max },
-        .{ .input_len = input.len, .room_len = width - 1 },
+    const cases = [_]struct { input_len: usize, space_len: usize }{
+        .{ .input_len = width - 1, .space_len = text_len_max },
+        .{ .input_len = input.len, .space_len = width - 1 },
     };
     for (cases) |case| {
-        var left: escapes.Left = .{ .input = input[0..case.input_len], .output = output[0..case.room_len] };
+        var left: escapes.Left = .{ .input = input[0..case.input_len], .output = output[0..case.space_len] };
         escapes.take(&left, input[0..case.input_len]);
         try testing.expectEqual(case.input_len, left.input.len);
-        try testing.expectEqual(case.room_len, left.output.len);
+        try testing.expectEqual(case.space_len, left.output.len);
     }
 }
 

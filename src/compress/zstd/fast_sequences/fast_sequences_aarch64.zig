@@ -10,7 +10,7 @@
 //! `step` takes.
 //!
 //! Its reads and writes go by address, without Zig's bounds checks. The checks it makes of each
-//! sequence, those of the checked path and the output's room, keep them inside the stream, the
+//! sequence, those of the checked path and the output's space, keep them inside the stream, the
 //! tables, the literals and the output.
 
 const std = @import("std");
@@ -44,9 +44,9 @@ pub const Loop = extern struct {
     synced: [*]const u8,
     /// The next literal, and the literals the loop may still take.
     literals: [*]const u8,
-    literals_room: usize,
+    literals_space: usize,
     /// The match octets the block may still promise against Block_Maximum_Size.
-    promised_room: usize,
+    promised_space: usize,
     window_len: u64,
     position: usize,
     /// The sequences the loop may take; the assembly leaves the count it took here.
@@ -91,8 +91,8 @@ pub fn run_loop(comptime Window: type, run: *block.Run, context: block.Context, 
         .output_limit = output[output.len - copy_overrun_len ..].ptr,
         .synced = output[sink.synced.*..].ptr,
         .literals = literal_source[run.literals_used..].ptr,
-        .literals_room = literals_end - run.literals_used,
-        .promised_room = context.block_len_max - run.promised_len,
+        .literals_space = literals_end - run.literals_used,
+        .promised_space = context.block_len_max - run.promised_len,
         .window_len = context.window_len,
         .position = run.stream.position,
         // The block's last sequence reads no states, and `step` takes it.
@@ -111,8 +111,8 @@ pub fn run_loop(comptime Window: type, run: *block.Run, context: block.Context, 
     run.stream.left -= @intCast(taken);
     for (context.repeats, loop.repeats) |*repeat, held| repeat.* = @intCast(held);
     for (&run.stream.states, loop.states) |*state, held| state.* = @intCast(held);
-    run.literals_used = @intCast(literals_end - loop.literals_room);
-    run.promised_len = @intCast(context.block_len_max - loop.promised_room);
+    run.literals_used = @intCast(literals_end - loop.literals_space);
+    run.promised_len = @intCast(context.block_len_max - loop.promised_space);
     sink.written = @intFromPtr(loop.output) - @intFromPtr(output.ptr);
     work_module.add(context.work, work_module.of(taken));
 }
@@ -176,7 +176,7 @@ comptime {
     // The fields `ldp` loads in pairs are adjacent.
     assert(@offsetOf(Loop, "literals_length") == @offsetOf(Loop, "stream") + @sizeOf(u64));
     assert(@offsetOf(Loop, "match_length") == @offsetOf(Loop, "offset") + @sizeOf(u64));
-    assert(@offsetOf(Loop, "promised_room") == @offsetOf(Loop, "literals_room") + @sizeOf(u64));
+    assert(@offsetOf(Loop, "promised_space") == @offsetOf(Loop, "literals_space") + @sizeOf(u64));
     // A cell's base is its low 32 bits, its bits and extra bits an octet each, and its baseline
     // the rest, which one shift gives alone.
     assert(@bitOffsetOf(sequences.Cell, "base") == 0 and @bitSizeOf(@FieldType(sequences.Cell, "base")) == @bitSizeOf(u32));
@@ -209,7 +209,7 @@ const template_arguments = .{
     .output = @offsetOf(Loop, "output"),
     .synced = @offsetOf(Loop, "synced"),
     .literals = @offsetOf(Loop, "literals"),
-    .literals_room = @offsetOf(Loop, "literals_room"),
+    .literals_space = @offsetOf(Loop, "literals_space"),
     .window_len = @offsetOf(Loop, "window_len"),
     .position = @offsetOf(Loop, "position"),
     .count = @offsetOf(Loop, "count"),

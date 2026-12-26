@@ -1,7 +1,7 @@
 //! The source and the destination that the tests of every `IoReader` and `IoWriter` use (decision
-//! 56). Each gives its octets or its room in parts, as a request body arrives and as a socket
+//! 56). Each gives its octets or its space in parts, as a request body arrives and as a socket
 //! drains. The source fails with `error.ReadFailed` until the test gives it more octets, and the
-//! destination fails with `error.WriteFailed` until the test gives it more room.
+//! destination fails with `error.WriteFailed` until the test gives it more space.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -12,7 +12,7 @@ const Reader = std.Io.Reader;
 const Writer = std.Io.Writer;
 const Limit = std.Io.Limit;
 
-/// The helpers below bound their loops at this many calls for each octet of input and of room,
+/// The helpers below bound their loops at this many calls for each octet of input and of space,
 /// plus `calls_extra`. Each call takes an octet, writes one, or fails once before the test gives
 /// more.
 const calls_per_octet = 4;
@@ -53,42 +53,42 @@ pub const PartSource = struct {
     }
 };
 
-/// A `std.Io.Writer` into `storage`, of which the test gives room a part at a time. It takes
+/// A `std.Io.Writer` into `storage`, of which the test gives space a part at a time. It takes
 /// octets through its buffer only, which is all that `IoWriter` writes through.
-pub const RoomDestination = struct {
+pub const SpaceDestination = struct {
     interface: Writer,
     storage: []u8,
     /// The octets of `storage` the test allows so far.
-    room_len: usize,
+    space_len: usize,
     /// The octets of `storage` written so far.
     written_len: usize,
 
     const vtable: Writer.VTable = .{ .drain = drain };
 
-    pub fn init(self: *RoomDestination, storage: []u8, room_len: usize, buffer: []u8) void {
-        assert(room_len <= storage.len);
+    pub fn init(self: *SpaceDestination, storage: []u8, space_len: usize, buffer: []u8) void {
+        assert(space_len <= storage.len);
         self.interface = .{ .vtable = &vtable, .buffer = buffer, .end = 0 };
         self.storage = storage;
-        self.room_len = room_len;
+        self.space_len = space_len;
         self.written_len = 0;
     }
 
-    /// Gives `len` more octets of room, or all the room left.
-    pub fn give(self: *RoomDestination, len: usize) void {
-        self.room_len = @min(self.storage.len, self.room_len + len);
+    /// Gives `len` more octets of space, or all the space left.
+    pub fn give(self: *SpaceDestination, len: usize) void {
+        self.space_len = @min(self.storage.len, self.space_len + len);
     }
 
     /// The octets written, the ones still in the buffer excluded.
-    pub fn written(self: *const RoomDestination) []const u8 {
+    pub fn written(self: *const SpaceDestination) []const u8 {
         return self.storage[0..self.written_len];
     }
 
     fn drain(interface: *Writer, data: []const []const u8, splat: usize) Writer.Error!usize {
         _ = data;
         _ = splat;
-        const self: *RoomDestination = @alignCast(@fieldParentPtr("interface", interface));
+        const self: *SpaceDestination = @alignCast(@fieldParentPtr("interface", interface));
         assert(interface.end > 0);
-        const len = @min(interface.end, self.room_len - self.written_len);
+        const len = @min(interface.end, self.space_len - self.written_len);
         if (len == 0) return error.WriteFailed;
         @memcpy(self.storage[self.written_len..][0..len], interface.buffer[0..len]);
         self.written_len += len;
@@ -110,10 +110,10 @@ test "a part source fails with ReadFailed until the test gives it octets, then e
     try std.testing.expectError(error.EndOfStream, source.interface.peekGreedy(1));
 }
 
-test "a room destination fails with WriteFailed until the test gives it room" {
+test "a space destination fails with WriteFailed until the test gives it space" {
     var storage: [6]u8 = undefined;
     var buffer: [4]u8 = undefined;
-    var destination: RoomDestination = undefined;
+    var destination: SpaceDestination = undefined;
     destination.init(&storage, 2, &buffer);
     try destination.interface.writeAll("abcd");
     try std.testing.expectError(error.WriteFailed, destination.interface.flush());
@@ -144,14 +144,14 @@ pub fn read_in_parts(reader: anytype, source: *PartSource, part_len: usize, limi
     unreachable;
 }
 
-/// Writes `octets` to `writer`, giving `destination` `room_len` more octets of room after each
+/// Writes `octets` to `writer`, giving `destination` `space_len` more octets of space after each
 /// `error.WriteFailed`.
-pub fn write_in_parts(writer: anytype, destination: *RoomDestination, octets: []const u8, room_len: usize) !void {
+pub fn write_in_parts(writer: anytype, destination: *SpaceDestination, octets: []const u8, space_len: usize) !void {
     var index: usize = 0;
     for (0..octets.len * calls_per_octet + calls_extra) |_| {
         if (index == octets.len) return;
         index += writer.interface.write(octets[index..]) catch {
-            destination.give(room_len);
+            destination.give(space_len);
             continue;
         };
     }
@@ -159,12 +159,12 @@ pub fn write_in_parts(writer: anytype, destination: *RoomDestination, octets: []
 }
 
 /// Calls `writer.interface.flush`, or `writer.finish` when `finish` is true, giving `destination`
-/// `room_len` more octets of room after each `error.WriteFailed`.
-pub fn end_in_parts(writer: anytype, destination: *RoomDestination, finish: bool, room_len: usize) !void {
+/// `space_len` more octets of space after each `error.WriteFailed`.
+pub fn end_in_parts(writer: anytype, destination: *SpaceDestination, finish: bool, space_len: usize) !void {
     for (0..destination.storage.len * calls_per_octet + calls_extra) |_| {
         const result = if (finish) writer.finish() else writer.interface.flush();
         result catch {
-            destination.give(room_len);
+            destination.give(space_len);
             continue;
         };
         return;
@@ -173,11 +173,11 @@ pub fn end_in_parts(writer: anytype, destination: *RoomDestination, finish: bool
 }
 
 /// The sizes the round trip draws its parts at: the writer's and the destination's buffers, the
-/// room the destination gains and the octets the source gains at each failure, and the most octets
+/// space the destination gains and the octets the source gains at each failure, and the most octets
 /// the reader writes in one call.
 const round_trip_writer_buffer_len = 61;
 const round_trip_destination_buffer_len = 29;
-const round_trip_room_part_len = 7;
+const round_trip_space_part_len = 7;
 const round_trip_source_buffer_len = 13;
 const round_trip_source_part_len = 5;
 const round_trip_read_len_max = 97;
@@ -185,18 +185,18 @@ const round_trip_read_len_max = 97;
 const round_trip_parts = 2;
 
 /// Encodes `plain` through a `Writer` into `storage`, and decodes it back through a `Reader`, the
-/// octets and the room given in parts. Halfway, the writer flushes, and the octets written so far
+/// octets and the space given in parts. Halfway, the writer flushes, and the octets written so far
 /// must decode to the first half (decision 11). Returns the stream.
 pub fn expect_round_trip(comptime EncoderWriter: type, comptime DecoderReader: type, plain: []const u8, storage: []u8, output: []u8) ![]const u8 {
     var destination_buffer: [round_trip_destination_buffer_len]u8 = undefined;
-    var destination: RoomDestination = undefined;
+    var destination: SpaceDestination = undefined;
     destination.init(storage, 0, &destination_buffer);
     var writer_buffer: [round_trip_writer_buffer_len]u8 = undefined;
     var writer: EncoderWriter = undefined;
     writer.init(&destination.interface, &writer_buffer, .{});
     const half = plain.len / round_trip_parts;
-    try write_in_parts(&writer, &destination, plain[0..half], round_trip_room_part_len);
-    try end_in_parts(&writer, &destination, false, round_trip_room_part_len);
+    try write_in_parts(&writer, &destination, plain[0..half], round_trip_space_part_len);
+    try end_in_parts(&writer, &destination, false, round_trip_space_part_len);
 
     var source_buffer: [round_trip_source_buffer_len]u8 = undefined;
     var source: PartSource = undefined;
@@ -207,8 +207,8 @@ pub fn expect_round_trip(comptime EncoderWriter: type, comptime DecoderReader: t
     reader.init(&source.interface, &.{}, .{});
     try testing.expectEqualSlices(u8, plain[0..half], try read_in_parts(&reader, &source, 0, .unlimited, output));
 
-    try write_in_parts(&writer, &destination, plain[half..], round_trip_room_part_len);
-    try end_in_parts(&writer, &destination, true, round_trip_room_part_len);
+    try write_in_parts(&writer, &destination, plain[half..], round_trip_space_part_len);
+    try end_in_parts(&writer, &destination, true, round_trip_space_part_len);
     const coded = destination.written();
     source.init(coded, 0, &source_buffer);
     reader.init(&source.interface, &.{}, .{});

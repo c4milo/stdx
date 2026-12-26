@@ -160,7 +160,7 @@ fn unquote(allocator: std.mem.Allocator, quoted: []const u8) Error![]const u8 {
 }
 
 /// Writes the octets of one escape, whose letter starts `rest`, and gives what follows it. No
-/// escape writes more octets than it takes, so the room of the quoted text holds them.
+/// escape writes more octets than it takes, so the space of the quoted text holds them.
 fn unescape(out: *std.ArrayList(u8), rest: []const u8) Error![]const u8 {
     const simple: ?u8 = switch (rest[0]) {
         'a' => 0x07,

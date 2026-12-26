@@ -5,7 +5,7 @@
 //! default, 2^23, is RFC 9659 §3's for HTTP (decision 12). A frame that asks for more is refused
 //! as `error.WindowTooLarge`. A compressed block decodes whole, as its streams are read backward:
 //! from the call's input when it holds the block (Z5), or gathered into the state first. Its
-//! sequences run as the output has room, so work per call stays linear in what the call reads and
+//! sequences run as the output has space, so work per call stays linear in what the call reads and
 //! writes (invariant 17). A block the output cannot take moves into the state. A frame's offsets
 //! reach only octets it wrote (invariant 10). The octets after a frame stay in the input; the
 //! caller decodes the next frame from them, as `decode_all` does (decision 11, RFC 8878 §3.1).

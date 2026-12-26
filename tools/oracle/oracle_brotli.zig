@@ -28,7 +28,7 @@ pub fn brotli_bound(input_len: usize) usize {
 }
 
 /// Google's stream of `input` into `output`, or null when its encoder failed or `output` had no
-/// room.
+/// space.
 pub fn brotli_encode(encoding: BrotliEncoding, input: []const u8, output: []u8) ?usize {
     const postfix_bits: c_int = if (encoding.postfix_bits) |bits| bits else -1;
     const direct_count: c_int = if (encoding.direct_count) |count| count else -1;
@@ -55,7 +55,7 @@ test "Google's brotli decodes its own stream, reports a cut input and a full out
     try testing.expectEqual(stream_len, whole.consumed);
     try testing.expectEqualStrings(input, output[0..whole.written]);
     try testing.expectEqual(.incomplete, brotli_decode_verdict(stream[0 .. stream_len - 1], &output).verdict);
-    try testing.expectEqual(.no_room, brotli_decode_verdict(stream[0..stream_len], output[0..10]).verdict);
+    try testing.expectEqual(.no_space, brotli_decode_verdict(stream[0..stream_len], output[0..10]).verdict);
     const large_len = brotli_encode(.{ .quality = 5, .large_window = true, .window_bits = 26 }, input, &stream).?;
     try testing.expectEqual(.refused, brotli_decode_verdict(stream[0..large_len], &output).verdict);
 }

@@ -5,10 +5,10 @@
 //! It is the aarch64 loop's port, which `fast_sequences_aarch64.zig` describes: the same claims,
 //! checks and copies, on a CPU with BMI2 and SSSE3. BMI2's SHRX and BZHI read a field whatever its
 //! width, and SSSE3's PSHUFB builds a short distance's first chunk. With 14 registers to aarch64's
-//! 29, it keeps the repeats, the rooms and the limits in `Loop`, which x86-64 reads in place.
+//! 29, it keeps the repeats, the spaces and the limits in `Loop`, which x86-64 reads in place.
 //!
 //! Its reads and writes go by address, without Zig's bounds checks. The checks it makes of each
-//! sequence, those of the checked path and the output's room, keep them inside the stream, the
+//! sequence, those of the checked path and the output's space, keep them inside the stream, the
 //! tables, the literals and the output.
 
 const std = @import("std");
@@ -55,9 +55,9 @@ const Loop = extern struct {
     synced: [*]const u8,
     /// The next literal, and the literals the loop may still take.
     literals: [*]const u8,
-    literals_room: usize,
+    literals_space: usize,
     /// The match octets the block may still promise against Block_Maximum_Size.
-    promised_room: usize,
+    promised_space: usize,
     window_len: u64,
     position: usize,
     /// The sequences the loop may take, and those left to take, which the loop counts in memory.
@@ -111,8 +111,8 @@ pub fn run_loop(comptime Window: type, run: *block.Run, context: block.Context, 
         .output_limit = output[output.len - copy_overrun_len ..].ptr,
         .synced = output[sink.synced.*..].ptr,
         .literals = literal_source[run.literals_used..].ptr,
-        .literals_room = literals_end - run.literals_used,
-        .promised_room = context.block_len_max - run.promised_len,
+        .literals_space = literals_end - run.literals_used,
+        .promised_space = context.block_len_max - run.promised_len,
         .window_len = context.window_len,
         .position = run.stream.position,
         // The block's last sequence reads no states, and `step` takes it.
@@ -132,8 +132,8 @@ pub fn run_loop(comptime Window: type, run: *block.Run, context: block.Context, 
     run.stream.left -= @intCast(taken);
     for (context.repeats, loop.repeats) |*repeat, held| repeat.* = @intCast(held);
     for (&run.stream.states, loop.states) |*state, held| state.* = @intCast(held);
-    run.literals_used = @intCast(literals_end - loop.literals_room);
-    run.promised_len = @intCast(context.block_len_max - loop.promised_room);
+    run.literals_used = @intCast(literals_end - loop.literals_space);
+    run.promised_len = @intCast(context.block_len_max - loop.promised_space);
     sink.written = @intFromPtr(loop.output) - @intFromPtr(output.ptr);
     work_module.add(context.work, work_module.of(taken));
 }
@@ -205,8 +205,8 @@ const template_arguments = .{
     .output_limit = @offsetOf(Loop, "output_limit"),
     .synced = @offsetOf(Loop, "synced"),
     .literals = @offsetOf(Loop, "literals"),
-    .literals_room = @offsetOf(Loop, "literals_room"),
-    .promised_room = @offsetOf(Loop, "promised_room"),
+    .literals_space = @offsetOf(Loop, "literals_space"),
+    .promised_space = @offsetOf(Loop, "promised_space"),
     .window_len = @offsetOf(Loop, "window_len"),
     .position = @offsetOf(Loop, "position"),
     .count = @offsetOf(Loop, "count"),
@@ -282,8 +282,8 @@ test "a distance past the call's octets leaves the loop, wherever the output lie
         .output_limit = @ptrFromInt(low_address + constants.http_window_len),
         .synced = @ptrFromInt(low_address),
         .literals = &literals,
-        .literals_room = literals.len,
-        .promised_room = constants.block_len_max,
+        .literals_space = literals.len,
+        .promised_space = constants.block_len_max,
         .window_len = constants.http_window_len,
         .position = codec.BackwardBitReader.init(stream).?.position,
         .count = 1,

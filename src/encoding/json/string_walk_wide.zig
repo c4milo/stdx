@@ -51,7 +51,7 @@ pub inline fn ascii_stops(block: Block) std.meta.Int(.unsigned, block_len) {
 pub const Taken = struct { len: usize, stop: Stop };
 
 /// `Walk.take_blocks` 32 octets a block, from the start of `input`, the walk's input left, into
-/// `output`, its room left: copies blocks while both hold one, each as it is checked, up to the
+/// `output`, its space left: copies blocks while both hold one, each as it is checked, up to the
 /// first octet that stops the run. Short of a block, it steps back to the start of a character the
 /// last block cut, which `Walk.take_run` then takes whole.
 ///
@@ -67,7 +67,7 @@ pub noinline fn take_blocks(input: []const u8, output: []u8) align(constants.ker
     var len: usize = 0;
     var previous: Block = @splat(0);
     for (0..input.len / block_len) |_| {
-        // The count of passes leaves a block of input to each; the room's is tested.
+        // The count of passes leaves a block of input to each; the space's is tested.
         const input_left = input[len..];
         const output_left = output[len..];
         if (output_left.len < block_len) break;

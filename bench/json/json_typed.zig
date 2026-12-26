@@ -27,7 +27,7 @@ extern fn stdx_bench_serde_typed_free(typed: *anyopaque) void;
 /// The prefix of the workloads this table takes.
 const prefix = "messages:";
 
-/// serde_json's typed messages and the room it writes them into.
+/// serde_json's typed messages and the space it writes them into.
 const Serde = struct {
     typed: *anyopaque,
     output: []u8,

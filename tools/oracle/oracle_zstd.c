@@ -33,7 +33,7 @@ size_t oracle_zstd_bound(size_t input_len) { return ZSTD_compressBound(input_len
 // Compresses `input` into `frame` as one frame with its content checksum on, and stores that
 // Content_Checksum in `checksum`: the frame's last 4 octets, least significant first, which RFC
 // 8878 §3.1.1 defines as the low 32 bits of XXH64 of the content with seed 0. Returns 0, or -1 when
-// libzstd failed or `frame` had no room.
+// libzstd failed or `frame` had no space.
 int oracle_zstd_content_checksum(const uint8_t* input, size_t input_len, uint8_t* frame,
                                  size_t frame_len, uint32_t* checksum) {
   ZSTD_CCtx* context = ZSTD_createCCtx();
@@ -57,7 +57,7 @@ enum { ORACLE_ZSTD_WINDOW_LOG_MAX = 31 };
 
 // Compresses `input` into `output` as one frame at `level`, with `window_log` (0 keeps the level's
 // own), and the checksum and content-size flags as given. Returns the frame's octets, or SIZE_MAX
-// when libzstd failed or `output` had no room.
+// when libzstd failed or `output` had no space.
 size_t oracle_zstd_encode(int level, int window_log, int with_checksum, int with_content_size,
                           const uint8_t* input, size_t input_len, uint8_t* output,
                           size_t output_len) {
@@ -78,7 +78,7 @@ size_t oracle_zstd_encode(int level, int window_log, int with_checksum, int with
 
 // Decodes every frame of `input`, skippable ones skipped, into `output`, with libzstd's largest
 // window. Returns the octets written, or SIZE_MAX when libzstd refused the input or `output` had
-// no room.
+// no space.
 size_t oracle_zstd_decode(const uint8_t* input, size_t input_len, uint8_t* output,
                           size_t output_len) {
   ZSTD_DCtx* context = ZSTD_createDCtx();
@@ -106,8 +106,8 @@ typedef struct {
 } oracle_zstd_result;
 
 // The verdict after the calls ended: `status` is the last call's return, an error code or the
-// hint, 0 once a frame has ended. A full output is no room even where the input ended too. Every
-// error is a refusal: the streaming decoder writes into the caller's output as it has room, so
+// hint, 0 once a frame has ended. A full output is no space even where the input ended too. Every
+// error is a refusal: the streaming decoder writes into the caller's output as it has space, so
 // its dstSize_tooSmall means a block past its own block buffer.
 static int oracle_zstd_verdict(size_t status, const ZSTD_inBuffer* in, const ZSTD_outBuffer* out) {
   if (ZSTD_isError(status)) return ORACLE_ZSTD_REFUSED;
@@ -160,7 +160,7 @@ ZSTD_DCtx* oracle_zstd_context_create(void) { return ZSTD_createDCtx(); }
 void oracle_zstd_context_free(ZSTD_DCtx* context) { ZSTD_freeDCtx(context); }
 
 // Decodes every frame of `input` into `output` with `context`, libzstd's one-shot path. Returns the
-// octets written, or SIZE_MAX when libzstd refused the input or `output` had no room.
+// octets written, or SIZE_MAX when libzstd refused the input or `output` had no space.
 size_t oracle_zstd_decode_with(ZSTD_DCtx* context, const uint8_t* input, size_t input_len,
                                uint8_t* output, size_t output_len) {
   size_t result = ZSTD_decompressDCtx(context, output, output_len, input, input_len);
@@ -184,7 +184,7 @@ ZSTD_CCtx* oracle_zstd_encoder_create(int level) {
 void oracle_zstd_encoder_free(ZSTD_CCtx* context) { ZSTD_freeCCtx(context); }
 
 // Encodes `input` as one frame into `output` with `context`. Returns the octets written, or
-// SIZE_MAX when libzstd failed or `output` had no room.
+// SIZE_MAX when libzstd failed or `output` had no space.
 size_t oracle_zstd_encode_with(ZSTD_CCtx* context, const uint8_t* input, size_t input_len,
                                uint8_t* output, size_t output_len) {
   size_t result = ZSTD_compress2(context, output, output_len, input, input_len);

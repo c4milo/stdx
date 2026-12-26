@@ -97,7 +97,7 @@ For a job of two steps, the first with no note, it writes this text:
 }
 ```
 
-- `encode` returns `needs_room` until the text ends, and then `done`. Each call takes the same
+- `encode` returns `needs_space` until the text ends, and then `done`. Each call takes the same
   value, at the same address.
 - The text is the same bytes for each size of `chunk`.
 

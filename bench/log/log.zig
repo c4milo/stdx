@@ -39,9 +39,9 @@ const Encode = struct {
         return GzipEncoder.encoded_len_max(part_len);
     }
 
-    pub fn encode(self: Encode, part: []const u8, room: []u8) ?usize {
+    pub fn encode(self: Encode, part: []const u8, space: []u8) ?usize {
         self.encoder.init(self.features);
-        return self.encoder.encode_all(part, room) catch null;
+        return self.encoder.encode_all(part, space) catch null;
     }
 };
 

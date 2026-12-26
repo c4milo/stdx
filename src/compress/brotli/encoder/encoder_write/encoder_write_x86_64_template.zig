@@ -29,13 +29,13 @@ pub fn put(comptime value: []const u8, comptime count: []const u8) []const u8 {
         "    and r11d, 7\n";
 }
 
-/// The room test (`Bits.check`) of the bits in r9: the output must hold the buffer's octets,
+/// The space test (`Bits.check`) of the bits in r9: the output must hold the buffer's octets,
 /// those of the bits, and a whole store. rbp is its temporary.
 pub const check =
     \\    add r9, r11
     \\    shr r9, 3
     \\    add r9, {[store_len]}
-    \\    mov rbp, qword ptr [rdi + {[room_end]}]
+    \\    mov rbp, qword ptr [rdi + {[space_end]}]
     \\    sub rbp, rdx
     \\    cmp rbp, r9
     \\    jb 80f
@@ -48,11 +48,11 @@ pub const prologue =
     \\    mov r8, qword ptr [rdi + {[commands]}]
     \\    mov rax, qword ptr [rdi + {[buffer]}]
     \\    mov r11, qword ptr [rdi + {[count]}]
-    \\    mov rdx, qword ptr [rdi + {[room]}]
+    \\    mov rdx, qword ptr [rdi + {[space]}]
     \\    .p2align 6
 ;
 
-/// A command and the room for its symbol and lengths.
+/// A command and the space for its symbol and lengths.
 pub const command_head =
     \\1:
     \\    cmp r8, qword ptr [rdi + {[commands_end]}]
@@ -96,7 +96,7 @@ pub const command_lengths =
 ;
 
 /// The literals: the octets written so far move past them, then a chunk of up to 64 at a time,
-/// each after its room test.
+/// each after its space test.
 pub const literals_start =
     \\30:
     \\    movzx r14d, bx
@@ -202,14 +202,14 @@ pub const distance =
     \\    add r10, rcx
 ;
 
-/// An output with no room, then the state stored back and the caller's rbp.
+/// An output with no space, then the state stored back and the caller's rbp.
 pub const exit =
     \\80:
     \\    mov qword ptr [rdi + {[failed]}], 1
     \\90:
     \\    mov qword ptr [rdi + {[buffer]}], rax
     \\    mov qword ptr [rdi + {[count]}], r11
-    \\    mov qword ptr [rdi + {[room]}], rdx
+    \\    mov qword ptr [rdi + {[space]}], rdx
     \\    mov rbp, qword ptr [rdi + {[saved_frame]}]
     \\    .att_syntax prefix
 ;

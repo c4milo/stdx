@@ -44,9 +44,9 @@ pub fn advance(comptime level: constants.Level, self: *Matcher(level), block: *B
     for (0..filled + 1) |_| {
         // The symbols the block takes before its limit. A match held before the block adds two
         // for one position (decision 72), so the round shows it one position fewer.
-        const room: usize = block.limit - block.symbol_count - @intFromBool(second.is_held(level, self));
-        assert(room > 0);
-        self.filled = @min(filled, self.position + room + (constants.lookahead_min - 1));
+        const space: usize = block.limit - block.symbol_count - @intFromBool(second.is_held(level, self));
+        assert(space > 0);
+        self.filled = @min(filled, self.position + space + (constants.lookahead_min - 1));
         const whole = self.filled == filled;
         advance_positions(level, self, block, ending and whole, three);
         if (whole or block.at_limit()) break;

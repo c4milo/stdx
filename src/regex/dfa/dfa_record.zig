@@ -113,11 +113,11 @@ test "seeds come back in their order, near ones in one octet, far ones in more" 
 
 test "an encoding that does not fit gives null, and one that just fits is written" {
     const seeds = [_]u32{ 10, 12, 500, 9 };
-    var room: [16]u8 = undefined;
-    const len = encode(&seeds, &room).?;
+    var space: [16]u8 = undefined;
+    const len = encode(&seeds, &space).?;
     var exact: [16]u8 = undefined;
     try testing.expectEqual(len, encode(&seeds, exact[0..len]).?);
-    try testing.expectEqualSlices(u8, room[0..len], exact[0..len]);
+    try testing.expectEqualSlices(u8, space[0..len], exact[0..len]);
     try testing.expect(encode(&seeds, exact[0 .. len - 1]) == null);
     try testing.expectEqual(@as(usize, 0), encode(&.{}, exact[0..0]).?);
 }

@@ -221,7 +221,7 @@ pub fn read_literals(state: *State, bits: *codec.BitReader, out: anytype) ?codec
 fn read_literal(state: *State, bits: *codec.BitReader, out: anytype) ?codec.Status {
     assert(state.command.insert_left > 0);
     if (needs_switch(state, .literal)) return start_switch(state, .literal, .literal);
-    if (!out.has_room()) return .needs_room;
+    if (!out.has_space()) return .needs_space;
     const blocks = blocks_of(state, .literal);
     const block_type = blocks.type_current;
     const id = context.literal_id(state.context_modes[block_type], state.p1, state.p2);
@@ -380,8 +380,8 @@ pub fn copy_match(state: *State, out: anytype) ?codec.Status {
         state.phase = after_copy(state);
         return null;
     }
-    if (!out.has_room()) return .needs_room;
-    const len: u32 = @intCast(@min(state.command.copy_left, out.room_len()));
+    if (!out.has_space()) return .needs_space;
+    const len: u32 = @intCast(@min(state.command.copy_left, out.space_len()));
     for (0..len) |_| out.emit(state, out.back(state.command.distance));
     state.command.copy_left -= len;
     return null;
@@ -393,8 +393,8 @@ pub fn copy_word(state: *State, out: anytype) ?codec.Status {
         state.phase = after_copy(state);
         return null;
     }
-    if (!out.has_room()) return .needs_room;
-    const len: u8 = @intCast(@min(state.word_len - state.word_written, out.room_len()));
+    if (!out.has_space()) return .needs_space;
+    const len: u8 = @intCast(@min(state.word_len - state.word_written, out.space_len()));
     for (state.word[state.word_written..][0..len]) |octet| out.emit(state, octet);
     state.word_written += len;
     return null;

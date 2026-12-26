@@ -138,7 +138,7 @@ const Buffer = enum { empty, full };
 
 /// Runs the assembly over `input`, a block's symbols after its header, and requires it to stop for
 /// `decode_rare` at the symbol `last`, having written `expected` and used none of `last`'s bits.
-/// The input is padded and the output has room past `expected`, so the margins hold through
+/// The input is padded and the output has space past `expected`, so the margins hold through
 /// `last`.
 fn expect_stops_at(built: *const Built, input: []const u8, expected: []const u8, last: u16) !void {
     return expect_stops_from(.empty, built, input, expected, last);

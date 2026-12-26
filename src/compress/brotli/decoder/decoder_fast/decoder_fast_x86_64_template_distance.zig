@@ -141,7 +141,7 @@ pub const distance =
 
 /// The copy (S4, RFC 7932 §10): chunks of 16 where the distance holds one, of 8 where it holds one,
 /// a fill for a distance of 1, and an octet at a time below 8; each reads octets written before it,
-/// and the margin's room holds the last chunk's overrun. Then p1, p2, the meta-block's octets, and
+/// and the margin's space holds the last chunk's overrun. Then p1, p2, the meta-block's octets, and
 /// the next command.
 pub const copy =
     \\41:
@@ -281,7 +281,7 @@ pub const word =
 /// The blocks the common path passes over, each entered by a branch it leaves untaken and ending in
 /// a branch back: the refills that need the input's slack checked, for a command's extra bits (12),
 /// a run's literal (28, 29 and 73) and a distance (32), the second level of each lookup (50 to 53
-/// and 58), a word's room (93), and the room taken as the octets left (94, 95, 97 and 98).
+/// and 58), a word's space (93), and the space taken as the octets left (94, 95, 97 and 98).
 pub const cold =
     \\12:
     \\    cmp rsi, qword ptr [rdi + {[input_limit]}]
@@ -314,18 +314,18 @@ pub const cold =
     second_level("rax", "rcx", "r10", "53", "57") ++
     second_level("rax", "rcx", "r14", "58", "59") ++
     \\93:
-    \\    // A word's transform takes `transform.wide_output_len` octets of room whatever the word's
-    \\    // length: past the room, Zig takes the word (90), its distance's bits unused.
+    \\    // A word's transform takes `transform.wide_output_len` octets of space whatever the word's
+    \\    // length: past the space, Zig takes the word (90), its distance's bits unused.
     \\    mov r11, qword ptr [rdi + {[word_limit]}]
     \\    cmp rdx, r11
     \\    ja 90f
     \\    jmp 37b
     \\97:
-    \\    // Less than the margin's room (decisions 16 and 32). The loop goes on with the room's
+    \\    // Less than the margin's space (decisions 16 and 32). The loop goes on with the space's
     \\    // octets, less the two chunks a copy may store past its length, as the octets left
     \\    // where the meta-block has more: the checks of RFC 7932 §9.3 then keep a command's
     \\    // literals and its copy inside the output. `output_limit` holds all ones from here, and
-    \\    // the machine the octets taken off, which the exit adds back (99). No room past the two
+    \\    // the machine the octets taken off, which the exit adds back (99). No space past the two
     \\    // chunks: Zig takes the command (80).
     \\    mov rax, qword ptr [rdi + {[output_limit]}]
     \\    add rax, {[margin_less_reserve]}
@@ -359,7 +359,7 @@ pub const cold =
     \\    jmp 20b
     \\95:
     \\    // The same after the literals: the distance checks the copy against the octets left.
-    \\    // No room past the two chunks: Zig takes the distance (89).
+    \\    // No space past the two chunks: Zig takes the distance (89).
     \\    mov rax, qword ptr [rdi + {[output_limit]}]
     \\    add rax, {[margin_less_reserve]}
     \\    sub rax, rdx
@@ -373,7 +373,7 @@ pub const cold =
     \\    mov qword ptr [rdi + {[budget_delta]}], rcx
     \\    jmp 30b
     \\98:
-    \\    // No octet left after the literals: the meta-block's (88), or the room's, which leaves
+    \\    // No octet left after the literals: the meta-block's (88), or the space's, which leaves
     \\    // the distance to Zig (89).
     \\    cmp qword ptr [rdi + {[budget_delta]}], 0
     \\    je 88f
@@ -435,7 +435,7 @@ pub const exits =
     \\    mov ecx, {[phase_literal]}
     \\    jmp 99f
     \\88:
-    \\    // No octet left: the room's, which leaves the next command to Zig (80), or the
+    \\    // No octet left: the space's, which leaves the next command to Zig (80), or the
     \\    // meta-block's. No literals left either way, where r15 held the distance or, past a
     \\    // word, the stack.
     \\    cmp qword ptr [rdi + {[budget_delta]}], 0
@@ -459,8 +459,8 @@ pub const exits =
     \\    mov eax, {[link_stop]}
     \\    mov ecx, {[phase_distance]}
     \\99:
-    \\    // Where the room was the octets left (97), the meta-block's come back, and Zig, whose
-    \\    // chain checks no room where the margin held, goes on from the phase alone.
+    \\    // Where the space was the octets left (97), the meta-block's come back, and Zig, whose
+    \\    // chain checks no space where the margin held, goes on from the phase alone.
     \\    cmp qword ptr [rdi + {[output_limit]}], -1
     \\    jne 79f
     \\    add r10, qword ptr [rdi + {[budget_delta]}]

@@ -14,7 +14,7 @@
 //!
 //! The numbered labels: 1 a command, 20 its lengths in two puts, 30 its literals, 31 a chunk, 32 a
 //! group of 3 literals, 33 the last 1 or 2, 36 the chunk's end, 40 its distance, 80 an output
-//! with no room, 90 the state stored back.
+//! with no space, 90 the state stored back.
 
 /// One put (`Bits.put` in `encoder_write.zig`): the `count` bits of `value` above the buffer's
 /// count, the buffer stored whole, its whole octets counted written, and the bits below an octet
@@ -31,7 +31,7 @@ pub fn put(comptime value: []const u8, comptime count: []const u8) []const u8 {
         "    and x7, x7, #7\n";
 }
 
-/// The room test (`Bits.check`): the output must hold the buffer's octets, those of `bits` more
+/// The space test (`Bits.check`): the output must hold the buffer's octets, those of `bits` more
 /// bits, and a whole store. x20 holds the bits; x21 is its temporary.
 pub const check =
     \\    add x20, x20, x7
@@ -48,7 +48,7 @@ pub const prologue =
     \\    ldp x3, x4, [x0, #{[input]}]
     \\    ldp x5, x6, [x0, #{[input_len]}]
     \\    ldp x7, x8, [x0, #{[count]}]
-    \\    ldp x9, x10, [x0, #{[room_end]}]
+    \\    ldp x9, x10, [x0, #{[space_end]}]
     \\    ldp x11, x12, [x0, #{[literal_lengths]}]
     \\    ldp x13, x14, [x0, #{[command_lengths]}]
     \\    ldp x15, x16, [x0, #{[distance_codes]}]
@@ -56,7 +56,7 @@ pub const prologue =
     \\    .p2align 6
 ;
 
-/// A command: the room for its symbol and lengths, then its symbol's code, and the insert's and
+/// A command: the space for its symbol and lengths, then its symbol's code, and the insert's and
 /// the copy's extra bits, in one put where they fit 56 bits, else two.
 pub const command_head =
     \\1:
@@ -91,7 +91,7 @@ pub const command_lengths =
 ;
 
 /// The literals: the octets written so far move past them, then a chunk of up to 64 at a time,
-/// each after its room test, 3 a put and the last 1 or 2 in one.
+/// each after its space test, 3 a put and the last 1 or 2 in one.
 pub const literals_start =
     \\30:
     \\    add x22, x3, x4
@@ -179,7 +179,7 @@ pub const distance =
     \\    add x24, x24, x21
 ;
 
-/// An output with no room, then the state stored back.
+/// An output with no space, then the state stored back.
 pub const exit =
     \\80:
     \\    mov x20, #1
@@ -187,5 +187,5 @@ pub const exit =
     \\90:
     \\    str x4, [x0, #{[produced]}]
     \\    stp x6, x7, [x0, #{[buffer]}]
-    \\    str x8, [x0, #{[room]}]
+    \\    str x8, [x0, #{[space]}]
 ;

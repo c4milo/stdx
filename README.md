@@ -45,7 +45,7 @@ Each module's folder holds a README with its examples, its options, its limits a
 | --- | --- |
 | Memory | No allocator anywhere in `src/`, tests included. Your program owns each state and buffer, and each codec's state has a comptime size. |
 | I/O | None. `stdx.platform` reads the CPU with instructions and the auxiliary vector, and makes no system call. Its `Clock` reads the kernel's clock for your program, and no other module reads one. |
-| Streaming | A call takes any amount of input, writes what fits, and says whether it needs more input, more room, or is done. Each decoder is also a `std.Io.Reader`, and each encoder a `std.Io.Writer`. |
+| Streaming | A call takes any amount of input, writes what fits, and says whether it needs more input, more space, or is done. Each decoder is also a `std.Io.Reader`, and each encoder a `std.Io.Writer`. |
 | Output | An encoder writes the same bytes on every host, in every build mode, and for every split of its input. |
 | Threads | No global state: run codecs on as many threads as you like. |
 | Safety | Assertions stay on in production. Hostile input returns an error value, and the code cites the RFC section behind each refusal. |

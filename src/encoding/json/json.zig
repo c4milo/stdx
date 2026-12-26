@@ -21,7 +21,7 @@ pub const Decimal = format.Decimal;
 /// writes the same numbers in another format, as `log` does (decision 91). One copy of the digits
 /// serves both.
 pub const number_text = struct {
-    /// The room of one number's text.
+    /// The space of one number's text.
     pub const Buffer = format.Buffer;
     pub const unsigned = format.unsigned;
     pub const signed = format.signed;
