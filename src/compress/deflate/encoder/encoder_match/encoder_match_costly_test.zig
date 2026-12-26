@@ -1,4 +1,4 @@
-//! Tests of `encoder_match_dear.zig`: what the steps of a block that takes 3-octet matches decide,
+//! Tests of `encoder_match_costly.zig`: what the steps of a block that takes 3-octet matches decide,
 //! over inputs of octets that do not repeat but where a scene plants a repeat. Each scene runs
 //! with input enough after it that the loop of the positions with the whole lookahead decides
 //! it, and again with little after it, where the steps of a stream's last positions do.
@@ -14,7 +14,7 @@ const Symbol = block_module.Symbol;
 const match = @import("encoder_match.zig");
 const Matcher = match.Matcher;
 const Three = @import("encoder_match_three.zig").Three;
-const nearest_holds = @import("encoder_match_dear.zig").nearest_holds;
+const nearest_holds = @import("encoder_match_costly.zig").nearest_holds;
 
 /// The levels that take 3-octet matches, the lazy ones: level 6, whose searches run inline over
 /// a padded window, and level 9. A scene runs at each.
@@ -103,7 +103,7 @@ pub fn decide(comptime level_number: u4, input: []const u8, block: *Block, three
     three.live = true;
     @memset(&three.heads, 0);
     block.reset(0);
-    matcher.advance_dear(block, true, three);
+    matcher.advance_costly(block, true, three);
     try testing.expect(matcher.settle(block));
     try testing.expectEqual(input.len, block.input_len);
 }
@@ -437,7 +437,7 @@ test "a 3-octet match that waits at a block's end reaches the plain steps of the
         var first: Block = undefined;
         first.reset(0);
         first.limit = at;
-        matcher.advance_dear(&first, false, &three);
+        matcher.advance_costly(&first, false, &three);
         try testing.expectEqual(@as(u16, at), first.symbol_count);
         try testing.expectEqual(@as(usize, at), first.input_len);
         try testing.expect(matcher.waiting);

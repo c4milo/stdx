@@ -48,10 +48,10 @@ fn count_statements(source: []const u8) !usize {
 
 test "the encoder's loops leave their runtime safety checks only by their level's choice, and no other file does" {
     const chosen = [_][]const u8{
-        @embedFile("encoder_match/encoder_match.zig"),      @embedFile("encoder_match/encoder_match_greedy.zig"),
-        @embedFile("encoder_match/encoder_match_walk.zig"), @embedFile("encoder_match/encoder_match_walk_tail.zig"),
-        @embedFile("encoder_match/encoder_match_dear.zig"), @embedFile("encoder_match/encoder_match_three.zig"),
-        @embedFile("encoder_block.zig"),                    @embedFile("encoder_emit.zig"),
+        @embedFile("encoder_match/encoder_match.zig"),        @embedFile("encoder_match/encoder_match_greedy.zig"),
+        @embedFile("encoder_match/encoder_match_walk.zig"),   @embedFile("encoder_match/encoder_match_walk_tail.zig"),
+        @embedFile("encoder_match/encoder_match_costly.zig"), @embedFile("encoder_match/encoder_match_three.zig"),
+        @embedFile("encoder_block.zig"),                      @embedFile("encoder_emit.zig"),
     };
     for (chosen) |source| try std.testing.expect(try count_statements(source) > 0);
     // The rest of the encoder, the prices among it, and the decoder with its fast path keep every

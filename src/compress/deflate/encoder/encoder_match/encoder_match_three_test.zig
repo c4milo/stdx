@@ -15,7 +15,7 @@ const Three = three_module.Three;
 const Probe = three_module.Probe;
 const Counts = three_module.Counts;
 const probe = three_module.probe;
-const dear = three_module.dear;
+const has_costly_literals = three_module.has_costly_literals;
 const saves = three_module.saves;
 const entropy = three_module.entropy;
 const log2_fine = three_module.log2_fine;
@@ -129,36 +129,36 @@ fn scene(len: u8, literals: u16, pairs: u16, plan: *Plan, counts: *[constants.li
     counts[constants.end_of_block] = 1;
 }
 
-test "literals are dear from five bits a symbol of the block" {
+test "literals are costly from five bits a symbol of the block" {
     var plan: Plan = undefined;
     var counts: [constants.literal_length_used]u16 = undefined;
     // 100 literals of 8 bits: 800 bits, 5 a symbol over 160 symbols.
     scene(8, 100, 59, &plan, &counts);
-    try testing.expect(dear(&plan, &counts));
+    try testing.expect(has_costly_literals(&plan, &counts));
     scene(8, 100, 60, &plan, &counts);
-    try testing.expect(!dear(&plan, &counts));
+    try testing.expect(!has_costly_literals(&plan, &counts));
     // Literals of 4 bits, or 5, take under 5 bits a symbol even alone, with end-of-block.
     scene(4, 100, 0, &plan, &counts);
-    try testing.expect(!dear(&plan, &counts));
+    try testing.expect(!has_costly_literals(&plan, &counts));
     scene(5, 100, 0, &plan, &counts);
-    try testing.expect(!dear(&plan, &counts));
+    try testing.expect(!has_costly_literals(&plan, &counts));
 }
 
-test "literals are dear from six and a half bits each at the mean" {
+test "literals are costly from six and a half bits each at the mean" {
     var plan: Plan = undefined;
     var counts: [constants.literal_length_used]u16 = undefined;
-    // Alone, literals of 6 bits are not dear, and literals of 7 are.
+    // Alone, literals of 6 bits are not costly, and literals of 7 are.
     scene(6, 100, 0, &plan, &counts);
-    try testing.expect(!dear(&plan, &counts));
+    try testing.expect(!has_costly_literals(&plan, &counts));
     scene(7, 100, 0, &plan, &counts);
-    try testing.expect(dear(&plan, &counts));
+    try testing.expect(has_costly_literals(&plan, &counts));
     // As many of 6 bits as of 7: six and a half each. One more of 6 bits: under it.
     scene(6, 50, 0, &plan, &counts);
     plan.literal_length_lengths['b'] = 7;
     counts['b'] = 50;
-    try testing.expect(dear(&plan, &counts));
+    try testing.expect(has_costly_literals(&plan, &counts));
     counts['a'] = 51;
-    try testing.expect(!dear(&plan, &counts));
+    try testing.expect(!has_costly_literals(&plan, &counts));
 }
 
 test "the matches paid when they saved three_saving_divisor's share, and no less" {
@@ -185,7 +185,7 @@ fn taken_scene(three: *Three, literals: u16, longer: u16, taken: u16, code: usiz
     three.distances[code] = taken;
 }
 
-test "3-octet matches pay among dear literals nearby, and not far away, among cheap ones or when none was taken" {
+test "3-octet matches pay among costly literals nearby, and not far away, among cheap ones or when none was taken" {
     var three: Three = undefined;
     var literal_length: [constants.literal_length_used]u16 = undefined;
     var distance: [constants.distance_used]u16 = undefined;
@@ -298,7 +298,7 @@ test "a slide moves the table's positions, and those that fall out name position
 }
 
 /// The scenes of `end_block`: literals of this many bits, this many of them, among this many
-/// length symbols where they are not dear; and counts in which this many 3-octet matches pay
+/// length symbols where they are not costly; and counts in which this many 3-octet matches pay
 /// among that many literals and those longer matches.
 const end_literal_len = 8;
 const end_literals = 100;
@@ -307,19 +307,19 @@ const end_taken = 500;
 const end_taken_literals = 2_000;
 const end_longer = 100;
 
-/// One block end for `three`, after a block whose literals are dear or not, and whose 3-octet
+/// One block end for `three`, after a block whose literals are costly or not, and whose 3-octet
 /// matches, when it took any, paid or not.
-fn end_block(three: *Three, dear_literals: bool, pays: bool, cheap: bool) void {
+fn end_block(three: *Three, costly_literals: bool, pays: bool, cheap: bool) void {
     var plan: Plan = undefined;
     var counts: [constants.literal_length_used]u16 = undefined;
-    scene(end_literal_len, end_literals, if (dear_literals) 0 else end_pairs, &plan, &counts);
+    scene(end_literal_len, end_literals, if (costly_literals) 0 else end_pairs, &plan, &counts);
     var literal_length: [constants.literal_length_used]u16 = undefined;
     var distance: [constants.distance_used]u16 = undefined;
     var taken: Three = undefined;
     taken_scene(&taken, end_taken_literals, end_longer, if (pays) end_taken else 0, 0, "xyz".*, &literal_length, &distance);
     three.octets = taken.octets;
     three.distances = taken.distances;
-    // The plan and the block's own literal/length counts tell whether its literals are dear;
+    // The plan and the block's own literal/length counts tell whether its literals are costly;
     // the counts with the matches tell whether they paid, here as the symbols a cut carries.
     const none: [constants.distance_used]u16 = @splat(0);
     three.update(&plan, cheap, .{ .literal_length = &counts, .distance = &none }, .{ .literal_length = &literal_length, .distance = &distance });
@@ -350,7 +350,7 @@ test "the matches are judged over the block's symbols and those a cut carries to
     }
 }
 
-test "the matches start after dear literals with a table of zeros, and stop where they do not pay" {
+test "the matches start after costly literals with a table of zeros, and stop where they do not pay" {
     var three: Three = undefined;
     three.start();
     @memset(&three.heads, 7);
@@ -387,7 +387,7 @@ test "after a block the matches did not pay in, the next try waits, twice as lon
         try testing.expect(three.live);
         end_block(&three, true, false, false);
         try testing.expect(!three.live);
-        // The block ends that pass before dear literals start the matches again.
+        // The block ends that pass before costly literals start the matches again.
         for (0..wait) |_| {
             end_block(&three, true, false, false);
             try testing.expect(!three.live);

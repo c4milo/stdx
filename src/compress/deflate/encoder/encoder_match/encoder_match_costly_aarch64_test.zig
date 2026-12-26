@@ -1,4 +1,4 @@
-//! Tests of `encoder_match_dear_aarch64.zig`: the assembly and the Zig loop of the dear blocks, run
+//! Tests of `encoder_match_costly_aarch64.zig`: the assembly and the Zig loop of the costly blocks, run
 //! on copies of one matcher, one block and one 3-octet table, must leave the copies the same
 //! (decision 59).
 
@@ -9,15 +9,15 @@ const codec = @import("codec");
 const constants = @import("../../constants.zig");
 const Block = @import("../encoder_block.zig").Block;
 const match = @import("encoder_match.zig");
-const dear = @import("encoder_match_dear.zig");
-const dear_aarch64 = @import("encoder_match_dear_aarch64.zig");
+const costly = @import("encoder_match_costly.zig");
+const costly_aarch64 = @import("encoder_match_costly_aarch64.zig");
 const Three = @import("encoder_match_three.zig").Three;
 
-const level = constants.level(dear_aarch64.level_number);
+const level = constants.level(costly_aarch64.level_number);
 const Matcher = match.Matcher(level);
 
 /// Whether the assembly runs here; elsewhere each test skips.
-const runs = dear_aarch64.takes(level);
+const runs = costly_aarch64.takes(level);
 
 /// Runs the Zig loop and the assembly from `matcher`, `block` and `three`, and requires the same
 /// state of all three copies after them.
@@ -25,11 +25,11 @@ fn expect_same(matcher: *const Matcher, block: *const Block, three: *const Three
     var zig_matcher = matcher.*;
     var zig_block = block.*;
     var zig_three = three.*;
-    dear.advance_lazy_zig(level, &zig_matcher, &zig_block, &zig_three);
+    costly.advance_lazy_zig(level, &zig_matcher, &zig_block, &zig_three);
     var asm_matcher = matcher.*;
     var asm_block = block.*;
     var asm_three = three.*;
-    dear_aarch64.advance(level, &asm_matcher, &asm_block, &asm_three);
+    costly_aarch64.advance(level, &asm_matcher, &asm_block, &asm_three);
     try testing.expectEqual(zig_matcher.position, asm_matcher.position);
     try testing.expectEqual(zig_matcher.previous, asm_matcher.previous);
     try testing.expectEqual(zig_matcher.waiting, asm_matcher.waiting);
@@ -112,7 +112,7 @@ fn start(matcher: *Matcher, block: *Block, three: *Three, input: []const u8) voi
     @memset(&three.heads, 0);
 }
 
-test "the dear assembly leaves a seeded stream's matcher, block and table as the Zig loop does" {
+test "the costly assembly leaves a seeded stream's matcher, block and table as the Zig loop does" {
     if (comptime runs) {
         var input: [input_len]u8 = undefined;
         var matcher: Matcher = undefined;
@@ -134,7 +134,7 @@ const stop_first = 1000;
 const stop_step = 1500;
 const stop_count = 40;
 
-test "the dear assembly continues a stream the Zig loop stopped, a waiting match's included" {
+test "the costly assembly continues a stream the Zig loop stopped, a waiting match's included" {
     if (comptime runs) {
         var input: [input_len]u8 = undefined;
         var matcher: Matcher = undefined;
@@ -147,7 +147,7 @@ test "the dear assembly continues a stream the Zig loop stopped, a waiting match
                 const point = stop_first + index * stop_step;
                 start(&matcher, &block, &three, &input);
                 matcher.filled = point;
-                dear.advance_lazy_zig(level, &matcher, &block, &three);
+                costly.advance_lazy_zig(level, &matcher, &block, &three);
                 matcher.filled = input.len;
                 waited_three += @intFromBool(matcher.waiting and matcher.previous.len == constants.match_len_min);
                 try expect_same(&matcher, &block, &three);
@@ -162,7 +162,7 @@ test "the dear assembly continues a stream the Zig loop stopped, a waiting match
 const rooms_few = 3;
 const room_most = 100;
 
-test "the dear assembly stops at a full block as the Zig loop does" {
+test "the costly assembly stops at a full block as the Zig loop does" {
     if (comptime runs) {
         var input: [input_len]u8 = undefined;
         var matcher: Matcher = undefined;
@@ -179,7 +179,7 @@ test "the dear assembly stops at a full block as the Zig loop does" {
     } else return error.SkipZigTest;
 }
 
-test "fuzz the dear assembly against the Zig loop" {
+test "fuzz the costly assembly against the Zig loop" {
     try testing.fuzz({}, fuzz_one, .{ .corpus = fuzz_input.slices(&.{ "", "abcabcabcabcabcabcabc", "\x00" ** 600 }) });
 }
 
@@ -204,7 +204,7 @@ const edge_pattern = "FARTHEST CANDIDATE 0123456789";
 /// differs: the 3-octet table's nearest candidate, which holds 3 of the copy's octets and not 4.
 const edge_partial_back = 100;
 
-test "the dear assembly searches where only the chain's nearest candidate at the reach's edge holds 4 octets" {
+test "the costly assembly searches where only the chain's nearest candidate at the reach's edge holds 4 octets" {
     if (comptime runs) {
         var input: [input_len]u8 = undefined;
         var matcher: Matcher = undefined;
