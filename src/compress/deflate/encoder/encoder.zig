@@ -66,7 +66,7 @@ pub fn Encoder(comptime options: EncoderOptions) type {
         /// The prices of decision 42, at a lazy level, outside the match finder, so the finder's
         /// fields stay where its loop reads them.
         prices: if (level.chains) cost.Prices else void,
-        /// The 3-octet matches of a block after one with dear literals, at a level that takes
+        /// The 3-octet matches of a block after one with costly literals, at a level that takes
         /// them, outside the match finder too.
         three: if (level.three) Three else void,
         block: block_module.Block,
@@ -304,7 +304,7 @@ inline fn advance(comptime options: EncoderOptions, self: *Encoder(options), end
         if (self.prices.cheap) return self.matcher.advance_priced(&self.block, ending, &self.prices.costs);
     }
     if (comptime constants.level(options.level).three) {
-        if (self.three.live) return self.matcher.advance_dear(&self.block, ending, &self.three);
+        if (self.three.live) return self.matcher.advance_costly(&self.block, ending, &self.three);
     }
     if (comptime lazy_x86_64.takes(constants.level(options.level), false)) {
         if (self.assembly) return self.matcher.advance_assembly(&self.block, ending);

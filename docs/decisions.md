@@ -3244,7 +3244,7 @@ last part lists what still waits on a ruling.
       literals at 4.0 bits, with matches of 5 to 8 octets about 14 bits back.
     - Both parses keep themselves. A literal's code carries the bits of the literals' share of the
       block's literal/length symbols, log2 of the symbols over the literals: a parse of many short
-      matches makes literals rare, and so dear, and a parse priced by them takes as many.
+      matches makes literals rare, and so costly, and a parse priced by them takes as many.
 
     The rule:
     - At a block's end, a lazy level works out what the block's literals cost among themselves:
@@ -3277,7 +3277,7 @@ last part lists what still waits on a ruling.
     - 3-octet matches from a 32 KiB table of the latest position for each 3-octet hash, 8191
       octets back at most: x-ray and sum 3.6% smaller, ooffice 2.6%, mozilla 2.0%, but text 0.3%
       to 1.3% larger, and keeping the table current alone cost 4% to 9% of level 6's speed.
-      Entry 50 takes them up for the blocks that follow dear literals.
+      Entry 50 takes them up for the blocks that follow costly literals.
     - Literal prices from the block's octets rather than its codes: E.coli right, mr 0.8% larger,
       its zeros cheap as octets and mostly inside matches.
     - The share taken off whenever it is large beside the literals' own cost: it fired on css-1m
@@ -3923,7 +3923,7 @@ last part lists what still waits on a ruling.
       stream's one block.
     - Neither. Every check stays, and the encoder gives up 4% to 7% on the N2.
 
-50. **A lazy level takes matches of 3 octets after a block of dear literals.** Proposed on
+50. **A lazy level takes matches of 3 octets after a block of costly literals.** Proposed on
     2026-10-11, the day the owner set the encoder's bar (entry 48), from the rows that wrote the
     most over libdeflate. Ruled by the owner three times. On 2026-10-11: such matches may be
     tried only in blocks whose literals cost many bits, so that text never takes them and their
@@ -3948,10 +3948,10 @@ last part lists what still waits on a ruling.
       KiB. A level keeps it only in blocks that take these matches. It is cleared when a block
       first keeps it, so a stream that never does pays for no clear, and it slides with the
       window.
-    - The trigger, at the end of a block that took none (`dear`): the next block takes them
-      when this block's literals were dear. Their codes took 6.5 bits or more a literal at the
-      mean (`dear_literal_cost_min`), and 5 bits or more for each of the block's literal/length
-      symbols (`dear_symbol_cost_min`): each literal costs many bits, and literals are most of
+    - The trigger, at the end of a block that took none (`costly`): the next block takes them
+      when this block's literals were costly. Their codes took 6.5 bits or more a literal at the
+      mean (`costly_literal_cost_min`), and 5 bits or more for each of the block's literal/length
+      symbols (`costly_symbol_cost_min`): each literal costs many bits, and literals are most of
       the block's symbols.
     - The verdict, at the end of a block that took them (`Three.paid`): the next block takes
       them too when they saved 1% of the block (`three_saving_divisor`). The block's symbols
@@ -3963,7 +3963,7 @@ last part lists what still waits on a ruling.
       (`three_wait_growth`, `three_wait_max`).
     - A block of cheap literals takes none (entry 42). Level 1 takes none.
 
-    A block that takes them runs a third copy of the lazy steps (`encoder_match_dear.zig`), as a
+    A block that takes them runs a third copy of the lazy steps (`encoder_match_costly.zig`), as a
     block of cheap literals runs its own (entry 42), so every other block runs the instructions
     it ran before. In that copy:
     - Every position joins the table beside its chain.
@@ -3980,7 +3980,7 @@ last part lists what still waits on a ruling.
     - Entry 12. The table and the counts take 33,344 octets. Level 6's state is 299,760 octets
       and level 9's 299,504, from 266,416 and 266,160.
     - Entry 49. The caller's choice reaches the new steps: every function of
-      `encoder_match_dear.zig`, and the table's `insert`, `tally` and `probe`, start with their
+      `encoder_match_costly.zig`, and the table's `insert`, `tally` and `probe`, start with their
       level's flag. The trigger, the verdict and the wait keep their checks.
     - Entry 17. Its list of wrapping operators gains two, each with its bound beside it:
       `Three.tally`'s counts, and the two differences of positions in `probe`.
@@ -4044,7 +4044,7 @@ last part lists what still waits on a ruling.
     - sum keeps its 3.6% over libdeflate's at level 6. Its one try ended at its verdict, and
       the matches in every block took 0.19% off it.
     - State: 33,344 octets more at levels 6 and 9, in every encoder of those levels, whether its
-      input has dear literals or not.
+      input has costly literals or not.
     - The unit tests' recorded output for the seeded input grows by 8 octets at level 6 and by 4
       at level 9, to 45,810 and 45,743.
     - On the M1, which publishes no number (entry 10), over each whole row the four rows retire
@@ -4100,7 +4100,7 @@ last part lists what still waits on a ruling.
       larger, and took x-ray's gain down to 3.26%, 2.48% and 1.59%. On mr each of the trial's
       3-octet matches cost 15.4 bits where its literals cost 20.5 under its block's code, and
       the stream came out 1.34% larger: a parse that takes many such matches makes the literals
-      left rare, and so dear, which makes the next block's matches look cheaper still. Entry 42
+      left rare, and so costly, which makes the next block's matches look cheaper still. Entry 42
       found the same of E.coli's short matches. libdeflate's own mr holds 26% of its matches at
       3 octets, and is 1.2% larger than main's.
     - The table's candidate asked first, and its 3-octet match taken with no read of the chain:
@@ -4175,7 +4175,7 @@ last part lists what still waits on a ruling.
     The rule: at level 6 (`lazy_by_bits`), `keeps_waiting` keeps the waiting match unless the
     next one is at least as long and its `bits_score`, `lazy_length_weight` (4) an octet less its
     distance's bit length, passes the waiting one's by more than `lazy_bits_margin` (2). Level 9,
-    and the dear blocks of decision 50 at level 6, keep decision 36's penalty.
+    and the costly blocks of decision 50 at level 6, keep decision 36's penalty.
 
     What it gives, at 14fb929 against main (43256da) in runs
     [40204845133](https://github.com/c4milo/stdx/actions/runs/40204845133) and
@@ -4199,7 +4199,7 @@ last part lists what still waits on a ruling.
       of the tail chains (decision 48), with and without a 16-bit hash. The study's model of the
       branches ranked it first. Built, it wrote 0.06% to 0.3% more than this rule alone on text,
       retired 13% to 18% more instructions and ran 5% to 8% slower on the M1.
-    - The rule in the dear blocks too (57a470c, runs 40193002779 and 40193005912): x-ray retired
+    - The rule in the costly blocks too (57a470c, runs 40193002779 and 40193005912): x-ray retired
       4.3% more instructions and ran at 0.989 of main's speed on the M1, and ooffice wrote 0.08%
       more. Both trail libdeflate.
     - Decision 36's penalty in the blocks of cheap literals, to spare E.coli: its instructions
@@ -4247,7 +4247,7 @@ last part lists what still waits on a ruling.
 
     **The rule.**
     - It amends decision 16 for one loop: level 6's lazy loop over the positions with the whole
-      lookahead ahead, outside the blocks of decision 42's cheap literals and decision 50's dear
+      lookahead ahead, outside the blocks of decision 42's cheap literals and decision 50's costly
       literals (`advance_lazy` in `encoder_match.zig` with its inline search, `best_by_tail` in
       `encoder_match_walk_tail.zig`, and the short chain's read). That loop may run as hand-written
       assembly, aarch64 first, then x86-64. The assembly reads and writes memory by address,
@@ -4261,7 +4261,7 @@ last part lists what still waits on a ruling.
     - Its caller computes, once a call, the end of the positions and the block's room, as
       `advance_lazy` and the rounds of decision 44 do. Before each position the loop returns when
       the position has reached the end or the block is full, one compare each. The Zig code takes
-      the rest: the last positions (`step_lazy`), a full block, a slide, and the cheap and dear
+      the rest: the last positions (`step_lazy`), a full block, a slide, and the cheap and costly
       blocks.
     - Its loads read only the window below `filled` and its padding, the heads, the chain, and the
       length code table. Its stores write only the heads, the chain, the block's symbols below its
@@ -4336,8 +4336,8 @@ last part lists what still waits on a ruling.
 
     **What it does not do.**
     - It changes no output.
-    - It leaves the cheap and dear blocks in Zig: x-ray and ooffice run most of their positions in
-      the dear loop, which this entry does not cover. Decision 59 takes the dear loop on aarch64.
+    - It leaves the cheap and costly blocks in Zig: x-ray and ooffice run most of their positions in
+      the costly loop, which this entry does not cover. Decision 59 takes the costly loop on aarch64.
     - It leaves level 9, the writer and the block's plan in Zig.
 
     **What it risks.** A wrong bound in the assembly reads or writes outside the encoder's state,
@@ -4637,34 +4637,34 @@ last part lists what still waits on a ruling.
     What a later try needs: the model and the prototype hold the size; the open part is a search
     of all lengths at every position at the cost of main's level 9 lazy search.
 
-59. **Level 6's dear blocks run their lazy loop in assembly too.** Proposed on 2026-10-27, after
+59. **Level 6's costly blocks run their lazy loop in assembly too.** Proposed on 2026-10-27, after
     the owner chose level 6's rows on the N2 and AMD as the next gap and "Draft the dear loop
-    entry" the same day, and ruled the same day: "Approve, aarch64 first". It amends decision 53, which named the dear blocks of decision 50 as
+    entry" the same day, and ruled the same day: "Approve, aarch64 first". It amends decision 53, which named the costly blocks of decision 50 as
     outside its loop. The owner's bar: no level may write more or run slower than libdeflate, on
     any row (decision 48's entry).
 
     **Where level 6 stands.** On the N2 at main 5a7ebcc's code, level 6 runs below libdeflate on 4
     rows: x-ray 0.865, ooffice 0.919, mr 0.961 and mozilla 0.998 (runs 40356831116 and
-    40356838255, second attempts). x-ray and ooffice spend most of their positions in dear blocks.
+    40356838255, second attempts). x-ray and ooffice spend most of their positions in costly blocks.
 
     **Where the instructions go.** Callgrind on aarch64, level 6, the first 2 MiB, instructions an
     octet, at origin/main 5aa7845:
 
-    | Row | stdx | libdeflate | The dear loop | The writer |
+    | Row | stdx | libdeflate | The costly loop | The writer |
     |---|---|---|---|---|
     | x-ray | 107.0 | 81.2 | about 81 | 16.8 |
     | ooffice | 99.5 | 80.2 | about 78 | 11.9 |
     | mr | 90.6 | 87.3 | under 4 | 8.0 |
 
     mr runs decision 53's loop, at 72.6, and stands at libdeflate's count. Its gap is the
-    mispredicts of decision 58's study, not this loop. The dear loop holds x-ray's and ooffice's.
+    mispredicts of decision 58's study, not this loop. The costly loop holds x-ray's and ooffice's.
 
     **What decision 53's loop gave the plain blocks.** 11% to 17% fewer instructions an octet, and
     level 6 at 1.064 to 1.068 of main's speed on the N2.
 
     **The rule.**
     - Decision 53's rule, its checks and its measurement hold, for one more loop: `advance_lazy` in
-      `encoder_match_dear.zig`, with `find`, `decide`, `take_waiting`, the 3-octet table's insert,
+      `encoder_match_costly.zig`, with `find`, `decide`, `take_waiting`, the 3-octet table's insert,
       probe and tally, and the tail walk inline. aarch64 first. The Zig loop stays the reference.
     - The loop does what the Zig loop does, in the same order of effect: each position joins its
       chain and the table; it searches where the chain's nearest candidate or the table's holds its
@@ -4675,7 +4675,7 @@ last part lists what still waits on a ruling.
     - It reuses decision 53's text for the walk, the compare and the symbol's stores, and adds the
       table's insert and probe, the score, and the tally. The template takes every limit from
       `constants.zig`, comptime asserts pin each, and each loop stops at a named bound.
-    - `advance_lazy` in `encoder_match_dear.zig` calls it where decision 53's guard holds: level 6,
+    - `advance_lazy` in `encoder_match_costly.zig` calls it where decision 53's guard holds: level 6,
       an aarch64 target built by LLVM. x86-64 waits for its own ruling, under decision 54's
       vendor rule.
 

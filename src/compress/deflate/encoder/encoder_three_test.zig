@@ -1,4 +1,4 @@
-//! Tests of the encoder over input whose literals are dear and that repeats 3 octets at a time:
+//! Tests of the encoder over input whose literals are costly and that repeats 3 octets at a time:
 //! the lazy levels take matches of 3 octets there (`encoder_match/encoder_match_three.zig`).
 //! Their output is recorded, is the same under every split and across flushes, decodes to the
 //! input, and leaves nothing in a state that the next stream could read.
@@ -124,7 +124,7 @@ test "a flush among matches of 3 octets leaves the output so far decoding, and s
 test "a state that took matches of 3 octets encodes the next stream as a fresh one does" {
     var first: [input_len]u8 = undefined;
     fill_triples(&first, 37);
-    // The next stream holds dear literals too, and other strings.
+    // The next stream holds costly literals too, and other strings.
     var second: [input_len / 2]u8 = undefined;
     fill_triples(&second, 41);
     var output: [first.len + 1024]u8 = undefined;

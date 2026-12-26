@@ -1,5 +1,5 @@
 //! The lazy steps of a block that takes matches of 3 octets, one after a block whose literals are
-//! dear (decision 50, `encoder_match_three.zig`): a copy of the steps of its own, as a block of
+//! costly (decision 50, `encoder_match_three.zig`): a copy of the steps of its own, as a block of
 //! cheap literals has (decision 42), so every other block runs the steps it ran before.
 //!
 //! What differs from `encoder_match.zig`'s steps:
@@ -11,7 +11,7 @@
 //! - The lazy step takes a 3-octet match that waits unless the next position's search finds a
 //!   match that scores more.
 //!
-//! Data whose literals are dear repeats little: most of its positions find no match of 4, and a
+//! Data whose literals are costly repeats little: most of its positions find no match of 4, and a
 //! short chain's read costs them more than the matches it finds beyond the nearest candidate
 //! save. The table's candidate finds the nearest of those matches again, as it is the nearest
 //! position that holds even 3 of the octets.
@@ -29,12 +29,12 @@ const Matcher = match.Matcher;
 const Match = match.Match;
 const three_module = @import("encoder_match_three.zig");
 const Three = three_module.Three;
-const dear_aarch64 = @import("encoder_match_dear_aarch64.zig");
+const costly_aarch64 = @import("encoder_match_costly_aarch64.zig");
 const score = @import("encoder_match_score.zig");
 const walk = @import("encoder_match_walk.zig");
 const second = @import("encoder_match_second.zig");
 
-/// `Matcher.advance_dear`: the positions, in rounds that stop at the block's limit as the rounds
+/// `Matcher.advance_costly`: the positions, in rounds that stop at the block's limit as the rounds
 /// of every lazy block do (decision 44): a round shows the loops the window only as far as the
 /// lookahead of as many positions as the limit leaves symbols.
 pub fn advance(comptime level: constants.Level, self: *Matcher(level), block: *Block, ending: bool, three: *Three) void {
@@ -81,7 +81,7 @@ const State = struct {
 /// runs out, with the step's state in locals through the loop.
 fn advance_lazy(comptime level: constants.Level, self: *Matcher(level), block: *Block, three: *Three) void {
     @setRuntimeSafety(level.runtime_safety);
-    if (comptime dear_aarch64.takes(level)) return dear_aarch64.advance(level, self, block, three);
+    if (comptime costly_aarch64.takes(level)) return costly_aarch64.advance(level, self, block, three);
     advance_lazy_zig(level, self, block, three);
 }
 
@@ -210,7 +210,7 @@ fn decide(comptime level: constants.Level, self: *Matcher(level), three: *Three,
 
 /// Whether the lazy step keeps `previous`, a match that waits, over `current`: when it scores as
 /// much. Any match scores at least what none does, which is asked first, as most waiting
-/// matches of a block whose literals are dear meet none. These blocks keep decision 36's
+/// matches of a block whose literals are costly meet none. These blocks keep decision 36's
 /// `score` at level 6 too (decision 52): compared by bits, x-ray retired 4.3% more instructions
 /// and ooffice wrote 0.08% more.
 inline fn outscores(comptime level: constants.Level, previous: Match, current: Match) bool {
@@ -396,5 +396,5 @@ test "find with one search and one exit gives the match of the form with four ex
 }
 
 test {
-    _ = @import("encoder_match_dear_test.zig");
+    _ = @import("encoder_match_costly_test.zig");
 }

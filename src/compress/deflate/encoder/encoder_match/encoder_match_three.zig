@@ -3,13 +3,13 @@
 //! The finder's hash covers 4 octets, so a match of `match_len_min` comes from a table of its
 //! own, the latest position with each hash of 3 octets. Three literals of text cost about what
 //! such a match does, and the table costs every position a load and a store, so only a block
-//! whose literals are dear keeps it (`encoder_match_dear.zig` holds that block's steps).
+//! whose literals are costly keeps it (`encoder_match_costly.zig` holds that block's steps).
 //!
-//! A block after one that took none takes them when that block's literals were dear (`dear`). A
+//! A block after one that took none takes them when that block's literals were costly (`costly`). A
 //! block after one that took them takes them too when they paid there (`paid`): the block's
 //! symbols priced by their own frequencies as they are, against the same symbols with each
 //! 3-octet match turned back into its three literals. One match's price against its literals
-//! cannot tell: a parse that takes many makes the literals left rare, and so dear, which makes
+//! cannot tell: a parse that takes many makes the literals left rare, and so costly, which makes
 //! the next block's matches look cheaper still, whatever they save. On mr each match looked 5
 //! bits cheaper than its literals, and the file came out 1.3% larger.
 
@@ -68,7 +68,7 @@ pub const Three = struct {
     wait: u8,
     penalty: u8,
 
-    /// Starts a stream: no 3-octet matches before a block's literals are dear. The table is
+    /// Starts a stream: no 3-octet matches before a block's literals are costly. The table is
     /// cleared when a block first keeps it, so a stream that keeps none pays for no clear.
     pub fn start(self: *Three) void {
         self.live = false;
@@ -125,7 +125,7 @@ pub const Three = struct {
     }
 
     /// At a block's end, the stream's last excepted: decides whether the next block takes
-    /// 3-octet matches. `plan` is the block's, and `block` its counts, as `dear` reads them.
+    /// 3-octet matches. `plan` is the block's, and `block` its counts, as `costly` reads them.
     /// `carried` holds the counts of the symbols a cut holds for the next block, or null: `paid`
     /// reads every symbol added since the last block ended, as the matches were counted. A
     /// block of cheap literals (decision 42) takes none.
@@ -137,7 +137,7 @@ pub const Three = struct {
         } else if (self.wait > 0) {
             self.wait -= 1;
         } else {
-            self.live = dear(plan, block.literal_length);
+            self.live = has_costly_literals(plan, block.literal_length);
         }
         if (cheap) self.live = false;
         // The table holds nothing of the blocks that did not keep it.
@@ -197,7 +197,7 @@ pub fn saves(with: u64, without: u64) bool {
 }
 
 /// What `candidate`, the position `Three.insert` gave, holds of `word`, the 4 octets at
-/// `position`, on no branch: data whose literals are dear answers each either way about as
+/// `position`, on no branch: data whose literals are costly answers each either way about as
 /// often. `four`: all 4 within `encoder_distance_max`, at the nearest position that holds them,
 /// as none nearer holds even 3; position 0 names no candidate of a search. `three`: the match
 /// with it when it holds the first 3 within `three_distance_max`. There position 0 is read as
@@ -216,10 +216,10 @@ pub inline fn probe(comptime runtime_safety: bool, window: []const u8, position:
     return .{ .four = four != 0, .three = if (three != 0) .{ .len = constants.match_len_min, .distance = @intCast(beyond +% 1) } else .{} };
 }
 
-/// Whether a block's literals are dear: their codes, of `plan`'s lengths, take at least
-/// `dear_literal_cost_min` each at the mean, and `dear_symbol_cost_min` for each of the block's
+/// Whether a block's literals are costly: their codes, of `plan`'s lengths, take at least
+/// `costly_literal_cost_min` each at the mean, and `costly_symbol_cost_min` for each of the block's
 /// literal/length symbols.
-pub fn dear(plan: *const Plan, counts: *const [constants.literal_length_used]u16) bool {
+pub fn has_costly_literals(plan: *const Plan, counts: *const [constants.literal_length_used]u16) bool {
     var symbols: u32 = 0;
     for (counts) |each| symbols += each;
     var literals: u32 = 0;
@@ -229,7 +229,7 @@ pub fn dear(plan: *const Plan, counts: *const [constants.literal_length_used]u16
         literal_bits += @as(u32, each) * len;
     }
     const eighths = literal_bits * constants.cost_eighths_per_bit;
-    return eighths >= literals * constants.dear_literal_cost_min and eighths >= symbols * constants.dear_symbol_cost_min;
+    return eighths >= literals * constants.costly_literal_cost_min and eighths >= symbols * constants.costly_symbol_cost_min;
 }
 
 /// The units of `log2_fine` in a bit. `log2_eighths` reads 3 bits after a count's leading one
