@@ -44,9 +44,10 @@ pub fn main(init: std.process.Init) !void {
 /// Makes a key, writes the request for its certificate, and keeps the key's file encrypted.
 fn ask_for_certificate(crypto: stdx.crypto.Context) !void {
     const certificate_request = stdx.crypto.certificate_request;
-    const xchacha20 = stdx.crypto.xchacha20;
-    var storage_key: [xchacha20.key_len]u8 = undefined;
-    crypto.random.bytes(&storage_key);
+    const cose = stdx.crypto.cose;
+    var program_key: [cose.program_key_len]u8 = undefined;
+    defer std.crypto.secureZero(u8, &program_key);
+    crypto.random.bytes(&program_key);
 
     // A new P-256 key, and the request that an authority takes, in DER.
     var key: certificate_request.Key = .{};
@@ -56,14 +57,17 @@ fn ask_for_certificate(crypto: stdx.crypto.Context) !void {
     var der: [certificate_request.request_len_max(24, 2)]u8 = undefined;
     const request = try crypto.certificate_request.write(&der, &.{ .private_key = &key.private_key, .names = &names });
 
-    // The key's PEM file, encrypted where it lies. The program stores the nonce and the tag beside it.
+    // The key that seals, from 32 random bytes that the program keeps away from what it stores.
+    var storage_key = crypto.cose.key_from(&program_key);
+    defer storage_key.wipe();
+    // The key's PEM file, encrypted. The program stores `sealed` as it is.
     var file: [certificate_request.key_pem_len]u8 = undefined;
+    defer std.crypto.secureZero(u8, &file);
     try crypto.certificate_request.key_to_pem(&key.private_key, &file);
-    var nonce: [xchacha20.nonce_len]u8 = undefined;
-    var tag: [xchacha20.tag_len]u8 = undefined;
-    try crypto.xchacha20.seal(&nonce, &file, &tag, &.{ .key = &storage_key, .aad = "example.com", .plaintext = &file });
-    // The same file, back in clear. error.Auth when any byte of it changed.
-    try crypto.xchacha20.open(&file, &.{ .key = &storage_key, .nonce = &nonce, .aad = "example.com", .ciphertext = &file, .tag = &tag });
+    var buffer: [cose.sealed_len(file.len)]u8 = undefined;
+    const sealed = try crypto.cose.seal(&buffer, &.{ .key = &storage_key, .aad = "example.com", .secret = &file });
+    // The same file, back in clear. An error when any byte of `sealed` changed.
+    _ = try crypto.cose.open(&file, &.{ .keys = &.{&storage_key}, .aad = "example.com", .sealed = sealed });
 
     if (request.len == 0 or !std.mem.startsWith(u8, &file, "-----BEGIN PRIVATE KEY-----")) return error.WrongRequest;
 }

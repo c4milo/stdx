@@ -89,7 +89,7 @@ threads, and formats that are not the four HTTP codings, but for JSON (decision 
 | `template` | Pages of HTML from template files, which the compiler turns into the code that writes them (decision 102) | nothing | none; WHATWG HTML §13 and Mustache |
 | `rate_limit` | How often each network may ask a server for something: a stock of permits for each IPv4 address, IPv6 network and IPv6 site, in a table of a fixed size (decision 106) | nothing | 791, 1122, 4291, 6177 |
 | `bytes` | Two checks of bytes in memory: whether each is zero, and whether a type has padding (decision 103) | nothing | none |
-| `crypto` | chapulin's Zig module under stdx's names: TLS 1.3 over TCP and QUIC, JSON Web Signatures, DNSSEC, SCRAM's calls, the hashes, HMAC and HKDF of chapulin's key schedule, XChaCha20-Poly1305, and P-256 keys with their certificate requests, and `init`, the value of the CPU and the random source each call takes, for a dependent that passes `.crypto = true` (decision 87) | the package chapulin, `platform` | none |
+| `crypto` | chapulin's Zig module under stdx's names: TLS 1.3 over TCP and QUIC, JSON Web Signatures, DNSSEC, SCRAM's calls, the hashes, HMAC and HKDF of chapulin's key schedule, XChaCha20-Poly1305, P-256 keys with their certificate requests, stored secrets in COSE, and `init`, the value of the CPU and the random source each call takes, for a dependent that passes `.crypto = true` (decision 87) | the package chapulin, `platform` | 8949, 9052 and 9053, for `cose` |
 | `stdx` | The root a program imports: every module above under its category, `compress`, `hash`, `unicode`, `json`, `base64`, `toml`, `regex`, `log`, `trace`, `uuid`, `template`, `bytes`, `rate_limit`, `platform`, `codec`, `testing` and `crypto`, as `std` groups its own (decision 6 as amended) | every module above, and the build's options | none |
 
 The wrappers build on `deflate`, and `deflate` never reaches them. No codec reaches another codec,
@@ -15743,6 +15743,20 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
   - Mutations, for this step and step 72, against `zig build test-crypto`: 11 of 11 `CAUGHT`. Among them: a
     nonce of zeros, a seal without its `aad`, a constant noise, one name of a request left out, half of a
     DNSSEC hash's bytes, a token's two times swapped, and each of the two settings of the build left out.
+
+- **Step 74: stored secrets in COSE (decision 87 as amended an eighteenth time).** New public name:
+  `stdx.crypto.cose`, with a field in the value. It asks chapulin for ChaCha20-Poly1305, which chapulin's
+  decision 362 as amended on 2026-12-26 exports.
+  **Check:**
+  - `zig build test-crypto` holds a sealed secret to the bytes of RFC 9052 and RFC 9053, and reads it with
+    std's HKDF and ChaCha20-Poly1305. It opens a message that python-cwt 4.0.0 made, and python-cwt opened one
+    that `seal` made. It changes each byte of a sealed secret, cuts it at each length, seals a secret on each
+    side of each length where the form changes, and changes a key.
+  - `zig build readme-check` seals and opens the file of a private key in a program that depends on stdx.
+  - Mutations, against `zig build test-crypto`: 28 of 28 `CAUGHT`. Among them: another algorithm in
+    either header, a key of 128 bits in the KDF's context, a seal that ignores its `aad`, an IV or a salt that
+    is not drawn, each compare of `open` left out, an `open` without the longest length, an `is_named_by`
+    that ignores the ID, a key ID that shows part of the key, and a `wipe` that does nothing.
 
 ## 9. Performance
 
