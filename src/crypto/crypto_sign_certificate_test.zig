@@ -1,5 +1,5 @@
-//! The certificates that `certificate_request.sign_certificate` writes, as a server uses them: from a
-//! key and a request to a TLS connection whose client trusts the authority alone.
+//! The certificates that `certificate_request.sign_certificate` writes, as a server and a client use
+//! them: from a key and a request to a TLS connection whose two sides trust the authority alone.
 //!
 //! The authority in testdata/ is a self-signed P-256 certificate. These openssl 3 commands made it:
 //!
@@ -25,7 +25,8 @@ const hour = 3600;
 /// The bytes in one line of 64 characters (RFC 7468 §2).
 const line_der_len = 48;
 
-/// A server's new key and its certificate, with the authority that signed it.
+/// A new key and its certificate, with the authority that signed it. `connect_both` uses the key for both
+/// sides.
 const Signed = struct {
     context: crypto.Context,
     authority_der: [authority_der_len]u8 = undefined,
@@ -68,6 +69,42 @@ const Signed = struct {
         self.key.wipe();
     }
 
+    /// A handshake in which the server presents a certificate of purpose `server` and the client one of
+    /// purpose `client_purpose`, and each side trusts the authority alone.
+    fn connect_both(self: *Signed, client_purpose: certificate_request.Purpose) !void {
+        var options = self.sign_options();
+        options.purpose = client_purpose;
+        var client_der: [self.der.len]u8 = undefined;
+        const client_certificate = try self.context.certificate_request.sign_certificate(&client_der, &options);
+        var anchor_der: [authority_der_len]u8 = undefined;
+        var anchor_buffer: [1]tls.Anchors.Entry = undefined;
+        const anchors = try tls.Anchors.from_pem(authority_pem, &anchor_der, &anchor_buffer);
+        var time: u64 = now;
+        const clock: tls.Clock = .{ .now_seconds = read_clock, .clock_io = &time };
+        const server_options: tls.ServerOptions = .{
+            .ecdsa_p256 = self.identity(&.{self.certificate}),
+            .cookie_key = &support.cookie_key,
+            .alpn = &support.alpn,
+            .clock = clock,
+            .client_auth = .required,
+            .client_anchors = &anchors,
+        };
+        try server_options.check(self.context);
+        const client_options: tls.ClientOptions = .{
+            .trust = .{ .web_pki = .{ .anchors = &anchors, .server_name = name, .clock = clock } },
+            .alpn = &support.alpn,
+            .ecdsa_p256 = self.identity(&.{client_certificate}),
+        };
+        var pair: support.Pair = .{};
+        try pair.run(self.context, &server_options, &client_options);
+        const client = pair.server.client_auth() orelse return error.TestUnexpectedResult;
+        try testing.expectEqual(.anchor, client.matched);
+    }
+
+    fn identity(self: *const Signed, chain: []const []const u8) tls.EcdsaP256Identity {
+        return .{ .chain = chain, .public_key = &self.key.public_key, .private_key = &self.key.private_key };
+    }
+
     /// A handshake of a server that presents the certificate, read back from its PEM file, with a
     /// client that trusts the authority and wants `server_name` at the time `clock_time`.
     fn connect(self: *Signed, server_name: []const u8, clock_time: u64) !void {
@@ -77,7 +114,7 @@ const Signed = struct {
         var slices: [1][]const u8 = undefined;
         const chain = try tls.Chain.from_pem(file, &der, &slices);
         const server_options: tls.ServerOptions = .{
-            .ecdsa_p256 = .{ .chain = chain.certs, .public_key = &self.key.public_key, .private_key = &self.key.private_key },
+            .ecdsa_p256 = self.identity(chain.certs),
             .cookie_key = &support.cookie_key,
             .alpn = &support.alpn,
         };
@@ -115,6 +152,20 @@ test "a client that trusts the authority alone connects to a server with a signe
     try testing.expectError(error.Auth, signed.connect("other.example.com", now));
     try testing.expectError(error.Auth, signed.connect(name, now - hour - 1));
     try testing.expectError(error.Auth, signed.connect(name, now + hour + 1));
+}
+
+test "a server that trusts the authority takes a client's certificate, and refuses a server's from a client" {
+    var counter: support.Counter = .{};
+    var signed: Signed = undefined;
+    try signed.init(&counter);
+    defer signed.wipe();
+    try signed.connect_both(.client);
+    try testing.expectError(error.Proto, signed.connect_both(.server));
+    // The client refuses a server that presents a client's certificate.
+    var options = signed.sign_options();
+    options.purpose = .client;
+    signed.certificate = try signed.context.certificate_request.sign_certificate(&signed.der, &options);
+    try testing.expectError(error.Proto, signed.connect(name, now));
 }
 
 test "a signed certificate holds the drawn serial number, and its channel binding is its SHA-256" {

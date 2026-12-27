@@ -15774,6 +15774,16 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
   - Mutations, against `zig build test-crypto`: 8 of 8 `CAUGHT`. They are a constant serial number, a constant
     noise, a serial number made of the noise, a first second one hour early, a last second one hour late, lines of 60 characters, and two errors in the length of the PEM file.
 
+- **Step 76: certificates for clients (decision 87 as amended a twenty-first time).** `sign_certificate` takes
+  a `purpose`, whose type is the new public name `certificate_request.Purpose`. It moves chapulin's pin to the
+  commit of its decision 368.
+  **Check:**
+  - `zig build test-crypto` runs a TLS handshake in which each side presents a signed certificate and trusts the
+    authority alone. The server refuses a client that presents a server's certificate, and the client refuses a
+    server that presents a client's.
+  - Mutations, against `zig build test-crypto`: 3 of 3 `CAUGHT`. They are a purpose that is always
+    `.server`, one that is always `.client`, and a default of `.client`.
+
 ## 9. Performance
 
 Decision 10 fixes the method before the first measurement, so the numbers cannot be shaped

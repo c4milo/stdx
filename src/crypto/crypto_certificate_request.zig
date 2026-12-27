@@ -35,6 +35,9 @@ pub const authority_len_max = chapulin_request.authority_len_max;
 /// The bytes that hold any certificate for a name of `name_len` bytes, under an authority whose own
 /// certificate is `authority_len` bytes of DER.
 pub const certificate_len_max = chapulin_request.certificate_len_max;
+/// What a certificate authenticates (RFC 5280 §4.2.1.12): a TLS server, or a TLS client that presents
+/// it to a server.
+pub const Purpose = chapulin_request.Purpose;
 
 /// What `write` takes: the private key, and the names, as "example.com" or "*.example.com".
 pub const WriteOptions = struct {
@@ -55,6 +58,10 @@ pub const SignCertificateOptions = struct {
     /// The first and the last second at which the certificate is valid, in seconds since 1970.
     not_before: u64,
     not_after: u64,
+    /// What the certificate authenticates. A server with `client_anchors` refuses a client that presents
+    /// a server's certificate, and a client with `web_pki` refuses a server that presents a client's. A
+    /// program that is both needs two certificates.
+    purpose: Purpose = .server,
 };
 
 /// A new key pair, in `key`. error.Invalid when the random source gives bytes that hold no key, as
@@ -93,7 +100,7 @@ pub fn write(self: *const CertificateRequest, der: []u8, options: *const WriteOp
     });
 }
 
-/// The DER of a server certificate for one name and the key of a request, signed by the authority: the
+/// The DER of a certificate for one name and the key of a request, signed by the authority: the
 /// start of `der`, which `certificate_len_max` gives a length for and which overlaps no input. The call
 /// draws the serial number. It checks that whoever wrote the request holds its private key, and not
 /// that they may have the name, which the program decides. error.Cap for a `der` that is too short.
@@ -121,6 +128,7 @@ pub fn sign_certificate(self: *const CertificateRequest, der: []u8, options: *co
         .name = options.name,
         .not_before = options.not_before,
         .not_after = options.not_after,
+        .purpose = options.purpose,
     });
 }
 
