@@ -8,16 +8,8 @@ const codec = @import("codec");
 const json = @import("json");
 const rules = @import("string_rules.zig");
 
-/// The search for a path in this many files costs more branches than Zig allows by default.
-const search_quota = 10_000;
-const content = blk: {
-    @setEvalBranchQuota(search_quota);
-    break :blk sapo.private(json, "decoder.decoder_string.content");
-};
-const hex_value = blk: {
-    @setEvalBranchQuota(search_quota);
-    break :blk sapo.private(json, "decoder.decoder_string.hex_value");
-};
+const content = sapo.private(json, "decoder.decoder_string.content");
+const hex_value = sapo.private(json, "decoder.decoder_string.hex_value");
 
 /// The bytes of an escape's mark `\u`, and of the longest character.
 const mark_len = 2;

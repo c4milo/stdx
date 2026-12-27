@@ -1,9 +1,9 @@
 //! `zig build verify`: sapo's proofs under CBMC (decision 97 as amended on 2026-12-25), of the files
 //! that this one lists. It is not part of `zig build test`. sapo's build takes cbmc from the path, or
-//! fetches a bundle of it for the host, with Z3. A host with a cbmc of its own needs z3 on the path too,
-//! for `proof_version_7` of `uuid`. sapo compiles the proofs to C for x86-64 with Zig's C backend. So
-//! the step makes modules of its own over the files of the library. The library's modules receive no
-//! package (INV-14).
+//! fetches a bundle of it for the host, with Kissat and Z3. A host with a cbmc of its own takes Kissat
+//! and Z3 from the bundle where the path has none. `proof_version_7` of `uuid` needs Z3. sapo compiles
+//! the proofs to C for x86-64 with Zig's C backend. So the step makes modules of its own over the files
+//! of the library. The library's modules receive no package (INV-14).
 
 const std = @import("std");
 const Modules = @import("modules.zig").Modules;

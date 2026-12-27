@@ -7,25 +7,11 @@ const sapo = @import("sapo");
 const json = @import("json");
 const rules = @import("string_rules.zig");
 
-/// The search for a path in this many files costs more branches than Zig allows by default.
-const search_quota = 20_000;
 const file = "decoder.decoder_loop.decoder_loop_string.";
-const take_pair = blk: {
-    @setEvalBranchQuota(search_quota);
-    break :blk sapo.private(json, file ++ "take_pair");
-};
-const take_escapes = blk: {
-    @setEvalBranchQuota(search_quota);
-    break :blk sapo.private(json, file ++ "take_escapes");
-};
-const code_unit = blk: {
-    @setEvalBranchQuota(search_quota);
-    break :blk sapo.private(json, file ++ "code_unit");
-};
-const unescape_unicode = blk: {
-    @setEvalBranchQuota(search_quota);
-    break :blk sapo.private(json, file ++ "unescape_unicode");
-};
+const take_pair = sapo.private(json, file ++ "take_pair");
+const take_escapes = sapo.private(json, file ++ "take_escapes");
+const code_unit = sapo.private(json, file ++ "code_unit");
+const unescape_unicode = sapo.private(json, file ++ "unescape_unicode");
 
 const escape_len = rules.unicode_escape_len;
 /// Two escapes that follow each other, and the longest text and space of a reader of one or two.

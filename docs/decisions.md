@@ -9527,6 +9527,13 @@ last part lists what still waits on a ruling.
     - The variant objects of AVX2, and the paths of aarch64: sapo reads the C for x86-64.
     - The encoder, and the order of the tokens in a text.
 
+    **Amended on 2026-12-27: the pin moves to sapo 0.2.2.** The owner asked for it.
+    - With sapo 0.2.1 on Linux, CBMC can drop a write through a pointer that the code makes from an integer,
+      and then report a false property as PROVED. The Linux bundles of 0.2.2 correct this. The bundle for
+      macOS and a cbmc from the path do not. Each proof ran again on Linux and passes.
+    - A host with a cbmc of its own and no z3 takes Z3 from sapo's bundle.
+    - `sapo.private` sets its own branch quota. So the proofs of `json` set none.
+
 98. **Two options of the `json` encoder: an indented text, and no member for a null optional.**
     Ruled by the owner on 2026-12-20. The owner asked for an option that writes an indented
     text, and then for one that leaves out a member that is null. The owner chose three points

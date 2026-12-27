@@ -8,37 +8,14 @@ const sapo = @import("sapo");
 const json = @import("json");
 const utf8 = @import("utf8");
 
-/// The search for a path in this many files costs more branches than Zig allows by default.
-const search_quota = 10_000;
 const scan = struct {
-    const plain_len_scalar = blk: {
-        @setEvalBranchQuota(search_quota);
-        break :blk sapo.private(json, "scan.plain_len_scalar");
-    };
-    const plain_len_vector = blk: {
-        @setEvalBranchQuota(search_quota);
-        break :blk sapo.private(json, "scan.plain_len_vector");
-    };
-    const content_len_scalar = blk: {
-        @setEvalBranchQuota(search_quota);
-        break :blk sapo.private(json, "scan.content_len_scalar");
-    };
-    const content_len_vector = blk: {
-        @setEvalBranchQuota(search_quota);
-        break :blk sapo.private(json, "scan.content_len_vector");
-    };
-    const utf8_run = blk: {
-        @setEvalBranchQuota(search_quota);
-        break :blk sapo.private(json, "scan.utf8_run");
-    };
-    const whitespace_len_scalar = blk: {
-        @setEvalBranchQuota(search_quota);
-        break :blk sapo.private(json, "scan.whitespace_len_scalar");
-    };
-    const copy = blk: {
-        @setEvalBranchQuota(search_quota);
-        break :blk sapo.private(json, "scan.copy");
-    };
+    const plain_len_scalar = sapo.private(json, "scan.plain_len_scalar");
+    const plain_len_vector = sapo.private(json, "scan.plain_len_vector");
+    const content_len_scalar = sapo.private(json, "scan.content_len_scalar");
+    const content_len_vector = sapo.private(json, "scan.content_len_vector");
+    const utf8_run = sapo.private(json, "scan.utf8_run");
+    const whitespace_len_scalar = sapo.private(json, "scan.whitespace_len_scalar");
+    const copy = sapo.private(json, "scan.copy");
 };
 
 /// Whether a string carries `byte` as it is, and the byte is ASCII.
