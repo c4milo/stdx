@@ -29,7 +29,7 @@ pub const key_pem_len = chapulin_request.key_pem_len;
 pub const names_max = chapulin_request.names_max;
 pub const name_len_max = chapulin_request.name_len_max;
 /// The bytes that hold any request of `names_count` names that are `names_len` bytes together.
-pub const request_len_max = chapulin_request.room;
+pub const request_len_max = chapulin_request.request_len_max;
 /// The longest certificate of an authority that `sign_certificate` takes, in bytes of DER.
 pub const authority_len_max = chapulin_request.authority_len_max;
 /// The bytes that hold any certificate for a name of `name_len` bytes, under an authority whose own

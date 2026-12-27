@@ -271,11 +271,11 @@ test "tls and quic name every public name of chapulin's two objects" {
     try std.testing.expectEqualStrings("", first_missing(scram, chapulin.tcp.scram));
     try std.testing.expectEqualStrings("", first_missing(dnssec, chapulin.tcp.dnssec));
     try std.testing.expectEqualStrings("", first_missing(xchacha20, chapulin.tcp.xchacha20));
-    // `certificate_request` names `room` as `request_len_max` and `CertificateOrder` as
+    // `certificate_request` names `CertificateOrder` as
     // `SignCertificateOptions`, and draws the three lengths of random bytes itself.
     const request = chapulin.tcp.certificate_request;
     inline for (@typeInfo(request).@"struct".decls) |decl| {
-        const other_name = for ([_][]const u8{ "room", "key_random_len", "noise_len", "serial_len", "CertificateOrder" }) |name| {
+        const other_name = for ([_][]const u8{ "key_random_len", "noise_len", "serial_len", "CertificateOrder" }) |name| {
             if (std.mem.eql(u8, name, decl.name)) break true;
         } else false;
         if (!other_name and !@hasDecl(certificate_request, decl.name)) return error.TestUnexpectedResult;

@@ -168,7 +168,7 @@ receive buffer and no send callback, as chapulin 0.11.0 gives it:
 - `seal(buf, pt_len, side_buf)` seals the plaintext that the caller wrote at
   `buf[tls.plaintext_offset..]`, and returns the records as a slice at the front of `buf`. A
   KeyUpdate goes into `side_buf`, and the caller sends it before the records.
-- `seal_room(cap)` answers the most plaintext one `seal` takes when its records and the KeyUpdate
+- `seal_len_max(cap)` answers the most plaintext one `seal` takes when its records and the KeyUpdate
   in `side_buf` share `cap` bytes, as when the caller sends both from one buffer. It counts the
   KeyUpdate only for a seal that writes one. The caller asks after its reads, right before the
   seal (chapulin's decision 253, in 0.12.0).

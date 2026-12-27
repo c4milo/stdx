@@ -13231,17 +13231,17 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
 - **Step 41: chapulin v0.12.0, whose TCP sessions say how much one seal takes with its
   KeyUpdate (decision 87 as amended a twelfth time).** stdx pins chapulin at v0.12.0, 89d5695b,
   with the URL and hash that `zig fetch --save` wrote, through the relay of step 35. The request
-  of `build/crypto.zig` does not change. New public name: each session's `seal_room`. colibri's
+  of `build/crypto.zig` does not change. New public name: each session's `seal_len_max`. colibri's
   TLS endpoints call it, and colibri bumps stdx after this step.
   **Check:**
   - `zig build test-crypto` runs the TCP handshakes of step 35 with two more checks:
-    - In the first, no KeyUpdate is due, so `seal_room` answers what `writable_len` answers: the
+    - In the first, no KeyUpdate is due, so `seal_len_max` answers what `writable_len` answers: the
       message's length for its records' length, and less for one byte fewer.
-    - In the fifth, the next seal writes the KeyUpdate. `seal_room` answers 1 for one record of
+    - In the fifth, the next seal writes the KeyUpdate. `seal_len_max` answers 1 for one record of
       one byte and the KeyUpdate record together, and 0 for one byte fewer, where `writable_len`
       answers more than 0.
-  - Mutations, 3, each `CAUGHT` against `zig build test-crypto`: `seal_room` answering `cap`;
-    `seal_room` answering `writable_len`; `seal_room` removed, which the test of chapulin's names
+  - Mutations, 3, each `CAUGHT` against `zig build test-crypto`: `seal_len_max` answering `cap`;
+    `seal_len_max` answering `writable_len`; `seal_len_max` removed, which the test of chapulin's names
     catches.
   - `zig build test` passed on x86-64 Linux with AVX-512, with Zig 0.16.0.
 
