@@ -8021,6 +8021,13 @@ last part lists what still waits on a ruling.
       refused: the old name kept in stdx, with a meaning that a reader finds in no other library.
       - A client also takes a server that sends more than four certificates, as api.stripe.com does. The
         walk still reads at most three of the first four. No limit and no memory size changes.
+    - Amended a twenty-first time on 2026-12-27: `SignCertificateOptions` has a `purpose`, `.server` or
+      `.client` (design §8 step 76). Two services that authenticate each other (mutual TLS) need a
+      certificate for each side, and the nineteenth amendment refused one for a client because no program
+      needed it.
+      - The default is `.server`, so a program that signs for servers needs no change.
+      - One certificate holds one purpose. The alternative refused: both in one certificate, with which
+        a client could also serve under its name.
     - **owner** Still open (https://github.com/c4milo/stdx/issues/42): AEGIS, which stompy's
       checksum runs on through `std.crypto`, and which chapulin does not hold: chapulin adds it, or
       stompy keeps Zig's.

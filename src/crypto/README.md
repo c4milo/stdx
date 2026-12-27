@@ -104,8 +104,13 @@ const certificate_pem = try certificate_request.certificate_to_pem(&certificate_
 ```
 
 The authority's certificate needs a P-256 key, a subject, a subjectKeyIdentifier, a critical basicConstraints
-with CA:TRUE, and a keyUsage with keyCertSign. An extendedKeyUsage must list serverAuth. The certificate must
-have no nameConstraints and no other critical extension. `sign_certificate` refuses any other authority.
+with CA:TRUE, and a keyUsage with keyCertSign. If it has an extendedKeyUsage, that must list the purpose of the
+new certificate: serverAuth or clientAuth. It must have no nameConstraints and no other critical extension.
+`sign_certificate` refuses any other authority.
+
+In mutual TLS, the server also checks a certificate of each client. To sign one, the authority sets
+`.purpose = .client`. The server sets `client_auth = .required`, and `client_anchors` to the authority's
+certificate. The server then refuses a client that presents a server's certificate.
 
 A program that stores a secret encrypts it first, with `cose`. COSE ([RFC 9052](https://www.rfc-editor.org/rfc/rfc9052))
 is the IETF's format for encrypted data. A changed secret does not open. The `aad` binds the secret to
@@ -231,7 +236,7 @@ the object it comes from.
 | `hash` | SHA-256, SHA-384, SHA-512 and SHA-512/256 as a stream and over a whole input, SHA3-256 and SHA3-512, SHAKE128 and SHAKE256, HMAC over the three SHA-2 hashes, and HKDF's Extract and Expand ([RFC 5869](https://www.rfc-editor.org/rfc/rfc5869)). The value's field `hash` calls them, as `crypto.hash.sha256`, and a stream's `init` takes the value | `tcp.hash` |
 | `xchacha20` | XChaCha20-Poly1305 for data a program stores ([draft-irtf-cfrg-xchacha](https://datatracker.ietf.org/doc/html/draft-irtf-cfrg-xchacha-03)). The value's field `xchacha20` seals, under a nonce that it draws, and opens | `tcp.xchacha20` |
 | `cose` | Each secret a program stores, encrypted in COSE ([RFC 9052](https://www.rfc-editor.org/rfc/rfc9052), [RFC 9053](https://www.rfc-editor.org/rfc/rfc9053)): ChaCha20-Poly1305 under a new key for each secret. The value's field `cose` makes the key, seals and opens | `tcp.chacha20_poly1305`, and `hash` |
-| `certificate_request` | A new P-256 key, its PEM file, and a request for its certificate ([RFC 2986](https://www.rfc-editor.org/rfc/rfc2986)). For a private authority, the server certificate that answers a request, and its PEM file ([RFC 5280](https://www.rfc-editor.org/rfc/rfc5280), [RFC 7468](https://www.rfc-editor.org/rfc/rfc7468)). The value's field `certificate_request` calls them | `tcp.certificate_request` |
+| `certificate_request` | A new P-256 key, its PEM file, and a request for its certificate ([RFC 2986](https://www.rfc-editor.org/rfc/rfc2986)). For a private authority, the certificate, for a server or a client, that answers a request, and its PEM file ([RFC 5280](https://www.rfc-editor.org/rfc/rfc5280), [RFC 7468](https://www.rfc-editor.org/rfc/rfc7468)). The value's field `certificate_request` calls them | `tcp.certificate_request` |
 | `init` and `Context` | The value a program makes once from its CPU features, [`stdx.platform.CpuFeatures`](../platform/README.md), and its random source | none: stdx's own |
 
 A QUIC session takes the QUIC object's types: `quic.ClientOptions`, never `tls.ClientOptions`.
