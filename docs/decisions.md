@@ -7878,11 +7878,11 @@ last part lists what still waits on a ruling.
     - Amended a twelfth time on 2026-12-02: stdx pins chapulin v0.12.0, whose TCP sessions say
       how much one seal takes with its KeyUpdate (design §8 step 41). The owner asked for the
       bump, and colibri bumps stdx after it.
-      - Each session forwards `seal_room(cap)`: the most plaintext one `seal` seals when its
+      - Each session forwards `seal_len_max(cap)`: the most plaintext one `seal` seals when its
         records and the KeyUpdate record it writes into `side_buf` take at most `cap` bytes
         together (chapulin's decision 253). `writable_len` counts the records alone.
       - A caller that sends the record in `side_buf` and the records from one buffer asks
-        `seal_room` after its reads and right before the seal. A record that `read` opens can
+        `seal_len_max` after its reads and right before the seal. A record that `read` opens can
         make the session owe a KeyUpdate.
       - The alternative refused: a rule of the caller's own that keeps
         `tls.key_update_record_len` bytes free in each seal. It gives up that room on each seal
@@ -8016,6 +8016,11 @@ last part lists what still waits on a ruling.
           request, and both sides use the same key type and the same limits for a name.
         - A certificate for several names, for a client, or for another authority. No program needs one.
         - The options as chapulin's type, which holds the serial number and the noise.
+    - Amended a twentieth time on 2026-12-27: stdx pins chapulin's main, whose names use the usual terms.
+      Each TCP session's `seal_room` is `seal_len_max`, because its name was chapulin's. The alternative
+      refused: the old name kept in stdx, with a meaning that a reader finds in no other library.
+      - A client also takes a server that sends more than four certificates, as api.stripe.com does. The
+        walk still reads at most three of the first four. No limit and no memory size changes.
     - **owner** Still open (https://github.com/c4milo/stdx/issues/42): AEGIS, which stompy's
       checksum runs on through `std.crypto`, and which chapulin does not hold: chapulin adds it, or
       stompy keeps Zig's.
