@@ -94,12 +94,12 @@ For these orders and the state `sent`, it returns `Bogotá`:
 
 - `DocumentStorage(len)` holds the document of each text of up to `len` bytes. It takes about 21 bytes for
   each byte of `len` on a 64-bit CPU. Its `memory` function gives the `DocumentMemory`.
-- The strings of a document are slices of the text or of that memory. Keep both while you use the
-  document. The next call with the same memory writes over it.
+- The names, strings and numbers of a document are slices of the text or of that memory. Keep both
+  while you use the document. The next call with the same memory overwrites it.
 - `parse_document` checks the text to its end.
 - `get` looks at each member until it finds the name. Of a repeated name, it finds the first.
-- `find` takes a path of names. A member that holds `null` gives `.null`, and one that is not there
-  gives Zig's null.
+- `find` takes a list of names, one for each level. It returns `null` when a member is missing, or when
+  a value on the path is not an object. A member whose value is JSON's `null` gives `.null`.
 
 A value of a Zig type becomes a text with `ValueEncoder`, in as many calls as the text needs:
 

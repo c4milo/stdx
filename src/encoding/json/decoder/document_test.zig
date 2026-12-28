@@ -135,13 +135,13 @@ fn expect_as_reader(text: []const u8) !void {
     try testing.expectEqual(null, try reader.next());
 }
 
-test "each text one byte away from a good one gives the reader's tokens or its error" {
-    const good = "{\"b\":[1,{\"a\":\"\\n\"},true,false],\"\\u0061\":[\"x\",null]} ";
-    for (0..good.len) |len| try expect_as_reader(good[0..len]);
-    for (0..good.len) |place| {
+test "each text that differs from a valid one in one byte gives the reader's tokens or its error" {
+    const valid = "{\"b\":[1,{\"a\":\"\\n\"},true,false],\"\\u0061\":[\"x\",null]} ";
+    for (0..valid.len) |len| try expect_as_reader(valid[0..len]);
+    for (0..valid.len) |index| {
         for (0..std.math.maxInt(u8) + 1) |value| {
-            var text = good.*;
-            text[place] = @intCast(value);
+            var text = valid.*;
+            text[index] = @intCast(value);
             try expect_as_reader(&text);
         }
     }

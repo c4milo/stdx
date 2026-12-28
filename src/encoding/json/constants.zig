@@ -287,8 +287,8 @@ pub const decoder_steps_max = 4;
 /// records on the N2.
 pub const reader_queue_len = 64;
 
-/// The fewest bytes that one more value adds to a text (RFC 8259 §4 and §5): a digit and a comma, or
-/// two brackets. `node_count_max` counts with it (decision 108).
+/// A text of `n` values has `n * value_len_min - 1` bytes or more, as `[1,2]` has (RFC 8259 §4 and §5).
+/// `node_count_max` counts with it (decision 108).
 pub const value_len_min = 2;
 
 /// The bytes of a line that one pass of `Decoder.decode_batch` searches for the line feed, and gives

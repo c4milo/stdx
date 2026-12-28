@@ -10,13 +10,13 @@ const platform = @import("platform");
 const constants = @import("../constants.zig");
 const TextReader = @import("text_reader.zig").TextReader;
 
-/// A refusal of the text, or `error.NoSpaceLeft` when the memory is too small for it. A text of brackets
-/// that open and never close can end with either one.
+/// A refusal of the text, or `error.NoSpaceLeft` when the memory is too small for it. An
+/// invalid text with many open brackets can give `error.NoSpaceLeft` before the parser finds its error.
 pub const Error = TextReader.Error;
 
 /// One value of a text. Only this file reads its fields.
 pub const Node = struct {
-    /// The name of a member of an object. Any other value has an empty one.
+    /// The name of a member of an object. No code reads it for any other value.
     name: []const u8,
     /// The bytes of a string or a number.
     bytes: []const u8,
@@ -33,7 +33,8 @@ const Kind = enum(u8) { object, array, string, number, true, false, null };
 pub const DocumentMemory = struct {
     /// One for each value of the text.
     nodes: []Node,
-    /// The names and the strings that hold an escape, unescaped. As long as the text or longer.
+    /// The bytes of a name, a string or a number that are not in the text as they are, or that `TextReader`
+    /// copied. As long as the text or longer.
     bytes: []u8,
 };
 
@@ -168,7 +169,7 @@ fn value_of(nodes: []const Node, node: u32) Value {
 }
 
 /// Reads the whole of `text`. The document points into `text` and `memory`, so both must outlive it, and
-/// the next call with the same memory ends it. A text with more values than `memory.nodes` is
+/// the next call with the same memory overwrites the document. A text with more values than `memory.nodes` is
 /// `error.NoSpaceLeft`, and so is one that is longer than `memory.bytes`.
 pub fn parse_document(text: []const u8, memory: DocumentMemory, features: platform.CpuFeatures) Error!Document {
     if (text.len > memory.bytes.len) return error.NoSpaceLeft;
@@ -236,6 +237,5 @@ const Parser = struct {
         if (self.count == self.nodes.len) return error.NoSpaceLeft;
         self.nodes[self.count] = .{ .name = self.name, .bytes = bytes, .end = self.count + 1, .kind = kind };
         self.count += 1;
-        self.name = "";
     }
 };
