@@ -70,6 +70,7 @@ const programs = [_]Document{
     .{ .name = "tools/consumer/toml.zig", .text = @embedFile("tools/consumer/toml.zig") },
     .{ .name = "src/log/examples/server.zig", .text = @embedFile("src/log/examples/server.zig") },
     .{ .name = "src/rate_limit/examples/server.zig", .text = @embedFile("src/rate_limit/examples/server.zig") },
+    .{ .name = "src/encoding/json/examples/orders.zig", .text = @embedFile("src/encoding/json/examples/orders.zig") },
 };
 
 /// The Zig blocks the README holds at least: the lines of `build.zig` and one example. A README

@@ -61,6 +61,46 @@ fn token_endpoint(features: stdx.platform.CpuFeatures, json: []const u8, storage
 - It ends at the value that it finds, and does not check the text after it. For a text that must be
   valid to its end, use `TextReader` or `decode_value`.
 
+A program that looks at several values of a text, and has no Zig type for it, reads the text into a
+document and searches that by name:
+
+```zig
+/// The city of the first order in `json` with the state `state`, or null. `memory` holds the document.
+fn city_of_order(features: stdx.platform.CpuFeatures, json: []const u8, state: []const u8, memory: stdx.encoding.json.DocumentMemory) !?[]const u8 {
+    const document = try stdx.encoding.json.parse_document(json, memory, features);
+    if (document.root() != .object) return null;
+    const orders = document.root().object.get("orders") orelse return null;
+    if (orders != .array) return null;
+    var elements = orders.array.elements();
+    while (elements.next()) |order| {
+        if (order != .object) continue;
+        const found = order.object.get("state") orelse continue;
+        if (found != .string or !std.mem.eql(u8, found.string, state)) continue;
+        const city = order.object.find(&.{ "customer", "address", "city" }) orelse return null;
+        return if (city == .string) city.string else null;
+    }
+    return null;
+}
+```
+
+For these orders and the state `sent`, it returns `Bogotá`:
+
+```text
+{"orders":[
+  {"state":"paid","customer":{"address":{"city":"Quito"}}},
+  {"state":"sent","customer":{"address":{"city":"Bogot\u00e1"}}}
+]}
+```
+
+- `DocumentStorage(len)` holds the document of each text of up to `len` bytes. It takes about 21 bytes for
+  each byte of `len` on a 64-bit CPU. Its `memory` function gives the `DocumentMemory`.
+- The strings of a document are slices of the text or of that memory. Keep both while you use the
+  document. The next call with the same memory writes over it.
+- `parse_document` checks the text to its end.
+- `get` looks at each member until it finds the name. Of a repeated name, it finds the first.
+- `find` takes a path of names. A member that holds `null` gives `.null`, and one that is not there
+  gives Zig's null.
+
 A value of a Zig type becomes a text with `ValueEncoder`, in as many calls as the text needs:
 
 ```zig
@@ -147,8 +187,8 @@ The two steps of the job above make these lines:
 - `Framing.lines` with `Whitespace.indent_2` halts the program, because an indented text has more
   than one line.
 
-Each example is an excerpt of [`tools/consumer/main.zig`](../../../tools/consumer/main.zig), a program
-that `zig build test` builds against this tree and runs.
+Each example is an excerpt of [`tools/consumer/main.zig`](../../../tools/consumer/main.zig) or of
+[`examples/orders.zig`](examples/orders.zig), which `zig build test` builds against this tree and runs.
 
 ## What it holds
 
@@ -159,6 +199,8 @@ that `zig build test` builds against this tree and runs.
 - `find_member`: the value of one member of an object, by its name
   ([decision 104](../../../docs/decisions.md)). `find_first_element` gives the first element of a member
   that is an array.
+- `parse_document`: a whole text as a `Document`, whose objects and arrays the program searches
+  ([decision 108](../../../docs/decisions.md)).
 - `Encoder` and `Decoder`: the streaming calls that the two helpers are built on, for a text that
   arrives or leaves in pieces.
 - `Framing`: one text (`.text`), a text of a sequence (`.sequence`), or a line of JSON Lines

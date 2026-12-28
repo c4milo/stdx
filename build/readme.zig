@@ -49,6 +49,7 @@ const excerpted_files = [_][]const u8{
     "tools/consumer/toml.zig",
     "src/log/examples/server.zig",
     "src/rate_limit/examples/server.zig",
+    "src/encoding/json/examples/orders.zig",
 };
 
 pub fn add(b: *std.Build) *std.Build.Step {
@@ -104,7 +105,11 @@ fn add_consumer(b: *std.Build) *std.Build.Step {
     run_rate_limit.addFileArg(prefix.path(b, "bin/rate-limit-examples"));
     run_rate_limit.has_side_effects = true;
     run_rate_limit.step.dependOn(&run_toml.step);
-    run_crypto.step.dependOn(&run_rate_limit.step);
+    const run_json = std.Build.Step.Run.create(b, "run stdx.encoding.json's example of a document");
+    run_json.addFileArg(prefix.path(b, "bin/json-examples"));
+    run_json.has_side_effects = true;
+    run_json.step.dependOn(&run_rate_limit.step);
+    run_crypto.step.dependOn(&run_json.step);
     const run_unnamed = std.Build.Step.Run.create(b, "run the README's examples over stdx.crypto's build");
     run_unnamed.addFileArg(prefix.path(b, "bin/consumer-crypto-unnamed"));
     run_unnamed.has_side_effects = true;
