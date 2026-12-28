@@ -2,7 +2,7 @@
 //! token, when the call's input holds all of its octets and the output has space for every octet it
 //! writes, the encoder writes them without holding any in `pending`: the record separator that
 //! starts a sequence's text, the value separator before the token, the token, and the line feed
-//! that ends a sequence's text (RFC 7464 §2.2).
+//! that ends a sequence's text (RFC 7464 §2.2) or a line.
 //!
 //! It writes a structural character, a name or a string of plain ASCII, a hex string, a number's
 //! text that is one whole number, a number it formats, and a literal name. Every other case returns
@@ -64,7 +64,8 @@ const Closing = enum {
 };
 
 /// The octets a token writes around its body: the record separator that starts a sequence's
-/// text, the value separator before a value, and the line feed that ends a sequence's text.
+/// text, the value separator before a value, and the line feed that ends a sequence's text or a
+/// line.
 const Frame = struct {
     record_separator: bool,
     value_separator: bool,
@@ -75,7 +76,7 @@ const Frame = struct {
         return .{
             .record_separator = encoder.framing == .sequence and encoder.position == .text_start,
             .value_separator = next and kind != .end_object and kind != .end_array,
-            .line_feed = ends_text and encoder.framing == .sequence,
+            .line_feed = ends_text and encoder.framing != .text,
         };
     }
 

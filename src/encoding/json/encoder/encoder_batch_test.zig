@@ -77,9 +77,9 @@ fn move(states: *[codec.testing.split.state_slots]Encoder, slot: usize) usize {
 }
 
 /// Requires batches to write what one token a call writes for `items`, or to fail as it fails, in
-/// both framings, whole and under `split_seeds` splits drawn from `seed`.
+/// every framing, whole and under `split_seeds` splits drawn from `seed`.
 fn check(items: []const encoder_test.Item, seed: u64) !void {
-    for ([_]Framing{ .text, .sequence }) |framing| {
+    for (std.enums.values(Framing)) |framing| {
         var expected: [text_len_max]u8 = undefined;
         var output: [text_len_max]u8 = undefined;
         const expected_len = encoder_test.encode_whole(.{}, framing, items, &expected) catch |err| {

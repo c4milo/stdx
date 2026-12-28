@@ -111,7 +111,7 @@ fn move(states: *[codec.testing.split.state_slots]Decoder, slot: usize) usize {
 /// framings, whole and under `split_seeds` splits drawn from `seed`.
 fn check(input: []const u8, seed: u64) !void {
     var storage: [slots_max]Slot = undefined;
-    for ([_]Framing{ .text, .sequence }) |framing| {
+    for (std.enums.values(Framing)) |framing| {
         var expected: Transcript = .{};
         const verdict = decoder_test.decode_whole(.{}, framing, input, &expected);
         for ([_]usize{ 1, 1 + seed % slots_max, slots_max }) |count| {

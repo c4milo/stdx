@@ -1,5 +1,5 @@
-//! The encoder: one JSON text (RFC 8259 §2 to §7), or one text of a sequence (RFC 7464 §2.2), from
-//! the tokens a caller passes in order, one token per call or across several.
+//! The encoder: one JSON text (RFC 8259 §2 to §7), or one text of a sequence (RFC 7464 §2.2) or
+//! of JSON Lines, from the tokens a caller passes in order, one token per call or across several.
 //!
 //! The encoder places the separators, so a caller passes values, names and the ends of objects and
 //! arrays. It writes the insignificant whitespace that `Whitespace` names and no other, so its
@@ -140,8 +140,10 @@ pub const Encoder = struct {
 
     /// Starts a text, with the escapes and the whitespace it writes and the CPU features the
     /// caller detected once or took from the build target (`platform.CpuFeatures`). `init` again
-    /// after `done` or after an error.
+    /// after `done` or after an error. An indented text holds line feeds, so `Framing.lines` with
+    /// `Whitespace.indent_2` is a programmer error.
     pub fn init(self: *Encoder, framing: Framing, escapes: Escapes, whitespace: Whitespace, features: platform.CpuFeatures) void {
+        assert(framing != .lines or whitespace == .minified);
         self.* = .{
             .containers = .empty,
             .depth = 0,
@@ -352,14 +354,14 @@ pub fn advance(encoder: *Encoder, kind: Kind) void {
 
 /// Holds the octets that end the token in progress: a name's quotation mark and name
 /// separator, with the space an indented text puts after it, a string's quotation mark, and the
-/// line feed after a sequence's text (RFC 7464 §2.2).
+/// line feed after a sequence's text (RFC 7464 §2.2) or a line.
 pub fn close_token(encoder: *Encoder) void {
     switch (encoder.kind) {
         .name => hold(encoder, layout.name_end(encoder.whitespace)),
         .string, .hex => hold(encoder, &.{constants.quotation_mark}),
         else => {},
     }
-    if (encoder.ends_text and encoder.framing == .sequence) hold(encoder, &.{constants.line_feed});
+    if (encoder.ends_text and encoder.framing != .text) hold(encoder, &.{constants.line_feed});
     encoder.part = .closing;
 }
 

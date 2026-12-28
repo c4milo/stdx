@@ -220,6 +220,23 @@ fn write_report(features: stdx.platform.CpuFeatures, report: *const Report, writ
     }
 }
 
+/// Writes `step` to `space` as one line of JSON Lines, and returns the line, its line feed included.
+fn write_step(features: stdx.platform.CpuFeatures, step: *const Step, space: []u8) ![]const u8 {
+    return stdx.encoding.json.encode_value(Step, step, space, .{ .framing = .lines, .whitespace = .minified, .null_members = .omitted }, features);
+}
+
+/// The seconds of all the steps that `lines` holds, one on each line. `storage` takes the strings
+/// of one step.
+fn total_seconds(features: stdx.platform.CpuFeatures, lines: []const u8, storage: []u8) !u64 {
+    var total: u64 = 0;
+    var rest = lines;
+    while (try stdx.encoding.json.decode_line(Step, rest, storage, features)) |line| {
+        total += line.value.seconds;
+        rest = rest[line.consumed..];
+    }
+    return total;
+}
+
 /// True when `bytes` is UTF-8 whole, checked at the widest vector `features` allow.
 fn is_utf8(features: stdx.platform.CpuFeatures, bytes: []const u8) bool {
     return stdx.unicode.utf8.is_valid(bytes, features);
@@ -340,6 +357,14 @@ const report_text =
     \\}
 ;
 
+/// The steps of the report as JSON Lines, and the sum of their seconds.
+const step_lines =
+    \\{"name":"build","seconds":12}
+    \\{"name":"test","seconds":40,"note":"2 skipped"}
+    \\
+;
+const step_seconds = 52;
+
 fn check_deflate(gpa: std.mem.Allocator, features: stdx.platform.CpuFeatures) !void {
     const Gzip = stdx.compress.gzip.Encoder(.{});
     const gzip = try gpa.create(Gzip);
@@ -409,6 +434,17 @@ fn check_report(features: stdx.platform.CpuFeatures) !void {
     if (!std.mem.eql(u8, writer.buffered(), std_writer.buffered())) return error.JsonReportDiffersFromStd;
 }
 
+/// The steps of the report, a line each, must be `step_lines`, and a cut last line is an error.
+fn check_lines(features: stdx.platform.CpuFeatures) !void {
+    var lines: [2 * small_space_len]u8 = undefined;
+    var len: usize = 0;
+    for (nightly_report.steps) |*step| len += (try write_step(features, step, lines[len..])).len;
+    if (!std.mem.eql(u8, lines[0..len], step_lines)) return error.JsonLinesDiffer;
+    var storage: [small_space_len]u8 = undefined;
+    if (try total_seconds(features, lines[0..len], &storage) != step_seconds) return error.JsonLinesTotalDiffers;
+    if (total_seconds(features, lines[0 .. len - 1], &storage) != error.Truncated) return error.JsonTookACutLine;
+}
+
 fn check_text(gpa: std.mem.Allocator, features: stdx.platform.CpuFeatures) !void {
     if (!is_utf8(features, text) or is_utf8(features, &not_utf8) or is_utf8(features, &cut_character)) return error.Utf8VerdictDiffers;
     if (!pieces_are_utf8(&accented_pieces) or pieces_are_utf8(&.{&cut_character})) return error.Utf8VerdictDiffers;
@@ -438,6 +474,7 @@ pub fn main(init: std.process.Init) !void {
     try check_zstd_and_brotli(init.gpa, features);
     try check_data(features);
     try check_report(features);
+    try check_lines(features);
     try check_text(init.gpa, features);
     try check_fuzz_corpus();
 }

@@ -1,6 +1,6 @@
 //! The decoder: a pull reader over one JSON text (RFC 8259 §2 to §7), or one text of a sequence
-//! (RFC 7464 §2.1). Each call returns at most one token, and writes the octets of a name or a
-//! string, unescaped, and of a number, as its text, into the caller's output.
+//! (RFC 7464 §2.1) or of JSON Lines. Each call returns at most one token, and writes the bytes of
+//! a name or a string, unescaped, and of a number, as its text, into the caller's output.
 //!
 //! It follows RFC 8259's grammar strictly and fails closed where the RFC lets a parser choose
 //! (decision 15): a byte order mark, a lone surrogate, and a text deeper than `depth_max` are
@@ -57,7 +57,7 @@ pub const Progress = struct {
     kind: ?Kind,
 };
 
-/// Every way a text breaks RFC 8259, or a sequence's text breaks RFC 7464.
+/// Every way a text breaks RFC 8259 or RFC 7464, or a line breaks the rules of `Framing.lines`.
 pub const Corrupt = error{
     ByteOrderMark,
     ExpectedValue,
@@ -235,12 +235,13 @@ pub const Decoder = struct {
             .tokens => {},
             .done, .refused => unreachable,
         }
-        const whitespace = skip_whitespace(reader);
+        const whitespace = skip_whitespace(reader, self.framing);
         if (whitespace > 0 and self.expect == .end_of_text) self.value_delimited = true;
         const octet = reader.take_octet() catch return try self.end_of_input(piece);
-        if (self.framing == .sequence and octet == constants.record_separator) {
-            reader.unread(1);
-            return try self.text_ended_by_separator();
+        if (framing_file.is_text_end(self.framing, octet)) {
+            // A record separator starts the next text (RFC 7464 §2.1). A line feed ends this one.
+            if (self.framing == .sequence) reader.unread(1);
+            return try self.text_ended();
         }
         // RFC 8259 §2: a text is whitespace, one value and whitespace.
         if (self.expect == .end_of_text) return error.TrailingOctets;
@@ -300,7 +301,8 @@ pub const Decoder = struct {
 
     /// The outcome when the input holds no more octets between tokens.
     fn end_of_input(self: *Decoder, piece: Piece) Error!Outcome {
-        if (piece == .more or self.stage != .tokens or self.expect != .end_of_text) return .{ .status = .needs_input, .kind = null };
+        // A line with no line feed may be cut: `12` may be the start of `123`.
+        if (piece == .more or self.framing == .lines or self.stage != .tokens or self.expect != .end_of_text) return .{ .status = .needs_input, .kind = null };
         // RFC 7464 §2.4: a sequence's number or literal name must be followed by whitespace, or it
         // may have been cut.
         if (self.framing == .sequence and !self.value_delimited) return error.UndelimitedValue;
@@ -308,12 +310,13 @@ pub const Decoder = struct {
         return .{ .status = .done, .kind = null };
     }
 
-    /// The outcome when a record separator ends a sequence's text (RFC 7464 §2.1).
-    fn text_ended_by_separator(self: *Decoder) Error!Outcome {
-        // RFC 7464 §2.1: the octets before the next record separator are the text, whole.
+    /// The outcome when a record separator ends a sequence's text, or a line feed ends a line.
+    fn text_ended(self: *Decoder) Error!Outcome {
+        // RFC 7464 §2.1: the bytes before the next record separator are the text, whole. So are
+        // the bytes before a line's line feed.
         if (self.expect != .end_of_text) return error.IncompleteText;
         // RFC 7464 §2.4: a number or literal name must be followed by whitespace.
-        if (!self.value_delimited) return error.UndelimitedValue;
+        if (self.framing == .sequence and !self.value_delimited) return error.UndelimitedValue;
         self.stage = .done;
         return .{ .status = .done, .kind = null };
     }
@@ -447,13 +450,13 @@ pub fn kind_of(open: Open) Kind {
     };
 }
 
-/// Takes the whitespace at the reader's position (RFC 8259 §2), and returns how much. Between the
-/// tokens of a compact text there is none, which the first octet shows without the scan.
-pub inline fn skip_whitespace(reader: *codec.Reader) usize {
+/// Takes the whitespace at the reader's position (RFC 8259 §2), but no line feed that ends a line,
+/// and returns how much. A compact text has none, which the first byte shows without the scan.
+pub inline fn skip_whitespace(reader: *codec.Reader, framing: Framing) usize {
     const window = reader.take_partial(reader.remaining_len());
     reader.unread(window.len);
     if (window.len == 0 or !scan.is_whitespace(window[0])) return 0;
-    const len = scan.whitespace_len_scalar(window);
+    const len = if (framing == .lines) framing_file.line_whitespace_len(window) else scan.whitespace_len_scalar(window);
     _ = reader.take(len) catch unreachable;
     return len;
 }

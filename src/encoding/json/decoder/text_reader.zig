@@ -1,8 +1,8 @@
 //! The decoder's whole-buffer helper (decision 11): the tokens of a text whose octets are all in
 //! one buffer. A name's, a string's or a number's octets that the text holds as they are stay in
 //! that buffer, where claim J10's loop or claim J8's line takes the token. Other octets go into a
-//! storage buffer the caller owns (decision 74). For a sequence (RFC 7464), `next_text` starts
-//! each text in turn.
+//! storage buffer the caller owns (decision 74). For a sequence (RFC 7464) or for JSON Lines,
+//! `next_text` starts each text in turn.
 //!
 //! It holds the caller's input and storage for the length of the texts, as `codec.Reader` holds
 //! its input. It is built on the streaming call and on the paths that call takes (CLAUDE.md,
@@ -26,7 +26,9 @@ const decoder_file = @import("decoder.zig");
 const Decoder = decoder_file.Decoder;
 const Kind = decoder_file.Kind;
 const fast = @import("decoder_fast.zig");
-const Framing = @import("../framing.zig").Framing;
+const framing_file = @import("../framing.zig");
+const Framing = framing_file.Framing;
+const Piece = framing_file.Piece;
 const Claims = @import("../claims.zig").Claims;
 const constants = @import("../constants.zig");
 const token_loop = @import("decoder_loop/decoder_loop.zig");
@@ -43,6 +45,9 @@ pub const TextReader = struct {
     decoder: Decoder,
     input: []const u8,
     consumed: usize,
+    /// What claim J10's loop may read: `input` whole or, with `Framing.lines`, `input` up to the
+    /// current line's line feed. The loop reads every line feed as whitespace.
+    loop_input: []const u8,
     storage: []u8,
     framing: Framing,
     /// Whether a text has started, and whether the current one has ended.
@@ -66,6 +71,7 @@ pub const TextReader = struct {
             .decoder = undefined,
             .input = input,
             .consumed = 0,
+            .loop_input = input,
             .storage = storage,
             .framing = framing,
             .started = false,
@@ -79,7 +85,7 @@ pub const TextReader = struct {
     }
 
     /// Starts the next text. Returns false when the input holds no more: after the one text of a
-    /// `text`, and at the input's end in a sequence. Call it before the first `next`.
+    /// `text`, and at the input's end with `.sequence` or `.lines`. Call it before the first `next`.
     pub fn next_text(self: *TextReader) bool {
         if (self.started) {
             assert(self.ended);
@@ -88,8 +94,9 @@ pub const TextReader = struct {
             self.ended = false;
         } else {
             self.started = true;
-            if (self.framing == .sequence and self.consumed == self.input.len) return false;
+            if (self.framing != .text and self.consumed == self.input.len) return false;
         }
+        if (self.framing == .lines) self.loop_input = self.input[0 .. self.consumed + framing_file.line_len(self.input[self.consumed..])];
         // The text's start, taken here where it needs no verdict, so the text's first token takes
         // claim J8's line in `next` (decision 69). A start the checked path must rule on stays as
         // it is, and the first `next` takes it there.
@@ -213,7 +220,9 @@ pub const TextReader = struct {
     /// the call, which holds a copy of the loop of its own (decision 79).
     inline fn refill(self: *TextReader, comptime holder: token_loop.Holder) bool {
         var cursor: token_loop.Cursor = .{ .consumed = self.consumed, .written = 0 };
-        const filled = token_loop.take_in_place(&self.decoder, in_place, holder, self.input, self.storage, .last, &cursor, &self.queue);
+        // The checked path takes a line's line feed, and with it the text's end.
+        const piece: Piece = if (self.framing == .lines) .more else .last;
+        const filled = token_loop.take_in_place(&self.decoder, in_place, holder, self.loop_input, self.storage, piece, &cursor, &self.queue);
         assert(cursor.written == 0);
         self.consumed = cursor.consumed;
         self.queued = @intCast(filled);

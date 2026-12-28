@@ -7,6 +7,7 @@ const std = @import("std");
 const testing = std.testing;
 const fuzz_input = @import("fuzz_input");
 const codec = @import("codec");
+const Framing = @import("../framing.zig").Framing;
 const decoder_test = @import("decoder_test.zig");
 
 /// The largest input one case takes.
@@ -31,12 +32,11 @@ const texts = [_][]const u8{
 const flip_octets = "{}[]:,\"\\ \t\n\x1e0-.eEtfnu\x00\x1f\x80\xc3\xed\xef\xff";
 
 fn check(input: []const u8, seed: u64) !void {
-    _ = try decoder_test.expect_consistent(.text, input, 0);
-    _ = try decoder_test.expect_consistent(.sequence, input, 0);
+    for (std.enums.values(Framing)) |framing| _ = try decoder_test.expect_consistent(framing, input, 0);
     for (0..case_seeds) |index| {
         var expected: decoder_test.Transcript = .{};
         var transcript: decoder_test.Transcript = .{};
-        for ([_]@import("../framing.zig").Framing{ .text, .sequence }) |framing| {
+        for (std.enums.values(Framing)) |framing| {
             expected.len = 0;
             transcript.len = 0;
             const verdict = decoder_test.decode_whole(.{}, framing, input, &expected);

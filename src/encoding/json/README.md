@@ -1,8 +1,8 @@
 # stdx.encoding.json
 
 `stdx.encoding.json` is JSON ([RFC 8259](https://www.rfc-editor.org/rfc/rfc8259)) with JSON text sequences
-([RFC 7464](https://www.rfc-editor.org/rfc/rfc7464)): an encoder and a pull decoder
-([decision 27](../../../docs/decisions.md)).
+([RFC 7464](https://www.rfc-editor.org/rfc/rfc7464)) and [JSON Lines](https://jsonlines.org): an
+encoder and a pull decoder ([decision 27](../../../docs/decisions.md)).
 
 ## Use
 
@@ -101,6 +101,52 @@ For a job of two steps, the first with no note, it writes this text:
   value, at the same address.
 - The text is the same bytes for each size of `chunk`.
 
+A file of JSON Lines, also called NDJSON or JSONL, holds one value on each line. `encode_value`
+writes a line, and `decode_line` reads one:
+
+```zig
+/// Writes `step` to `space` as one line of JSON Lines, and returns the line, its line feed included.
+fn write_step(features: stdx.platform.CpuFeatures, step: *const Step, space: []u8) ![]const u8 {
+    return stdx.encoding.json.encode_value(Step, step, space, .{ .framing = .lines, .whitespace = .minified, .null_members = .omitted }, features);
+}
+```
+
+```zig
+/// The seconds of all the steps that `lines` holds, one on each line. `storage` takes the strings
+/// of one step.
+fn total_seconds(features: stdx.platform.CpuFeatures, lines: []const u8, storage: []u8) !u64 {
+    var total: u64 = 0;
+    var rest = lines;
+    while (try stdx.encoding.json.decode_line(Step, rest, storage, features)) |line| {
+        total += line.value.seconds;
+        rest = rest[line.consumed..];
+    }
+    return total;
+}
+```
+
+The two steps of the job above make these lines:
+
+```text
+{"name":"build","seconds":12}
+{"name":"test","seconds":40,"note":"2 skipped"}
+```
+
+- `decode_line` returns null when `lines` is empty. The bytes after the first line do not change the
+  result, so `lines` may end inside a later line.
+- A line with no line feed at its end is `error.Truncated`, because `12` may be the start of `123`.
+  jsonlines.org lets a file's last line have none. For such a file, give the bytes that remain to
+  `decode_value` with `.text`.
+- If you read a file in pieces, `error.Truncated` can mean that the line is not complete yet. Read
+  more of the file, and call `decode_line` again from the start of that line.
+- The strings of a value are slices of `storage`. The next call with the same `storage` writes over
+  them, so copy a string that you keep.
+- An error does not say how long the line is. To skip a line that `decode_line` refuses, continue
+  after the next line feed in `lines`.
+- A blank line is `error.IncompleteText`. The decoder takes a carriage return before the line feed.
+- `Framing.lines` with `Whitespace.indent_2` halts the program, because an indented text has more
+  than one line.
+
 Each example is an excerpt of [`tools/consumer/main.zig`](../../../tools/consumer/main.zig), a program
 that `zig build test` builds against this tree and runs.
 
@@ -115,7 +161,8 @@ that `zig build test` builds against this tree and runs.
   that is an array.
 - `Encoder` and `Decoder`: the streaming calls that the two helpers are built on, for a text that
   arrives or leaves in pieces.
-- `Framing`: one text (`.text`), or a text of a sequence (`.sequence`).
+- `Framing`: one text (`.text`), a text of a sequence (`.sequence`), or a line of JSON Lines
+  (`.lines`, [decision 107](../../../docs/decisions.md)).
 - `Escapes`: the characters of a string that the `Encoder` escapes. `.required` escapes what RFC
   8259 §7 requires. `.controls_and_separators` also escapes DEL, the C1 controls, U+2028 and
   U+2029, so a terminal that shows the text gets no control character from it
@@ -127,6 +174,8 @@ that `zig build test` builds against this tree and runs.
 - `encode_value` and `decode_value`: a text from a Zig value, and a Zig value from a text
   ([decision 61](../../../docs/decisions.md)). `ValueEncoder` and `ValueDecoder` are their
   streaming calls.
+- `decode_line`: a Zig value from one line of JSON Lines. It returns a
+  `DecodedLine`: the `value`, and in `consumed` the number of bytes that the line took.
 - `ValueEncoderOptions`: the `framing`, the `whitespace` and the `null_members` of a value's
   text. A caller names all three, and none has a default.
 - `NullMembers`: what a text holds for a field that is an optional with no value. `.written`

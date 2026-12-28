@@ -2,10 +2,10 @@
 //! straight into the output slice, until an item it does not write whole, the end of the text, or
 //! the batch's last item. It writes what claim J9's fast path writes: the record separator that
 //! starts a sequence's text, the value separator before a value, the token, and the line feed that
-//! ends a sequence's text, for a structural character, a name or a string of plain ASCII, a hex
-//! string, a number's text that is one whole number, a number it formats, and a literal name. Every
-//! other item it leaves to `encoder_file.run`, the path one token a call takes, which names every
-//! refusal.
+//! ends a sequence's text or a line, for a structural character, a name or a string of plain ASCII,
+//! a hex string, a number's text that is one whole number, a number it formats, and a literal name.
+//! Every other item it leaves to `encoder_file.run`, the path one token a call takes, which names
+//! every refusal.
 //!
 //! It checks once that the output holds all an item writes, then stores into the slice directly, as
 //! decision 16's table lets it. It copies a name's or a string's octets in moves of 8 or 4 that
@@ -45,7 +45,7 @@ pub fn take(encoder: *Encoder, comptime claims: Claims, items: []const Item, out
     @setEvalBranchQuota(constants.token_loop_branch_quota);
     assert(encoder.part == .between_tokens and encoder.pending_len == 0 and encoder.plain);
     assert(written.* <= output.len);
-    var loop: Loop = .{ .encoder = encoder, .output = output, .rest = output[written.*..], .position = encoder.position, .depth = encoder.depth, .sequence = encoder.framing == .sequence };
+    var loop: Loop = .{ .encoder = encoder, .output = output, .rest = output[written.*..], .position = encoder.position, .depth = encoder.depth, .sequence = encoder.framing == .sequence, .ends_in_line_feed = encoder.framing != .text };
     // The digits of a number the loop formats. Declared in `item`, its fill of undefined octets in
     // a safe build ran at every item.
     var buffer: format.Buffer = undefined;
@@ -71,7 +71,7 @@ pub inline fn take_one(encoder: *Encoder, comptime claims: Claims, comptime kind
     @setEvalBranchQuota(constants.token_loop_branch_quota);
     assert(encoder.part == .between_tokens and encoder.pending_len == 0 and encoder.plain);
     assert(written.* <= output.len and std.meta.activeTag(entry.token) == kind);
-    var loop: Loop = .{ .encoder = encoder, .output = output, .rest = output[written.*..], .position = encoder.position, .depth = encoder.depth, .sequence = encoder.framing == .sequence };
+    var loop: Loop = .{ .encoder = encoder, .output = output, .rest = output[written.*..], .position = encoder.position, .depth = encoder.depth, .sequence = encoder.framing == .sequence, .ends_in_line_feed = encoder.framing != .text };
     var buffer: format.Buffer = undefined;
     if (!loop.item_of(claims, kind, entry, &buffer)) return false;
     loop.write_back_of(claims);
@@ -80,9 +80,9 @@ pub inline fn take_one(encoder: *Encoder, comptime claims: Claims, comptime kind
 }
 
 /// The octets an item writes around its own: the record separator that starts a sequence's text,
-/// the value separator before a value, and the line feed that ends a sequence's text. Packed into
-/// one integer, it stays in a register: as a struct of four bools, it went through the stack at
-/// every item.
+/// the value separator before a value, and the line feed that ends a sequence's text or a line.
+/// Packed into one integer, it stays in a register: as a struct of four bools, it went through the
+/// stack at every item.
 pub const Frame = packed struct(u8) {
     record_separator: bool,
     value_separator: bool,
@@ -112,6 +112,8 @@ pub const Loop = struct {
     depth: u16,
     /// Whether the text is one of a sequence's.
     sequence: bool,
+    /// Whether a line feed ends the text: it is one of a sequence's, or a line.
+    ends_in_line_feed: bool,
 
     /// Writes `entry` whole and returns true, or writes nothing, changes nothing and returns false.
     /// Each kind's path takes its kind at compile time.
@@ -200,16 +202,16 @@ pub const Loop = struct {
         return .{
             .record_separator = value and self.sequence and position == .text_start,
             .value_separator = !ends and position == (if (kind == .name) Position.object_next else .array_next),
-            .line_feed = ends_text and self.sequence,
+            .line_feed = ends_text and self.ends_in_line_feed,
             .ends_text = ends_text,
         };
     }
 
-    /// Writes the line feed after an item that ends a sequence's text, and moves the grammar past
-    /// the item as `encoder_file.run` does.
+    /// Writes the line feed after an item that ends a sequence's text or a line, and moves the
+    /// grammar past the item as `encoder_file.run` does.
     pub inline fn close(self: *Loop, comptime claims: Claims, comptime kind: Kind, ends_text: bool) void {
         @setRuntimeSafety(claims.encoder_token_loop_runtime_safety or runtime_safety_kept);
-        if (ends_text and self.sequence) self.put(claims, constants.line_feed);
+        if (ends_text and self.ends_in_line_feed) self.put(claims, constants.line_feed);
         encoder_file.advance_with(&self.position, &self.depth, &self.encoder.containers, kind);
         assert((self.position == .text_end) == ends_text);
     }
@@ -309,8 +311,8 @@ pub const Loop = struct {
     /// Writes what stands around a string's content, which starts `start` octets into the output
     /// left: the one separator its frame has and its opening quotation mark before it, and at the
     /// end of the string's `whole_len` octets its `closing` octets and the line feed that ends a
-    /// sequence's text. Then moves the loop and the grammar past the string. The caller checked
-    /// that the output holds them all, so one slice takes them, checked once.
+    /// sequence's text or a line. Then moves the loop and the grammar past the string. The caller
+    /// checked that the output holds them all, so one slice takes them, checked once.
     inline fn write_around(self: *Loop, comptime claims: Claims, comptime kind: Kind, frame: Frame, comptime closing: []const u8, start: usize, whole_len: usize) void {
         @setRuntimeSafety(claims.encoder_token_loop_runtime_safety or runtime_safety_kept);
         // A record separator starts a text and a value separator follows a value, so a frame has

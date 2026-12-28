@@ -7,8 +7,11 @@
 const std = @import("std");
 const assert = std.debug.assert;
 const codec = @import("codec");
+const constants = @import("../constants.zig");
 const Claims = @import("../claims.zig").Claims;
-const Piece = @import("../framing.zig").Piece;
+const framing_file = @import("../framing.zig");
+const Framing = framing_file.Framing;
+const Piece = framing_file.Piece;
 const decoder_file = @import("decoder.zig");
 const Decoder = decoder_file.Decoder;
 const Error = decoder_file.Error;
@@ -89,6 +92,21 @@ pub fn decode_batch_with(decoder: *Decoder, comptime claims: Claims, input: []co
     return batch;
 }
 
+/// What claim J10's loop may read of a call's `input` past `start`. The loop reads every line feed as
+/// whitespace. So with `Framing.lines` its input ends before the first line feed, or after
+/// `constants.line_window_len` bytes. `Piece.more` leaves the text's end to the checked path.
+pub const LoopInput = struct {
+    bytes: []const u8,
+    piece: Piece,
+
+    pub inline fn of(framing: Framing, input: []const u8, start: usize, piece: Piece) LoopInput {
+        if (framing != .lines) return .{ .bytes = input, .piece = piece };
+        const rest = input[start..];
+        const window = rest[0..@min(rest.len, constants.line_window_len)];
+        return .{ .bytes = input[0 .. start + framing_file.line_len(window)], .piece = .more };
+    }
+};
+
 /// Fills the slots from `filled` on: the token loop's tokens first (claim J10), then one token
 /// through `decoder_file.run`. Returns the batch's status when the pass ends it, and null when it
 /// filled a slot and the batch goes on.
@@ -105,7 +123,8 @@ inline fn pass(
 ) Error!?Status {
     if (claims.decoder_token_loop and decoder.open == .none) {
         var cursor: token_loop.Cursor = .{ .consumed = reader.consumed(), .written = writer.position };
-        filled.* += token_loop.take(decoder, claims, input, output, piece, &cursor, slots[filled.*..]);
+        const loop_input: LoopInput = .of(decoder.framing, input, cursor.consumed, piece);
+        filled.* += token_loop.take(decoder, claims, loop_input.bytes, output, loop_input.piece, &cursor, slots[filled.*..]);
         reader.position = cursor.consumed;
         writer.position = cursor.written;
         if (decoder.stage == .done) return .done;

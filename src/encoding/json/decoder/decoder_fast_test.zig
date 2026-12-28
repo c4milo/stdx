@@ -117,11 +117,11 @@ fn expect_lockstep(comptime pair: Pair, framing: Framing, input: []const u8, see
     return error.TestNoProgress;
 }
 
-/// Requires the lockstep property of `input` in both framings, whole and under `split_seeds`
+/// Requires the lockstep property of `input` in every framing, whole and under `split_seeds`
 /// splits drawn from `seed`.
 fn check(input: []const u8, seed: u64) !void {
     inline for (pairs) |pair| {
-        for ([_]Framing{ .text, .sequence }) |framing| {
+        for (std.enums.values(Framing)) |framing| {
             try expect_lockstep(pair, framing, input, null);
             for (0..split_seeds) |index| try expect_lockstep(pair, framing, input, seed +% index);
             try expect_in_place(pair.fast, framing, input, content_len_max);

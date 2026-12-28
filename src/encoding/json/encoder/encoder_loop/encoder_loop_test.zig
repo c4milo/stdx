@@ -113,11 +113,11 @@ fn expect_lockstep(comptime pair: Pair, framing: Framing, items: []const encoder
     return error.TestNoProgress;
 }
 
-/// Requires the lockstep property of `items` in both framings, whole and under `split_seeds`
+/// Requires the lockstep property of `items` in every framing, whole and under `split_seeds`
 /// splits drawn from `seed`.
 fn check(items: []const encoder_test.Item, seed: u64) !void {
     inline for (pairs) |pair| {
-        for ([_]Framing{ .text, .sequence }) |framing| {
+        for (std.enums.values(Framing)) |framing| {
             try expect_lockstep(pair, framing, items, null);
             for (0..split_seeds) |index| try expect_lockstep(pair, framing, items, seed +% index);
         }
@@ -139,10 +139,14 @@ test "the loop writes a record, and lists with escapes and refusals, as the chec
 
 test "the loop writes every item of a record in one call, into an output of just its octets" {
     const items = [_]Encoder.Item{ .{ .token = .begin_object }, .{ .token = .{ .name = .last }, .octets = "ab" }, .{ .token = .{ .unsigned = 42 } }, .{ .token = .{ .name = .last }, .octets = "list" }, .{ .token = .begin_array }, .{ .token = .{ .boolean = true } }, .{ .token = .end_array }, .{ .token = .end_object } };
-    for ([_]Framing{ .text, .sequence }) |framing| {
+    for (std.enums.values(Framing)) |framing| {
         var encoder: Encoder = undefined;
         encoder.init(framing, .required, .minified, platform.CpuFeatures.detect());
-        const expected = if (framing == .text) "{\"ab\":42,\"list\":[true]}" else "\x1e{\"ab\":42,\"list\":[true]}\n";
+        const expected = switch (framing) {
+            .text => "{\"ab\":42,\"list\":[true]}",
+            .sequence => "\x1e{\"ab\":42,\"list\":[true]}\n",
+            .lines => "{\"ab\":42,\"list\":[true]}\n",
+        };
         // An output of exactly the record's octets, so the space each item takes is exact too.
         var output: [text_len_max]u8 = undefined;
         var written: usize = 0;
@@ -228,7 +232,7 @@ const last_strings = [_][]const u8{ "", "abc", "01234567", "0123456789abcdef", "
 
 test "the loop writes a string that ends a text into an output of just its octets, and none into one octet fewer" {
     for (last_strings) |octets| {
-        for ([_]Framing{ .text, .sequence }) |framing| {
+        for (std.enums.values(Framing)) |framing| {
             const items = [_]Encoder.Item{.{ .token = .{ .string = .last }, .octets = octets }};
             var expected: [text_len_max]u8 = undefined;
             var whole: Encoder = undefined;

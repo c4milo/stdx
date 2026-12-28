@@ -13,6 +13,7 @@ const utf8 = @import("utf8");
 const scan = @import("../scan.zig");
 const wide = @import("../wide.zig");
 const Claims = @import("../claims.zig").Claims;
+const framing_file = @import("../framing.zig");
 const decoder_file = @import("decoder.zig");
 const Decoder = decoder_file.Decoder;
 const Error = decoder_file.Error;
@@ -105,8 +106,9 @@ fn delimiter(decoder: *Decoder, octet: u8) Error!?Outcome {
         return null;
     }
     assert(octet < constants.unescaped_min);
-    // RFC 7464 §2.1: a record separator ends a sequence's text, here inside a string.
-    if (decoder.framing == .sequence and octet == constants.record_separator) return error.IncompleteText;
+    // RFC 7464 §2.1: a record separator ends a sequence's text, here inside a string. A line feed
+    // ends a line the same way.
+    if (framing_file.is_text_end(decoder.framing, octet)) return error.IncompleteText;
     // RFC 8259 §7: the control characters U+0000 to U+001F must be escaped.
     return error.ControlCharacterInString;
 }

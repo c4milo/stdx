@@ -259,6 +259,24 @@ test "a sequence's texts decode one at a time (RFC 7464 §2.1)" {
     try testing.expectEqual(log.len, reader.consumed_len());
 }
 
+test "the lines of JSON Lines decode one at a time" {
+    try expect_tokens(.lines, "{\"n\":7}\n", "begin_object \nname n\nnumber 7\nend_object \n");
+    try expect_tokens(.lines, " 7\t\r\n8", "number 7\n");
+    var storage: [16]u8 = undefined;
+    // A line ends at its line feed, so nothing of the line after it is read.
+    const log = "{\"n\":1}\n[2]\r\n\"three\"\n4\nnull\n";
+    var reader = text_reader.TextReader.init(log, &storage, .lines, platform.CpuFeatures.detect());
+    var ends = [_]usize{ 8, 13, 21, 23, 28 };
+    for (&ends) |end| {
+        try testing.expect(reader.next_text());
+        while (try reader.next()) |_| {}
+        try testing.expectEqual(end, reader.consumed_len());
+    }
+    try testing.expect(!reader.next_text());
+    reader = text_reader.TextReader.init("", &storage, .lines, platform.CpuFeatures.detect());
+    try testing.expect(!reader.next_text());
+}
+
 test "the whole-buffer reader gives each token's octets, and says when a text or its storage ends" {
     var storage: [8]u8 = undefined;
     var reader = text_reader.TextReader.init("{\"key\":[\"value\",-1.5]}", &storage, .text, platform.CpuFeatures.detect());

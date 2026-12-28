@@ -26,10 +26,10 @@ states where stdx expects to win, where to match, and where to lose, and every r
 three.
 
 Beside the codecs, stdx holds a JSON encoder and decoder, RFC 8259 and RFC 7464's text sequences,
-under the same rules (decision 27). It also holds `platform`, which a program calls once when it
-starts to learn what its CPU offers, and which no other module imports (decision 40). It holds
-`regex` too: regular expressions matched in time linear in the text, in memory the caller gives,
-with the syntax and the limits of decision 86.
+under the same rules (decision 27), and JSON Lines (decision 107). It also holds `platform`, which a
+program calls once when it starts to learn what its CPU offers, and which no other module imports
+(decision 40). It holds `regex` too: regular expressions matched in time linear in the text, in
+memory the caller gives, with the syntax and the limits of decision 86.
 
 Out of scope are the items decision 13 lists: RFC 9841's extensions, dictionaries of every kind,
 threads, and formats that are not the four HTTP codings, but for JSON (decision 27).
@@ -53,7 +53,8 @@ threads, and formats that are not the four HTTP codings, but for JSON (decision 
 - **JSON (RFC 8259, RFC 7464).** A text is whitespace, one value and whitespace (§2): an object, an
   array, a number, a string or a literal name, nested to any depth. It must be UTF-8 (§8.1, RFC 3629),
   and it does not mark its own end. A text sequence puts a record separator before each text and a
-  line feed after it (RFC 7464 §2.2).
+  line feed after it (RFC 7464 §2.2). JSON Lines puts one text on
+  each line. No RFC defines it; jsonlines.org describes it (decision 107).
 - **Regular expressions (RFC 9485, RFC 3629).** A pattern is alternatives of pieces, each an atom
   with an optional quantifier (RFC 9485 §3). An atom is a character, a class or a group. Decision
   86 adds RE2's anchors, capture groups, lazy quantifiers and flags. A pattern and a text are
@@ -77,7 +78,7 @@ threads, and formats that are not the four HTTP codings, but for JSON (decision 
 | `brotli` | brotli | `codec`, `platform`, `fuzz_input` | 7932 |
 | `utf8` | UTF-8: the check of a whole slice at the widest vector a caller's features allow, and of one block for a vector loop (decisions 37 to 39); a validator that takes one octet at a time; and the octets of one code point (decisions 28 and 86 as amended on 2026-12-01) | `platform`, `fuzz_input` | 3629 |
 | `unicode` | Unicode 17.0.0's general categories, scripts and simple case folding, from tables a tool writes from the Unicode Character Database, and `utf8` as `unicode.utf8` (decision 86 as amended) | `utf8` | none |
-| `json` | JSON's encoder and decoder, and its text sequences (decision 27); its string walk judges UTF-8 with `utf8`'s block check | `codec`, `base64`, `utf8`, `platform`, `fuzz_input` | 8259, 7464 |
+| `json` | JSON's encoder and decoder, its text sequences (decision 27) and JSON Lines (decision 107); its string walk judges UTF-8 with `utf8`'s block check | `codec`, `base64`, `utf8`, `platform`, `fuzz_input` | 8259, 7464 |
 | `toml` | A parser of TOML 1.1.0 documents (decision 105) | `utf8`, `platform`, `fuzz_input`, and `codec` for the generator of its tests | none; TOML's specification, docs/specs/toml |
 | `base64` | Base 64's encoder and decoder, in both of its alphabets (decision 68) | `codec`, `platform`, `fuzz_input` | 4648 §4, §5 |
 | `platform` | What the CPU a program runs on offers, read once when the program starts: `probe`'s answers, the one call that may make a syscall (decision 40), and `CpuFeatures`, the CPU features each codec's `init` takes (decision 21 as amended); the vector `memset` a program exports on Linux under Zig 0.16 (decision 41 as amended); the kernel's clock with no syscall, for the program (decision 101) | nothing | none |
@@ -15798,6 +15799,43 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
   - Mutations, against `zig build test-crypto`: 6 of 6 `CAUGHT`. They are a constant serial number,
     a constant noise, an intermediate signed with no request and no root, a first second one minute early, a
     last second one second late, and a name without its first letter.
+
+- **Step 78: JSON Lines (decision 107).** The owner said yes to it on 2026-12-28. New public names in
+  `stdx.encoding.json`: `Framing.lines`, `decode_line` and `DecodedLine`.
+  **Check:**
+  - `zig build test-json` holds each fast path to the checked path in the three framings, whole and under
+    seeded splits. The independent parser of the tests judges lines too, and the fuzz tests draw them.
+  - `zig build verify -- line_whitespace` proves the scan that stops at a line feed.
+  - `zig build readme-check` writes and reads lines in a program that depends on stdx.
+  - Mutations, against `zig build test-json`: 16 of 16 `CAUGHT`.
+    - In the decoder, seven: a line feed that is not taken, a last line with no line feed that is accepted, no
+      line feed that ends a text, a checked path that skips line feeds, and three in the input
+      that `Decoder.decode_batch` gives the token loop: two with the line feed in it, and one with
+      `Piece.last`.
+    - In `TextReader`, three: a loop that reads the line feed, a loop that ends the text, and a line that
+      starts at the end of the input.
+    - In the encoder, four: no line feed from the checked path, the fast path or the token loop, and a
+      record separator from the token loop.
+    - In `decode_line`, two: a count without the line feed, and no lines as an error.
+  - Instructions for each text, under callgrind on an x86-64 cloud machine, in ReleaseSafe. The program is
+    not in the tree, and no published claim rests on the counts. The compact text is a record of
+    152 bytes and the indented one has 88.
+
+    | Path | Before | After |
+    | --- | --- | --- |
+    | `TextReader.next`, compact | 2,632 | 2,654 |
+    | `TextReader.next_items`, compact | 2,231 | 2,252 |
+    | `TextReader.next`, indented | 2,529 | 2,574 |
+    | `TextReader.next_items`, indented | 2,283 | 2,325 |
+    | `Decoder.decode`, compact | 7,210 | 7,200 |
+    | `Decoder.decode`, indented | 5,328 | 5,405 |
+    | `Decoder.decode_batch`, compact | 5,217 | 5,271 |
+    | `Decoder.decode_batch`, indented | 5,320 | 5,378 |
+    | `TextWriter` | 1,964 | 1,966 |
+    | `encode_value` | 5,285 | 5,248 |
+    | `decode_value` | 3,457 | 3,459 |
+
+    With a branch on the framing inside the decoder's token loop, the first row was 2,752 and the third 2,652.
 
 ## 9. Performance
 

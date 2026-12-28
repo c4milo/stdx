@@ -34,7 +34,7 @@ pub inline fn take_letters(encoder: *Encoder, comptime claims: Claims, octets: [
     @setRuntimeSafety(claims.encoder_token_loop_runtime_safety or runtime_safety_kept);
     assert(encoder.part == .between_tokens and encoder.pending_len == 0);
     assert(written.* <= output.len and !encoder_loop.overlap(octets, output));
-    var loop: Loop = .{ .encoder = encoder, .output = output, .rest = output[written.*..], .position = encoder.position, .depth = encoder.depth, .sequence = encoder.framing == .sequence };
+    var loop: Loop = .{ .encoder = encoder, .output = output, .rest = output[written.*..], .position = encoder.position, .depth = encoder.depth, .sequence = encoder.framing == .sequence, .ends_in_line_feed = encoder.framing != .text };
     if (!letters(&loop, claims, octets)) return false;
     loop.write_back_of(claims);
     written.* = output.len - loop.rest.len;
@@ -49,7 +49,7 @@ pub inline fn take_member_letters(encoder: *Encoder, comptime claims: Claims, na
     @setEvalBranchQuota(constants.token_loop_branch_quota);
     assert(encoder.part == .between_tokens and encoder.pending_len == 0);
     assert(written.* <= output.len and !encoder_loop.overlap(octets, output));
-    var loop: Loop = .{ .encoder = encoder, .output = output, .rest = output[written.*..], .position = encoder.position, .depth = encoder.depth, .sequence = encoder.framing == .sequence };
+    var loop: Loop = .{ .encoder = encoder, .output = output, .rest = output[written.*..], .position = encoder.position, .depth = encoder.depth, .sequence = encoder.framing == .sequence, .ends_in_line_feed = encoder.framing != .text };
     var buffer: format.Buffer = undefined;
     if (!loop.item_of(claims, .name, name, &buffer)) return false;
     if (!letters(&loop, claims, octets)) return false;

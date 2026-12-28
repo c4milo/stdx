@@ -97,12 +97,12 @@ pub inline fn token(decoder: *Decoder, comptime claims: Claims, reader: *codec.R
 }
 
 inline fn next_token(decoder: *Decoder, comptime claims: Claims, reader: *codec.Reader, writer: *codec.Writer, in_place: ?*[]const u8) ?Outcome {
-    _ = decoder_file.skip_whitespace(reader);
+    _ = decoder_file.skip_whitespace(reader, decoder.framing);
     var octet = reader.take_octet() catch return null;
     var expect = decoder.expect;
     if (expect == .separator_or_end or expect == .name_separator) {
         expect = after_separator(decoder, expect, octet) orelse return container_end(decoder, expect, octet);
-        _ = decoder_file.skip_whitespace(reader);
+        _ = decoder_file.skip_whitespace(reader, decoder.framing);
         octet = reader.take_octet() catch return null;
     }
     return token_at(decoder, claims, expect, octet, reader, writer, in_place);

@@ -4,7 +4,8 @@ stdx extends Zig's standard library, written from the RFCs, and groups its modul
 its own (decision 6 as amended): `stdx.compress`, `stdx.hash`, `stdx.unicode`, `stdx.encoding`,
 `stdx.regex`, `stdx.log`, `stdx.trace`, `stdx.uuid`, `stdx.template`, `stdx.bytes`, `stdx.rate_limit`, `stdx.platform` and `stdx.crypto`. `stdx.encoding` holds `json`, `base64` and `toml`. It began as compression codecs: DEFLATE with its
 zlib and gzip containers, Zstandard and brotli, each with an encoder and a decoder. Beside them it
-holds a JSON encoder and decoder (RFC 8259, RFC 7464), under the same rules (decision 27), and
+holds a JSON encoder and decoder (RFC 8259, RFC 7464), under the same rules (decision 27), with JSON
+Lines (decision 107), and
 `platform`, which a program calls once when it starts to learn what its CPU offers (decision 40). It
 holds RFC 4648's base 64 too, in its own module (decision 68), and `regex`, regular expressions
 matched in time linear in the text (decision 86). `log` writes the records of a structured log in

@@ -29,7 +29,7 @@ pub inline fn take_empty(encoder: *Encoder, comptime claims: Claims, comptime oc
     comptime assert(std.mem.eql(u8, octets, &empty_object) or std.mem.eql(u8, octets, &empty_array));
     assert(encoder.part == .between_tokens and encoder.pending_len == 0);
     assert(written.* <= output.len);
-    var loop: Loop = .{ .encoder = encoder, .output = output, .rest = output[written.*..], .position = encoder.position, .depth = encoder.depth, .sequence = encoder.framing == .sequence };
+    var loop: Loop = .{ .encoder = encoder, .output = output, .rest = output[written.*..], .position = encoder.position, .depth = encoder.depth, .sequence = encoder.framing == .sequence, .ends_in_line_feed = encoder.framing != .text };
     // The checked path refuses a container past the depth limit, empty or not.
     if (loop.depth == constants.depth_max) return false;
     // A value that takes no octets of the caller's, at the places any value goes.

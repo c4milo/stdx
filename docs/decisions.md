@@ -9966,3 +9966,39 @@ last part lists what still waits on a ruling.
      - A lock around one table for all threads. The threads would wait for each other on each request.
      - A wait time in place of false, for the field `Retry-After` of HTTP. No program sends it yet.
      - A key of any type in place of a network. No program needs it yet, and the site needs an address.
+
+107. **JSON Lines: one text on each line.** The owner said yes on 2026-12-28 to a framing for it beside RFC
+     7464's. The choices below are the writer's, for the owner's review.
+
+     **What it is.** Many programs keep a log or a table as a file with one JSON value on each line. No RFC
+     defines the format: https://jsonlines.org describes it. RFC 7464 solves the same problem with a record
+     separator, which few tools read.
+
+     **What the encoder writes.** `Framing.lines` writes the text and a line feed. A string holds no line
+     feed of its own, because RFC 8259 §7 has the encoder escape it. An indented text has more than one
+     line, so `Encoder.init` asserts that the whitespace is `.minified`.
+
+     **What the decoder reads.** The first line feed ends the text, and the decoder takes it. The other
+     whitespace around a value is JSON's own, so a line may end in a carriage return and a line feed.
+     - A line feed before the value is whole is an error. It is `error.IncompleteText` between two tokens,
+       in a string's content and in a literal name. A line feed that cuts a number, an escape or a UTF-8
+       character gives the error of that part, such as `error.InvalidNumber`.
+     - A blank line is `error.IncompleteText`, because each line holds a value.
+     - A line with no line feed is `error.Truncated`, even where its value is whole. The bytes may be the
+       first part of a file, and `12` may be the start of `123`. jsonlines.org only recommends the last
+       line feed. A caller that knows it has the whole file reads such a last line as a `.text`.
+
+     **`decode_line`.** It reads one line into a Zig value and says how many bytes the line took. The caller
+     keeps its place in the file, and may stop at any line.
+
+     **Why the decoder's token loop does not change.** The loop that takes many tokens a call reads a line
+     feed as whitespace. With a branch on the framing inside it, the decoder ran up to 5% more
+     instructions for the other two framings (design §8 step 78). So its callers give it only the input
+     before the line feed, and the checked path takes the line feed.
+
+     The alternatives refused:
+     - No framing, with a caller that cuts its input at each line feed. Each caller then writes the search
+       and the rules for a cut line.
+     - A last line that needs no line feed. A cut number would read as a whole one.
+     - Blank lines that the decoder skips. A caller could not tell a lost value from an empty line.
+     - An iterator over the lines. A loop over `decode_line` is as short.

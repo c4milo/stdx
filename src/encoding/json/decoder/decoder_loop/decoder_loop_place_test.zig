@@ -15,7 +15,9 @@ const Framing = @import("../../framing.zig").Framing;
 const decoder_file = @import("../decoder.zig");
 const Decoder = decoder_file.Decoder;
 const Slot = Decoder.Slot;
-const Item = @import("../decoder_batch.zig").Item;
+const decoder_batch = @import("../decoder_batch.zig");
+const Item = decoder_batch.Item;
+const LoopInput = decoder_batch.LoopInput;
 const token_loop = @import("decoder_loop.zig");
 const loop_test = @import("decoder_loop_test.zig");
 const expect_same_state = @import("../decoder_fast_test.zig").expect_same_state;
@@ -75,7 +77,8 @@ const Placed = struct {
         var items: [slots_max]Item = undefined;
         var space: [space_len_max]u8 = undefined;
         var cursor: token_loop.Cursor = .{ .consumed = self.consumed, .written = 0 };
-        const filled = token_loop.take_in_place(&self.decoder, in_place(base), .next, self.input, space[0..self.space_len], .last, &cursor, items[0..self.count]);
+        const loop_input: LoopInput = .of(self.decoder.framing, self.input, self.consumed, .last);
+        const filled = token_loop.take_in_place(&self.decoder, in_place(base), .next, loop_input.bytes, space[0..self.space_len], loop_input.piece, &cursor, items[0..self.count]);
         try testing.expectEqual(0, cursor.written);
         for (items[0..filled]) |item| try self.expect_reference_token(item);
         try self.expect_stop_at_string(base, &before, filled);
@@ -118,7 +121,8 @@ const Placed = struct {
         var slots: [slots_max]Slot = undefined;
         var output: [space_len_max]u8 = undefined;
         var cursor: token_loop.Cursor = .{ .consumed = self.consumed, .written = 0 };
-        const written_filled = token_loop.take(&written, base, self.input, output[0..self.space_len], .last, &cursor, slots[0..self.count]);
+        const loop_input: LoopInput = .of(written.framing, self.input, self.consumed, .last);
+        const written_filled = token_loop.take(&written, base, loop_input.bytes, output[0..self.space_len], loop_input.piece, &cursor, slots[0..self.count]);
         if (written_filled <= filled) return;
         try testing.expect(slots[filled].kind == .name or slots[filled].kind == .string);
     }
@@ -172,11 +176,11 @@ fn expect_in_place(comptime base: claims.Claims, framing: Framing, input: []cons
     return error.TestNoProgress;
 }
 
-/// Requires the property of `input` in both framings, with all the space and `slots_max` slots,
+/// Requires the property of `input` in every framing, with all the space and `slots_max` slots,
 /// and with a short space and fewer slots that `seed` draws.
 fn check(input: []const u8, seed: u64) !void {
     inline for (bases) |base| {
-        for ([_]Framing{ .text, .sequence }) |framing| {
+        for (std.enums.values(Framing)) |framing| {
             try expect_in_place(base, framing, input, space_len_max, slots_max);
             try expect_in_place(base, framing, input, seed % (short_space_len_max + 1), 1 + seed % slots_max);
             try expect_in_place(base, framing, input, block_space_len, slots_max);

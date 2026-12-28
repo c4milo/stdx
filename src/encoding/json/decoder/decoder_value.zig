@@ -6,7 +6,8 @@ const std = @import("std");
 const assert = std.debug.assert;
 const codec = @import("codec");
 const constants = @import("../constants.zig");
-const Piece = @import("../framing.zig").Piece;
+const framing_file = @import("../framing.zig");
+const Piece = framing_file.Piece;
 const decoder_file = @import("decoder.zig");
 const Decoder = decoder_file.Decoder;
 const Error = decoder_file.Error;
@@ -65,7 +66,8 @@ pub fn literal(decoder: *Decoder, reader: *codec.Reader) Error!Outcome {
         const octet = reader.take_octet() catch return .{ .status = .needs_input, .kind = null };
         if (octet != text[index]) {
             // RFC 7464 §2.1: a record separator ends a sequence's text, here inside a literal name.
-            if (decoder.framing == .sequence and octet == constants.record_separator) return error.IncompleteText;
+            // A line feed ends a line the same way.
+            if (framing_file.is_text_end(decoder.framing, octet)) return error.IncompleteText;
             // RFC 8259 §3: the literal names are false, null and true, lowercase.
             return error.InvalidLiteral;
         }

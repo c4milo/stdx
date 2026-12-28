@@ -277,6 +277,12 @@ test "a sequence's text is a record separator, the text and a line feed (RFC 746
     try expect_encodes(.sequence, &.{with(.string, "")}, "\x1e\"\"\n");
 }
 
+test "a line of JSON Lines is the text and a line feed, with a line feed in a string escaped" {
+    try expect_encodes(.lines, &.{ .{ .token = .begin_object }, with(.name, "n"), .{ .token = .{ .unsigned = 7 } }, .{ .token = .end_object } }, "{\"n\":7}\n");
+    try expect_encodes(.lines, &.{.{ .token = .null }}, "null\n");
+    try expect_encodes(.lines, &.{with(.string, "a\nb")}, "\"a\\nb\"\n");
+}
+
 test "a name or a string that is not UTF-8 is refused (RFC 8259 §8.1, RFC 3629 §4)" {
     const invalid = [_][]const u8{ "\x80", "a\xc0\x80", "\xc1\xbf", "\xed\xa0\x80", "\xf4\x90\x80\x80", "\xf5", "\xe2\x82", "\xe2\x82a", "\xff", "\xf0\x8f\xbf\xbf", "\xe0\x9f\xbf", "\xc3\xc3\xa9\xa9" };
     for (invalid) |octets| {
