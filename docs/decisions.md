@@ -10002,3 +10002,33 @@ last part lists what still waits on a ruling.
      - A last line that needs no line feed. A cut number would read as a whole one.
      - Blank lines that the decoder skips. A caller could not tell a lost value from an empty line.
      - An iterator over the lines. A loop over `decode_line` is as short.
+
+108. **`json.parse_document`: a whole text that a program searches by name.** The owner said yes on
+     2026-12-28 to such a reader in this module. The choices below are the writer's, for the owner's review.
+
+     **Why.** A program that reads the answer of another service looks at many values of it, at several
+     depths, and at each item of a list. `find_member` gives one value of the outer object for each pass
+     over the text. `decode_value` refuses a member that the Zig type does not have, so a service that adds
+     a member breaks the program.
+
+     **What it is.** `parse_document` reads the text once and gives a `Document`, as `toml.Parser` does
+     (decision 105).
+     - The caller gives the memory, and `DocumentStorage(len)` holds each text of up to `len` bytes. Text
+       from outside cannot make the parser need more than the caller planned.
+     - The values lie in one list, in the order of the text. A node says where its value ends. So a step to
+       the next member is one read, and no node names its parent.
+     - `Object.get` gives the first member with a name, as `find_member` does (RFC 8259 §4 leaves that open).
+     - `Object.find` takes a list of names. Decision 104 refused a path in one string, such as `keys.0.kid`,
+       because it needs a syntax with escapes. A list of names needs none.
+     - A number stays text, because RFC 8259 §6 sets no limit to its size.
+
+     **Why it does not stream.** Non-negotiable 3 asks for input in pieces. A search needs the values to stay
+     in memory, and so a parser that resumes would have to copy each string that a piece ends inside.
+     `find_member`, `template` and `toml` take whole texts too.
+
+     The alternatives refused:
+     - A hash table for the members of a large object, as `toml` has. No program needs its speed yet, and it
+       would take memory in each document.
+     - `std.json.Value`. It needs an allocator, which non-negotiable 2 refuses.
+     - An option of `decode_value` that passes over unknown members. It still needs a Zig type for each
+       answer, and a list with a length that the type states.

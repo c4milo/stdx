@@ -15837,6 +15837,20 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
 
     With a branch on the framing inside the decoder's token loop, the first row was 2,752 and the third 2,652.
 
+- **Step 79: a JSON text as a document (decision 108).** The owner said yes to it on 2026-12-28. New public
+  names in `stdx.encoding.json`: `parse_document`, `Document`, `DocumentError`, `DocumentMemory`,
+  `DocumentStorage`, `Node`, `node_count_max`, `Value`, `Object`, `ObjectMember`, `Members`, `Array` and
+  `Elements`.
+  **Check:**
+  - `zig build test-json` reads each text that is one byte away from a good one, and each start of it. The
+    document must hold the tokens that `TextReader` gives, or end with the same error.
+  - `zig build readme-check` searches a document in a program that depends on stdx.
+  - Mutations, against `zig build test-json`: 9 of 10 `CAUGHT`. Among them: a string that the next one writes
+    over, one node too few, a container that ends one node early, a path that goes on past a string, and a
+    step that enters a value in place of passing it. The tenth leaves the name of a member on the elements
+    after it, which no caller can read.
+  - Not measured: no benchmark ran.
+
 ## 9. Performance
 
 Decision 10 fixes the method before the first measurement, so the numbers cannot be shaped

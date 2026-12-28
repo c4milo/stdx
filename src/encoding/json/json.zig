@@ -6,6 +6,7 @@
 //! - `Decoder` reads a text one token a call, and writes each name's and string's octets,
 //!   unescaped, and each number's text into the caller's output. `TextReader` is its whole-buffer
 //!   helper.
+//! - `parse_document` reads a whole text into a `Document`, which a caller searches by name (decision 108).
 //! - `Framing` chooses one text, a text of a sequence (RFC 7464) or a line of JSON Lines.
 //! - `Whitespace` chooses the shortest text or an indented one (decision 98).
 //! - `claims` switches the vector paths of decision 27 for the tests and the benchmark.
@@ -56,6 +57,20 @@ pub const Member = text_member.Member;
 pub const MemberError = text_member.Error;
 pub const find_member = text_member.find_member;
 pub const find_first_element = text_member.find_first_element;
+const document = @import("decoder/document.zig");
+pub const Document = document.Document;
+pub const DocumentError = document.Error;
+pub const DocumentMemory = document.DocumentMemory;
+pub const DocumentStorage = document.DocumentStorage;
+pub const Node = document.Node;
+pub const Value = document.Value;
+pub const Object = document.Object;
+pub const ObjectMember = document.ObjectMember;
+pub const Members = document.Members;
+pub const Array = document.Array;
+pub const Elements = document.Elements;
+pub const node_count_max = document.node_count_max;
+pub const parse_document = document.parse_document;
 
 const value_encoder = @import("value/value_encoder.zig");
 pub const ValueEncoder = value_encoder.ValueEncoder;
@@ -85,6 +100,8 @@ test {
     _ = decoder;
     _ = text_reader;
     _ = text_member;
+    _ = document;
+    _ = @import("decoder/document_test.zig");
     _ = @import("decoder/text_reader_items_test.zig");
     _ = @import("round_trip_test.zig");
     _ = @import("value/value_type.zig");
