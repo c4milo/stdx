@@ -124,7 +124,9 @@ fn reader_error(text: []const u8) ?TextReader.Error {
 
 fn expect_as_reader(text: []const u8) !void {
     var storage: Storage = undefined;
-    const parsed = parse(&storage, text) catch |err| return testing.expectEqual(@as(anyerror, reader_error(text).?), err);
+    // The least memory that holds each text of this length.
+    const memory: document.DocumentMemory = .{ .nodes = storage.nodes[0..document.node_count_max(text.len)], .bytes = storage.bytes[0..text.len] };
+    const parsed = document.parse_document(text, memory, .detect()) catch |err| return testing.expectEqual(@as(anyerror, reader_error(text).?), err);
     try testing.expectEqual(null, reader_error(text));
     var bytes: [text_len_max]u8 = undefined;
     var reader: TextReader = .init(text, &bytes, .text, .detect());
