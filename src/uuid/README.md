@@ -18,6 +18,10 @@ fn new_uuid(unix_nanoseconds: u64, random: *const [8]u8) [36]u8 {
 `Uuid.parse` reads a text again. Its errors are `InvalidLength`, `InvalidSeparator` and
 `InvalidDigit`.
 
+- `Uuid.parse_lowercase` also refuses an uppercase digit. Use it where a program compares or stores the
+  texts, so that each UUID has one text.
+- `Uuid.to_int` and `Uuid.from_int` turn a UUID into a `u128` and back. The numbers sort as the UUIDs do.
+
 ## Why version 7
 
 A UUID of version 4 is random. One of version 7 begins with the time, so new ones sort after old
