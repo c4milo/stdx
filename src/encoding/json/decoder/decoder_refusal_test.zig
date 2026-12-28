@@ -100,6 +100,17 @@ test "a sequence's number or literal name with no whitespace after it is refused
     try expect_refused(.sequence, &.{ "\x1e123\x1e", "\x1etrue", "\x1e123", "\x1enull\x1e{}\n", "\x1e-0" }, error.UndelimitedValue, .corrupt);
 }
 
+test "a line feed inside the text of a line is refused as the line's end" {
+    try expect_refused(.lines, &.{ "\n", " \n1\n", "{\n}\n", "{\"a\"\n:1}\n", "{\"a\":\n1}\n", "[1,\n2]\n", "[1\n]\n", "\"ab\n\"\n", "tr\nue\n" }, error.IncompleteText, .corrupt);
+    try expect_refused(.lines, &.{ "{} {}\n", "1 2\n", "7 \x1e\n" }, error.TrailingOctets, .corrupt);
+}
+
+test "a line with no line feed is truncated, its value whole or not" {
+    for ([_][]const u8{ "", " ", "12", "12 ", "true", "tru", "{}", "{}\r", "\"a\"", "[1," }) |input| {
+        try testing.expectEqual(decoder_test.Verdict.truncated, try decoder_test.expect_consistent(.lines, input, decoder_test.split_seeds));
+    }
+}
+
 test "a text the input ends inside is truncated, not refused" {
     const cut = [_][]const u8{ "", " ", "fals", "-", "1.", "1e", "1e+", "\"\\\"", "\"\\u00", "\"\\uD834", "\"\\uD834\\", "\"\xe2\x82", "[", "{\"a\"", "{\"a\":", "[1,", "\xef\xbb\xbf"[0..0] };
     for (cut) |input| {

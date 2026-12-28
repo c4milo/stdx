@@ -146,6 +146,14 @@ test "a scalar and an array encode at the top" {
     try expect_text([2][]const u32, &lists, indented, "[\n  [],\n  [\n    1\n  ]\n]");
 }
 
+test "a value of JSON Lines ends in a line feed, which the space counts" {
+    const lines: Options = .{ .framing = .lines, .whitespace = .minified, .null_members = .written };
+    try expect_text(Point, &.{ .x = 1, .y = -2 }, lines, "{\"x\":1,\"y\":-2}\n");
+    try expect_text([]const u8, &"a\nb", lines, "\"a\\nb\"\n");
+    var output: [output_len]u8 = undefined;
+    try testing.expectError(error.InvalidUtf8, value_encoder.encode_value([]const u8, &"\xff", &output, lines, platform.CpuFeatures.none()));
+}
+
 test "a member whose optional has no value is written as null, or left out" {
     // Optionals in each place: the first member, two in a row, an optional with a value, an
     // optional inside an optional, an element of an array, and the last member.

@@ -44,6 +44,9 @@ fn with_loop(base: claims.Claims, on: bool) claims.Claims {
     return changed;
 }
 
+/// A text whose strings hold runs of `\u` escapes that claim J12 takes in pairs.
+const unicode_runs = "[\"\\u0430\\u0431\\u0432 \\u0413\\u0414\\u0415\\u0416, \\u4e00\\u0041\\u007F\\u0080\\u07ff\\u0800\\uFFFF\\uD83D\\uDE00\\u0430\\u0431\\u0432\",\"\\u0430\\u0431\"]";
+
 /// Texts of every token the loop takes, of the cases it leaves, and of long strings.
 pub const texts = [_][]const u8{
     "{\"a\":[1,-0,2.5e-3,true,false,null,\"x\",{},[]],\"b\":{\"c\":\"\"}}                ",
@@ -86,7 +89,7 @@ pub const texts = [_][]const u8{
     // Runs of `\u` escapes that claim J12 takes in pairs: words of odd and even lengths, characters
     // of one, two and three octets, digits of both cases, a surrogate pair inside a run, and a run
     // that ends near the input's end.
-    "[\"\\u0430\\u0431\\u0432 \\u0413\\u0414\\u0415\\u0416, \\u4e00\\u0041\\u007F\\u0080\\u07ff\\u0800\\uFFFF\\uD83D\\uDE00\\u0430\\u0431\\u0432\",\"\\u0430\\u0431\"]",
+    unicode_runs,
     // A pair whose second escape holds a digit that is none, or a lone low surrogate, both of which
     // the checked path refuses.
     "[\"\\u0430\\u04G1\"]",
@@ -99,6 +102,11 @@ pub const texts = [_][]const u8{
     // out (RFC 3629 §4) and the checked path refuses.
     "[\"\\u0430\x80\\u0431\"]",
     "[\"\\u0430 \xe2\x82\\u0431\"]",
+    // Lines: whitespace around a value, a line feed inside an array, a blank line, and a last line
+    // with no line feed.
+    " [ 1 , 2 ] \r\n{\"a\":[1,\n2]}\n",
+    "\n\"lone\"\n",
+    "true\n7",
 };
 
 /// The text of `texts` whose strings hold every escape the loop takes, and UTF-8.
@@ -154,11 +162,11 @@ fn expect_lockstep(comptime pair: Pair, framing: Framing, input: []const u8, see
     return error.TestNoProgress;
 }
 
-/// Requires the lockstep property of `input` in both framings, whole and under `split_seeds`
+/// Requires the lockstep property of `input` in every framing, whole and under `split_seeds`
 /// splits drawn from `seed`.
 fn check(input: []const u8, seed: u64) !void {
     inline for (pairs) |pair| {
-        for ([_]Framing{ .text, .sequence }) |framing| {
+        for (std.enums.values(Framing)) |framing| {
             try expect_lockstep(pair, framing, input, null);
             for (0..split_seeds) |index| try expect_lockstep(pair, framing, input, seed +% index);
         }
@@ -186,7 +194,7 @@ test "the loop takes a text whole, from its record separator to its end, with no
 }
 
 /// Short texts whose value whitespace follows, of every kind the text's end treats apart.
-const ended_texts = [_][]const u8{ "\x1e42 \n", "\x1etrue\t\n", " 42 ", "[1] \n", "\x1e\x1e{} \x1e", "\x1e\"a\"\r\n\x1e" };
+const ended_texts = [_][]const u8{ "\x1e42 \n", "\x1etrue\t\n", " 42 ", "[1] \n", "\x1e\x1e{} \x1e", "\x1e\"a\"\r\n\x1e", "7\n8\n", "{} \r\n", "\n" };
 
 test "short texts cut in two at every octet decode alike with the loop on and off" {
     for (ended_texts) |text| {
@@ -194,11 +202,11 @@ test "short texts cut in two at every octet decode alike with the loop on and of
     }
 }
 
-/// Requires the lockstep property of `input` in both framings, its first piece ending at `split`
+/// Requires the lockstep property of `input` in every framing, its first piece ending at `split`
 /// and the rest following in calls of all the input left.
 fn check_split(input: []const u8, split: usize) !void {
     inline for (pairs) |pair| {
-        for ([_]Framing{ .text, .sequence }) |framing| {
+        for (std.enums.values(Framing)) |framing| {
             var lockstep: Lockstep = .{ .looped = undefined, .checked = undefined };
             lockstep.looped.init(framing, platform.CpuFeatures.detect());
             lockstep.checked.init(framing, platform.CpuFeatures.detect());
@@ -225,18 +233,13 @@ test "the loop takes strings with every escape it names and with UTF-8, none lef
     try testing.expect(decoder.is_done());
 }
 
-/// The text of `texts` whose strings hold runs of `\u` escapes that claim J12 takes in pairs, the
-/// seventh from the end.
-const unicode_runs_text = texts.len - unicode_runs_from_end;
-const unicode_runs_from_end = 7;
-
 test "the loop takes runs of \\u escapes a pair at a time where it can, none left to the checked path" {
     var decoder: Decoder = undefined;
     decoder.init(.text, platform.CpuFeatures.detect());
     var output: [output_len_max]u8 = undefined;
     var slots: [slots_max]Slot = undefined;
     var cursor: token_loop.Cursor = .{ .consumed = 0, .written = 0 };
-    try testing.expectEqual(4, token_loop.take(&decoder, claims.vector, texts[unicode_runs_text], &output, .last, &cursor, &slots));
+    try testing.expectEqual(4, token_loop.take(&decoder, claims.vector, unicode_runs, &output, .last, &cursor, &slots));
     const first = "\u{430}\u{431}\u{432} \u{413}\u{414}\u{415}\u{416}, \u{4e00}A\u{7f}\u{80}\u{7ff}\u{800}\u{ffff}\u{1f600}\u{430}\u{431}\u{432}";
     try testing.expectEqualStrings(first, output[slots[1].start..][0..slots[1].len]);
     try testing.expectEqualStrings("\u{430}\u{431}", output[slots[2].start..][0..slots[2].len]);

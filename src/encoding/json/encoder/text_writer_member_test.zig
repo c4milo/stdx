@@ -139,11 +139,11 @@ fn expect_members(framing: Framing, values: []const Value, space_len: usize) !?u
     return lockstep.written;
 }
 
-/// `expect_members` in both framings: with all the space, and with `short_spaces` spaces that `seed`
+/// `expect_members` in every framing: with all the space, and with `short_spaces` spaces that `seed`
 /// draws below the text's length.
 fn check(values: []const Value, seed: u64) !void {
     var generator = codec.testing.split.Generator.init(seed);
-    for ([_]Framing{ .text, .sequence }) |framing| {
+    for (std.enums.values(Framing)) |framing| {
         const whole = try expect_members(framing, values, text_len_max) orelse continue;
         for (0..short_spaces) |_| {
             if (whole == 0) break;
@@ -198,7 +198,7 @@ test "each member method writes its name and its value as the checked path does,
         .{ .token = .end_object },
     });
     try check(&record, 0);
-    for ([_]Framing{ .text, .sequence }) |framing| {
+    for (std.enums.values(Framing)) |framing| {
         const whole = (try expect_members(framing, &record, text_len_max)).?;
         // Every space shorter than the text ends in `error.NoSpaceLeft`, with the checked path's
         // octets.
@@ -289,7 +289,7 @@ test "member_base64 writes the string the checked path writes for its letters, i
             .{ .item = with(.string, octets[0..len]), .base64 = true },
             .{ .item = .{ .token = .end_object } },
         };
-        for ([_]Framing{ .text, .sequence }) |framing| {
+        for (std.enums.values(Framing)) |framing| {
             const whole = (try expect_members(framing, &values, text_len_max)).?;
             for (0..whole) |space_len| try testing.expectEqual(null, try expect_members(framing, &values, space_len));
         }

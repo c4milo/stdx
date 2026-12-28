@@ -1,6 +1,6 @@
 //! `TextWriter.empty_object` and `empty_array` against the checked path (decision 82): one call
 //! writes the octets, the error and the state that the checked path writes for the container's
-//! opening and its end, at every place a value goes, in both framings and in every space.
+//! opening and its end, at every place a value goes, in every framing and in every space.
 
 const std = @import("std");
 const testing = std.testing;
@@ -103,11 +103,11 @@ fn expect_empty(framing: Framing, items: []const Item, space_len: usize) !?usize
     return written;
 }
 
-/// Requires the property of `items` in both framings: with all the space, and with `short_spaces`
+/// Requires the property of `items` in every framing: with all the space, and with `short_spaces`
 /// spaces that `seed` draws below the text's length.
 fn check(items: []const Item, seed: u64) !void {
     var generator = codec.testing.split.Generator.init(seed);
-    for ([_]Framing{ .text, .sequence }) |framing| {
+    for (std.enums.values(Framing)) |framing| {
         const whole = try expect_empty(framing, items, text_len_max) orelse continue;
         for (0..short_spaces) |_| {
             if (whole == 0) break;

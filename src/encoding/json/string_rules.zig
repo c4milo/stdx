@@ -8,6 +8,7 @@ const Error = json.DecodeError;
 /// The numbers of the RFCs, and no constant of the module, so that a wrong one there fails.
 pub const rfc = struct {
     pub const record_separator = '\x1e';
+    pub const line_feed = '\n';
     pub const first_unescaped = ' ';
     pub const first_non_ascii = '\x80';
     pub const surrogates = 0xd800;
@@ -47,12 +48,18 @@ pub const Item = union(enum) {
 };
 
 /// The item that starts `text`, which is not empty, or null when `text` cuts it.
-pub fn item_of(text: []const u8, is_sequence: bool) Error!?Item {
+pub fn item_of(text: []const u8, framing: json.Framing) Error!?Item {
     if (text[0] == '"') return .end;
     if (text[0] == '\\') return escape_of(text);
     if (text[0] >= rfc.first_unescaped) return character_of(text);
-    // RFC 7464 §2.1: a record separator ends a text. RFC 8259 §7: a string escapes each control character.
-    return if (is_sequence and text[0] == rfc.record_separator) error.IncompleteText else error.ControlCharacterInString;
+    const ends_text = switch (framing) {
+        .text => false,
+        .sequence => text[0] == rfc.record_separator,
+        .lines => text[0] == rfc.line_feed,
+    };
+    // RFC 7464 §2.1: a record separator ends a text, as a line feed ends a line. RFC 8259 §7: a string
+    // escapes each control character.
+    return if (ends_text) error.IncompleteText else error.ControlCharacterInString;
 }
 
 /// The character that starts `text` as RFC 3629 §4 lists them.

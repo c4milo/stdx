@@ -79,11 +79,11 @@ fn expect_methods(framing: Framing, items: []const Item, space_len: usize) !?usi
     return written;
 }
 
-/// Requires the property of `items` in both framings: with all the space, and with `short_spaces`
+/// Requires the property of `items` in every framing: with all the space, and with `short_spaces`
 /// spaces that `seed` draws below the text's length.
 fn check(items: []const Item, seed: u64) !void {
     var generator = codec.testing.split.Generator.init(seed);
-    for ([_]Framing{ .text, .sequence }) |framing| {
+    for (std.enums.values(Framing)) |framing| {
         const whole = try expect_methods(framing, items, text_len_max) orelse continue;
         for (0..short_spaces) |_| {
             if (whole == 0) break;
@@ -241,7 +241,7 @@ test "base64 writes the string the checked path writes for its letters, in every
             .{ .item = .{ .token = .end_array } },
             .{ .item = .{ .token = .end_object } },
         };
-        for ([_]Framing{ .text, .sequence }) |framing| {
+        for (std.enums.values(Framing)) |framing| {
             const whole = (try expect_steps(framing, &steps, text_len_max)).?;
             for (0..whole) |space_len| try testing.expectEqual(null, try expect_steps(framing, &steps, space_len));
             // A value that is the whole text.

@@ -143,11 +143,11 @@ fn expect_lockstep(comptime pair: Pair, framing: Framing, items: []const Item, s
     }
 }
 
-/// Requires the lockstep property of `items` in both framings, whole and under `split_seeds`
+/// Requires the lockstep property of `items` in every framing, whole and under `split_seeds`
 /// splits drawn from `seed`.
 fn check(items: []const Item, seed: u64) !void {
     inline for (pairs) |pair| {
-        for ([_]Framing{ .text, .sequence }) |framing| {
+        for (std.enums.values(Framing)) |framing| {
             try expect_lockstep(pair, framing, items, null);
             for (0..split_seeds) |index| try expect_lockstep(pair, framing, items, seed +% index);
         }
@@ -184,13 +184,13 @@ test "the fast path writes every token of a record, as the checked path does, wh
         .{ .token = .end_object },
     };
     try check(&record, 0);
-    for ([_]Framing{ .text, .sequence }) |framing| try testing.expectEqual(record.len, try tokens_written_fast(framing, &record));
+    for (std.enums.values(Framing)) |framing| try testing.expectEqual(record.len, try tokens_written_fast(framing, &record));
 }
 
 test "the fast path leaves escapes, non-ASCII octets and refusals to the checked path" {
     for ([_][]const Item{ &escapes, &bad_utf8, &bad_number, &lone_number }, 0..) |items, index| try check(items, index);
     // Of `escapes`, the array's two ends alone.
-    for ([_]Framing{ .text, .sequence }) |framing| try testing.expectEqual(2, try tokens_written_fast(framing, &escapes));
+    for (std.enums.values(Framing)) |framing| try testing.expectEqual(2, try tokens_written_fast(framing, &escapes));
 }
 
 /// Encodes `items` whole with every claim on, and returns how many of its tokens the fast path

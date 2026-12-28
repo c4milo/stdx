@@ -76,6 +76,34 @@ test "a text decodes into a value of every shape, whole and under any split of t
     }
 }
 
+test "decode_line reads one line, says how long it is, and leaves the lines after it" {
+    const Step = struct { name: []const u8, seconds: u32 };
+    const features = platform.CpuFeatures.none();
+    const first = "{\"name\":\"a\\nb\",\"seconds\":12}\n";
+    const second = " {\"name\":\"c\",\"seconds\":3} \r\n";
+    var storage: [16]u8 = undefined;
+    // The second line cut at every place: the first reads alike.
+    for (0..second.len + 1) |cut| {
+        const line = (try value_decoder.decode_line(Step, (first ++ second)[0 .. first.len + cut], &storage, features)).?;
+        try testing.expectEqualStrings("a\nb", line.value.name);
+        try testing.expectEqual(12, line.value.seconds);
+        try testing.expectEqual(first.len, line.consumed);
+    }
+    const line = (try value_decoder.decode_line(Step, second, &storage, features)).?;
+    try testing.expectEqualStrings("c", line.value.name);
+    try testing.expectEqual(second.len, line.consumed);
+    // No octet is the end of the lines, and a line cut anywhere is an error.
+    try testing.expectEqual(null, try value_decoder.decode_line(Step, "", &storage, features));
+    for (1..second.len) |cut| {
+        try testing.expectError(error.Truncated, value_decoder.decode_line(Step, second[0..cut], &storage, features));
+    }
+    try testing.expectError(error.Truncated, value_decoder.decode_line(u8, "12", &storage, features));
+    try testing.expectError(error.IncompleteText, value_decoder.decode_line(u8, "\n12\n", &storage, features));
+    // A line feed that cuts a number (RFC 8259 §6).
+    try testing.expectError(error.InvalidNumber, value_decoder.decode_line(u8, "1.\n2\n", &storage, features));
+    try testing.expectError(error.NoSpaceLeft, value_decoder.decode_line(Step, first, storage[0..2], features));
+}
+
 test "a scalar decodes at the top" {
     var storage: [8]u8 = undefined;
     try testing.expectEqual(5, try value_decoder.decode_value(u8, " 5 ", &storage, .text, platform.CpuFeatures.none()));

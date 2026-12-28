@@ -117,7 +117,7 @@ pub fn proof_each_byte_does_what_the_rules_say() void {
     const text = sapo.any([rules.item_len_max]u8);
     const at = sapo.any(usize);
     sapo.assume(at < rules.item_len_max);
-    const framing: json.Framing = if (sapo.any(bool)) .sequence else .text;
+    const framing = sapo.any(json.Framing);
     const now = text[0 .. at + 1];
     if (at > 0) sapo.assume(is_cut(text[0..at], framing));
 
@@ -125,7 +125,7 @@ pub fn proof_each_byte_does_what_the_rules_say() void {
     var output: [character_len_max]u8 = undefined;
     var reader = codec.Reader.init(text[at..][0..1]);
     var writer = codec.Writer.init(&output);
-    const expected = rules.item_of(now, framing == .sequence);
+    const expected = rules.item_of(now, framing);
     const outcome = content(json.claims.scalar, &decoder, &reader, &writer) catch |failure| {
         return if (expected) |_| sapo.assert(false, "a refused text breaks a rule") else |broken| sapo.assert(failure == broken, "the error names the rule");
     };
@@ -141,7 +141,7 @@ pub const proof_each_byte_does_what_the_rules_say_options: sapo.Options = .{ .un
 
 /// Whether the text of an item ends before the item does.
 fn is_cut(text: []const u8, framing: json.Framing) bool {
-    const item = rules.item_of(text, framing == .sequence) catch return false;
+    const item = rules.item_of(text, framing) catch return false;
     return item == null;
 }
 

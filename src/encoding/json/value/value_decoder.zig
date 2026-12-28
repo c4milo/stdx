@@ -86,14 +86,42 @@ pub fn ValueDecoder(comptime T: type) type {
 }
 
 /// Reads the one value of `text` into a `T`, its strings slices of `storage`: `error.Truncated`
-/// when the text ends before its value does.
+/// when the text ends before its value does, or when a line has no line feed (`Framing.lines`). With
+/// `.sequence` or `.lines`, it reads only the first text.
 pub fn decode_value(comptime T: type, text: []const u8, storage: []u8, framing: Framing, features: platform.CpuFeatures) (Error || error{Truncated})!T {
+    var result: T = undefined;
+    _ = try decode_first_text(T, text, storage, framing, features, &result);
+    return result;
+}
+
+/// The value of one line of JSON Lines.
+pub fn DecodedLine(comptime T: type) type {
+    return struct {
+        value: T,
+        /// The number of octets that the line took, its line feed included. The next line starts at
+        /// this index of `lines`.
+        consumed: usize,
+    };
+}
+
+/// Reads the value of the line that starts `lines` (`Framing.lines`) into a `T`, its strings slices
+/// of `storage`, or returns null when `lines` is empty. The octets after the line's line feed do not
+/// change the result. A line with no line feed is `error.Truncated`, even where its value is whole:
+/// `12` may be the start of `123`.
+pub fn decode_line(comptime T: type, lines: []const u8, storage: []u8, features: platform.CpuFeatures) (Error || error{Truncated})!?DecodedLine(T) {
+    if (lines.len == 0) return null;
+    var line: DecodedLine(T) = undefined;
+    line.consumed = try decode_first_text(T, lines, storage, .lines, features, &line.value);
+    return line;
+}
+
+/// Reads the first text of `input` into `result`, and returns the number of octets that it took.
+fn decode_first_text(comptime T: type, input: []const u8, storage: []u8, framing: Framing, features: platform.CpuFeatures, result: *T) (Error || error{Truncated})!usize {
     var state: ValueDecoder(T) = undefined;
     state.init(framing, features);
-    var result: T = undefined;
-    const progress = try state.decode(text, storage, .last, &result);
+    const progress = try state.decode(input, storage, .last, result);
     if (progress.status != .done) return error.Truncated;
-    return result;
+    return progress.consumed;
 }
 
 test {

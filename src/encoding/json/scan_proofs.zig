@@ -16,6 +16,7 @@ const scan = struct {
     const utf8_run = sapo.private(json, "scan.utf8_run");
     const whitespace_len_scalar = sapo.private(json, "scan.whitespace_len_scalar");
     const copy = sapo.private(json, "scan.copy");
+    const line_whitespace_len = sapo.private(json, "framing.line_whitespace_len");
 };
 
 /// Whether a string carries `byte` as it is, and the byte is ASCII.
@@ -77,14 +78,24 @@ pub const proof_plain_len_wide_vector_options: sapo.Options = .{ .unwind = wide_
 pub fn proof_whitespace_len() void {
     var storage: [byte_text_len_max]u8 = undefined;
     const text = sapo.any_slice(u8, &storage);
-    const len = scan.whitespace_len_scalar(text);
+    check_whitespace_len(text, scan.whitespace_len_scalar(text), " \t\n\r");
+}
+pub const proof_whitespace_len_options: sapo.Options = .{ .unwind = byte_text_len_max + 1 };
+
+/// The same run in a line of JSON Lines, which a line feed ends.
+pub fn proof_line_whitespace_len() void {
+    var storage: [byte_text_len_max]u8 = undefined;
+    const text = sapo.any_slice(u8, &storage);
+    check_whitespace_len(text, scan.line_whitespace_len(text), " \t\r");
+}
+pub const proof_line_whitespace_len_options = proof_whitespace_len_options;
+
+fn check_whitespace_len(text: []const u8, len: usize, whitespace: []const u8) void {
     const place = sapo.any(usize);
-    const whitespace = " \t\n\r";
     sapo.assert(len <= text.len, "the run lies in the text");
     if (place < len) sapo.assert(std.mem.findScalar(u8, whitespace, text[place]) != null, "the run holds whitespace alone");
     if (len < text.len) sapo.assert(std.mem.findScalar(u8, whitespace, text[len]) == null, "the byte after the run is no whitespace");
 }
-pub const proof_whitespace_len_options: sapo.Options = .{ .unwind = byte_text_len_max + 1 };
 
 /// A text longer than the 16 bytes that `copy` moves without a call.
 const copied_len_max = 20;

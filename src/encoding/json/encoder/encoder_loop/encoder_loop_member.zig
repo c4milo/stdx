@@ -28,7 +28,7 @@ pub inline fn take_member(encoder: *Encoder, comptime claims: Claims, comptime k
     comptime assert(kind != .name and kind != .end_object and kind != .end_array);
     assert(encoder.part == .between_tokens and encoder.pending_len == 0 and encoder.plain);
     assert(written.* <= output.len and std.meta.activeTag(value.token) == kind);
-    var loop: Loop = .{ .encoder = encoder, .output = output, .rest = output[written.*..], .position = encoder.position, .depth = encoder.depth, .sequence = encoder.framing == .sequence };
+    var loop: Loop = .{ .encoder = encoder, .output = output, .rest = output[written.*..], .position = encoder.position, .depth = encoder.depth, .sequence = encoder.framing == .sequence, .ends_in_line_feed = encoder.framing != .text };
     var buffer: format.Buffer = undefined;
     if (!loop.item_of(claims, .name, name, &buffer)) return false;
     if (!loop.item_of(claims, kind, value, &buffer)) return false;

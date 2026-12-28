@@ -110,7 +110,7 @@ pub fn proof_a_unicode_escape_is_what_the_rules_read() void {
     const text = sapo.any([rules.item_len_max]u8);
     sapo.assume(text[0] == '\\' and text[1] == 'u');
     // The next item is no `\u` escape, which the reader would take too.
-    const item: ?rules.Item = rules.item_of(&text, false) catch null;
+    const item: ?rules.Item = rules.item_of(&text, .text) catch null;
     if (item) |found| sapo.assume(found.escape.len == text.len or (text[escape_len] >= rules.rfc.first_non_ascii));
     var output: [rules.character_len_max]u8 = undefined;
     const space = sapo.any(usize);

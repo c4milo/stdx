@@ -1,12 +1,12 @@
-//! json: JSON texts (RFC 8259) and JSON text sequences (RFC 7464), an encoder and a decoder with no
-//! heap and no I/O (decision 27, docs/design.md §3).
+//! json: JSON texts (RFC 8259), JSON text sequences (RFC 7464) and JSON Lines, an encoder and a
+//! decoder with no heap and no I/O (decision 27, docs/design.md §3).
 //!
 //! - `Encoder` writes a text from tokens, one call a token or several, placing the separators and
 //!   escaping strings (RFC 8259 §7). `TextWriter` is its whole-buffer helper.
 //! - `Decoder` reads a text one token a call, and writes each name's and string's octets,
 //!   unescaped, and each number's text into the caller's output. `TextReader` is its whole-buffer
 //!   helper.
-//! - `Framing` chooses one text or a text of a sequence (RFC 7464).
+//! - `Framing` chooses one text, a text of a sequence (RFC 7464) or a line of JSON Lines.
 //! - `Whitespace` chooses the shortest text or an indented one (decision 98).
 //! - `claims` switches the vector paths of decision 27 for the tests and the benchmark.
 
@@ -65,6 +65,8 @@ pub const encode_value = value_encoder.encode_value;
 const value_decoder = @import("value/value_decoder.zig");
 pub const ValueDecoder = value_decoder.ValueDecoder;
 pub const decode_value = value_decoder.decode_value;
+pub const DecodedLine = value_decoder.DecodedLine;
+pub const decode_line = value_decoder.decode_line;
 pub const ValueDecodeError = value_decoder.Error;
 
 test {

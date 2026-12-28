@@ -24,6 +24,7 @@ const Decoder = decoder_file.Decoder;
 const TextReader = @import("text_reader.zig").TextReader;
 const wide = @import("../wide.zig");
 const expect_same_state = @import("decoder_fast_test.zig").expect_same_state;
+const Draw = @import("../round_trip_test.zig").Draw;
 
 /// The longest text a test reads, and the most octets a token writes.
 const input_len_max = 256;
@@ -62,6 +63,26 @@ pub const sequences = [_][]const u8{
     "\x1e\xef\xbb\xbf1\n",
     "\x1e \"caf\xc3\xa9\"\n\x1e{\"a\":\"\\n\"}\n",
 };
+
+/// JSON Lines: texts and their line feeds, a line that ends in CR and LF, a blank line, a line feed
+/// inside an array, a last line with no line feed, and a byte order mark.
+pub const lines = [_][]const u8{
+    "{\"n\":1}\n[2]\n\"three\"\n4\ntrue\n",
+    " { \"a\" : [ 1 , \"caf\xc3\xa9\" ] } \r\nnull\r\n",
+    "1\n\n2\n",
+    "[1,\n2]\n",
+    "\"a string of more than sixteen octets\"\n12",
+    "\xef\xbb\xbf1\n",
+};
+
+/// The texts above in `framing`.
+pub fn inputs_of(framing: Framing) []const []const u8 {
+    return switch (framing) {
+        .text => &texts,
+        .sequence => &sequences,
+        .lines => &lines,
+    };
+}
 
 /// The octets a flip writes, weighted toward the ones the grammar turns on.
 pub const flip_octets = "{}[]:,\"\\ \t\n\x1e0-.eEtfnu\x00\x1f\x80\xc3\xef\xff";
@@ -212,6 +233,12 @@ test "next gives each token of a sequence's texts as the checked path does (RFC 
     for (sequences, 0..) |sequence, index| try check(.text, sequence, index);
 }
 
+test "next gives each token of lines as the checked path does" {
+    for (std.enums.values(Framing)) |framing| {
+        for (inputs_of(framing), 0..) |input, index| try check(.lines, input, index);
+    }
+}
+
 /// A start `next_text` takes, with the octets it consumes, or one it leaves to the checked path.
 const Start = struct { framing: Framing, input: []const u8, taken: bool, consumed: usize = 0 };
 
@@ -221,6 +248,7 @@ test "next_text takes a text's start where it needs no verdict, and leaves every
         .{ .framing = .text, .input = " 7", .taken = true },
         .{ .framing = .sequence, .input = "\x1e7\n", .taken = true, .consumed = 1 },
         .{ .framing = .sequence, .input = "\x1e\x1e\x1e7\n", .taken = true, .consumed = 3 },
+        .{ .framing = .lines, .input = "7\n", .taken = true },
         // No octet, and RFC 8259 §8.1's byte order mark.
         .{ .framing = .text, .input = "", .taken = false },
         .{ .framing = .text, .input = "\xef\xbb\xbf1", .taken = false },
@@ -351,8 +379,9 @@ test "every seeded corruption of the texts reads alike through next and the chec
     var input: [input_len_max]u8 = undefined;
     for (0..seeded_cases) |seed| {
         var generator = codec.testing.split.Generator.init(seed);
-        const framing: Framing = if (generator.below(2) == 0) .text else .sequence;
-        const text = if (framing == .text) texts[generator.below(texts.len)] else sequences[generator.below(sequences.len)];
+        const framing = Draw.pick(Framing, &generator);
+        const inputs = inputs_of(framing);
+        const text = inputs[generator.below(inputs.len)];
         @memcpy(input[0..text.len], text);
         for (0..generator.below(flips_max + 1)) |_| {
             if (text.len > 0) input[generator.below(text.len)] = flip_octets[generator.below(flip_octets.len)];
@@ -369,6 +398,6 @@ test "fuzz next against the checked path" {
 fn fuzz_one(_: void, smith: *testing.Smith) anyerror!void {
     var input: [input_len_max]u8 = undefined;
     const input_len = smith.slice(&input);
-    const framing: Framing = if (smith.value(u64) & 1 == 1) .sequence else .text;
+    const framing = smith.value(Framing);
     try check(framing, input[0..input_len], smith.value(u64));
 }

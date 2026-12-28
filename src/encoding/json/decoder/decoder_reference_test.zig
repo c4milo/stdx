@@ -301,6 +301,7 @@ pub fn judge(framing: Framing, input: []const u8, transcript: *Transcript) Verdi
     return switch (framing) {
         .text => judge_text(input, transcript),
         .sequence => judge_sequence(input, transcript),
+        .lines => judge_line(input, transcript),
     };
 }
 
@@ -346,6 +347,17 @@ fn judge_element(element: []const u8, transcript: *Transcript) Verdict {
     return .done;
 }
 
+/// The first line of JSON Lines: the octets up to the first line feed, which must be a text. With no
+/// line feed, a whole text is truncated too.
+fn judge_line(input: []const u8, transcript: *Transcript) Verdict {
+    const line_feed = std.mem.indexOfScalar(u8, input, constants.line_feed) orelse {
+        const verdict = judge_text(input, transcript);
+        return if (verdict == .done) .truncated else verdict;
+    };
+    const verdict = judge_text(input[0..line_feed], transcript);
+    return if (verdict == .truncated) .{ .refused = error.ExpectedValue } else verdict;
+}
+
 /// Requires the decoder's verdict on `input` to be the parser's, and for a whole text its tokens.
 fn expect_judged(framing: Framing, input: []const u8) !void {
     var expected: Transcript = .{};
@@ -372,6 +384,8 @@ test "the decoder's verdict is the parser's on every text the RFC gives and on h
     for (inputs) |input| try expect_judged(.text, input);
     const sequences = [_][]const u8{ "\x1e{}\n", "\x1e1\n", "\x1e1", "\x1e1\x1e", "\x1e\x1e[]", "{}", "", "\x1e", "\x1e \x1e", "\x1e\"a\x1e" };
     for (sequences) |input| try expect_judged(.sequence, input);
+    const lines = [_][]const u8{ "{}\n", "1\n2\n", " [1, 2] \r\n", "1", "{}", "", "\n", " \n1\n", "[1,\n2]\n", "\"a\nb\"\n", "tr\nue\n", "1.\n", "{}{}\n", "\x1e1\n" };
+    for (lines) |input| try expect_judged(.lines, input);
 }
 
 test "the decoder's verdict is the parser's on seeded inputs near and far from the grammar" {
@@ -379,11 +393,9 @@ test "the decoder's verdict is the parser's on seeded inputs near and far from t
     for (0..seeded_cases) |seed| {
         var generator = codec.testing.split.Generator.init(seed);
         const len = draw_jsonish(&generator, &input);
-        try expect_judged(.text, input[0..len]);
-        try expect_judged(.sequence, input[0..len]);
+        for (std.enums.values(Framing)) |framing| try expect_judged(framing, input[0..len]);
         const cut = generator.below(len + 1);
-        try expect_judged(.text, input[0..cut]);
-        try expect_judged(.sequence, input[0..cut]);
+        for (std.enums.values(Framing)) |framing| try expect_judged(framing, input[0..cut]);
     }
 }
 
@@ -412,6 +424,5 @@ test "fuzz the decoder against the parser" {
 fn fuzz_one(_: void, smith: *testing.Smith) anyerror!void {
     var input: [input_len_max]u8 = undefined;
     const len = smith.slice(&input);
-    try expect_judged(.text, input[0..len]);
-    try expect_judged(.sequence, input[0..len]);
+    for (std.enums.values(Framing)) |framing| try expect_judged(framing, input[0..len]);
 }

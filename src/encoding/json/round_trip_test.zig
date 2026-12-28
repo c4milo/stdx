@@ -111,7 +111,8 @@ fn check(framing: Framing, program: *const Program, seed: u64) !void {
     try testing.expectEqual(decoder_test.Verdict.done, try decoder_test.expect_consistent(framing, text[0..text_len], case_seeds));
     for (feature_sets) |features_of| try expect_alike_under(features_of(), framing, program, text[0..text_len]);
     try expect_escaped_round_trip(framing, program, seed);
-    try expect_indented_round_trip(framing, program, text[0..text_len], seed);
+    // An indented text takes more than one line.
+    if (framing != .lines) try expect_indented_round_trip(framing, program, text[0..text_len], seed);
 }
 
 /// Requires `program` to encode with `indent_2` to the indented form of `minified`, its shortest
@@ -202,7 +203,7 @@ pub const Draw = struct {
         return source.below(coin_sides) == 0;
     }
 
-    fn pick(comptime T: type, source: anytype) T {
+    pub fn pick(comptime T: type, source: anytype) T {
         return @enumFromInt(source.below(std.enums.values(T).len));
     }
 
@@ -338,7 +339,7 @@ test "seeded lists of tokens encode, and decode back, alike every way" {
         var generator = codec.testing.split.Generator.init(seed);
         var program: Program = .{};
         Draw.value(&generator, &program, 0);
-        try check(if (seed % 2 == 0) .text else .sequence, &program, generator.next());
+        try check(Draw.pick(Framing, &generator), &program, generator.next());
     }
 }
 
@@ -352,5 +353,5 @@ fn fuzz_one(_: void, smith: *testing.Smith) anyerror!void {
     var choices: Choices = .{ .octets = octets[0..len] };
     var program: Program = .{};
     Draw.value(&choices, &program, 0);
-    try check(if (Draw.coin(&choices)) .text else .sequence, &program, smith.value(u64));
+    try check(Draw.pick(Framing, &choices), &program, smith.value(u64));
 }
