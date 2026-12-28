@@ -94,16 +94,16 @@ pub fn decode_batch_with(decoder: *Decoder, comptime claims: Claims, input: []co
 
 /// What claim J10's loop may read of a call's `input` past `start`. The loop reads every line feed as
 /// whitespace. So with `Framing.lines` its input ends before the first line feed, or after
-/// `constants.line_window_len` octets. `Piece.more` leaves the text's end to the checked path.
+/// `constants.line_window_len` bytes. `Piece.more` leaves the text's end to the checked path.
 pub const LoopInput = struct {
-    octets: []const u8,
+    bytes: []const u8,
     piece: Piece,
 
     pub inline fn of(framing: Framing, input: []const u8, start: usize, piece: Piece) LoopInput {
-        if (framing != .lines) return .{ .octets = input, .piece = piece };
+        if (framing != .lines) return .{ .bytes = input, .piece = piece };
         const rest = input[start..];
         const window = rest[0..@min(rest.len, constants.line_window_len)];
-        return .{ .octets = input[0 .. start + framing_file.line_len(window)], .piece = .more };
+        return .{ .bytes = input[0 .. start + framing_file.line_len(window)], .piece = .more };
     }
 };
 
@@ -124,7 +124,7 @@ inline fn pass(
     if (claims.decoder_token_loop and decoder.open == .none) {
         var cursor: token_loop.Cursor = .{ .consumed = reader.consumed(), .written = writer.position };
         const loop_input: LoopInput = .of(decoder.framing, input, cursor.consumed, piece);
-        filled.* += token_loop.take(decoder, claims, loop_input.octets, output, loop_input.piece, &cursor, slots[filled.*..]);
+        filled.* += token_loop.take(decoder, claims, loop_input.bytes, output, loop_input.piece, &cursor, slots[filled.*..]);
         reader.position = cursor.consumed;
         writer.position = cursor.written;
         if (decoder.stage == .done) return .done;

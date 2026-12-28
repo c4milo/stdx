@@ -1,5 +1,5 @@
 //! The decoder: a pull reader over one JSON text (RFC 8259 §2 to §7), or one text of a sequence
-//! (RFC 7464 §2.1) or of JSON Lines. Each call returns at most one token, and writes the octets of
+//! (RFC 7464 §2.1) or of JSON Lines. Each call returns at most one token, and writes the bytes of
 //! a name or a string, unescaped, and of a number, as its text, into the caller's output.
 //!
 //! It follows RFC 8259's grammar strictly and fails closed where the RFC lets a parser choose
@@ -312,8 +312,8 @@ pub const Decoder = struct {
 
     /// The outcome when a record separator ends a sequence's text, or a line feed ends a line.
     fn text_ended(self: *Decoder) Error!Outcome {
-        // RFC 7464 §2.1: the octets before the next record separator are the text, whole. So are
-        // the octets before a line's line feed.
+        // RFC 7464 §2.1: the bytes before the next record separator are the text, whole. So are
+        // the bytes before a line's line feed.
         if (self.expect != .end_of_text) return error.IncompleteText;
         // RFC 7464 §2.4: a number or literal name must be followed by whitespace.
         if (self.framing == .sequence and !self.value_delimited) return error.UndelimitedValue;
@@ -451,7 +451,7 @@ pub fn kind_of(open: Open) Kind {
 }
 
 /// Takes the whitespace at the reader's position (RFC 8259 §2), but no line feed that ends a line,
-/// and returns how much. A compact text has none, which the first octet shows without the scan.
+/// and returns how much. A compact text has none, which the first byte shows without the scan.
 pub inline fn skip_whitespace(reader: *codec.Reader, framing: Framing) usize {
     const window = reader.take_partial(reader.remaining_len());
     reader.unread(window.len);

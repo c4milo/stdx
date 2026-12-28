@@ -78,7 +78,7 @@ const Placed = struct {
         var space: [space_len_max]u8 = undefined;
         var cursor: token_loop.Cursor = .{ .consumed = self.consumed, .written = 0 };
         const loop_input: LoopInput = .of(self.decoder.framing, self.input, self.consumed, .last);
-        const filled = token_loop.take_in_place(&self.decoder, in_place(base), .next, loop_input.octets, space[0..self.space_len], loop_input.piece, &cursor, items[0..self.count]);
+        const filled = token_loop.take_in_place(&self.decoder, in_place(base), .next, loop_input.bytes, space[0..self.space_len], loop_input.piece, &cursor, items[0..self.count]);
         try testing.expectEqual(0, cursor.written);
         for (items[0..filled]) |item| try self.expect_reference_token(item);
         try self.expect_stop_at_string(base, &before, filled);
@@ -122,7 +122,7 @@ const Placed = struct {
         var output: [space_len_max]u8 = undefined;
         var cursor: token_loop.Cursor = .{ .consumed = self.consumed, .written = 0 };
         const loop_input: LoopInput = .of(written.framing, self.input, self.consumed, .last);
-        const written_filled = token_loop.take(&written, base, loop_input.octets, output[0..self.space_len], loop_input.piece, &cursor, slots[0..self.count]);
+        const written_filled = token_loop.take(&written, base, loop_input.bytes, output[0..self.space_len], loop_input.piece, &cursor, slots[0..self.count]);
         if (written_filled <= filled) return;
         try testing.expect(slots[filled].kind == .name or slots[filled].kind == .string);
     }

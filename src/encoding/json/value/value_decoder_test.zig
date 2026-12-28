@@ -92,7 +92,7 @@ test "decode_line reads one line, says how long it is, and leaves the lines afte
     const line = (try value_decoder.decode_line(Step, second, &storage, features)).?;
     try testing.expectEqualStrings("c", line.value.name);
     try testing.expectEqual(second.len, line.consumed);
-    // No octet is the end of the lines, and a line cut anywhere is an error.
+    // No byte is the end of the lines, and a line cut anywhere is an error.
     try testing.expectEqual(null, try value_decoder.decode_line(Step, "", &storage, features));
     for (1..second.len) |cut| {
         try testing.expectError(error.Truncated, value_decoder.decode_line(Step, second[0..cut], &storage, features));

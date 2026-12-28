@@ -347,7 +347,7 @@ fn judge_element(element: []const u8, transcript: *Transcript) Verdict {
     return .done;
 }
 
-/// The first line of JSON Lines: the octets up to the first line feed, which must be a text. With no
+/// The first line of JSON Lines: the bytes up to the first line feed, which must be a text. With no
 /// line feed, a whole text is truncated too.
 fn judge_line(input: []const u8, transcript: *Transcript) Verdict {
     const line_feed = std.mem.indexOfScalar(u8, input, constants.line_feed) orelse {

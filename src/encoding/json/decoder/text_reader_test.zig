@@ -71,7 +71,7 @@ pub const lines = [_][]const u8{
     " { \"a\" : [ 1 , \"caf\xc3\xa9\" ] } \r\nnull\r\n",
     "1\n\n2\n",
     "[1,\n2]\n",
-    "\"a string of more than sixteen octets\"\n12",
+    "\"a string of more than sixteen bytes\"\n12",
     "\xef\xbb\xbf1\n",
 };
 

@@ -287,7 +287,7 @@ pub const decoder_steps_max = 4;
 /// records on the N2.
 pub const reader_queue_len = 64;
 
-/// The octets of a line that one pass of `Decoder.decode_batch` searches for the line feed, and gives
+/// The bytes of a line that one pass of `Decoder.decode_batch` searches for the line feed, and gives
 /// to claim J10's loop (`Framing.lines`). A call keeps no place of the line feed for the next one, so
 /// a search of the whole line at each call would take time quadratic in the line's length.
 pub const line_window_len = 512;

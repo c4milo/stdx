@@ -98,14 +98,14 @@ pub fn decode_value(comptime T: type, text: []const u8, storage: []u8, framing: 
 pub fn DecodedLine(comptime T: type) type {
     return struct {
         value: T,
-        /// The number of octets that the line took, its line feed included. The next line starts at
+        /// The number of bytes that the line took, its line feed included. The next line starts at
         /// this index of `lines`.
         consumed: usize,
     };
 }
 
 /// Reads the value of the line that starts `lines` (`Framing.lines`) into a `T`, its strings slices
-/// of `storage`, or returns null when `lines` is empty. The octets after the line's line feed do not
+/// of `storage`, or returns null when `lines` is empty. The bytes after the line's line feed do not
 /// change the result. A line with no line feed is `error.Truncated`, even where its value is whole:
 /// `12` may be the start of `123`.
 pub fn decode_line(comptime T: type, lines: []const u8, storage: []u8, features: platform.CpuFeatures) (Error || error{Truncated})!?DecodedLine(T) {
@@ -115,7 +115,7 @@ pub fn decode_line(comptime T: type, lines: []const u8, storage: []u8, features:
     return line;
 }
 
-/// Reads the first text of `input` into `result`, and returns the number of octets that it took.
+/// Reads the first text of `input` into `result`, and returns the number of bytes that it took.
 fn decode_first_text(comptime T: type, input: []const u8, storage: []u8, framing: Framing, features: platform.CpuFeatures, result: *T) (Error || error{Truncated})!usize {
     var state: ValueDecoder(T) = undefined;
     state.init(framing, features);
