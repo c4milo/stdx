@@ -9679,6 +9679,11 @@ last part lists what still waits on a ruling.
       know at each write.
     - The module under `stdx.encoding`. A UUID is an identifier, and its text is one part of it.
 
+    **Amended on 2026-12-28,** on the owner's word that these additions belong in stdx. `Uuid.from_int`
+    and `Uuid.to_int` give the UUID of a `u128` and back, for a program whose own formats hold the number.
+    The struct stays the type that the module gives. `Uuid.parse_lowercase` refuses an uppercase digit, for
+    a program that compares texts. `parse` still takes both cases.
+
 100. **A module `trace`: OpenTelemetry spans that cost the thread that makes them a copy.** The owner
     asked on 2026-12-23 for an efficient library in stdx that each of their libraries and programs
     can use to record OpenTelemetry traces. The choices below are the writer's, for the owner's

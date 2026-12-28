@@ -47,8 +47,7 @@ pub const Uuid = struct {
             .@"var" = variant,
             .rand_b = @truncate(std.mem.readInt(u64, random, .big)),
         };
-        var uuid: Uuid = undefined;
-        std.mem.writeInt(u128, &uuid.bytes, @bitCast(layout), .big);
+        const uuid = from_int(@bitCast(layout));
         assert(uuid.version() == uuid_constants.version_unix_time);
         assert(uuid.unix_milliseconds() == milliseconds);
         return uuid;
@@ -69,15 +68,34 @@ pub const Uuid = struct {
             const digit = std.fmt.charToDigit(byte, digit_base) catch return error.InvalidDigit;
             value = value * digit_base + digit;
         }
+        return from_int(value);
+    }
+
+    /// Reads the text of a UUID as `parse` does, and refuses an uppercase digit. So each UUID has one
+    /// text, and a program that compares texts compares the UUIDs.
+    pub fn parse_lowercase(text: []const u8) ParseError!Uuid {
+        const uuid = try parse(text);
+        // RFC 9562 §4: a program writes a digit in lowercase.
+        for (text) |byte| if (std.ascii.isUpper(byte)) return error.InvalidDigit;
+        return uuid;
+    }
+
+    /// The UUID whose bits are `value`, the first digit of its text the most significant one.
+    pub fn from_int(value: u128) Uuid {
         var uuid: Uuid = undefined;
         std.mem.writeInt(u128, &uuid.bytes, value, .big);
         return uuid;
     }
 
+    /// The bits of the UUID as a number, which sorts as the UUIDs do.
+    pub fn to_int(uuid: Uuid) u128 {
+        return std.mem.readInt(u128, &uuid.bytes, .big);
+    }
+
     /// The text of the UUID, in lowercase.
     pub fn write_text(uuid: Uuid) [uuid_constants.text_len]u8 {
         var text: [uuid_constants.text_len]u8 = undefined;
-        var rest = std.mem.readInt(u128, &uuid.bytes, .big);
+        var rest = uuid.to_int();
         var place: usize = text.len;
         while (place > 0) {
             place -= 1;
@@ -106,7 +124,7 @@ pub const Uuid = struct {
     }
 
     fn as_version_7(uuid: Uuid) Version7 {
-        return @bitCast(std.mem.readInt(u128, &uuid.bytes, .big));
+        return @bitCast(uuid.to_int());
     }
 };
 
@@ -197,6 +215,23 @@ test "parse refuses each other text by its cause" {
     var moved = example_text.*;
     std.mem.swap(u8, &moved[8], &moved[9]);
     try testing.expectError(error.InvalidSeparator, Uuid.parse(&moved));
+}
+
+test "parse_lowercase takes the text that write_text gives, and refuses an uppercase digit" {
+    try testing.expectEqual(try Uuid.parse(example_text), try Uuid.parse_lowercase(example_text));
+    try testing.expectError(error.InvalidLength, Uuid.parse_lowercase(example_text[1..]));
+    for (example_text, 0..) |byte, place| {
+        if (!std.ascii.isLower(byte)) continue;
+        var text = example_text.*;
+        text[place] = std.ascii.toUpper(byte);
+        try testing.expectError(error.InvalidDigit, Uuid.parse_lowercase(&text));
+    }
+}
+
+test "the first digit of the text is the most significant one of the number" {
+    const value = 0x017f22e279b07cc398c4dc0c0c07398f;
+    try expect_text(example_text, .from_int(value));
+    try testing.expectEqual(value, (try Uuid.parse(example_text)).to_int());
 }
 
 test "version reads the RFC's variant alone" {

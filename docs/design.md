@@ -15851,6 +15851,12 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     after it, which no caller can read.
   - Not measured: no benchmark ran.
 
+- **Step 80: a UUID as a number, and its lowercase text alone (decision 99 as amended).** New public names:
+  `Uuid.from_int`, `Uuid.to_int` and `Uuid.parse_lowercase`.
+  **Check:** `zig build test-uuid`, and two proofs of `zig build verify`.
+  Mutations: 3 of 3 `CAUGHT`: `parse_lowercase` without its check of the case, and each of the two others with
+  the bytes in the other order.
+
 ## 9. Performance
 
 Decision 10 fixes the method before the first measurement, so the numbers cannot be shaped

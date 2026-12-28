@@ -123,6 +123,34 @@ pub fn proof_parse() void {
 
 pub const proof_parse_options = text_loops;
 
+/// `parse_lowercase` takes a text of the form of RFC 9562 §4 when no digit in it is uppercase, and no other
+/// text. It gives the UUID that the text names.
+pub fn proof_parse_lowercase() void {
+    const text = sapo.any([text_len]u8);
+    var is_lowercase = true;
+    for (text) |byte| is_lowercase = is_lowercase and (byte < 'A' or byte > 'Z');
+    const uuid = Uuid.parse_lowercase(&text) catch {
+        return sapo.assert(refusal(&text) != null or !is_lowercase, "it refuses no lowercase text of the form");
+    };
+    sapo.assert(is_lowercase, "it takes no uppercase digit");
+    const index = sapo.any(usize);
+    sapo.assume(index < digit_count);
+    sapo.assert(digit_of(uuid, index) == digit_value(text[digit_place(index)]).?, "each digit goes to its place");
+}
+
+pub const proof_parse_lowercase_options = text_loops;
+
+/// A UUID and its number name each other, and the first byte is the most significant one.
+pub fn proof_int() void {
+    const value = sapo.any(u128);
+    const uuid: Uuid = .from_int(value);
+    sapo.assert(uuid.to_int() == value, "the number comes back");
+    const at = sapo.any(usize);
+    sapo.assume(at < uuid_len);
+    const shift: u7 = @intCast((uuid_len - 1 - at) * @bitSizeOf(u8));
+    sapo.assert(uuid.bytes[at] == @as(u8, @truncate(value >> shift)), "the first byte is the most significant one");
+}
+
 /// `version` reads the version of RFC 9562's variant alone, and `unix_milliseconds` the time of
 /// version 7 alone.
 pub fn proof_version() void {
