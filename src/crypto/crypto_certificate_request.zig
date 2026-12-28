@@ -1,7 +1,8 @@
 //! `stdx.crypto.certificate_request`: what a program needs to ask an authority for a P-256
 //! certificate, as an ACME client does (RFC 8555 §7.4): a new key pair, the PEM file of its private
 //! key, and a PKCS #10 request (RFC 2986), all chapulin's (its decision 363). A program that is an
-//! authority itself answers a request with `sign_certificate` (chapulin's decision 364). The type is
+//! authority itself writes its own certificates with `sign_root` and `sign_intermediate` (chapulin's
+//! decision 369), and answers a request with `sign_certificate` (chapulin's decision 364). The type is
 //! also the value's field `certificate_request`, so a program calls
 //! `crypto.certificate_request.write(...)`. Each call draws what it needs from the value's random
 //! source, and wipes what is secret. chapulin builds the calls for a host target alone, and on another each names
@@ -39,6 +40,14 @@ pub const certificate_len_max = chapulin_request.certificate_len_max;
 /// it to a server.
 pub const Purpose = chapulin_request.Purpose;
 
+/// The longest name of an authority that `sign_root` and `sign_intermediate` take, in bytes.
+pub const authority_name_len_max = chapulin_request.ca_name_len_max;
+/// The bytes that hold any root's certificate.
+pub const root_len_max = chapulin_request.ca_certificate_len_max(0);
+/// The bytes that hold any intermediate's certificate, under a root whose own certificate is
+/// `root_len` bytes of DER.
+pub const intermediate_len_max = chapulin_request.ca_certificate_len_max;
+
 /// What `write` takes: the private key, and the names, as "example.com" or "*.example.com".
 pub const WriteOptions = struct {
     private_key: *const [private_key_len]u8,
@@ -62,6 +71,32 @@ pub const SignCertificateOptions = struct {
     /// a server's certificate, and a client with `web_pki` refuses a server that presents a client's. A
     /// program that is both needs two certificates.
     purpose: Purpose = .server,
+};
+
+/// What `sign_root` takes. Every byte is public but the private key.
+pub const SignRootOptions = struct {
+    /// The key that the root certifies, and that signs the certificate.
+    private_key: *const [private_key_len]u8,
+    /// The authority's name, the commonName of its certificate, in printable ASCII.
+    name: []const u8,
+    /// The first and the last second at which the certificate is valid, in seconds since 1970.
+    not_before: u64,
+    not_after: u64,
+};
+
+/// What `sign_intermediate` takes. Every byte is public but the root's private key.
+pub const SignIntermediateOptions = struct {
+    /// The DER of the request, whose public key the certificate is for.
+    request: []const u8,
+    /// The DER of the root's certificate, and the private key of that certificate.
+    root: []const u8,
+    root_private_key: *const [private_key_len]u8,
+    /// The intermediate's name, in printable ASCII. It is not the root's name. The call ignores the
+    /// names that the request asks for.
+    name: []const u8,
+    /// The first and the last second at which the certificate is valid, in seconds since 1970.
+    not_before: u64,
+    not_after: u64,
 };
 
 /// A new key pair, in `key`. error.Invalid when the random source gives bytes that hold no key, as
@@ -129,6 +164,66 @@ pub fn sign_certificate(self: *const CertificateRequest, der: []u8, options: *co
         .not_before = options.not_before,
         .not_after = options.not_after,
         .purpose = options.purpose,
+    });
+}
+
+/// The DER of a root's certificate, which its own key signs: the start of `der`, which `root_len_max`
+/// gives a length for and which overlaps no input. A peer that trusts it takes each certificate that
+/// the key signs, and each one that an intermediate directly below it signs. The call draws the serial
+/// number. error.Cap for a `der` that is too short. error.Invalid for:
+/// - a private key out of range;
+/// - a name that is empty, is longer than `authority_name_len_max` or is not printable ASCII;
+/// - a `not_before` that is not before `not_after`, and a `not_after` past the year 9999;
+/// - a random source that writes zeros.
+pub fn sign_root(self: *const CertificateRequest, der: []u8, options: *const SignRootOptions) error{ Cap, Invalid }![]const u8 {
+    return self.sign_authority(der, options, null);
+}
+
+/// The DER of an intermediate's certificate, which a root signs: the start of `der`, which
+/// `intermediate_len_max` gives a length for and which overlaps no input. The intermediate's key can
+/// sign for servers and clients with `sign_certificate`, and makes no other authority. Each of those
+/// presents its own certificate and then the intermediate's, to a peer that trusts the root. The call
+/// draws the serial number. The program decides which requester becomes an authority. error.Cap for a `der`
+/// that is too short. error.Invalid for:
+/// - a request or a root that `sign_certificate` refuses, for a server or for a client;
+/// - a `root_private_key` that is not the key of the root's certificate;
+/// - a root whose pathLenConstraint is 0, as an intermediate's is;
+/// - a request for the root's own key;
+/// - a name that `sign_root` refuses, and the root's own name;
+/// - a `not_before` that is not before `not_after`, and a `not_after` past the root's last second;
+/// - a random source that writes zeros.
+/// The call reads no clock, so it does not refuse a root whose validity period ended or has not
+/// started. stdx writes no revocation list, so whoever holds a leaked intermediate key can sign with it
+/// until the certificate's `not_after`.
+pub fn sign_intermediate(self: *const CertificateRequest, der: []u8, options: *const SignIntermediateOptions) error{ Cap, Invalid }![]const u8 {
+    return self.sign_authority(der, &.{
+        .private_key = options.root_private_key,
+        .name = options.name,
+        .not_before = options.not_before,
+        .not_after = options.not_after,
+    }, .{ .request = options.request, .root = options.root });
+}
+
+/// What an intermediate's certificate takes from others: its request and its root's certificate.
+const Issued = struct { request: []const u8, root: []const u8 };
+
+/// Signs an intermediate's certificate from `issued`, or a root's when it is null. The private key of
+/// `options` signs either one.
+fn sign_authority(self: *const CertificateRequest, der: []u8, options: *const SignRootOptions, issued: ?Issued) error{ Cap, Invalid }![]const u8 {
+    var serial: [chapulin_request.serial_len]u8 = undefined;
+    self.random.bytes(&serial);
+    var noise: [chapulin_request.noise_len]u8 = undefined;
+    self.random.bytes(&noise);
+    defer std.crypto.secureZero(u8, &noise);
+    return chapulin_request.sign_ca_certificate(self.description.on_thread(), der, &.{
+        .request = if (issued) |parts| parts.request else null,
+        .authority = if (issued) |parts| parts.root else null,
+        .authority_private_key = options.private_key,
+        .noise = &noise,
+        .serial = &serial,
+        .common_name = options.name,
+        .not_before = options.not_before,
+        .not_after = options.not_after,
     });
 }
 

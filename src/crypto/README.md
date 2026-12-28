@@ -108,9 +108,46 @@ with CA:TRUE, and a keyUsage with keyCertSign. If it has an extendedKeyUsage, th
 new certificate: serverAuth or clientAuth. It must have no nameConstraints and no other critical extension.
 `sign_certificate` refuses any other authority.
 
+A program can also make its authority. A root signs its own certificate, and its key can stay on a server
+that signs rarely. An intermediate is an authority that a root signs, for a shorter time. If the key of an
+intermediate leaks, the root signs a certificate for a new key, and each client keeps its root. The old
+certificate stays valid until its `not_after`, because stdx writes no revocation list. So give an
+intermediate a short validity period:
+
+```zig
+// The root, valid for one year. Its certificate is what each client trusts.
+var root_key: certificate_request.Key = .{};
+defer root_key.wipe();
+try crypto.certificate_request.generate_key(&root_key);
+var root_der: [certificate_request.root_len_max]u8 = undefined;
+const root = try crypto.certificate_request.sign_root(&root_der, &.{
+    .private_key = &root_key.private_key,
+    .name = "Example root",
+    .not_before = now,
+    .not_after = now + 365 * 24 * 60 * 60,
+});
+// The intermediate, valid for 30 days. `intermediate_request` is the request of the server that
+// holds its key.
+var intermediate_der: [certificate_request.intermediate_len_max(root_der.len)]u8 = undefined;
+const intermediate = try crypto.certificate_request.sign_intermediate(&intermediate_der, &.{
+    .request = intermediate_request,
+    .root = root,
+    .root_private_key = &root_key.private_key,
+    .name = "Example intermediate",
+    .not_before = now,
+    .not_after = now + 30 * 24 * 60 * 60,
+});
+```
+
+To sign with the intermediate, pass its certificate as `.authority` and its key as `.authority_private_key`.
+Each server and client presents its own certificate, and then the intermediate's. The intermediate needs a
+name that differs from the root's, and it cannot end after the root. The program decides which requester
+becomes an intermediate.
+
 In mutual TLS, the server also checks a certificate of each client. To sign one, the authority sets
 `.purpose = .client`. The server sets `client_auth = .required`, and `client_anchors` to the authority's
-certificate. The server then refuses a client that presents a server's certificate.
+certificate. With an intermediate, that is the root's certificate. The server then refuses a client that
+presents a server's certificate.
 
 A program that stores a secret encrypts it first, with `cose`. COSE ([RFC 9052](https://www.rfc-editor.org/rfc/rfc9052))
 is the IETF's format for encrypted data. A changed secret does not open. The `aad` binds the secret to

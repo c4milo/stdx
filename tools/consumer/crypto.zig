@@ -72,6 +72,41 @@ fn ask_for_certificate(crypto: stdx.crypto.Context) !void {
 
     if (request.len == 0 or !std.mem.startsWith(u8, &file, "-----BEGIN PRIVATE KEY-----")) return error.WrongRequest;
     try sign_certificate(crypto, request);
+    try make_authority(crypto, request);
+}
+
+/// Makes a root, and an intermediate that answers a request.
+fn make_authority(crypto: stdx.crypto.Context, intermediate_request: []const u8) !void {
+    const certificate_request = stdx.crypto.certificate_request;
+    // 2027-01-15.
+    const now = 1_800_000_000;
+
+    // The root, valid for one year. Its certificate is what each client trusts.
+    var root_key: certificate_request.Key = .{};
+    defer root_key.wipe();
+    try crypto.certificate_request.generate_key(&root_key);
+    var root_der: [certificate_request.root_len_max]u8 = undefined;
+    const root = try crypto.certificate_request.sign_root(&root_der, &.{
+        .private_key = &root_key.private_key,
+        .name = "Example root",
+        .not_before = now,
+        .not_after = now + 365 * 24 * 60 * 60,
+    });
+    // The intermediate, valid for 30 days. `intermediate_request` is the request of the server that
+    // holds its key.
+    var intermediate_der: [certificate_request.intermediate_len_max(root_der.len)]u8 = undefined;
+    const intermediate = try crypto.certificate_request.sign_intermediate(&intermediate_der, &.{
+        .request = intermediate_request,
+        .root = root,
+        .root_private_key = &root_key.private_key,
+        .name = "Example intermediate",
+        .not_before = now,
+        .not_after = now + 30 * 24 * 60 * 60,
+    });
+
+    const root_fields = try stdx.crypto.tls.x509.Fields.read(root);
+    const fields = try stdx.crypto.tls.x509.Fields.read(intermediate);
+    if (!std.mem.eql(u8, fields.issuer, root_fields.subject)) return error.WrongIssuer;
 }
 
 /// An authority's certificate in DER, and its private key.

@@ -15784,6 +15784,21 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
   - Mutations, against `zig build test-crypto`: 3 of 3 `CAUGHT`. They are a purpose that is always
     `.server`, one that is always `.client`, and a default of `.client`.
 
+- **Step 77: an authority's own certificates (decision 87 as amended a twenty-second time).** New public
+  names in `stdx.crypto.certificate_request`: `sign_root` with `SignRootOptions`, `sign_intermediate` with
+  `SignIntermediateOptions`, `authority_name_len_max`, `root_len_max` and `intermediate_len_max`. It moves
+  chapulin's pin to the commit of its decision 369.
+  **Check:**
+  - `zig build test-crypto` runs a TLS handshake in which each side presents a certificate that the
+    intermediate signed, with the intermediate's behind it, and trusts the root alone. It fails without the
+    intermediate's certificate and after its last second. The tests hold the names, the times and the drawn
+    serial number, and refuse a bad name, an intermediate under an intermediate, the root's name, an end
+    after the root's, another key, a request for the root's own key and a short buffer.
+  - `zig build readme-check` makes a root and an intermediate in a program that depends on stdx.
+  - Mutations, against `zig build test-crypto`: 6 of 6 `CAUGHT`. They are a constant serial number,
+    a constant noise, an intermediate signed with no request and no root, a first second one minute early, a
+    last second one second late, and a name without its first letter.
+
 ## 9. Performance
 
 Decision 10 fixes the method before the first measurement, so the numbers cannot be shaped

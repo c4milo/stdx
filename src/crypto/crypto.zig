@@ -260,6 +260,12 @@ fn first_missing(comptime namespace: type, comptime source: type) []const u8 {
     return "";
 }
 
+/// The names of chapulin's `certificate_request` that the module's own names stand for.
+const renamed_in_request = [_][]const u8{
+    "key_random_len",     "noise_len",           "serial_len",      "CertificateOrder",
+    "CaCertificateOrder", "sign_ca_certificate", "ca_name_len_max", "ca_certificate_len_max",
+};
+
 test "tls and quic name every public name of chapulin's two objects" {
     // A name chapulin adds fails this test, which prints it, until its namespace repeats it.
     try std.testing.expectEqualStrings("", first_missing(tls, chapulin.tcp));
@@ -272,10 +278,11 @@ test "tls and quic name every public name of chapulin's two objects" {
     try std.testing.expectEqualStrings("", first_missing(dnssec, chapulin.tcp.dnssec));
     try std.testing.expectEqualStrings("", first_missing(xchacha20, chapulin.tcp.xchacha20));
     // `certificate_request` names `CertificateOrder` as
-    // `SignCertificateOptions`, and draws the three lengths of random bytes itself.
+    // `SignCertificateOptions`, and draws the three lengths of random bytes itself. It names the call
+    // for an authority's certificate and its lengths once for a root and once for an intermediate.
     const request = chapulin.tcp.certificate_request;
     inline for (@typeInfo(request).@"struct".decls) |decl| {
-        const other_name = for ([_][]const u8{ "key_random_len", "noise_len", "serial_len", "CertificateOrder" }) |name| {
+        const other_name = for (renamed_in_request) |name| {
             if (std.mem.eql(u8, name, decl.name)) break true;
         } else false;
         if (!other_name and !@hasDecl(certificate_request, decl.name)) return error.TestUnexpectedResult;
@@ -326,6 +333,7 @@ test {
     _ = @import("crypto_session_test.zig");
     _ = @import("crypto_session_client_auth_test.zig");
     _ = @import("crypto_sign_certificate_test.zig");
+    _ = @import("crypto_sign_authority_test.zig");
 }
 
 test "each session names every call of chapulin's session" {
