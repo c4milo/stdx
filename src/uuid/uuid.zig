@@ -18,7 +18,7 @@ pub const ParseError = error{
     InvalidLength,
     /// A place of a hyphen holds another byte.
     InvalidSeparator,
-    /// A place of a digit holds a byte that is no hexadecimal digit.
+    /// A byte where a digit must be is no hexadecimal digit, or `parse_lowercase` found an uppercase one.
     InvalidDigit,
 };
 
@@ -75,12 +75,12 @@ pub const Uuid = struct {
     /// text, and a program that compares texts compares the UUIDs.
     pub fn parse_lowercase(text: []const u8) ParseError!Uuid {
         const uuid = try parse(text);
-        // RFC 9562 §4: a program writes a digit in lowercase.
+        // Stricter than RFC 9562 §4, which allows both cases.
         for (text) |byte| if (std.ascii.isUpper(byte)) return error.InvalidDigit;
         return uuid;
     }
 
-    /// The UUID whose bits are `value`, the first digit of its text the most significant one.
+    /// The UUID with the bits of `value`. The most significant bits become the first digits of the text.
     pub fn from_int(value: u128) Uuid {
         var uuid: Uuid = undefined;
         std.mem.writeInt(u128, &uuid.bytes, value, .big);

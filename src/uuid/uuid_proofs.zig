@@ -140,7 +140,7 @@ pub fn proof_parse_lowercase() void {
 
 pub const proof_parse_lowercase_options = text_loops;
 
-/// A UUID and its number name each other, and the first byte is the most significant one.
+/// `from_int` and `to_int` are inverses, and the first byte is the most significant one.
 pub fn proof_int() void {
     const value = sapo.any(u128);
     const uuid: Uuid = .from_int(value);

@@ -10018,8 +10018,8 @@ last part lists what still waits on a ruling.
 
      **What it is.** `parse_document` reads the text once and gives a `Document`, as `toml.Parser` does
      (decision 105).
-     - The caller gives the memory, and `DocumentStorage(len)` holds each text of up to `len` bytes. Text
-       from outside cannot make the parser need more than the caller planned.
+     - The caller gives the memory, and `DocumentStorage(len)` holds each text of up to `len` bytes. The
+       parser never uses more memory than the caller gives, whatever the text holds.
      - The values lie in one list, in the order of the text. A node says where its value ends. So a step to
        the next member is one read, and no node names its parent.
      - `Object.get` gives the first member with a name, as `find_member` does (RFC 8259 §4 leaves that open).
