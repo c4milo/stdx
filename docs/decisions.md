@@ -8028,6 +8028,15 @@ last part lists what still waits on a ruling.
       - The default is `.server`, so a program that signs for servers needs no change.
       - One certificate holds one purpose. The alternative refused: both in one certificate, with which
         a client could also serve under its name.
+    - Amended a twenty-second time on 2026-12-28: `certificate_request.sign_root` and `sign_intermediate`
+      write an authority's own certificates (design §8 step 77), over the one call of chapulin's decision
+      369. The nineteenth amendment took an authority that another program made. A program that replaces
+      its authority by itself needs both.
+      - Two functions, and not one with optional members: a root has no request and no issuer, and each
+        function's options then hold only what it reads.
+      - The root's options take no request. Its own key signs, so there is no other key to prove.
+      - The program chooses each validity period. `sign_intermediate` refuses a `not_after` past the root's,
+        because a path fails once the root ends.
     - **owner** Still open (https://github.com/c4milo/stdx/issues/42): AEGIS, which stompy's
       checksum runs on through `std.crypto`, and which chapulin does not hold: chapulin adds it, or
       stompy keeps Zig's.
