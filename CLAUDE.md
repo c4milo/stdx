@@ -673,7 +673,9 @@ Change this section when a step adds or renames a command.
   every program with `zig build -Doracles`, and writes the report. With a part, it runs that part's
   checks alone, and `tools/ci.sh --parts` lists the parts. `.github/workflows/main.yml` runs each part
   in a job of its own on each push to main and on each pull request, on Linux on x86-64 and aarch64
-  (decisions 19 and 26). A run on main starts with no compiled output and keeps Zig's cache. A pull
+  (decisions 19 and 26). The part `native` runs on main alone. It builds the unit tests for the
+  runner's own CPU, and the other parts build for the CPU that `STDX_CPU` names. A run on main starts
+  with no compiled output and keeps Zig's cache. A pull
   request starts from that cache, and skips what passed on main with the same bytes. The lint
   refuses `std.testing.random_seed` in `src/`, because `tools/ci.sh` fixes that seed for this. No job runs on
   macOS, so a person runs `tools/ci.sh` on a Mac before each release. `tools/install_zig.sh` installs Zig 0.16.0 there, checked against a pinned SHA-256, and

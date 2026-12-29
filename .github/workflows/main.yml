@@ -4,8 +4,9 @@
 #
 # Each part of tools/ci.sh has a job of its own on each runner. On main, each job starts with no
 # compiled output, runs every check of its part, and keeps Zig's cache when they pass. A pull request
-# starts from the newest cache that main kept. So Zig compiles and tests again only what the pull
-# request changed, and what the kept cache answers for has passed on main with the same bytes.
+# runs each part except "native", and starts from the newest cache that main kept. So Zig compiles and
+# tests again only what the pull request changed, and what the kept cache answers for has passed on
+# main with the same bytes.
 name: ci
 
 on:
@@ -33,7 +34,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: List the parts of tools/ci.sh
         id: list
-        run: echo "parts=$(tools/ci.sh --parts)" >> "$GITHUB_OUTPUT"
+        run: |
+          set -euo pipefail
+          parts="$(tools/ci.sh --parts)"
+          # The part "native" builds for the CPU of the runner, so main's cache often has nothing for it.
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then parts="$(jq -c '. - ["native"]' <<< "$parts")"; fi
+          echo "parts=$parts" >> "$GITHUB_OUTPUT"
 
   check:
     needs: parts
@@ -87,13 +93,8 @@ jobs:
         with:
           path: zig-pkg
           key: ${{ steps.packages.outputs.cache-primary-key }}
-      # Zig builds for the runner's own CPU, and GitHub's runners have several models. So the key
-      # names the CPU, and a pull request takes a cache from another CPU only when there is no better.
-      - name: Name the CPU
-        id: cpu
-        run: |
-          cpu="$(grep -E '^(model name|flags|CPU part|Features)' /proc/cpuinfo | sort -u | sha256sum)"
-          echo "name=${cpu:0:16}" >> "$GITHUB_OUTPUT"
+      # The runner comes before the part in the key: "ubuntu-26.04-" would match a key of ubuntu-26.04-arm
+      # too. tools/ci.sh names one CPU for each architecture, so any runner of it can use the cache.
       - name: Restore Zig's cache from main
         if: github.event_name == 'pull_request'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -104,10 +105,9 @@ jobs:
             ~/.cache/zig/h
             ~/.cache/zig/o
             ~/.cache/zig/z
-          key: zig-cache-${{ matrix.part }}-${{ matrix.runner }}-${{ steps.cpu.outputs.name }}-${{ github.run_id }}
+          key: zig-cache-${{ matrix.runner }}-${{ matrix.part }}-${{ github.run_id }}
           restore-keys: |
-            zig-cache-${{ matrix.part }}-${{ matrix.runner }}-${{ steps.cpu.outputs.name }}-
-            zig-cache-${{ matrix.part }}-${{ matrix.runner }}-
+            zig-cache-${{ matrix.runner }}-${{ matrix.part }}-
       # The Lean release for the proofs of decision 28, which tools/ci.sh builds where lake is on
       # the path: on the x86-64 runner alone, as the proofs need one machine.
       - name: Restore Lean
@@ -138,11 +138,11 @@ jobs:
       - name: Run tools/ci.sh
         run: tools/ci.sh ci-report.md "${{ matrix.part }}"
       - name: Keep Zig's cache for pull requests
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && matrix.part != 'native'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: *zig-cache
-          key: zig-cache-${{ matrix.part }}-${{ matrix.runner }}-${{ steps.cpu.outputs.name }}-${{ github.run_id }}
+          key: zig-cache-${{ matrix.runner }}-${{ matrix.part }}-${{ github.run_id }}
       - name: Summarize
         if: always()
         run: cat ci-report.md >> "$GITHUB_STEP_SUMMARY"
@@ -213,7 +213,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Update the coverage badge
         # The badge is a file on an orphan branch, so this job never pushes to main.
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && matrix.part != 'native'
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |

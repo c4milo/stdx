@@ -17,7 +17,7 @@
 
 set -uo pipefail
 
-readonly parts=(tests proofs fuzz oracles)
+readonly parts=(tests native proofs fuzz oracles)
 if [[ "${1:-}" == "--parts" ]]; then
   printf '["%s"' "${parts[0]}"
   printf ',"%s"' "${parts[@]:1}"
@@ -34,6 +34,15 @@ fi
 # one seed, Zig's cache answers for a program that passed before with the same bytes. The rule
 # `determinism` of the lint refuses a test that reads the seed.
 readonly test_seed=0x5eed
+
+# The hosted runners of one architecture have several CPUs, and Zig builds for the CPU that it finds.
+# So a cache from one runner would hold nothing for another. With this variable, build.zig builds for a
+# CPU whose instructions all of them have. stdx's paths for newer CPUs still run, because stdx detects
+# the CPU when a program runs. The part "native" builds for the CPU of the runner.
+case "$(uname -sm)" in
+  "Linux x86_64") export STDX_CPU=x86_64_v3+aes+pclmul ;;
+  "Linux aarch64") export STDX_CPU=neoverse_n1 ;;
+esac
 
 cd "$(git rev-parse --show-toplevel)"
 
@@ -126,6 +135,16 @@ check_tests() {
   else
     rows+=("| connection limits | skipped: no nft, or no root | 0 s |")
   fi
+}
+
+# The unit tests again, built for the CPU of this host and not for the one that STDX_CPU names.
+check_native() {
+  if [[ -z "${STDX_CPU:-}" ]]; then
+    rows+=("| test, this CPU | skipped: the part tests builds for it | 0 s |")
+    return
+  fi
+  run_check "test, this CPU" env -u STDX_CPU zig build test --seed "$test_seed"
+  run_check "self-hosted backend, this CPU" env -u STDX_CPU zig build test-self-hosted --seed "$test_seed"
 }
 
 # The proofs in Lean and under CBMC.

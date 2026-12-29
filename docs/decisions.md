@@ -1209,7 +1209,7 @@ last part lists what still waits on a ruling.
       cancelled this way.
     - Amended on 2026-12-29, after the owner asked for a faster CI and for test impact analysis. A run
       took 49 to 66 minutes, with every check one after another in one job on each runner.
-      - `tools/ci.sh` groups its checks in four parts: tests, proofs, fuzz and oracles. Each part has a
+      - `tools/ci.sh` groups its checks in parts: tests, proofs, fuzz and oracles. Each part has a
         job of its own on each runner, and all of them run at once. No check is gone.
       - The short fuzz pass fuzzes one module on each CPU at once. Zig 0.16.0 uses one thread for a
         pass with a limit of runs, so the pass left three of the four CPUs idle.
@@ -1217,6 +1217,10 @@ last part lists what still waits on a ruling.
         result: a test program that passed runs again only when a file that it is built from changed.
         `zig build` gives each run a new seed, which makes every test run again, so `tools/ci.sh` passes
         one seed.
+      - The hosted runners of one architecture have several CPUs, and Zig's cache holds nothing for
+        another CPU. So `tools/ci.sh` names one CPU for each architecture in `STDX_CPU`, which
+        build.zig reads. A fifth part, native, runs the unit tests built for the CPU of the runner.
+        It runs on main alone.
       - A run on main starts with no compiled output and runs every check. It then keeps Zig's cache.
         A pull request starts from that cache, so it skips a test or a proof that passed on main with
         the same bytes. The fuzz runs, the Lean proofs and most differential checks run every time.
