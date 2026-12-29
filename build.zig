@@ -392,8 +392,7 @@ fn add_hooks_step(b: *std.Build) void {
     step.dependOn(&run.step);
 }
 
-/// Makes the CPU that `cpu_variable` names the host's CPU, for stdx's own build. tools/ci.sh sets it,
-/// because the hosted runners have several CPUs, and Zig's cache holds nothing for another CPU
+/// Sets the CPU of the build's host to the one that `cpu_variable` names. tools/ci.sh sets the variable
 /// (decision 19 as amended on 2026-12-29).
 fn use_named_cpu(b: *std.Build) void {
     const cpu = b.graph.environ_map.get(cpu_variable) orelse return;

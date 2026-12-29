@@ -12,8 +12,9 @@
 # the matrix and this list cannot drift apart.
 #
 # Zig 0.16.0 fuzzes on one thread when the runs have a limit. So without a module, the script
-# fuzzes one module on each CPU at once. Each module gets a cache directory of its own there,
-# because Zig saves the input of a failed test to the one path f/crash in the cache directory.
+# fuzzes one module on each core at once. Each module then has a cache directory of its own,
+# .zig-cache/fuzz/<module>, because Zig saves the input of a failed test to one path, f/crash, in the
+# cache directory.
 #
 # Zig 0.16.0's test runner does not compile in fuzz mode in Debug: it hands a builtin.StackTrace to
 # std.debug.writeStackTrace, which takes a debug.StackTrace, on the error-return-trace path. That
@@ -84,14 +85,6 @@ fi
 readonly runs="$1"
 readonly report="${2:-fuzz-report.md}"
 
-# Writes the title of a report.
-print_title() {
-  echo "# Fuzz report"
-  echo
-  echo "Runs per module: ${runs}. Host: $(uname -srm). Zig: $(zig version)."
-  echo
-}
-
 # Fuzzes the module $1 and writes its section of the report to $2. Fails when the module fails.
 fuzz_module() {
   local module="$1" section="$2" log verdict="no failure"
@@ -139,7 +132,10 @@ else
     bash -c 'ZIG_LOCAL_CACHE_DIR="${cache}/$1" fuzz_module "$1" "${sections}/$1"' _ '{}' || status=1
 fi
 {
-  print_title
+  echo "# Fuzz report"
+  echo
+  echo "Runs per module: ${runs}. Host: $(uname -srm). Zig: $(zig version)."
+  echo
   for module in "${modules[@]}"; do
     cat "${sections}/${module}"
   done

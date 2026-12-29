@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 #
-# ci.sh: every check that needs no fixed machine, in one run, with a report (decision 19).
+# ci.sh: every check that needs no fixed machine, with a report (decision 19).
 #
-# .github/workflows/main.yml runs this on each push to main, and a person runs the same thing. A
-# new check joins this script, never the workflow file, so the two never drift.
+# .github/workflows/main.yml runs this on each push to main and on each pull request, and a person
+# runs the same thing. A new check joins this script, never the workflow file, so the two never drift.
 #
 # Usage: tools/ci.sh [report.md [part]]
 #        tools/ci.sh --parts
@@ -25,23 +25,23 @@ if [[ "${1:-}" == "--parts" ]]; then
   exit 0
 fi
 readonly report="${1:-ci-report.md}"
-if [[ $# -gt 2 || ( $# -eq 2 && " ${parts[*]} " != *" $2 "* ) ]]; then
+if [[ $# -gt 2 || ( $# -eq 2 && "$2" == *" "* ) || ( $# -eq 2 && " ${parts[*]} " != *" $2 "* ) ]]; then
   echo "usage: tools/ci.sh [report.md [part]] | tools/ci.sh --parts, with a part of: ${parts[*]}" >&2
   exit 2
 fi
 
 # `zig build` gives each test program a new seed, so it runs a program again when nothing changed. With
 # one seed, Zig's cache answers for a program that passed before with the same bytes. The rule
-# `determinism` of the lint refuses a test that reads the seed.
+# `determinism` of the lint refuses a test under src/ that reads the seed.
 readonly test_seed=0x5eed
 
-# The hosted runners of one architecture have several CPUs, and Zig builds for the CPU that it finds.
-# So a cache from one runner would hold nothing for another. With this variable, build.zig builds for a
-# CPU whose instructions all of them have. stdx's paths for newer CPUs still run, because stdx detects
-# the CPU when a program runs. The part "native" builds for the CPU of the runner.
+# The hosted runners of one architecture have different CPU models, and Zig builds for the model that it
+# finds. So a cache from one runner would hold nothing for another. With this variable, build.zig builds
+# for one model (decision 19 as amended on 2026-12-29). stdx's paths for newer CPUs still run, because the
+# tests detect the CPU when they run. The part "native" builds for the CPU of the runner.
 case "$(uname -sm)" in
-  "Linux x86_64") export STDX_CPU=x86_64_v3+aes+pclmul ;;
-  "Linux aarch64") export STDX_CPU=neoverse_n1 ;;
+  "Linux x86_64") export STDX_CPU="${STDX_CPU:-x86_64_v3+aes+pclmul}" ;;
+  "Linux aarch64") export STDX_CPU="${STDX_CPU:-neoverse_n1}" ;;
 esac
 
 cd "$(git rev-parse --show-toplevel)"
@@ -137,14 +137,16 @@ check_tests() {
   fi
 }
 
-# The unit tests again, built for the CPU of this host and not for the one that STDX_CPU names.
+# The unit tests and the short fuzz pass again, built for the CPU of this host and not for the one that
+# STDX_CPU names. The tests build in Debug, and the fuzz pass builds in ReleaseSafe.
 check_native() {
   if [[ -z "${STDX_CPU:-}" ]]; then
-    rows+=("| test, this CPU | skipped: the part tests builds for it | 0 s |")
+    rows+=("| test, this CPU | skipped: the other parts build for this CPU | 0 s |")
     return
   fi
   run_check "test, this CPU" env -u STDX_CPU zig build test --seed "$test_seed"
   run_check "self-hosted backend, this CPU" env -u STDX_CPU zig build test-self-hosted --seed "$test_seed"
+  run_check "fuzz, short, this CPU" env -u STDX_CPU tools/fuzz.sh 20K fuzz-report.md
 }
 
 # The proofs in Lean and under CBMC.
@@ -169,7 +171,7 @@ check_proofs() {
 
 # The short pass of the fuzzer, and the build of every program.
 check_fuzz() {
-  # Every program the build installs, the benchmarks included: no check above compiles bench/zstd or
+  # Every program the build installs, the benchmarks included. No other check compiles bench/zstd or
   # bench/checksum, which run only when a person asks for numbers.
   run_check "build" zig build -Doracles
   run_check "fuzz, short" tools/fuzz.sh 20K fuzz-report.md
@@ -179,7 +181,9 @@ check_fuzz() {
 check_oracles() {
   run_check "oracle tests" zig build test-oracle --seed "$test_seed" -Doracles
   run_check "oracle self-test" zig build oracle-selftest -Doracles
-  run_check "differential checksum" zig build differential-checksum -Doracles
+  # This check requires stdx to detect each SIMD feature that Zig finds on the host, so Zig must look at
+  # the host itself.
+  run_check "differential checksum" env -u STDX_CPU zig build differential-checksum -Doracles
   run_check "differential deflate" zig build differential-deflate -Doracles
   run_check "differential encode" zig build differential-encode -Doracles
   run_check "differential zstd" zig build differential-zstd -Doracles

@@ -135,7 +135,8 @@ pub fn add(b: *std.Build, options: Options) void {
     selftest_module.addImport("corpus", corpus_names);
     const selftest = b.addExecutable(.{ .name = "oracle_selftest", .root_module = selftest_module });
     const run = b.addRunArtifact(selftest);
-    // Neither the program nor its input holds code of stdx. The expected status lets Zig keep the result.
+    // Zig runs a program every time unless its step has an output or a check. This check lets Zig keep
+    // the result until the program or its input changes.
     run.expectExitCode(0);
     oracle_corpus.add_args(b, run, corpus);
     selftest_step.dependOn(&run.step);

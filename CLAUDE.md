@@ -210,7 +210,7 @@ body or in the step's entry in design §8. A `NOT CAUGHT` means a test is missin
   `bench/log/log_count.zig` and `bench/template/template_count.zig` are the programs that `zig build
   instructions` counts, and
   `bench/log/log.zig` is `bench-log`.
-- `.github/workflows/` runs `tools/ci.sh` on each push (decision 19), the costs on request
+- `.github/workflows/` runs `tools/ci.sh` on each push to main and on each pull request (decision 19), the costs on request
   (decision 20), and every benchmark on each release tag (decision 85). A new check joins
   `tools/ci.sh`, never a workflow file.
 - `README.md` is an index, and the `README.md` of each module's folder holds its details: its
@@ -306,7 +306,9 @@ Change this section when a step adds or renames a command.
 - Build: `zig build`. `-Drelease` builds ReleaseSafe; ReleaseFast and ReleaseSmall are not
   offered, because assertions stay on in production. `-Dcrypto`, on by default in this build and
   off for a dependent, fetches chapulin and gives `stdx.crypto`; `-Dcrypto_keylog` builds chapulin
-  with `KEYLOG=on`, for tests that read a capture (`build/crypto.zig`, decision 87).
+  with `KEYLOG=on`, for tests that read a capture (`build/crypto.zig`, decision 87). The environment
+  variable `STDX_CPU` names the CPU to build for, as `-Dcpu` does, and also covers the tools that run
+  during the build. Only stdx's own build reads it.
 - Lint: `zig build lint`: cognitive complexity over `build.zig`, `bench`, `build`, `src` and `tools`, then
   the `tools/lint` rules: heap, io, cpu-probe (outside `platform`, only a test under `src/` calls
   `CpuFeatures.detect` or sets a thread's timing), determinism, unbounded-loop, relative-import,
@@ -524,7 +526,7 @@ Change this section when a step adds or renames a command.
   JSON. It builds ReleaseSafe: Zig 0.16.0's test runner does not compile in fuzz mode in Debug.
   Zig 0.16.0's `zig build --fuzz` exits 0 when a test fails while it is fuzzed, so a module fails
   when its log holds a line that begins `error: `, and the report writes the saved input in hex.
-  With no module named, it fuzzes one module on each CPU at once, each with a cache directory of its
+  With no module named, it fuzzes one module on each core at once, each with a cache directory of its
   own in `.zig-cache/fuzz/`.
   `tools/fuzz_check.sh`, which `tools/ci.sh` runs, checks that verdict with a stand-in `zig`.
   `tools/ci.sh` runs a short pass on every push, and the `fuzz` workflow a long one every night
@@ -673,11 +675,12 @@ Change this section when a step adds or renames a command.
   every program with `zig build -Doracles`, and writes the report. With a part, it runs that part's
   checks alone, and `tools/ci.sh --parts` lists the parts. `.github/workflows/main.yml` runs each part
   in a job of its own on each push to main and on each pull request, on Linux on x86-64 and aarch64
-  (decisions 19 and 26). The part `native` runs on main alone. It builds the unit tests for the
-  runner's own CPU, and the other parts build for the CPU that `STDX_CPU` names. A run on main starts
-  with no compiled output and keeps Zig's cache. A pull
-  request starts from that cache, and skips what passed on main with the same bytes. The lint
-  refuses `std.testing.random_seed` in `src/`, because `tools/ci.sh` fixes that seed for this. No job runs on
+  (decisions 19 and 26). The part `native` runs on main alone. It runs the unit tests and
+  the short fuzz pass, built for the runner's own CPU. The other parts build for the CPU that `STDX_CPU`
+  names, except the programs that state a CPU of their own. `tools/ci.sh` sets the variable on Linux. A
+  pull request starts from the newest Zig cache of main, and skips a compile, a test or a model check that
+  passed there with the same bytes. The fuzz runs, the Lean proofs and the differential checks run every
+  time. The lint refuses `std.testing.random_seed` in `src/`, because `tools/ci.sh` fixes that seed. No job runs on
   macOS, so a person runs `tools/ci.sh` on a Mac before each release. `tools/install_zig.sh` installs Zig 0.16.0 there, checked against a pinned SHA-256, and
   `tools/install_lean.sh` Lean 4.34.0 on the x86-64 Linux runner, where the Lean proofs run.
 - Charts: each release draws them (decision 85 as amended on 2026-11-26). On each release tag,

@@ -6,8 +6,8 @@
 //! Over every `.zig` file under `src/`, the rule flags a chain that starts with `std.time`,
 //! `std.Random` or `std.crypto.random` at a dot boundary. `std.time` is flagged whole, its unit
 //! constants included: a codec has no use for a duration. It also flags `random_seed` of
-//! `std.testing`: tools/ci.sh fixes that seed, so a test that read it would see one value forever
-//! (decision 19 as amended on 2026-12-29).
+//! `std.testing`: tools/ci.sh fixes that seed, so a test that reads it would get the same value in each
+//! run of CI (decision 19 as amended on 2026-12-29).
 //!
 //! What the rule cannot see: a pointer value turned into an integer, or uninitialised memory read.
 //! Neither is a name in `std`. Invariant 10 covers the second for history reads, and invariant
@@ -22,8 +22,8 @@ const pepegrillo = @import("pepegrillo");
 const lint = pepegrillo.lint;
 const forbidden_references = lint.rules.forbidden_references;
 
-/// A chain that starts with one of these at a dot boundary is a finding: the clock, the general
-/// pseudo-random generator, the system entropy source, and the seed of the build, which a test names
+/// A chain that starts with one of these at a dot boundary is a finding. They are the clock, the general
+/// pseudo-random generator, the system entropy source and the seed of the build. A test names that seed
 /// through `std` or through its own `testing`.
 const forbidden_prefixes = [_][]const u8{
     "std.time",

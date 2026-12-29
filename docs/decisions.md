@@ -1207,23 +1207,28 @@ last part lists what still waits on a ruling.
     - Amended on 2026-12-23: a new commit on a pull request cancels the runs of its older commits.
       Those runs held hosted runners that newer commits waited for. A run on main is never
       cancelled this way.
-    - Amended on 2026-12-29, after the owner asked for a faster CI and for test impact analysis. A run
-      took 49 to 66 minutes, with every check one after another in one job on each runner.
-      - `tools/ci.sh` groups its checks in parts: tests, proofs, fuzz and oracles. Each part has a
-        job of its own on each runner, and all of them run at once. No check is gone.
-      - The short fuzz pass fuzzes one module on each CPU at once. Zig 0.16.0 uses one thread for a
-        pass with a limit of runs, so the pass left three of the four CPUs idle.
+    - Amended on 2026-12-29, after the owner asked for a faster CI and for test impact analysis, which
+      runs only the tests that a change can affect. In runs 52573504355, 52585273642 and 52603632880, a
+      job took 49 to 66 minutes, with every check one after another.
+      - `tools/ci.sh` groups its checks in five parts: tests, native, proofs, fuzz and oracles. Each
+        part has a job of its own on each runner, and all of them run at once.
+      - The short fuzz pass fuzzes one module on each core at once. Zig 0.16.0 uses one thread for a
+        pass with a limit of runs, so the pass left three of the four cores idle.
       - Zig has no command that lists the tests that a change affects. Its build cache gives the same
         result: a test program that passed runs again only when a file that it is built from changed.
         `zig build` gives each run a new seed, which makes every test run again, so `tools/ci.sh` passes
         one seed.
-      - The hosted runners of one architecture have several CPUs, and Zig's cache holds nothing for
-        another CPU. So `tools/ci.sh` names one CPU for each architecture in `STDX_CPU`, which
-        build.zig reads. A fifth part, native, runs the unit tests built for the CPU of the runner.
-        It runs on main alone.
-      - A run on main starts with no compiled output and runs every check. It then keeps Zig's cache.
-        A pull request starts from that cache, so it skips a test or a proof that passed on main with
-        the same bytes. The fuzz runs, the Lean proofs and most differential checks run every time.
+      - A run on main starts with no compiled output, runs every check, and keeps Zig's cache. A pull
+        request starts from the newest cache of main, so it skips a test or a model check that passed on
+        main with the same bytes. The fuzz runs, the Lean proofs and the differential checks run every
+        time. A run on main never reads the cache, so its verdict is the one that counts.
+      - The hosted runners of one architecture have different CPU models, and Zig's cache holds nothing
+        for another model. In run 52617697905, five of eight jobs got a cache from another model. So
+        `tools/ci.sh` names one model for each architecture in `STDX_CPU`, which `build.zig` reads. The
+        part native runs the unit tests and the short fuzz pass built for the CPU of the runner. It runs
+        on main alone. The programs of the benchmarks build for the named model.
+      - Each run on main keeps about 3 GB, and GitHub holds 10 GB of caches for a repository. So a job on
+        main deletes the older entries.
 
     The alternative refused: every check run by hand, with each step's entry recording what was run.
     A check nobody runs between steps drifts, and the owner asked for CI.
