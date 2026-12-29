@@ -40,18 +40,23 @@ pub const Digest = struct {
         self.text_len = 0;
     }
 
+    /// Adds what the writer of the round trip leaves out to the hash with the places alone.
+    fn add_unwritten(self: *Digest, value: anytype) void {
+        std.hash.autoHashStrat(&self.with_places, value, .Deep);
+    }
+
     pub fn add(self: *Digest, event: xml.Event, offset: u64) !void {
         if (event == .text) {
             try testing.expect(event.text.len > 0);
             try testing.expect(std.unicode.utf8ValidateSlice(event.text));
+            if (self.text_len == 0) self.with_places.update(std.mem.asBytes(&offset));
             self.bytes(event.text);
             self.text_len += event.text.len;
             return;
         }
         self.end_text();
         self.with_places.update(std.mem.asBytes(&offset));
-        // The writer of the round trip writes no document type, and always the version.
-        if (event == .doctype or event == .xml_declaration) return;
+        if (event == .doctype) return self.add_unwritten(event.doctype);
         self.number(@intFromEnum(event));
         switch (event) {
             .start_element => |tag| {
@@ -60,6 +65,7 @@ pub const Digest = struct {
                 for (tag.attributes) |attribute| {
                     try self.name(attribute.name);
                     try self.field(attribute.value);
+                    self.add_unwritten(attribute.has_skipped_entity);
                 }
             },
             .end_element => |ended| {
@@ -75,8 +81,13 @@ pub const Digest = struct {
             .skipped_entity => |entity| {
                 self.has_skipped_entities = true;
                 try self.field(entity.name);
+                self.add_unwritten(entity.external_id);
             },
-            .text, .doctype, .xml_declaration, .needs_input => unreachable,
+            .xml_declaration => |declaration| {
+                try self.field(declaration.version);
+                self.add_unwritten(declaration);
+            },
+            .text, .doctype, .needs_input => unreachable,
         }
     }
 };

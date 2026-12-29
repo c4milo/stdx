@@ -10053,7 +10053,7 @@ last part lists what still waits on a ruling.
      - The document type gives the entities, the defaults of the attributes and their types. The parser
        reads the part of it inside the document alone.
      - A document of XML 1.1 names that version in its XML declaration. Its characters and its line ends differ,
-       so the parser rewrites its bytes before it reads them. It rewrites no document of XML 1.0.
+       so the parser rewrites its bytes before it reads them. XML 1.0 needs no such change.
 
      **How it stays safe.** An untrusted document can name files and addresses, and can expand to
      gigabytes.

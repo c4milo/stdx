@@ -40,10 +40,8 @@ pub fn add(b: *std.Build, comptime asking_build_zig: type, graph: Modules) void 
     const stand_in = b.createModule(.{ .root_source_file = b.path("src/compress/deflate/deflate_stand_in.zig"), .imports = &.{ platform, codec } });
     // The proofs of a container stand beside it, and read private functions of its module.
     for ([_][]const u8{ "zlib", "gzip" }, [_]*std.Build.Module{ graph.zlib, graph.gzip }) |name, library_module| {
-        const container = b.createModule(.{ .root_source_file = library_module.root_source_file });
-        for (library_module.import_table.keys(), library_module.import_table.values()) |import_name, module| {
-            container.addImport(import_name, if (std.mem.eql(u8, import_name, "deflate")) stand_in else module);
-        }
+        const container = copy_of(b, library_module);
+        container.addImport("deflate", stand_in);
         const run = sapo_build.add_proofs(b, sapo_dependency, .{
             .root_source_file = b.path(b.fmt("src/compress/{s}/{s}_proofs.zig", .{ name, name })),
             .imports = &.{ .{ .name = name, .module = container }, codec, hash },

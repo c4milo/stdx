@@ -21,10 +21,10 @@ pub const Error = error{
     InvalidName,
     /// An XML declaration that breaks its grammar (XML §2.8).
     InvalidXmlDeclaration,
-    /// Text, a second root element, or a second or late document type declaration outside the root element
-    /// (XML §2.8).
+    /// Text, a second root element, a second or late document type declaration, or another `<!`, outside the root
+    /// element (XML §2.8).
     ContentOutsideRoot,
-    /// A `<` with no valid markup after it (XML §2.4).
+    /// A `<!` in the root element that starts no comment and no CDATA section (XML §3.1).
     InvalidMarkup,
     /// `]]>` in text (XML §2.4).
     MisplacedCdataEnd,
@@ -104,10 +104,10 @@ pub fn explain(reason: Error) []const u8 {
         error.InvalidName => "invalid or missing name",
         error.InvalidXmlDeclaration => "invalid XML declaration",
         error.ContentOutsideRoot => "this is not allowed outside the root element",
-        error.InvalidMarkup => "invalid markup after '<'",
+        error.InvalidMarkup => "invalid markup after '<!'",
         error.MisplacedCdataEnd => "']]>' is not allowed in text",
         error.InvalidComment => "'--' is not allowed in a comment",
-        error.ReservedTarget => "'<?xml' is only allowed at the start of the document",
+        error.ReservedTarget => "'xml' is a reserved name, and an XML declaration is only allowed at the start of the document",
         error.InvalidTag => "invalid syntax in a tag",
         error.MismatchedEndTag => "the end tag does not match the element's start tag",
         error.DuplicateAttribute => "the tag has two attributes with the same name",
@@ -128,13 +128,13 @@ pub fn explain(reason: Error) []const u8 {
         error.DoctypeNotAllowed => "a document type declaration is not allowed",
         error.EntityLimitExceeded => "the entities and default attributes add too much text",
         error.EntitiesTooDeep => "too many entities are nested",
-        error.TokenTooLong => "the tag, comment or declaration is too long",
-        error.DecodedTextTooLong => "the attribute values, comment or processing instruction are too long",
+        error.TokenTooLong => "the tag, comment, processing instruction or declaration is too long",
+        error.DecodedTextTooLong => "the attribute values, comment, processing instruction or document type identifiers are too long",
         error.NamesTooLong => "the names and namespaces in use are too long",
         error.TooDeep => "too many elements are nested",
         error.TooManyAttributes => "the tag has too many attributes",
         error.TooManyNamespaces => "too many namespaces are declared",
-        error.TooManyDeclarations => "the document type has too many declarations",
+        error.TooManyDeclarations => "the declarations of the document type are too many, too large or too deeply nested",
     };
 }
 

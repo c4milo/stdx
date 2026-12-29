@@ -1,7 +1,7 @@
 # stdx.encoding.xml
 
-`stdx.encoding.xml` reads [XML](https://www.w3.org/TR/xml/). It gives a document as a run of events: the start
-of an element with its attributes, some text, the end of the element, and so on.
+`stdx.encoding.xml` reads [XML](https://www.w3.org/TR/xml/). It gives a document as a sequence of events. An
+event is the start of an element with its attributes, some text, the end of an element, and so on.
 
 The parser takes XML 1.0 and XML 1.1, with [namespaces](https://www.w3.org/TR/xml-names/). It takes a document
 whole or in pieces. It allocates nothing, opens no file, and says at which line and column a document is wrong.
@@ -103,8 +103,10 @@ fn count_elements(parser: *xml.Parser, input: *std.Io.Reader) !usize {
 
 ## Say where a document is wrong
 
-After an error, `position` gives the place of the mistake, or the start of the tag that holds it. `explain` gives
-the message:
+After an error, `position` gives the place of the mistake, or the start of the tag, comment, processing instruction
+or declaration that holds it. For an encoding that the parser does not support, or that differs from the declared
+one, it gives the start of the document. For a mistake inside an entity, it gives the place of the reference.
+`explain` gives the message:
 
 ```zig
 /// Reads a document to its end, and says where it is wrong.
@@ -151,7 +153,7 @@ build test` builds against this tree and runs.
 
 | Limit | Default | What it counts | Error |
 | --- | --- | --- | --- |
-| `token_len` | 16 KiB | The bytes of a tag, a comment or a declaration | `TokenTooLong` |
+| `token_len` | 16 KiB | The bytes of a tag, a comment, a processing instruction or a declaration | `TokenTooLong` |
 | `depth` | 256 | The elements that are open | `TooDeep` |
 | `attributes` | 256 | The attributes of a tag | `TooManyAttributes` |
 | `namespaces` | 64 | The namespace declarations in scope | `TooManyNamespaces` |
@@ -162,6 +164,9 @@ build test` builds against this tree and runs.
 
 `token_len` applies to a document in pieces, in UTF-16 or of XML 1.1. It may be 0 for a program that never calls
 `feed`. The parser then refuses UTF-16 and XML 1.1 with `TokenTooLong`. Text can be of any length.
+
+Two limits are fixed. At most 32 entities may be open inside each other, or the document gives `EntitiesTooDeep`. A
+content model may have at most 256 parentheses inside each other, or the document gives `TooManyDeclarations`.
 
 ## Untrusted documents
 
@@ -177,8 +182,8 @@ build test` builds against this tree and runs.
 
 - It does not validate. It reads the document type for the entities, the defaults of attributes and their
   types, but it does not check the elements against it.
-- It reads UTF-8 and UTF-16. UTF-16 needs its byte order mark. Any other encoding, such as ISO-8859-1, gives
-  `error.UnsupportedEncoding`.
+- It reads UTF-8 and UTF-16. UTF-16 needs its byte order mark. A document that declares another encoding,
+  such as ISO-8859-1, gives `error.UnsupportedEncoding`.
 - It does not read the external part of a document type. When a document has one, an attribute may miss its
   default, and nothing says so. A default can declare a namespace, so the namespace of a name can then be wrong.
   `Attribute.has_skipped_entity` tells when a value leaves an entity out. In the name of a namespace, such an
@@ -187,9 +192,13 @@ build test` builds against this tree and runs.
 
 `zig build xml-suite -Doracles` runs the
 [conformance test suite](https://www.w3.org/XML/Test/) of the W3C. The parser refuses 1,091 documents that
-are not well-formed, and takes 1,028 that are. The step does not judge 153 others: 88 are wrong only in an
-external entity, 33 have another encoding, and 32 have an error that a parser may ignore. It leaves out the 313
-tests of editions before the fifth.
+are not well-formed, and takes 1,028 that are. The step does not judge 153 others:
+
+- 88 are wrong only in an external entity.
+- 33 have another encoding.
+- 32 have an error that a parser may ignore.
+
+It leaves out the 313 tests of editions before the fifth.
 
 ## Performance
 

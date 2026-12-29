@@ -89,6 +89,12 @@ test "position names the start of each event, and the end of the document after 
     try testing.expectEqual(null, try parser.next());
 }
 
+test "position names the line feed of a text that starts with a line end of two bytes" {
+    for ([_][]const u8{ "<a>\r\nfoo</a>", "<a>\r\nfoo]bar</a>", "<a>\r\n</a>" }) |document| {
+        try log.expect_text_offset(document, 4);
+    }
+}
+
 test "position names a tag whose values hold references" {
     var storage: xml.Storage(.{}) = undefined;
     var parser: xml.Parser = .init(storage.memory(), log.options);
@@ -138,6 +144,28 @@ test "position names the last event after feed moved the bytes" {
     const before = parser.position();
     try testing.expect(parser.feed(document[fed..]) > 0);
     try testing.expectEqual(before, parser.position());
+}
+
+test "position stays when a program feeds before the parser asks for it" {
+    const document = "<!DOCTYPE a [<!ENTITY e '<c/>x<d>'>]>\n<a><b/>&e;</a>";
+    const first_len = document.len - "&e;</a>".len;
+    var storage: xml.Storage(.{}) = undefined;
+    var parser: xml.Parser = .init(storage.memory(), log.options);
+    _ = parser.feed(document[0..first_len]);
+    while ((try parser.next()).? != .start_element or parser.depth() < 2) {}
+    const tag_at = parser.position();
+    for (document[first_len..]) |byte| {
+        _ = parser.feed(&.{byte});
+        try testing.expectEqual(tag_at, parser.position());
+    }
+    try testing.expectEqualStrings("b", (try parser.next()).?.end_element.qualified);
+    try testing.expectEqual(tag_at, parser.position());
+    // The refusal is in the entity, so its place is that of the reference.
+    const reason = while (parser.next()) |_| {
+        _ = parser.feed(" ");
+    } else |reason| reason;
+    try testing.expectEqual(error.EntityNotNested, reason);
+    try testing.expectEqual(first_len, parser.position().offset);
 }
 
 test "the memory for names is free again after each element" {

@@ -135,7 +135,7 @@ fn libxml2_library(b: *std.Build, libxml2: *std.Build.Dependency, baseline: std.
     return b.addLibrary(.{ .name = "xml2", .linkage = .static, .root_module = root });
 }
 
-/// The parts of libxml2 beside its parser that a program may leave out, all left out.
+/// The configuration of libxml2: its parser and its threads, with no other optional part.
 fn libxml2_version(b: *std.Build, libxml2: *std.Build.Dependency) *std.Build.Step.ConfigHeader {
     const header = b.addConfigHeader(.{
         .style = .{ .cmake = libxml2.path("include/libxml/xmlversion.h.in") },

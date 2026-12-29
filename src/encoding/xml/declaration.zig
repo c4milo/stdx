@@ -20,8 +20,8 @@ pub const Declaration = struct {
     notation: ?[]const u8 = null,
     /// Whether the attribute has a type other than CDATA, so that its value loses spaces (XML §3.3.3).
     is_tokenized: bool = false,
-    /// Whether an entity is declared in parameter entities alone. In a document that says `standalone="yes"`, no reference
-    /// outside a parameter entity may name it (XML §4.1).
+    /// Whether an entity is declared in parameter entities alone. In a document that says
+    /// `standalone="yes"`, no reference outside a parameter entity may name it (XML §4.1).
     is_in_parameter_entity: bool = false,
 };
 

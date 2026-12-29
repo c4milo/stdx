@@ -57,6 +57,6 @@ fn find_pair(comptime run: scan.Run, source: []const u8, start: usize, second: u
 
 /// `parser_value.without_returns` into `Memory.decoded_text`.
 fn without_returns(self: *Parser, source: []const u8) refusal.Error![]const u8 {
-    var out: parser_value.Output = .{ .buffer = self.memory.decoded_text, .full_error = error.DecodedTextTooLong };
+    var out = parser_value.decoded_text(self, 0);
     return parser_value.without_returns(self, source, &out);
 }

@@ -148,7 +148,7 @@ pub fn proof_xml_eql() void {
         const place = sapo.any(usize);
         sapo.assume(place < len);
         if (scan.eql(&left, &right)) {
-            sapo.assert(left[place] == right[place], "eql finds no two names the same that differ");
+            sapo.assert(left[place] == right[place], "names that eql calls the same have the same bytes");
         }
         sapo.assert(scan.eql(&left, &left), "a name is the same as itself");
     }

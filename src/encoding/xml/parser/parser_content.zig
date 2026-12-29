@@ -52,7 +52,7 @@ fn fail_program(self: *Parser, reason: TokenError) refusal.Error!?Event {
 /// The next event of the content.
 ///
 /// This function builds each common event itself, where the program reads it. An event that another function gives
-/// back is copied, and the copy waits for the stores of its fields.
+/// back is copied.
 pub fn next(comptime caller: Caller, self: *Parser) caller.Result() {
     if (caller == .program and !self.can_use_fast_path) return self.next_slow();
     assert(self.element_count > 0);
@@ -60,7 +60,7 @@ pub fn next(comptime caller: Caller, self: *Parser) caller.Result() {
         self.is_empty_element = false;
         return .{ .end_element = close(self) };
     }
-    self.start_token();
+    self.note_token(self.cursor.at);
     const source = self.view();
     const at = self.cursor.at;
     if (!has_two_bytes(self, source, at)) return next_uncommon(caller, self, source, at);
@@ -100,6 +100,8 @@ inline fn whole_text(self: *Parser, source: []const u8, at: usize) ?[]const u8 {
     const start = at + @intFromBool(is_line_end);
     const end = scan.run_end(.text, source, start);
     if (end == start or !ends_text(self, source, end)) return null;
+    // The line feed is the first byte of the text, as it is where `text` reads it.
+    if (is_line_end) self.note_token(start);
     self.cursor.at = end;
     return source[start..end];
 }

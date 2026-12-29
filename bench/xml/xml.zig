@@ -4,7 +4,7 @@
 //! before (decision 20).
 //!
 //! stdx, expat and quick-xml give events. pugixml, libxml2 and roxmltree build a tree, and simdxml builds an index.
-//! Each one frees it inside the time. docs/benchmarks.md says which checks each parser leaves out.
+//! Each one frees it inside the time. docs/benchmarks.md says how much work each parser does.
 //!
 //! Usage: `bench_xml <name>=<file>...`. It prints Markdown tables to standard output.
 
@@ -47,7 +47,7 @@ extern fn bench_roxmltree_parse(source: [*]const u8, len: usize) callconv(.c) bo
 var storage: xml.Storage(.{}) = undefined;
 var features: platform.CpuFeatures = .{};
 
-/// Reads the length of each name, value and text, as a program looks at each event at least.
+/// Reads the length of each name, value and text, so that the compiler keeps the work.
 inline fn read(event: xml.Event) usize {
     switch (event) {
         .start_element => |tag| {

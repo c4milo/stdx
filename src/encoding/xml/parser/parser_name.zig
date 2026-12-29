@@ -59,7 +59,7 @@ fn starts_with_name(text: []const u8) bool {
 /// The end of the name that starts at `start`. A byte always follows it in `source`.
 pub fn name_end(self: *Parser, source: []const u8, start: usize) TokenError!usize {
     if (start == source.len) return error.NeedsMore;
-    // XML §2.3, production 5: a name starts with fewer characters than it goes on with.
+    // XML §2.3, production 5: fewer characters may start a name than may follow in it.
     if (!starts_with_name(source[start..])) return self.refuse(start, error.InvalidName);
     return token_end(source, start);
 }

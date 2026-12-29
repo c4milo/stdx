@@ -98,6 +98,8 @@ test "a control character that XML 1.1 refuses ends the text" {
 /// Bytes that make every case of the rules in a short text, whole characters or not.
 const drawn_bytes = "a\r\n\x7F\xC2\x85\x9F\xA0\xE2\x80\xA8";
 const drawn_len_max = 5;
+/// The number of texts of up to `drawn_len_max` of those bytes that hold a line feed once they are rewritten.
+const short_texts_with_line_ends = 2001;
 
 /// The rules of XML 1.1 §2.11 and §2.2 as they read, one character at a time.
 fn rewrite_plainly(text: []const u8, output: *[drawn_len_max]u8) !Rewritten {
@@ -126,7 +128,7 @@ fn drawn_text(number: usize, storage: *[drawn_len_max]u8, len: usize) []u8 {
 }
 
 test "each short text of the bytes that the rules name is rewritten as the rules read" {
-    var tried: usize = 0;
+    var with_line_ends: usize = 0;
     for (0..drawn_len_max + 1) |len| {
         for (0..std.math.pow(usize, drawn_bytes.len, len)) |number| {
             var storage: [drawn_len_max]u8 = undefined;
@@ -135,8 +137,8 @@ test "each short text of the bytes that the rules name is rewritten as the rules
             const plain = rewrite_plainly(text, &expected) catch continue;
             try testing.expectEqual(plain, rewrite(text, 0));
             try testing.expectEqualStrings(expected[0..plain.len], text[0..plain.len]);
-            tried += 1;
+            with_line_ends += @intFromBool(std.mem.find(u8, text[0..plain.len], "\n") != null);
         }
     }
-    try testing.expect(tried > drawn_bytes.len * drawn_bytes.len);
+    try testing.expectEqual(short_texts_with_line_ends, with_line_ends);
 }

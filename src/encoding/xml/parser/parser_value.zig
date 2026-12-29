@@ -35,10 +35,15 @@ pub const Output = struct {
     }
 };
 
+/// The part of `Memory.decoded_text` after the first `used_len` bytes.
+pub fn decoded_text(self: *Parser, used_len: usize) Output {
+    return .{ .buffer = self.memory.decoded_text[used_len..], .full_error = error.DecodedTextTooLong };
+}
+
 /// Writes the value that starts at `start`, after its quote, and gives the place of the quote that ends it.
 pub fn decode(self: *Parser, source: []const u8, start: usize, quote: u8, out: *Output) TokenError!usize {
     assert(quote == '"' or quote == '\'');
-    const token_at = self.token_at;
+    const token_at = self.input.token_at;
     const outer_count = self.open_entity_count;
     var cursor: Cursor = .{ .source = source, .at = start };
     var is_inside = false;
@@ -54,7 +59,7 @@ pub fn decode(self: *Parser, source: []const u8, start: usize, quote: u8, out: *
         try append_run(&cursor, if (is_inside) null else quote, out);
     }
     // A refusal in the value names its reference, and what follows names the token again.
-    self.token_at = token_at;
+    self.input.token_at = token_at;
     return cursor.at;
 }
 
@@ -99,7 +104,7 @@ fn append_reference(self: *Parser, cursor: *Cursor, is_inside: bool, out: *Outpu
         // XML §4.3.2: a reference that starts in an entity ends in it.
         return if (reason == error.NeedsMore and is_inside) error.EntityNotNested else reason;
     };
-    if (self.open_entity_count == 0) self.token_at = cursor.at;
+    self.note_token(cursor.at);
     cursor.at = reference.end;
     const name = switch (reference.target) {
         .character => |code_point| return out.append_character(code_point),

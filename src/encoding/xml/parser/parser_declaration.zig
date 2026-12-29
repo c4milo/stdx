@@ -283,14 +283,14 @@ fn read_default_value(scanner: *Scanner, out: *parser_value.Output) TokenError!b
     if (try scanner.take("#REQUIRED") or try scanner.take("#IMPLIED")) return false;
     if (try scanner.take("#FIXED")) try scanner.require_spaces();
     const start = scanner.at + 1;
-    const literal = try scanner.literal();
+    _ = try scanner.literal();
     if (takes_declarations(self)) {
         // The literal ends at the first quote, and so does its value.
         _ = try parser_value.decode(self, scanner.source, start, scanner.source[scanner.at - 1], out);
         // XML §4.1, Entity Declared: the declaration of an entity stands before a default that names it.
         if (out.has_skipped_entity) return self.refuse(start, error.UndeclaredEntity);
     } else {
-        try check_unused_default(self, scanner.source[0 .. start + literal.len + 1], start);
+        try check_unused_default(self, scanner.source[0..scanner.at], start);
     }
     return true;
 }

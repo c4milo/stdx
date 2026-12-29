@@ -35,6 +35,9 @@ pub const Encoding = enum {
     }
 };
 
+/// `Input.token_at` when `Input.moved_position` has the place.
+const token_moved = std.math.maxInt(usize);
+
 pub const Input = struct {
     features: platform.CpuFeatures,
     /// `Memory.input`.
@@ -64,6 +67,10 @@ pub const Input = struct {
     /// The last place that `position` gave, and where it stands in the cursor's source.
     counted: refusal.Position = .{},
     counted_at: usize = 0,
+    /// Where the last token of the document starts, or the mistake in it, in the cursor's source, or `token_moved`.
+    token_at: usize = 0,
+    /// The place of the last token, once its bytes left the cursor's source.
+    moved_position: refusal.Position = .{},
 
     /// Takes a whole document.
     pub fn start(self: *Input, document: []const u8) void {
@@ -169,7 +176,7 @@ pub const Input = struct {
         return bytes.len;
     }
 
-    /// Makes the character that the last piece cut whole, a byte at a time, and gives the bytes that it took.
+    /// Completes the character that the last piece cut, a byte at a time, and gives the bytes that it took.
     fn finish_character(self: *Input, bytes: []const u8, endian: std.builtin.Endian) usize {
         var taken: usize = 0;
         while (self.carry_len > 0 and taken < bytes.len and !self.has_invalid_utf16) : (taken += 1) {
@@ -241,15 +248,22 @@ pub const Input = struct {
         return self.counted;
     }
 
-    /// Counts the bytes before the cursor, which leave its source.
+    /// The place of the last token.
+    pub fn token_position(self: *Input, source: []const u8) refusal.Position {
+        return if (self.token_at == token_moved) self.moved_position else self.position(source, self.token_at);
+    }
+
+    /// Counts the bytes before the cursor, which leave its source, and keeps the place of the last token.
     fn pass(self: *Input, cursor: *const Cursor) void {
+        self.moved_position = self.token_position(cursor.source);
+        self.token_at = token_moved;
         self.base_position = self.position(cursor.source, cursor.at);
         self.counted = self.base_position;
         self.counted_at = 0;
     }
 
-    /// Moves the bytes that the parser did not read to the front of the buffer, when at least as many read bytes
-    /// come before them or when the buffer is full.
+    /// Moves the unread bytes to the front of the buffer in two cases. The buffer is full, or at least as many read
+    /// bytes come before them.
     fn make_space(self: *Input, cursor: *Cursor) void {
         const left = self.filled - cursor.at;
         const is_full = self.buffer.len - self.filled < constants.character_len_max;
