@@ -1,10 +1,10 @@
 //! Start tags and their attributes (XML §3.1).
 
 const std = @import("std");
-const assert = std.debug.assert;
 const constants = @import("../constants.zig");
 const Declaration = @import("../declaration.zig").Declaration;
 const event_module = @import("../event.zig");
+const namespace_rules = @import("../namespace.zig");
 const Parser = @import("parser.zig").Parser;
 const parser_name = @import("parser_name.zig");
 const parser_namespace = @import("parser_namespace.zig");
@@ -19,8 +19,8 @@ pub const Tag = struct {
     count: usize = 0,
     /// The bytes of `Memory.decoded_text` that hold values.
     text_len: usize = 0,
-    /// The hashes of the names in the tag, one bit for each value of `name_hash_bit`. A name whose bit is not set is
-    /// not in the tag.
+    /// The hashes of the names in the tag, one bit for each value of `namespace_rules.name_hash_bit`. A name whose bit
+    /// is not set is not in the tag.
     seen_names: u64 = 0,
     is_empty: bool = false,
     has_prefix: bool = false,
@@ -87,8 +87,8 @@ inline fn read_simple_attributes(self: *Parser, source: []const u8, tag: *Tag) v
         if (!std.mem.eql(u8, source[name_at + name_len ..][0..equals_quote.len], equals_quote)) break;
         const value_at = name_at + name_len + equals_quote.len;
         const end = scan.run_end(.double_quoted, source, value_at);
-        const bit = name_hash_bit(name);
-        if (end == source.len or source[end] != '"' or seen_names & bit != 0 or parser_namespace.is_declaration(.{ .qualified = name })) break;
+        const bit = namespace_rules.name_hash_bit(name);
+        if (end == source.len or source[end] != '"' or seen_names & bit != 0 or namespace_rules.is_declaration(.{ .qualified = name })) break;
         const attribute = &attributes[count];
         attribute.name.qualified = name;
         attribute.name.local_start = 0;
@@ -150,7 +150,7 @@ pub inline fn is_quote(byte: u8) bool {
 
 /// Refuses a second attribute of one name. Names with other hashes differ, so most tags compare no name.
 inline fn check_unique(self: *Parser, name: []const u8, tag: *Tag, at: usize) TokenError!void {
-    const bit = name_hash_bit(name);
+    const bit = namespace_rules.name_hash_bit(name);
     if (tag.seen_names & bit != 0) {
         for (self.memory.attributes[0..tag.count]) |attribute| {
             // XML §3.1, Unique Att Spec.
@@ -160,22 +160,11 @@ inline fn check_unique(self: *Parser, name: []const u8, tag: *Tag, at: usize) To
     tag.seen_names |= bit;
 }
 
-/// Odd numbers that give the common names of one tag different hashes, as `id`, `class` and `href`.
-const last_byte_factor = 5;
-const len_factor = 11;
-
-/// A bit for the hash of a name, from its length and two of its bytes.
-pub inline fn name_hash_bit(name: []const u8) u64 {
-    assert(name.len > 0);
-    const mixed = name[0] ^ (name[name.len - 1] *% last_byte_factor) ^ @as(u8, @truncate(name.len *% len_factor));
-    return @as(u64, 1) << @as(u6, @truncate(mixed));
-}
-
 /// Counts an attribute that stands in the parser's memory.
 inline fn note(tag: *Tag, name: event_module.Name) void {
     tag.count += 1;
     if (name.local_start > 0) tag.has_prefix = true;
-    if (parser_namespace.is_declaration(name)) tag.declares_namespace = true;
+    if (namespace_rules.is_declaration(name)) tag.declares_namespace = true;
 }
 
 /// Adds the defaults that the document type gives to the element's attributes, and takes the extra spaces from
@@ -183,7 +172,7 @@ inline fn note(tag: *Tag, name: event_module.Name) void {
 fn apply_declarations(self: *Parser, element: []const u8, tag: *Tag) TokenError!void {
     const given_count = tag.count;
     for (self.declarations.attributes_of(element)) |*declaration| {
-        const is_likely_given = tag.seen_names & name_hash_bit(declaration.name) != 0;
+        const is_likely_given = tag.seen_names & namespace_rules.name_hash_bit(declaration.name) != 0;
         const given = if (is_likely_given) find(self.memory.attributes[0..given_count], declaration.name) else null;
         if (given) |attribute| {
             if (declaration.is_tokenized) try tokenize(self, attribute, tag);

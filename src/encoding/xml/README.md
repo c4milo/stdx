@@ -1,10 +1,10 @@
 # stdx.encoding.xml
 
-`stdx.encoding.xml` reads [XML](https://www.w3.org/TR/xml/). It gives a document as a sequence of events. An
-event is the start of an element with its attributes, some text, the end of an element, and so on. It also reads a
-document into your Zig structs.
+`stdx.encoding.xml` reads and writes [XML](https://www.w3.org/TR/xml/). It gives a document as a sequence of
+events. An event is the start of an element with its attributes, some text, the end of an element, and so on. It also
+reads a document into your Zig structs, and writes one from them.
 
-The parser takes XML 1.0 and XML 1.1, with [namespaces](https://www.w3.org/TR/xml-names/). It takes a document
+It takes XML 1.0 and XML 1.1, with [namespaces](https://www.w3.org/TR/xml-names/). It reads and writes a document
 whole or in pieces. It allocates nothing, opens no file, and says at which line and column a document is wrong.
 
 ## Read a document
@@ -221,8 +221,142 @@ fn check(parser: *xml.Parser, output: *std.Io.Writer) !void {
 For an `<item>` that a `</order>` ends, it writes `line 2, column 16: the end tag does not match the element's
 start tag`.
 
+## Write structs as a document
+
+`encode_value` writes a struct as a document, by the same names that `decode_value` reads. `"orders"` is the name of
+the root element, and the option `namespace` is its namespace:
+
+```zig
+    var document_bytes: [4096]u8 = undefined;
+    const order: Order = .{ .id = 7, .items = &.{"bread & butter"}, .note = null };
+    const new_orders: Orders = .{ .orders = &.{order} };
+    const new_document = try xml.encode_value(Orders, "orders", &new_orders, &document_bytes, .{ .features = features, .namespace = orders_namespace });
+```
+
+`new_document` is this text:
+
+```text
+<?xml version="1.0" encoding="UTF-8"?><orders xmlns="urn:example:orders"><order id="7"><item>bread &amp; butter</item></order></orders>
+```
+
+The encoder leaves out an optional that is null, an empty text of the kind `.text`, and a list with no items.
+`decode_value` then gives the field its default value, or a null, an empty text or an empty list when it has none. So
+a null, an empty text or an empty list does not come back when the field has another default. An empty text of the
+kind `.text` in an optional comes back as null when the field has no other default. A list with `item_name` keeps its
+own element when it has no items. An attribute with a namespace gets a prefix and its declaration, but the prefix
+`xml` needs no declaration. The attributes of one element that share a namespace share both.
+
+`encode_value` gives an error for a value that XML cannot hold, such as a string with the character U+0000. A document
+that does not fit in the buffer gives `error.NoSpaceLeft`. To know which field was refused, use a `ValueEncoder`. After an
+error, `failed_field()` gives the name of the field, or null for the root element.
+
+`ValueEncoder(T)` also writes a struct in pieces:
+
+1. Declare one as `undefined`, and call `init` with the name of the root element and the options. Do not move it after
+   that.
+2. Call `encode` with a pointer to the value and a buffer, and send the bytes that it wrote. Call it again with the same
+   value until its `status` is `.done`. Do not change the value before that.
+
+## Write a document without structs
+
+A `DocumentWriter` has a method for each part of a document. It keeps the names of the open elements in memory that
+the program gives:
+
+```zig
+/// The memory of an encoder. This document has two elements inside each other.
+var encoder_storage: xml.EncoderStorage(.{ .depth = 2 }) = undefined;
+```
+
+```zig
+    var writer: xml.DocumentWriter = .init(&document_bytes, encoder_storage.memory(), .{ .features = features });
+    try writer.start_element("policy");
+    try writer.attribute("xmlns:x", "urn:example:policy");
+    try writer.attribute("x:state", "on");
+    try writer.text_element("rule", "size < 10");
+    try writer.start_element("default");
+    try writer.end_element();
+    try writer.end_element();
+    const policy = writer.written();
+```
+
+The methods that write a part are `doctype`, `start_element`, `attribute`, `text`, `end_element`, `text_element`,
+`comment` and `processing_instruction`. `write` takes a `Token` in place of these. `text_element` writes an element
+that holds a text alone. The attributes of an element come directly after its `start_element`.
+
+To put an element in a namespace, write the attribute `xmlns` with the namespace as its value. To use a prefix `x`, name
+the element `x:policy`, and write the attribute `xmlns:x`. The prefix `xml` needs no declaration.
+
+A document that does not fit gives `error.NoSpaceLeft`. `written` gives the whole document. It stops the program when the
+root element has not ended, or when a call gave an error. `document_bytes` is the buffer of the example before, so the
+first document is gone.
+
+`policy` is this text:
+
+```text
+<?xml version="1.0" encoding="UTF-8"?><policy xmlns:x="urn:example:policy" x:state="on"><rule>size &lt; 10</rule><default/></policy>
+```
+
+## Write a document to a stream
+
+An `Encoder` writes a document of any length, one `Token` after another. Each method that writes a part, except
+`text_element`, has a member of `Token`. `encode` writes as much of a token as the output holds. When its status is
+`needs_space`, call it again with the same token:
+
+```zig
+/// Writes one token. The stream sends what its buffer holds each time that it is full.
+fn write_token(encoder: *xml.Encoder, output: *std.Io.Writer, token: xml.Token) !void {
+    while (true) {
+        const progress = try encoder.encode(token, try output.writableSliceGreedy(1));
+        output.advance(progress.written);
+        if (progress.status == .done) return;
+    }
+}
+```
+
+```zig
+/// Writes the tokens of a document of any length to a stream.
+fn write_names(encoder: *xml.Encoder, output: *std.Io.Writer, names: []const []const u8) !void {
+    try write_token(encoder, output, .{ .start_element = "names" });
+    for (names) |name| {
+        try write_token(encoder, output, .{ .start_element = "name" });
+        try write_token(encoder, output, .{ .text = name });
+        try write_token(encoder, output, .end_element);
+    }
+    try write_token(encoder, output, .end_element);
+}
+```
+
+`stream` is a `*std.Io.Writer` with a buffer. After the last token, flush it:
+
+```zig
+    var encoder: xml.Encoder = .init(encoder_storage.memory(), .{ .features = features, .xml_declaration = false });
+    try write_names(&encoder, stream, &.{ "Ada & Grace", "Edsger" });
+    try stream.flush();
+```
+
+The stream then has this text:
+
+```text
+<names><name>Ada &amp; Grace</name><name>Edsger</name></names>
+```
+
+A prefix with no declaration gives its error at the token after the tag, since a declaration can follow the name that
+uses it. An error is final: each later call gives the same error. The stream may already have sent the start of the
+document, so close the connection, or tell the receiver in another way.
+
 Each example is an excerpt of [`tools/consumer/xml.zig`](../../../tools/consumer/xml.zig), a program that `zig
 build test` builds against this tree and runs.
+
+## Options of the encoders
+
+- `xml_declaration`: write `<?xml version="1.0" encoding="UTF-8"?>` first. It is on by default. XML 1.1 requires it, so
+  `init` stops the program when it is false for that version.
+- `version`: `.@"1.0"` or `.@"1.1"`. A document of XML 1.1 can also hold the control characters that XML 1.0
+  refuses, except U+0000. These are the ones below U+0020 other than the tab, the line feed and the carriage return. Few
+  programs read such a document.
+- `namespaces`, for `Encoder` and `DocumentWriter`: check prefixes and declarations. It is on by default. Without it, a
+  colon is a character of a name like another.
+- `namespace`, for `encode_value` and `ValueEncoder`: the namespace of the root element. By default it has none.
 
 ## What it holds
 
@@ -234,12 +368,16 @@ build test` builds against this tree and runs.
 - `Parser.notation` and `Parser.unparsed_entity`: what the document type declares under a name.
 - `decode_value` and `ValueDecoder`: read a whole document, or one element, into a struct. `Fields`, `FieldOptions`
   and `NameStyle` map the fields of a struct to names in the document.
+- `encode_value` and `ValueEncoder`: write a struct as a document, whole or in pieces.
+- `DocumentWriter`: writes a document into one buffer, with a method for each part.
+- `Encoder`: writes a document in pieces, one `Token` after another.
+- `EncoderStorage(limits)`: the memory of an `Encoder` or a `DocumentWriter`.
 - `Event`: a union of the parts of a document. `Name` has a prefix, a local name and a namespace, and
   `Name.is` compares the last two.
 - `Storage(limits)`: the memory for the limits that you choose. With the default limits it takes 140 KiB, and
   98 KiB with no memory for a document type.
 - `Error` and `explain`: why a document is refused, and the message for it. `ValueDecodeError` adds the errors of a
-  document that does not fit the struct.
+  document that does not fit the struct. `EncodeError` and `ValueEncodeError` say why a token or a value is refused.
 
 ## Its rules
 
@@ -248,6 +386,23 @@ build test` builds against this tree and runs.
   text.
 - `set_input` makes no copy of a document of XML 1.0 in UTF-8.
 - A column counts bytes of UTF-8, and a line ends at a line feed.
+
+What the encoder writes, the parser reads back as the same names, values and texts:
+
+- In a text and in the value of an attribute, it writes `&`, `<`, `>` and a carriage return as references. In a value,
+  it also writes a quote, a tab and a line feed as references. A parser would read most of them as markup or as other
+  white space. The sequence `]]>` is not allowed in a text, so each `>` is a reference.
+- In XML 1.1, it also writes the other control characters and U+2028 as references.
+- A comment and a processing instruction cannot hold a reference. So a carriage return in one gives an error, and in
+  XML 1.1 each of those other characters does too.
+- It refuses what XML cannot hold, and `EncodeError` has an error for each case. Examples are the character U+0000, a
+  name with a space, two attributes of one name, and a prefix with no declaration.
+- A struct that can never be written does not compile, such as one with a field whose name is not a name
+  of XML. A name with a colon does not compile either. So give `decode_value` a parser that applies namespaces, as it does
+  by default, when the document has prefixes.
+- A token in a place that XML does not allow, such as a text outside the root element, is a mistake of the program.
+  It stops the program.
+- It adds no white space between elements, since a parser would read it as text.
 
 ## Limits
 
@@ -270,7 +425,13 @@ build test` builds against this tree and runs.
 Two limits are fixed. At most 32 entities may be open inside each other, or the document gives `EntitiesTooDeep`. A
 content model may have at most 256 parentheses inside each other, or the document gives `TooManyDeclarations`.
 
-A struct for `ValueDecoder` may have at most 128 fields, or the program does not compile.
+An encoder has the limits of `EncoderLimits`: `depth`, `attributes`, `namespaces` and `names_len`. Each has the
+default and the error of the table. In `names_len`, the names of attributes count for one tag alone. `ValueEncoder`
+needs no memory from the program, and writes at most 64 structs and lists inside each other. A deeper value gives
+`TooDeep`.
+
+A struct for `ValueDecoder` or `ValueEncoder` may have at most 128 fields, and an integer at most 128 bits. A type
+that passes one of them does not compile.
 
 ## Untrusted documents
 
@@ -292,7 +453,8 @@ A struct for `ValueDecoder` may have at most 128 fields, or the program does not
   default, and nothing says so. A default can declare a namespace, so the namespace of a name can then be wrong.
   `Attribute.has_skipped_entity` tells when a value leaves an entity out. In the name of a namespace, such an
   entity gives `error.SkippedEntityInNamespace`.
-- It does not write XML.
+- It writes UTF-8 alone. A document type that it writes has no declarations inside it. It writes no `<![CDATA[`, and
+  no spaces that indent the elements.
 
 `zig build xml-suite -Doracles` runs the
 [conformance test suite](https://www.w3.org/XML/Test/) of the W3C. The parser refuses 1,091 documents that

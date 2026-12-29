@@ -1,6 +1,7 @@
 //! The declarations inside a document type declaration (XML §3.2, §3.3, §4.2, §4.7).
 
 const std = @import("std");
+const characters = @import("../characters.zig");
 const declaration = @import("../declaration.zig");
 const ExternalId = @import("../event.zig").ExternalId;
 const Parser = @import("parser.zig").Parser;
@@ -168,7 +169,7 @@ fn read_public_id(scanner: *Scanner, out: *parser_value.Output) TokenError![]con
     const literal = try scanner.literal();
     const out_start = out.len;
     for (literal) |byte| {
-        if (!is_public_character(byte)) {
+        if (!characters.is_public_character(byte)) {
             scanner.at = start;
             // XML §2.3, production 13.
             return scanner.refuse();
@@ -177,11 +178,6 @@ fn read_public_id(scanner: *Scanner, out: *parser_value.Output) TokenError![]con
     }
     out.len = out_start + parser_value.collapse_spaces(out.buffer[out_start..out.len]);
     return out.buffer[out_start..out.len];
-}
-
-fn is_public_character(byte: u8) bool {
-    if (std.ascii.isAlphanumeric(byte)) return true;
-    return std.mem.indexOfScalar(u8, " \r\n-'()+,./:=?;!*#@$_%", byte) != null;
 }
 
 /// XML §4.7, production 82.

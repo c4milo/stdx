@@ -1,7 +1,7 @@
 //! `zig build bench-xml -Doracles`: how fast the `xml` module and six other parsers read whole documents
-//! (decision 109, design §8 step 81). The timing is bench/timing/timing.zig's: each number is the median of
-//! `timing.run_count` runs with the spread, and every parser runs in each round, from one place later than the round
-//! before (decision 20).
+//! (decision 109, design §8 step 81). It then times how fast the module and two other libraries write them
+//! (xml_writer.zig). The timing is bench/timing/timing.zig's: each number is the median of `timing.run_count` runs with
+//! the spread. Every parser or writer runs in each round, from one place later than the round before (decision 20).
 //!
 //! stdx, expat and quick-xml give events. pugixml, libxml2 and roxmltree build a tree, and simdxml builds an index.
 //! Each one frees it inside the time. docs/benchmarks.md says how much work each parser does.
@@ -13,6 +13,7 @@ const builtin = @import("builtin");
 const documents = @import("xml_documents.zig");
 const platform = @import("platform");
 const timing = @import("timing");
+const xml_writer = @import("xml_writer.zig");
 const xml = @import("xml");
 
 const document_len_max = 1 << 22;
@@ -83,6 +84,8 @@ fn parse_stdx_pieces(source: [*]const u8, len: usize) callconv(.c) bool {
     return true;
 }
 
+const Source = struct { name: []const u8, text: []const u8 };
+
 const Call = struct {
     parse: Parse,
     source: []const u8,
@@ -110,14 +113,18 @@ pub fn main(init: std.process.Init) !void {
     try output.writeAll("## Parsing, MB/s\n\n| Document | Bytes |");
     for (parsers) |parser| try output.print(" {s} |", .{parser[0]});
     try output.writeAll("\n| --- | --- |" ++ " --- |" ** parsers.len ++ "\n");
+    var sources: std.ArrayList(Source) = .empty;
     for (documents.documents) |document| {
-        try time_document(init.io, output, document.name, try documents.generate(arena, document));
+        try sources.append(arena, .{ .name = document.name, .text = try documents.generate(arena, document) });
     }
     for (arguments[1..]) |argument| {
         const name, const path = std.mem.cutScalar(u8, argument, '=') orelse return error.Usage;
-        const source = try std.Io.Dir.cwd().readFileAlloc(init.io, path, arena, .limited(document_len_max));
-        try time_document(init.io, output, name, source);
+        const text = try std.Io.Dir.cwd().readFileAlloc(init.io, path, arena, .limited(document_len_max));
+        try sources.append(arena, .{ .name = name, .text = text });
     }
+    for (sources.items) |source| try time_document(init.io, output, source.name, source.text);
+    try xml_writer.write_heading(output, features);
+    for (sources.items) |source| try xml_writer.time_document(init.io, arena, output, source.name, source.text);
     try output.flush();
 }
 

@@ -17,9 +17,9 @@ const latin_lead = 0xC2;
 /// The line ends that XML 1.0 does not have (XML 1.1 §2.11).
 const separator = "\u{2028}";
 const next_line = "\u{85}";
-/// The second byte of U+009F, the last control character.
-const control_max = 0x9F;
-const delete = 0x7F;
+/// The second byte in UTF-8 of U+009F, the last control character. It equals the code point.
+const control_max = constants.c1_last;
+const delete = constants.delete;
 
 /// Writes each of the line ends U+0085 and U+2028 from `start` on as a line feed, in place (XML 1.1 §2.11). The
 /// parser reads a carriage return and a line feed after it as one line end, which is right for U+0085. Before

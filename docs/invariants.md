@@ -430,3 +430,16 @@ check lands with its step.
   must give a value into pieces of each length. It also gives the whole document storage of each length up to 4 KiB, at
   eight alignments. Step 82.
 - **Violation.** A string that is a slice of an event, which the next piece overwrites.
+
+### INV-27: the parser reads back what `xml`'s encoder writes
+
+- **Claim.** `Encoder` either refuses a token with an error, or the parser reads the finished document back as the same
+  tokens. This holds for a parser with the same option `namespaces`, that takes a document type and has enough
+  memory. The parser can cut a text in other places, and gives no event for an empty text. The bytes of the document
+  do not depend on how much space each call of `encode` had. After an error, each later call gives the same error.
+- **Mechanism.** The encoder checks the bytes of a token before it writes one of them, by the parser's own tables of characters
+  and rules of namespaces. It checks the prefixes of a tag at the token after the tag, since a declaration can follow
+  its use. It writes a reference for each character that the parser would change (decision 111).
+- **Check.** Fuzz property and seeded check: `src/encoding/xml/encoder/encoder_fuzz_test.zig` draws tokens, writes them
+  whole and in pieces, and compares what the parser gives. Step 83.
+- **Violation.** A carriage return that stands in the document as itself, which the parser reads as a line feed.

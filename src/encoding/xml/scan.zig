@@ -32,12 +32,32 @@ inline fn whole(source: []const u8, at: usize) Block {
     return @as(*align(1) const Block, @ptrCast(source[at..][0..block_len])).*;
 }
 
+/// A name or a value that a program writes is often shorter than a block, so this reads words and not bytes.
 fn load_end(source: []const u8, at: usize) Block {
-    @branchHint(.unlikely);
-    var bytes: [block_len]u8 = @splat(0);
     const left = source[@min(at, source.len)..];
-    for (bytes[0..left.len], left) |*byte, value| byte.* = value;
-    return bytes;
+    const word_len = @sizeOf(u64);
+    var words: [block_len / word_len]u64 = @splat(0);
+    if (left.len >= word_len) {
+        words[0] = read_little(u64, left, 0);
+        // The last word, without the bytes that the first one holds.
+        if (left.len > word_len) words[1] = read_little(u64, left, left.len - word_len) >> shift_of(block_len - left.len);
+    } else if (left.len >= @sizeOf(u32)) {
+        const last_at = left.len - @sizeOf(u32);
+        words[0] = read_little(u32, left, 0) | @as(u64, read_little(u32, left, last_at)) << shift_of(last_at);
+    } else for (left, 0..) |byte, index| {
+        words[0] |= @as(u64, byte) << shift_of(index);
+    }
+    // A cast of whole words, since the compiler writes a copy of an array of bytes one byte at a time.
+    return @bitCast(@Vector(words.len, u64){ std.mem.nativeToLittle(u64, words[0]), std.mem.nativeToLittle(u64, words[1]) });
+}
+
+/// The bits of `len` bytes.
+inline fn shift_of(len: usize) u6 {
+    return @intCast(len * @bitSizeOf(u8));
+}
+
+inline fn read_little(comptime Word: type, bytes: []const u8, at: usize) Word {
+    return std.mem.readInt(Word, bytes[at..][0..@sizeOf(Word)], .little);
 }
 
 /// One bit for each lane, the first lane lowest, or `constants.nibble_bits` on aarch64, which gathers no bit
@@ -61,9 +81,14 @@ inline fn first_lane(mask: Mask) usize {
     return @ctz(mask) / lane_bits;
 }
 
+/// The first lane that is true, or `block_len`.
+pub inline fn first_true(lanes: Lanes) usize {
+    return first_lane(mask_of(lanes));
+}
+
 /// The first lane with a control character that XML 1.0 refuses, or `block_len` (XML §2.2).
 pub inline fn first_control(block: Block) usize {
-    return first_lane(mask_of(controls(block)));
+    return first_true(controls(block));
 }
 
 /// The lanes with a control character that XML 1.0 refuses.
@@ -76,11 +101,26 @@ pub inline fn equal(block: Block, byte: u8) Lanes {
     return block == splat(byte);
 }
 
-/// The first lane that holds one of `bytes`, or `block_len`.
-pub inline fn first_of(block: Block, comptime bytes: anytype) usize {
+/// The lanes that hold a byte below `limit`.
+pub inline fn below(block: Block, limit: u8) Lanes {
+    return block < splat(limit);
+}
+
+/// The lanes that hold a byte that is not ASCII.
+pub inline fn not_ascii(block: Block) Lanes {
+    return block >= splat(constants.non_ascii_min);
+}
+
+/// The lanes that hold one of `bytes`.
+pub inline fn any_of(block: Block, comptime bytes: anytype) Lanes {
     var lanes: Lanes = @splat(false);
     inline for (bytes) |byte| lanes |= block == splat(byte);
-    return first_lane(mask_of(lanes));
+    return lanes;
+}
+
+/// The first lane that holds one of `bytes`, or `block_len`.
+pub inline fn first_of(block: Block, comptime bytes: anytype) usize {
+    return first_true(any_of(block, bytes));
 }
 
 /// Whether a lane of a block holds `byte`.
@@ -171,9 +211,8 @@ pub const Run = enum {
 
     inline fn stops(comptime run: Run, block: Block) Mask {
         const bytes, const has_controls = comptime run.ends();
-        var lanes: Lanes = if (has_controls) block < splat(' ') else @splat(false);
-        inline for (bytes) |byte| lanes |= block == splat(byte);
-        return mask_of(lanes);
+        const lanes = any_of(block, bytes);
+        return mask_of(if (has_controls) lanes | below(block, ' ') else lanes);
     }
 
     inline fn is_stop(comptime run: Run, byte: u8) bool {

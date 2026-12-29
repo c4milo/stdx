@@ -337,7 +337,16 @@ fn expect_named(comptime T: type, document: []const u8, field: []const u8) !void
 
 test "a field that does not fit is named" {
     // An item takes more memory than an open element, so the second one is what does not fit for some lengths.
-    try expect_named(struct { numbers: []const u4096 }, "<a><numbers>1</numbers><numbers>2</numbers></a>", "numbers");
+    const Four = struct { a: u128 = 0, b: u128 = 0, c: u128 = 0, d: u128 = 0 };
+    const Large = struct {
+        number: u8,
+        a: Four = .{},
+        b: Four = .{},
+        c: Four = .{},
+        d: Four = .{},
+        pub const xml_fields: xml.Fields(@This()) = .{ .number = .{ .kind = .attribute } };
+    };
+    try expect_named(struct { numbers: []const Large }, "<a><numbers number='1'/><numbers number='2'/></a>", "numbers");
     // The struct fits for some lengths where the start of its list does not.
     try expect_named(struct { inner: struct { numbers: []const u16 } }, "<a><inner/></a>", "inner");
 }

@@ -9,7 +9,7 @@ Lines (decision 107), and
 `platform`, which a program calls once when it starts to learn what its CPU offers (decision 40). It
 holds RFC 4648's base 64 too, in its own module (decision 68), and `regex`, regular expressions
 matched in time linear in the text (decision 86). `log` writes the records of a structured log in
-logfmt, and no value changes the shape of its record (decision 91). Its masks write a mark or a keyed hash in place of a field that holds personal data (decision 92). `trace` records OpenTelemetry spans and encodes them as OTLP requests (decision 100). `uuid` makes the UUIDs of version 7 of RFC 9562 (decision 99). `template` compiles pages of HTML from template files (decision 102). `bytes` holds two checks of bytes in memory (decision 103). `toml` reads whole TOML documents (decision 105). `xml` reads XML documents, whole or in pieces (decision 109), as events or into Zig structs (decision 110). `rate_limit` limits how often each network may ask a server (decision 106). `json` and `regex` read RFC 3629's UTF-8 through
+logfmt, and no value changes the shape of its record (decision 91). Its masks write a mark or a keyed hash in place of a field that holds personal data (decision 92). `trace` records OpenTelemetry spans and encodes them as OTLP requests (decision 100). `uuid` makes the UUIDs of version 7 of RFC 9562 (decision 99). `template` compiles pages of HTML from template files (decision 102). `bytes` holds two checks of bytes in memory (decision 103). `toml` reads whole TOML documents (decision 105). `xml` reads XML documents, whole or in pieces (decision 109), as events or into Zig structs (decision 110), and writes them (decision 111). `rate_limit` limits how often each network may ask a server (decision 106). `json` and `regex` read RFC 3629's UTF-8 through
 one module, `utf8`, and `unicode` holds Unicode 17.0.0's general categories, scripts and case
 folding, with `utf8` as `unicode.utf8` (decision 86 as amended). `stdx.crypto` is chapulin's
 cryptography, which stdx writes none of: a dependent that passes `.crypto = true` gets chapulin's
@@ -410,10 +410,10 @@ Change this section when a step adds or renames a command.
   which gives `trace` an attribute or a name that decision 100 refuses. Each compile must fail with
   the whole text of its refusal, which `build/trace_refusals.zig` names. The control, `allowed.zig`,
   passes an attribute of each type that the decision allows, and must compile.
-- XML refusals: `zig build xml-refusals-check` compiles each fixture of `tools/fixtures/xml/`, which asks `xml` for a
-  value of a type that decision 110 refuses. Each compile must fail with the whole text of its refusal, which
-  `build/xml_refusals.zig` names. The control, `allowed.zig`, asks for a type with a field of each kind that the
-  decision allows, and must compile.
+- XML refusals: `zig build xml-refusals-check` compiles each fixture of `tools/fixtures/xml/`. Each one asks `xml`
+  to read or to write a value of a type that decision 110 or 111 refuses. Each compile must fail with the
+  whole text of its refusal, which `build/xml_refusals.zig` names. The control, `allowed.zig`, has a type with
+  a field of each kind that the decisions allow, and must compile.
 - Trace ring: `zig build trace-ring-check` runs `tools/trace_ring_check.zig` over 64 rounds, each
   drawn from a seed: a producer thread ends spans, and a consumer thread takes them into batches and
   reads each request. The consumer must read each span that the ring took, in order, and
@@ -663,8 +663,8 @@ Change this section when a step adds or renames a command.
   (`tools/differential/xml_suite.zig`, decision 109). Each document must be taken or refused as the suite says,
   and give the suite's output where it names one. It pins the count of each kind of answer.
 - XML benchmark: `zig build bench-xml -Doracles` times the parse of seven documents (`bench/xml/xml.zig`,
-  decision 109) beside six parsers in C, C++ and Rust. It needs cargo on the path. The `bench` workflow offers
-  it.
+  decision 109) beside six parsers in C, C++ and Rust. It then times the encoder beside the writers of quick-xml and
+  libxml2 (`bench/xml/xml_writer.zig`, decision 111). It needs cargo on the path. The `bench` workflow offers it.
 - CI: `tools/ci.sh [report.md]` runs every check above that needs no fixed machine, builds every
   program with `zig build -Doracles`, and writes the report; `.github/workflows/main.yml` runs it
   on each push to main, on Linux on x86-64 and aarch64 (decisions 19 and 26). No job runs on

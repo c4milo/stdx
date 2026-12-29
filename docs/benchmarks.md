@@ -264,6 +264,15 @@ gives it memory once.
 
 ![stdx's XML against parsers in C, C++ and Rust, at the latest release, on GitHub's x86-64 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/xml-x86_64.svg)
 
+The report has a second table, of writers. Each writer gets the tags, the attributes and the texts of a document, and
+writes them into memory. Before the timing starts, stdx's parser must read the same parts back from each output.
+
+- stdx checks each name, each character and each namespace, and refuses a tag with two attributes of one name.
+- quick-xml escapes texts and values, and checks nothing.
+- libxml2 escapes texts and values too. Its writer writes into a buffer that the library allocates. Its time includes that
+  allocation, and the copy out of the buffer.
+
+The rate counts the bytes that stdx writes.
 
 ## Regular expressions
 

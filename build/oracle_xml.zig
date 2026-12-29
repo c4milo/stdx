@@ -2,9 +2,9 @@
 //!
 //! - `zig build xml-suite` holds the parser to the XML Conformance Test Suite of the W3C
 //!   (tools/differential/xml_suite.zig).
-//! - `zig build bench-xml` times it beside six other parsers (bench/xml/xml.zig). cargo builds the Rust crates from
-//!   their pinned sources under bench/xml/rust/. The parsers in C and C++ are lazy packages of build.zig.zon. Each
-//!   is built ReleaseFast, or in its release form, for the architecture's baseline CPU (decision 75).
+//! - `zig build bench-xml` times it beside six other parsers and two writers (bench/xml/xml.zig). cargo builds the Rust
+//!   crates from their pinned sources under bench/xml/rust/. The parsers in C and C++ are lazy packages of
+//!   build.zig.zon. Each is built ReleaseFast, or in its release form, for the architecture's baseline CPU (decision 75).
 const std = @import("std");
 const modules = @import("modules.zig");
 const toolchains = @import("oracle_toolchains.zig");
@@ -18,7 +18,7 @@ pub const Steps = struct { suite: *std.Build.Step, bench: *std.Build.Step };
 pub fn steps(b: *std.Build) Steps {
     return .{
         .suite = b.step("xml-suite", "Require the XML parser to pass the W3C's conformance suite (-Doracles)"),
-        .bench = b.step("bench-xml", "Time the XML parser beside others in C, C++ and Rust (-Doracles)"),
+        .bench = b.step("bench-xml", "Time the XML parser and encoder beside others in C, C++ and Rust (-Doracles)"),
     };
 }
 
@@ -105,11 +105,11 @@ fn c_baselines(b: *std.Build, baseline: std.Build.ResolvedTarget) ?*std.Build.St
 const expat_files = [_][]const u8{ "random_arc4random_buf.c", "xcs.c", "xmlparse.c", "xmlrole.c", "xmltok.c" };
 const expat_flags = [_][]const u8{ "-DNDEBUG", "-DXML_STATIC" };
 
-/// The parser of libxml2 and its tree, which CMakeLists.txt there always builds.
+/// The parser of libxml2 and its tree, which CMakeLists.txt there always builds, and its writer.
 const libxml2_files = [_][]const u8{
-    "buf.c",       "chvalid.c",         "dict.c", "encoding.c", "entities.c", "error.c", "globals.c", "hash.c",  "list.c",
-    "parser.c",    "parserInternals.c", "SAX2.c", "threads.c",  "tree.c",     "uri.c",   "valid.c",   "xmlIO.c", "xmlmemory.c",
-    "xmlstring.c",
+    "buf.c",       "chvalid.c",         "dict.c",      "encoding.c", "entities.c", "error.c", "globals.c", "hash.c",  "list.c",
+    "parser.c",    "parserInternals.c", "SAX2.c",      "threads.c",  "tree.c",     "uri.c",   "valid.c",   "xmlIO.c", "xmlmemory.c",
+    "xmlstring.c", "xmlsave.c",         "xmlwriter.c",
 };
 
 /// A library of its own, since its config.h and its flags are for its files alone.
@@ -135,7 +135,7 @@ fn libxml2_library(b: *std.Build, libxml2: *std.Build.Dependency, baseline: std.
     return b.addLibrary(.{ .name = "xml2", .linkage = .static, .root_module = root });
 }
 
-/// The configuration of libxml2: its parser and its threads, with no other optional part.
+/// The configuration of libxml2: its parser, its writer and its threads, with no other optional part.
 fn libxml2_version(b: *std.Build, libxml2: *std.Build.Dependency) *std.Build.Step.ConfigHeader {
     const header = b.addConfigHeader(.{
         .style = .{ .cmake = libxml2.path("include/libxml/xmlversion.h.in") },
@@ -146,14 +146,20 @@ fn libxml2_version(b: *std.Build, libxml2: *std.Build.Dependency) *std.Build.Ste
         .LIBXML_VERSION_EXTRA = "",
         .MODULE_EXTENSION = ".so",
         .WITH_THREADS = 1,
+        // The writer needs the output and the push parser.
+        .WITH_OUTPUT = 1,
+        .WITH_PUSH = 1,
+        .WITH_WRITER = 1,
     });
     for (libxml2_left_out) |part| header.addValue(part, i64, 0);
     return header;
 }
 
 const libxml2_left_out = [_][]const u8{
-    "WITH_THREAD_ALLOC", "WITH_OUTPUT", "WITH_PUSH",       "WITH_READER",  "WITH_PATTERN", "WITH_WRITER",  "WITH_SAX1",
-    "WITH_HTTP",         "WITH_VALID",  "WITH_HTML",       "WITH_C14N",    "WITH_CATALOG", "WITH_XPATH",   "WITH_XPTR",
-    "WITH_XINCLUDE",     "WITH_ICONV",  "WITH_ICU",        "WITH_DEBUG",   "WITH_REGEXPS", "WITH_RELAXNG", "WITH_ISO8859X",
-    "WITH_SCHEMAS",      "WITH_ZLIB",   "WITH_SCHEMATRON", "WITH_MODULES",
+    "WITH_THREAD_ALLOC", "WITH_READER",   "WITH_PATTERN", "WITH_SAX1",
+    "WITH_HTTP",         "WITH_VALID",    "WITH_HTML",    "WITH_C14N",
+    "WITH_CATALOG",      "WITH_XPATH",    "WITH_XPTR",    "WITH_XINCLUDE",
+    "WITH_ICONV",        "WITH_ICU",      "WITH_DEBUG",   "WITH_REGEXPS",
+    "WITH_RELAXNG",      "WITH_ISO8859X", "WITH_SCHEMAS", "WITH_ZLIB",
+    "WITH_SCHEMATRON",   "WITH_MODULES",
 };
