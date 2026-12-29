@@ -1207,6 +1207,19 @@ last part lists what still waits on a ruling.
     - Amended on 2026-12-23: a new commit on a pull request cancels the runs of its older commits.
       Those runs held hosted runners that newer commits waited for. A run on main is never
       cancelled this way.
+    - Amended on 2026-12-29, after the owner asked for a faster CI and for test impact analysis. A run
+      took 49 to 66 minutes, with every check one after another in one job on each runner.
+      - `tools/ci.sh` groups its checks in four parts: tests, proofs, fuzz and oracles. Each part has a
+        job of its own on each runner, and all of them run at once. No check is gone.
+      - The short fuzz pass fuzzes one module on each CPU at once. Zig 0.16.0 uses one thread for a
+        pass with a limit of runs, so the pass left three of the four CPUs idle.
+      - Zig has no command that lists the tests that a change affects. Its build cache gives the same
+        result: a test program that passed runs again only when a file that it is built from changed.
+        `zig build` gives each run a new seed, which makes every test run again, so `tools/ci.sh` passes
+        one seed.
+      - A run on main starts with no compiled output and runs every check. It then keeps Zig's cache.
+        A pull request starts from that cache, so it skips a test or a proof that passed on main with
+        the same bytes. The fuzz runs, the Lean proofs and most differential checks run every time.
 
     The alternative refused: every check run by hand, with each step's entry recording what was run.
     A check nobody runs between steps drifts, and the owner asked for CI.

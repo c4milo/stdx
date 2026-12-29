@@ -524,6 +524,8 @@ Change this section when a step adds or renames a command.
   JSON. It builds ReleaseSafe: Zig 0.16.0's test runner does not compile in fuzz mode in Debug.
   Zig 0.16.0's `zig build --fuzz` exits 0 when a test fails while it is fuzzed, so a module fails
   when its log holds a line that begins `error: `, and the report writes the saved input in hex.
+  With no module named, it fuzzes one module on each CPU at once, each with a cache directory of its
+  own in `.zig-cache/fuzz/`.
   `tools/fuzz_check.sh`, which `tools/ci.sh` runs, checks that verdict with a stand-in `zig`.
   `tools/ci.sh` runs a short pass on every push, and the `fuzz` workflow a long one every night
   on Linux, one job per module on each runner, keeping each job's corpus
@@ -667,9 +669,13 @@ Change this section when a step adds or renames a command.
 - XML benchmark: `zig build bench-xml -Doracles` times the parse of seven documents (`bench/xml/xml.zig`,
   decision 109) beside six parsers in C, C++ and Rust. It then times the encoder beside the writers of quick-xml and
   libxml2 (`bench/xml/xml_writer.zig`, decision 111). It needs cargo on the path. The `bench` workflow offers it.
-- CI: `tools/ci.sh [report.md]` runs every check above that needs no fixed machine, builds every
-  program with `zig build -Doracles`, and writes the report; `.github/workflows/main.yml` runs it
-  on each push to main, on Linux on x86-64 and aarch64 (decisions 19 and 26). No job runs on
+- CI: `tools/ci.sh [report.md [part]]` runs every check above that needs no fixed machine, builds
+  every program with `zig build -Doracles`, and writes the report. With a part, it runs that part's
+  checks alone, and `tools/ci.sh --parts` lists the parts. `.github/workflows/main.yml` runs each part
+  in a job of its own on each push to main and on each pull request, on Linux on x86-64 and aarch64
+  (decisions 19 and 26). A run on main starts with no compiled output and keeps Zig's cache. A pull
+  request starts from that cache, and skips what passed on main with the same bytes. The lint
+  refuses `std.testing.random_seed` in `src/`, because `tools/ci.sh` fixes that seed for this. No job runs on
   macOS, so a person runs `tools/ci.sh` on a Mac before each release. `tools/install_zig.sh` installs Zig 0.16.0 there, checked against a pinned SHA-256, and
   `tools/install_lean.sh` Lean 4.34.0 on the x86-64 Linux runner, where the Lean proofs run.
 - Charts: each release draws them (decision 85 as amended on 2026-11-26). On each release tag,

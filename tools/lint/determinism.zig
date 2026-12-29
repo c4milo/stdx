@@ -5,7 +5,9 @@
 //!
 //! Over every `.zig` file under `src/`, the rule flags a chain that starts with `std.time`,
 //! `std.Random` or `std.crypto.random` at a dot boundary. `std.time` is flagged whole, its unit
-//! constants included: a codec has no use for a duration.
+//! constants included: a codec has no use for a duration. It also flags `random_seed` of
+//! `std.testing`: tools/ci.sh fixes that seed, so a test that read it would see one value forever
+//! (decision 19 as amended on 2026-12-29).
 //!
 //! What the rule cannot see: a pointer value turned into an integer, or uninitialised memory read.
 //! Neither is a name in `std`. Invariant 10 covers the second for history reads, and invariant
@@ -21,8 +23,15 @@ const lint = pepegrillo.lint;
 const forbidden_references = lint.rules.forbidden_references;
 
 /// A chain that starts with one of these at a dot boundary is a finding: the clock, the general
-/// pseudo-random generator, and the system entropy source.
-const forbidden_prefixes = [_][]const u8{ "std.time", "std.Random", "std.crypto.random" };
+/// pseudo-random generator, the system entropy source, and the seed of the build, which a test names
+/// through `std` or through its own `testing`.
+const forbidden_prefixes = [_][]const u8{
+    "std.time",
+    "std.Random",
+    "std.crypto.random",
+    "std.testing.random_seed",
+    "testing.random_seed",
+};
 
 /// The configuration. It reads every file under `src/`.
 pub const config: forbidden_references.Config = .{
@@ -103,6 +112,20 @@ test "determinism does not flag a name that merely resembles one on the list" {
         \\const times = self.repeat_times;
     );
     try harness.expect_messages(findings, &.{});
+}
+
+test "determinism flags the seed of the build under both of its names" {
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    const findings = try findings_of(arena_state.allocator(), "src/compress/zstd/zstd_test.zig",
+        \\const testing = std.testing;
+        \\const first = std.testing.random_seed;
+        \\const second = testing.random_seed;
+    );
+    try harness.expect_messages(findings, &.{
+        "reference to std.testing.random_seed: " ++ reason,
+        "reference to testing.random_seed: " ++ reason,
+    });
 }
 
 test "determinism reads src/ alone" {
