@@ -28,6 +28,8 @@ as decision 27 rules for three parts of the `json` module's.
 
 ## Read before changing behaviour
 
+- `REVIEW.md`, before you review a pull request or ask for a review: who reviews what, and what stops
+  a merge.
 - `docs/design.md`: the module graph, the streaming contract, and the numbered build plan. Each
   step names the check that proves it. Cite sections by number in commits and comments ("§8 step
   5").

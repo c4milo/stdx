@@ -50,7 +50,7 @@ const source_directories = [_][]const u8{ "bench", "build", "src", "tools" };
 const lint_rule_directories = [_][]const u8{ "bench", "build", "src", "tools", "docs" };
 
 /// Every Markdown file at the top of the tree, which the markdown rule reads beside `docs/`.
-const lint_rule_files = [_][]const u8{ "CLAUDE.md", "README.md" };
+const lint_rule_files = [_][]const u8{ "CLAUDE.md", "README.md", "REVIEW.md" };
 
 /// Every tool built on pepegrillo whose own tests `zig build test` runs. A build that does not run
 /// the checkers' own tests lets a rule lose its own test without the build reporting it.
