@@ -15508,8 +15508,11 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     printed. The other 17 lines stay as they were.
   - **Amended on 2026-12-29: `Escapes.non_ascii` (decision 98 as amended).** `Escapes` gains
     `.non_ascii`, and `json.ValueEncoderOptions` gains `escapes`, so each caller of the value encoder
-    changes. `encoder_content.zig` decodes the held character and holds its escape, or the two of its
-    surrogate pair. Its scan of a run reads 256 bytes at a time where a DEL ends the run.
+    changes. `encoder_content.zig` decodes each whole character and appends its escape, or the two of
+    its surrogate pair, to `pending`. Its scan of a run reads 256 bytes at a time where a DEL ends
+    the run. In the encoder, `hold` and the functions named after it became `append_pending` and
+    `append_...`, and `held_octet` became `accept_octet`. In the
+    decoder, they are `set_pending` and `set_pending_code_point`.
     **Check:** on x86-64 Linux, 2026-12-29, with Zig 0.16.0.
     - `zig build test-json` passed. `encoder_escapes_test.zig` encodes each character outside ASCII,
       and compares its escape with the UTF-16 that `std.unicode` gives. It writes the first

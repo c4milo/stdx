@@ -5,7 +5,7 @@
 //! arrays. It writes the insignificant whitespace that `Whitespace` names and no other, so its
 //! output is a pure function of the tokens, their input, the framing, the escapes and the
 //! whitespace, whatever the output space of each call (invariant 5). What a call cannot write, it
-//! holds in `pending` for the next: a token's opening, an escape, a pair of hex digits, a number,
+//! leaves in `pending` for the next: a token's opening, an escape, a pair of hex digits, a number,
 //! or a token's closing. It counts the spaces that start a line of an indented text in
 //! `indent_len` (encoder_whitespace.zig).
 
@@ -234,9 +234,9 @@ pub const Encoder = struct {
         return null;
     }
 
-    /// Starts `token`: checks where it goes, moves the grammar past it, and holds its opening.
-    /// In an indented text, a token that starts a line holds its line feed and waits in `indent`:
-    /// `run` holds its opening once the line's spaces are written.
+    /// Starts `token`: checks where it goes, moves the grammar past it, and appends its opening
+    /// to `pending`. In an indented text, a token that starts a line appends its line feed and waits
+    /// in `indent`: `run` appends its opening once the line's spaces are written.
     fn open(self: *Encoder, token: Token) Error!void {
         const kind = std.meta.activeTag(token);
         assert(allowed(self.position, kind));
@@ -247,12 +247,12 @@ pub const Encoder = struct {
             // RFC 8259 §9: an implementation may limit the depth of nesting.
             if (self.depth == constants.depth_max) return error.DepthTooLarge;
         }
-        if (self.framing == .sequence and self.position == .text_start) hold(self, &.{constants.record_separator});
+        if (self.framing == .sequence and self.position == .text_start) append_pending(self, &.{constants.record_separator});
         if (self.position == .object_next or self.position == .array_next) {
-            if (kind != .end_object and kind != .end_array) hold(self, &.{constants.value_separator});
+            if (kind != .end_object and kind != .end_array) append_pending(self, &.{constants.value_separator});
         }
         const starts_line = self.whitespace != .minified and layout.begin_line(self, kind);
-        if (!starts_line) self.hold_opening(token);
+        if (!starts_line) self.append_opening(token);
         advance(self, kind);
         assert(self.depth <= opening_depth + 1);
         self.kind = kind;
@@ -262,22 +262,22 @@ pub const Encoder = struct {
         self.part = if (starts_line) .indent else .opening;
     }
 
-    /// Holds the octets that start `token`: a structural character, a quotation mark, or the whole
-    /// text of a number or a literal name.
-    fn hold_opening(self: *Encoder, token: Token) void {
+    /// Appends to `pending` the octets that start `token`: a structural character, a quotation
+    /// mark, or the whole text of a number or a literal name.
+    fn append_opening(self: *Encoder, token: Token) void {
         var buffer: format.Buffer = undefined;
         switch (token) {
-            .begin_object => hold(self, &.{constants.begin_object}),
-            .end_object => hold(self, &.{constants.end_object}),
-            .begin_array => hold(self, &.{constants.begin_array}),
-            .end_array => hold(self, &.{constants.end_array}),
-            .name, .string, .hex => hold(self, &.{constants.quotation_mark}),
+            .begin_object => append_pending(self, &.{constants.begin_object}),
+            .end_object => append_pending(self, &.{constants.end_object}),
+            .begin_array => append_pending(self, &.{constants.begin_array}),
+            .end_array => append_pending(self, &.{constants.end_array}),
+            .name, .string, .hex => append_pending(self, &.{constants.quotation_mark}),
             .number => {},
-            .unsigned => |value| hold(self, format.unsigned(&buffer, value)),
-            .signed => |value| hold(self, format.signed(&buffer, value)),
-            .decimal => |value| hold(self, format.decimal(&buffer, value)),
-            .boolean => |value| hold(self, if (value) constants.literal_true else constants.literal_false),
-            .null => hold(self, constants.literal_null),
+            .unsigned => |value| append_pending(self, format.unsigned(&buffer, value)),
+            .signed => |value| append_pending(self, format.signed(&buffer, value)),
+            .decimal => |value| append_pending(self, format.decimal(&buffer, value)),
+            .boolean => |value| append_pending(self, if (value) constants.literal_true else constants.literal_false),
+            .null => append_pending(self, constants.literal_null),
         }
     }
 
@@ -339,12 +339,12 @@ pub inline fn run(encoder: *Encoder, comptime claims: Claims, token: Token, read
     unreachable;
 }
 
-/// Writes the line feed and the spaces of a token that starts a line, then holds the token's
+/// Writes the line feed and the spaces of a token that starts a line, then appends the token's
 /// opening. False when `writer` has no space for all of them: the next call goes on from there.
 fn start_line(encoder: *Encoder, token: Token, writer: *codec.Writer) bool {
     assert(encoder.part == .indent);
     if (!layout.write_indent(encoder, writer)) return false;
-    encoder.hold_opening(token);
+    encoder.append_opening(token);
     encoder.part = .opening;
     return true;
 }
@@ -354,27 +354,27 @@ pub fn advance(encoder: *Encoder, kind: Kind) void {
     advance_with(&encoder.position, &encoder.depth, &encoder.containers, kind);
 }
 
-/// Holds the octets that end the token in progress: a name's quotation mark and name
-/// separator, with the space an indented text puts after it, a string's quotation mark, and the
-/// line feed after a sequence's text (RFC 7464 §2.2) or a line.
+/// Appends to `pending` the octets that end the token in progress: a name's quotation mark
+/// and name separator, with the space an indented text puts after it, a string's quotation mark, and
+/// the line feed after a sequence's text (RFC 7464 §2.2) or a line.
 pub fn close_token(encoder: *Encoder) void {
     switch (encoder.kind) {
-        .name => hold(encoder, layout.name_end(encoder.whitespace)),
-        .string, .hex => hold(encoder, &.{constants.quotation_mark}),
+        .name => append_pending(encoder, layout.name_end(encoder.whitespace)),
+        .string, .hex => append_pending(encoder, &.{constants.quotation_mark}),
         else => {},
     }
-    if (encoder.ends_text and encoder.framing != .text) hold(encoder, &.{constants.line_feed});
+    if (encoder.ends_text and encoder.framing != .text) append_pending(encoder, &.{constants.line_feed});
     encoder.part = .closing;
 }
 
-/// Adds `octets` to what the next call writes first.
-pub fn hold(encoder: *Encoder, octets: []const u8) void {
+/// Appends `octets` to `pending`, which the encoder writes before anything else.
+pub fn append_pending(encoder: *Encoder, octets: []const u8) void {
     assert(encoder.pending_len + octets.len <= encoder.pending.len);
     @memcpy(encoder.pending[encoder.pending_len..][0..octets.len], octets);
     encoder.pending_len += @intCast(octets.len);
 }
 
-/// Writes what `output` takes of the held octets. Returns whether all of them are written.
+/// Writes what `output` takes of the pending octets. Returns whether all of them are written.
 pub fn write_pending(encoder: *Encoder, writer: *codec.Writer) bool {
     assert(encoder.pending_written <= encoder.pending_len);
     encoder.pending_written += @intCast(writer.write_partial_short(encoder.pending[encoder.pending_written..encoder.pending_len]));

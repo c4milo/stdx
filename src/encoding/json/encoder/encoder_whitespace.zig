@@ -40,8 +40,8 @@ pub fn name_end(whitespace: Whitespace) []const u8 {
     };
 }
 
-/// Starts the line of a token of `kind`, before the grammar moves past the token: holds the line
-/// feed and counts the line's spaces. Returns false, with nothing held, where the token stays on
+/// Starts the line of a token of `kind`, before the grammar moves past the token: appends the line
+/// feed and counts the line's spaces. Returns false, with nothing appended, where the token stays on
 /// the line of the token before it.
 pub fn begin_line(encoder: *Encoder, kind: Kind) bool {
     assert(encoder.whitespace != .minified);
@@ -56,13 +56,13 @@ pub fn begin_line(encoder: *Encoder, kind: Kind) bool {
         .object_next, .array_next => if (ends) encoder.depth - 1 else encoder.depth,
         .text_end => unreachable,
     };
-    encoder_file.hold(encoder, &.{constants.line_feed});
+    encoder_file.append_pending(encoder, &.{constants.line_feed});
     encoder.indent_len = levels * constants.indent_2_len;
     assert(encoder.indent_len <= constants.indent_len_max);
     return true;
 }
 
-/// Writes what `output` takes of the bytes that start a line: the held value separator and line
+/// Writes what `output` takes of the bytes that start a line: the pending value separator and line
 /// feed, then the spaces. Returns whether all of them are written.
 pub noinline fn write_indent(encoder: *Encoder, writer: *codec.Writer) bool {
     assert(encoder.whitespace != .minified);
