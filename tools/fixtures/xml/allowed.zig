@@ -1,5 +1,5 @@
-//! The control of `zig build xml-refusals-check`: a type with a field of each kind that decision 110 allows. The compile
-//! must succeed, or the refusals that fail prove nothing.
+//! The control of `zig build xml-refusals-check`: a type with a field of each kind that decisions 110 and 111 allow. The
+//! compile must succeed, or the refusals that fail prove nothing.
 const xml = @import("xml");
 
 const Price = struct {
@@ -23,4 +23,8 @@ const Value = struct {
 
 export fn fixture(parser: *xml.Parser, storage: [*]u8, len: usize) void {
     _ = xml.decode_value(Value, "a", parser, storage[0..len]) catch {};
+}
+
+export fn write_fixture(value: *const Value, output: [*]u8, len: usize) void {
+    _ = xml.encode_value(Value, "a", value, output[0..len], .{ .features = .{} }) catch {};
 }

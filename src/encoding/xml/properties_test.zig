@@ -3,17 +3,17 @@
 //! - The events, the refusal and their places come from the document's bytes alone. The CPU's features and what
 //!   the memory held before change nothing. The pieces that the document arrives in change only where a text is cut.
 //! - Each byte that an event gives is UTF-8, and the start tags and the end tags are pairs.
-//! - A document that the parser takes, written again from its events, gives the same events. Two kinds of
-//!   document are left out (`expect_round_trip`).
+//! - A document that the parser takes, written again from its events, gives the same events. Some documents are left
+//!   out (`expect_round_trip`).
 
 const std = @import("std");
 const testing = std.testing;
+const characters = @import("characters.zig");
 const codec = @import("codec");
 const fuzz_input = @import("fuzz_input");
 const platform = @import("platform");
 const xml = @import("xml.zig");
 const Digest = @import("event_digest_test.zig").Digest;
-const document_writer = @import("document_writer_test.zig");
 const Generator = codec.testing.split.Generator;
 
 const document_len_max = 1024;
@@ -136,21 +136,55 @@ fn expect_properties(source: []const u8, seed: u64) !void {
     if (first.refusal == null) try expect_round_trip(&storage, source, first);
 }
 
-/// Writes a document again from its events, and reads that. It leaves out a document with
-/// a `.skipped_entity` event. It also leaves out one with an event for which `can_write` is false.
+const EncoderStorage = xml.EncoderStorage(.{});
+
+/// Writes a document again from its events, and reads that. It leaves out a document of another version than 1.0 and 1.1,
+/// and one with a `.skipped_entity` event. It also leaves out a document whose comment or processing instruction has
+/// a character that only a reference inside an entity can give.
 fn expect_round_trip(storage: *Storage, source: []const u8, expected: Outcome) !void {
     if (expected.has_skipped_entities) return;
     var bytes: [written_len_max]u8 = undefined;
-    var writer: std.Io.Writer = .fixed(&bytes);
     var parser: xml.Parser = .init(storage.memory(), options(.none(), source));
     parser.set_input(source);
-    while (try parser.next()) |event| {
-        if (!document_writer.can_write(event)) return;
-        try document_writer.write(&writer, event);
+    var event = (try parser.next()).?;
+    const declaration = if (event == .xml_declaration) event.xml_declaration else null;
+    const version = if (declaration) |known| std.meta.stringToEnum(xml.Version, known.version) orelse return else .@"1.0";
+    if (declaration != null) event = (try parser.next()).?;
+    var encoder_storage: EncoderStorage = undefined;
+    var writer: xml.DocumentWriter = .init(&bytes, encoder_storage.memory(), .{ .features = .none(), .version = version, .xml_declaration = declaration != null });
+    var next: ?xml.Event = event;
+    while (next) |found| : (next = try parser.next()) {
+        write_event(&writer, found) catch |reason| switch (reason) {
+            error.InvalidComment, error.InvalidProcessingInstruction => return expect_reference(found, version),
+            else => return reason,
+        };
     }
-    const again = try read_whole(storage.memory(), .none(), writer.buffered());
+    const again = try read_whole(storage.memory(), .none(), writer.written());
     try testing.expectEqual(null, again.refusal);
     try testing.expectEqual(expected.events, again.events);
+}
+
+fn write_event(writer: *xml.DocumentWriter, event: xml.Event) !void {
+    switch (event) {
+        .doctype => |doctype| try writer.doctype(doctype.name, doctype.external_id),
+        .start_element => |tag| {
+            try writer.start_element(tag.name.qualified);
+            for (tag.attributes) |attribute| try writer.attribute(attribute.name.qualified, attribute.value);
+        },
+        .end_element => try writer.end_element(),
+        .text => |text| try writer.text(text),
+        .comment => |text| try writer.comment(text),
+        .processing_instruction => |instruction| try writer.processing_instruction(instruction.target, instruction.data),
+        .xml_declaration, .skipped_entity, .needs_input => unreachable,
+    }
+}
+
+/// Requires that a token which the encoder refused holds a character that only a reference can give.
+fn expect_reference(event: xml.Event, version: xml.Version) !void {
+    const text = if (event == .comment) event.comment else event.processing_instruction.data;
+    var code_points = (try std.unicode.Utf8View.init(text)).iterator();
+    while (code_points.nextCodepoint()) |code_point| if (characters.is_reference_only(code_point, version)) return;
+    return error.TestUnexpectedResult;
 }
 
 /// Pieces of documents that are right in most places. A seed puts pieces together.

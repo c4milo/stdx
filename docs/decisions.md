@@ -10131,6 +10131,8 @@ last part lists what still waits on a ruling.
      tables also let a type hold a list of itself. The cost is a comparison of names while the program runs. The search
      starts near the field that it found last, since most documents keep one order.
 
+     Decision 111 refuses more types for the decoder too, such as an integer of more than 128 bits.
+
      The alternatives refused:
      - A tree with a search by name, as `json.parse_document` is. It takes memory for the parts that no one reads, and
        each program converts each text itself.
@@ -10138,3 +10140,60 @@ last part lists what still waits on a ruling.
      - Floats. `json` takes none either (decision 61). A field of text gives the program the digits.
      - `xsi:nil`, a list of values in one text, and a struct whose text stands beside child elements. No program needs
        them yet.
+111. **`xml.Encoder`: a document from its tokens, and from a Zig struct.** This is the last part of what the owner asked
+     for on 2026-12-29. The choices below are the writer's, for the owner's review.
+
+     **Why.** Some web services take XML in a request. A program that joins strings must escape each text by hand. A
+     text that is not escaped lets a user add elements to the document.
+
+     **What it is.** There are three ways to write, and they share one writer of tokens:
+     - `Encoder` takes one `Token` after another. It writes as much as the output holds, and can stop after each byte.
+     - `DocumentWriter` is an `Encoder` with one buffer for the whole document, and a method for each token.
+     - `ValueEncoder(T)` writes a `T` by the tables of decision 110, so `ValueDecoder(T)` reads it back. The
+       document leaves out a null, an empty text of the kind `.text`, and an empty list without `item_name`. The field then
+       gets its default value. So a null or an empty value does not come back when the field has another default.
+
+     It writes XML 1.0, or XML 1.1 when the program asks, because the owner asked for XML 1.1. A document of
+     XML 1.1 can also hold the control characters that XML 1.0 refuses, except U+0000. Few programs read such a document.
+
+     **What it promises.** The parser reads each document back as the tokens that the program gave (invariant 27). So
+     the encoder writes a reference for each character that a parser would change, such as a carriage return. It
+     refuses a token that no document can hold, and checks the bytes of a token before it writes one of them. It checks
+     the prefixes of a tag at the token after the tag, since a declaration can follow its use. The fuzz property gives
+     random tokens to the encoder, and its output to the parser.
+
+     **Two kinds of mistakes.** Bytes can come from a user, so wrong bytes give an error. The order of the tokens is
+     the program's own, so a text outside the root element is an assertion (decision 17). An error is final: the
+     document already lacks a part, and each later call gives the same error.
+
+     **How it uses memory.** `Encoder` keeps the names of the open elements and the declarations of their namespaces in
+     memory that the caller gives, `EncoderStorage`. It keeps the names of the attributes of the open tag at the other end
+     of that memory, so the next tag has their space. `ValueEncoder` needs no names, since they are in the type. It
+     keeps 64 open structs and lists in itself, and does not recurse.
+
+     **What a type may not be.** Decision 110 refused only what the decoder cannot fill. The encoder also needs each
+     name to be valid. So neither the decoder nor the encoder compiles for a type with one of these:
+     - a name that is not a valid local name, such as one with a colon. So a program that decodes a document with prefixes
+       needs a parser that applies namespaces
+     - the namespace of `xmlns`, or that of `xml` for an element
+     - an attribute with the name `xmlns` and no namespace, since the encoder writes the declarations itself
+     - a namespace or the name of an enum's tag with a character that XML 1.0 does not allow
+     - an enum's tag with white space at an end, which the decoder ignores
+     - an integer of more than 128 bits
+
+     The encoder alone refuses an optional as the root.
+
+     **How it is fast.**
+     - It checks a name, a text or a value of up to 16 ASCII bytes as one block. It writes such a text or value with one
+       store when it needs no reference. A longer text goes in blocks of 16 bytes.
+     - When the output has space for the most bytes that a token can take, the encoder writes each part at once. If not,
+       it keeps the parts and writes what fits.
+     - `zig build bench-xml -Doracles` times it beside the writers of quick-xml and libxml2.
+
+     The alternatives refused:
+     - An encoder that trusts the program, as many XML writers do. A wrong name then gives a document that no parser reads.
+     - Prefixes that the encoder chooses for elements. A default namespace on the element says the same, and is
+       shorter. An attribute has no default namespace, so it gets a prefix. The attributes of one element that share a
+       namespace share the prefix and its declaration, since a parser limits the declarations in scope.
+     - `<![CDATA[`, spaces that indent, and declarations in the document type. No program needs them yet.
+     - One type that both reads and writes. A program that only reads would pay for the memory of the writer.

@@ -309,9 +309,9 @@ const Decoder = struct {
     fn store_text(self: *Decoder, shape: value_type.Shape, target: *anyopaque, field_name: ?[]const u8, start: usize) Error!void {
         const text = self.storage.bytes[start..self.storage.front];
         switch (shape) {
-            .string => |store| store(target, text),
-            .scalar => |store| {
-                store(target, text) catch |reason| return self.fail(field_name, reason);
+            .string => |access| access.store(target, text),
+            .scalar => |access| {
+                access.store(target, text) catch |reason| return self.fail(field_name, reason);
                 self.storage.front = start;
             },
             .structure => unreachable,

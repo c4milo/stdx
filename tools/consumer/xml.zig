@@ -1,4 +1,5 @@
-//! The examples of src/encoding/xml/README.md: a program that reads an XML document as events, into structs, and in pieces.
+//! The examples of src/encoding/xml/README.md. The program reads an XML document as events, into structs and in pieces.
+//! It writes one from structs, one token after another, and into a stream.
 //! `zig build readme-check` runs it.
 
 const std = @import("std");
@@ -104,6 +105,39 @@ fn check(parser: *xml.Parser, output: *std.Io.Writer) !void {
     }
 }
 
+/// The memory of an encoder. This document has two elements inside each other.
+var encoder_storage: xml.EncoderStorage(.{ .depth = 2 }) = undefined;
+
+/// Writes the tokens of a document of any length to a stream.
+fn write_names(encoder: *xml.Encoder, output: *std.Io.Writer, names: []const []const u8) !void {
+    try write_token(encoder, output, .{ .start_element = "names" });
+    for (names) |name| {
+        try write_token(encoder, output, .{ .start_element = "name" });
+        try write_token(encoder, output, .{ .text = name });
+        try write_token(encoder, output, .end_element);
+    }
+    try write_token(encoder, output, .end_element);
+}
+
+/// Writes one token. The stream sends what its buffer holds each time that it is full.
+fn write_token(encoder: *xml.Encoder, output: *std.Io.Writer, token: xml.Token) !void {
+    while (true) {
+        const progress = try encoder.encode(token, try output.writableSliceGreedy(1));
+        output.advance(progress.written);
+        if (progress.status == .done) return;
+    }
+}
+
+const expected_orders =
+    \\<?xml version="1.0" encoding="UTF-8"?><orders xmlns="urn:example:orders"><order id="7"><item>bread &amp; butter</item></order></orders>
+;
+
+const expected_policy =
+    \\<?xml version="1.0" encoding="UTF-8"?><policy xmlns:x="urn:example:policy" x:state="on"><rule>size &lt; 10</rule><default/></policy>
+;
+
+const expected_names = "<names><name>Ada &amp; Grace</name><name>Edsger</name></names>";
+
 const expected_items =
     \\order 7
     \\bread & butter
@@ -145,4 +179,31 @@ pub fn main() !void {
     try check(&wrong, &output);
     const mistake = "line 2, column 16: the end tag does not match the element's start tag\n";
     if (!std.mem.eql(u8, output.buffered(), mistake)) return error.MistakeDiffers;
+
+    var document_bytes: [4096]u8 = undefined;
+    const order: Order = .{ .id = 7, .items = &.{"bread & butter"}, .note = null };
+    const new_orders: Orders = .{ .orders = &.{order} };
+    const new_document = try xml.encode_value(Orders, "orders", &new_orders, &document_bytes, .{ .features = features, .namespace = orders_namespace });
+    if (!std.mem.eql(u8, new_document, expected_orders)) return error.OrdersDiffer;
+
+    var writer: xml.DocumentWriter = .init(&document_bytes, encoder_storage.memory(), .{ .features = features });
+    try writer.start_element("policy");
+    try writer.attribute("xmlns:x", "urn:example:policy");
+    try writer.attribute("x:state", "on");
+    try writer.text_element("rule", "size < 10");
+    try writer.start_element("default");
+    try writer.end_element();
+    try writer.end_element();
+    const policy = writer.written();
+    if (!std.mem.eql(u8, policy, expected_policy)) return error.PolicyDiffers;
+
+    // A stream that sends its bytes to `output`, 16 at a time.
+    output.end = 0;
+    var stream_buffer: [16]u8 = undefined;
+    var sending = output.hashed(std.hash.Crc32.init(), &stream_buffer);
+    const stream = &sending.writer;
+    var encoder: xml.Encoder = .init(encoder_storage.memory(), .{ .features = features, .xml_declaration = false });
+    try write_names(&encoder, stream, &.{ "Ada & Grace", "Edsger" });
+    try stream.flush();
+    if (!std.mem.eql(u8, output.buffered(), expected_names)) return error.NamesDiffer;
 }

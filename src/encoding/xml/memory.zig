@@ -36,7 +36,7 @@ pub const Limits = struct {
     declarations_len: usize = constants.declarations_len_default,
 };
 
-/// An element that is open. Only the parser reads its fields.
+/// An element that is open. Only the parser and the encoder read its fields.
 pub const Element = struct {
     name: event.Name,
     /// The namespaces and the bytes of names in use before the element.
@@ -55,7 +55,7 @@ pub const OpenEntity = struct {
     depth: usize,
 };
 
-/// A namespace declaration in scope. Only the parser reads its fields.
+/// A namespace declaration in scope. Only the parser and the encoder read its fields.
 pub const Namespace = struct {
     /// No bytes for the default namespace.
     prefix: []const u8,

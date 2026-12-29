@@ -1,8 +1,8 @@
-//! `zig build xml-refusals-check`: the refusals of decision 110 at compile time. Each fixture in
-//! `tools/fixtures/xml/` asks the `xml` module for a value of a type that the decision refuses.
+//! `zig build xml-refusals-check`: the refusals of decisions 110 and 111 at compile time. Each fixture in
+//! `tools/fixtures/xml/` asks the `xml` module to read or to write a value of a type that a decision refuses.
 //! Its compile must fail with the error that names the refusal. A compile that succeeds, or that
 //! fails with another error, fails the check. The control, `allowed.zig`, asks for a type with a
-//! field of each kind that the decision allows, and must compile.
+//! field of each kind that the decisions allow, and must compile.
 const std = @import("std");
 
 /// A fixture, and the text that its compile error must hold. Zig matches the end of an error's
@@ -29,13 +29,21 @@ const refusals = [_]Refusal{
     .{ .fixture = "small_alignment.zig", .message = "error: decision 110: a field cannot have a smaller alignment than its type: small_alignment.Value.size" },
     .{ .fixture = "packed_struct.zig", .message = "error: decision 110: a value cannot be a packed struct: packed_struct.Value" },
     .{ .fixture = "too_many_fields.zig", .message = "error: decision 110: a struct cannot have more than 128 fields: too_many_fields.Value" },
+    .{ .fixture = "wide_integer.zig", .message = "error: decision 111: an integer cannot have more than 128 bits: wide_integer.Value.count" },
+    .{ .fixture = "invalid_name.zig", .message = "error: decision 111: `a:count` is not a valid local name: invalid_name.Value.count" },
+    .{ .fixture = "invalid_item_name.zig", .message = "error: decision 111: `1st` is not a valid local name: invalid_item_name.Value.counts" },
+    .{ .fixture = "reserved_namespace.zig", .message = "error: decision 111: the namespace is reserved: reserved_namespace.Value.count" },
+    .{ .fixture = "invalid_character.zig", .message = "error: decision 111: a namespace or the name of an enum's tag has a character that XML 1.0 does not allow: invalid_character.Value.size" },
+    .{ .fixture = "space_in_tag.zig", .message = "error: decision 111: the name of an enum's tag has white space at an end, which the decoder ignores: space_in_tag.Value.size" },
+    .{ .fixture = "namespace_attribute.zig", .message = "error: decision 111: the attribute `xmlns` declares a namespace, which is an option of the encoder: namespace_attribute.Value.xmlns" },
+    .{ .fixture = "optional_root.zig", .message = "error: decision 111: the root cannot be an optional: ?u32" },
 };
 
 const fixtures_directory = "tools/fixtures/xml/";
 
 /// Adds the step, and returns it. `xml` is the module of the host's graph.
 pub fn add(b: *std.Build, xml: *std.Build.Module) *std.Build.Step {
-    const step = b.step("xml-refusals-check", "Require each type that decision 110 refuses to fail to compile");
+    const step = b.step("xml-refusals-check", "Require each type that decisions 110 and 111 refuse to fail to compile");
     step.dependOn(&fixture_object(b, "allowed.zig", xml).step);
     for (refusals) |refusal| {
         const object = fixture_object(b, refusal.fixture, xml);

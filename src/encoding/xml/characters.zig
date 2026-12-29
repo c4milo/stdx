@@ -25,7 +25,7 @@ pub fn check(bytes: []const u8, is_last: bool, features: platform.CpuFeatures) C
     const len = if (is_last) bytes.len else bytes.len - utf8.cut_character_len(bytes);
     assert(len <= bytes.len);
     if (utf8.is_valid(bytes[0..len], features) and has_only_allowed_characters(bytes[0..len])) return .{ .len = len };
-    return check_each(bytes, is_last);
+    return check_each(bytes, is_last, .@"1.0");
 }
 
 /// Whether UTF-8 holds no character that XML refuses: the characters below U+0020 except the tab and
@@ -79,8 +79,8 @@ fn has_noncharacter(bytes: []const u8, start: usize) bool {
     return false;
 }
 
-/// `check`, one character at a time. It finds the first character that is wrong.
-fn check_each(bytes: []const u8, is_last: bool) Checked {
+/// `check`, one character at a time, for either version. It finds the first character that is wrong.
+pub fn check_each(bytes: []const u8, is_last: bool, version: Version) Checked {
     @branchHint(.cold);
     var at: usize = 0;
     while (at < bytes.len) {
@@ -89,7 +89,7 @@ fn check_each(bytes: []const u8, is_last: bool) Checked {
             return .{ .len = at, .refused = if (is_cut) null else error.InvalidUtf8 };
         };
         const code_point = utf8.decode(bytes[at..][0..len]);
-        if (!is_character(code_point, .@"1.0")) return .{ .len = at, .refused = error.InvalidCharacter };
+        if (!is_character(code_point, version)) return .{ .len = at, .refused = error.InvalidCharacter };
         at += len;
     }
     return .{ .len = at };
@@ -104,6 +104,17 @@ pub fn is_character(code_point: u32, version: Version) bool {
         constants.high_surrogate_min...constants.surrogate_max => false,
         constants.noncharacter_min, constants.noncharacter_max => false,
         else => code_point <= constants.code_point_max,
+    };
+}
+
+/// Whether a document can hold a character as a reference alone: the parser refuses the character itself, or reads it as
+/// a line feed (XML §2.11, and XML 1.1 §2.2, §2.11). The caller has refused U+0000, which no document can hold.
+pub fn is_reference_only(code_point: u32, version: Version) bool {
+    return switch (code_point) {
+        '\r' => true,
+        '\t', '\n' => false,
+        0...'\t' - 1, '\n' + 1...'\r' - 1, '\r' + 1...' ' - 1, constants.delete...constants.c1_last, constants.line_separator => version == .@"1.1",
+        else => false,
     };
 }
 
@@ -122,6 +133,12 @@ inline fn is_in(comptime ranges: []const constants.CodePointRange, code_point: u
         if (code_point >= range.first and code_point <= range.last) return true;
     }
     return false;
+}
+
+/// Whether a public identifier may hold a byte (XML §2.3, production 13).
+pub fn is_public_character(byte: u8) bool {
+    if (std.ascii.isAlphanumeric(byte)) return true;
+    return std.mem.indexOfScalar(u8, " \r\n-'()+,./:=?;!*#@$_%", byte) != null;
 }
 
 const testing = std.testing;

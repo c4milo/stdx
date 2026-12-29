@@ -80,7 +80,7 @@ threads, and formats that are not the four HTTP codings, but for JSON (decision 
 | `unicode` | Unicode 17.0.0's general categories, scripts and simple case folding, from tables a tool writes from the Unicode Character Database, and `utf8` as `unicode.utf8` (decision 86 as amended) | `utf8` | none |
 | `json` | JSON's encoder and decoder, its text sequences (decision 27) and JSON Lines (decision 107); its string walk judges UTF-8 with `utf8`'s block check | `codec`, `base64`, `utf8`, `platform`, `fuzz_input` | 8259, 7464 |
 | `toml` | A parser of TOML 1.1.0 documents (decision 105) | `utf8`, `platform`, `fuzz_input`, and `codec` for the generator of its tests | none; TOML's specification, docs/specs/toml |
-| `xml` | A parser of XML 1.0 and 1.1 documents with namespaces, which gives a document as events (decision 109) or as Zig structs (decision 110) | `utf8`, `platform`, `fuzz_input`, and `codec` for the generator of its tests | 2781, 3629; the W3C's specifications, docs/specs/xml |
+| `xml` | A parser of XML 1.0 and 1.1 documents with namespaces, which gives a document as events (decision 109) or as Zig structs (decision 110), and encoders that write a document from tokens or from Zig structs (decision 111) | `utf8`, `platform`, `fuzz_input`, and `codec` for the generator of its tests | 2781, 3629; the W3C's specifications, docs/specs/xml |
 | `base64` | Base 64's encoder and decoder, in both of its alphabets (decision 68) | `codec`, `platform`, `fuzz_input` | 4648 §4, §5 |
 | `platform` | What the CPU a program runs on offers, read once when the program starts: `probe`'s answers, the one call that may make a syscall (decision 40), and `CpuFeatures`, the CPU features each codec's `init` takes (decision 21 as amended); the vector `memset` a program exports on Linux under Zig 0.16 (decision 41 as amended); the kernel's clock with no syscall, for the program (decision 101) | nothing | none |
 | `fuzz_input` | The entries of a fuzz property's corpus, in the form `std.testing.Smith` reads; only tests call it, and its folder is `src/testing/fuzz_input/` (decision 90 as amended) | nothing | none |
@@ -15895,6 +15895,16 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     always starts at the first field. It changes no answer, and costs time alone. The runs found 10 gaps. Nine got a
     test. The other was a check that no document could reach, and the check is gone. The count leaves it out.
   - `tools/fuzz.sh 1M report.md xml` found no failure.
+- **Step 83: a document from tokens and from Zig structs (decision 111).** `src/encoding/xml/encoder/` holds `Encoder` and
+  `DocumentWriter`, and `src/encoding/xml/value/value_encoder.zig` holds `ValueEncoder`.
+  - `zig build test-xml` writes each expected document whole, and with an output of each size. The fuzz property of INV-27
+    gives the encoder's output to the parser.
+  - `zig build xml-refusals-check` compiles 8 more types, which decision 111 refuses.
+  - `zig build verify -- xml` proves the vector scans again, whose load of a short text changed.
+  - 132 mutations of the encoder and of what it shares with the parser, measured with `zig build test-xml`. 130 are
+    CAUGHT. Two are NOT CAUGHT, and cost time alone. In one, a text of one length takes the slow path. In the other, a
+    load of four bytes goes byte by byte.
+  - `tools/fuzz.sh 1M <report> xml` ran the three fuzz properties of `xml` for 3 million runs in all, and found no failure.
 
 ## 9. Performance
 

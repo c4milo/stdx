@@ -1,4 +1,4 @@
-//! Why a parser refuses a document, and where.
+//! Why a parser refuses a document, and where, and why an encoder refuses a token or a value.
 
 const std = @import("std");
 const scan = @import("scan.zig");
@@ -62,8 +62,8 @@ pub const Error = error{
     InvalidQualifiedName,
     /// A prefix that no namespace declaration names (XML Names §5).
     UndeclaredPrefix,
-    /// A declaration of a reserved prefix or namespace, a prefix with an empty namespace, or an element with the
-    /// prefix `xmlns` (XML Names §3, §5).
+    /// A declaration of a reserved prefix or namespace, a prefix with an empty namespace in XML 1.0, or an element with
+    /// the prefix `xmlns` (XML Names §3, §5).
     InvalidNamespace,
     /// The name of a namespace holds an entity that the document may declare in a part that the parser does not
     /// read. The document can be right, but the parser does not know the namespace.
@@ -114,9 +114,55 @@ pub const ValueError = error{
 
 pub const ValueDecodeError = Error || ValueError;
 
+/// Why an encoder refuses a token (decision 111).
+pub const EncodeError = error{
+    /// Bytes that are not UTF-8.
+    InvalidUtf8,
+    /// A character that no document of the encoder's version may hold (XML §2.2).
+    InvalidCharacter,
+    /// No name where XML asks for one, or a character that a name may not hold (XML §2.3).
+    InvalidName,
+    /// A name with a colon that does not separate a prefix from a local name (XML Names §4, §7). `ValueEncoder` also
+    /// gives it for a root name with a prefix.
+    InvalidQualifiedName,
+    /// Two attributes of one name in a tag (XML §3.1, XML Names §6.3). When only their prefixes differ, the token after the
+    /// tag gives it.
+    DuplicateAttribute,
+    /// A prefix that no namespace declaration names (XML Names §5). The token after the tag gives it.
+    UndeclaredPrefix,
+    /// A declaration of a reserved prefix or namespace, a prefix with an empty namespace in XML 1.0, or an element with
+    /// the prefix `xmlns` (XML Names §3, §5).
+    InvalidNamespace,
+    /// `--` in a comment, or `-` at its end (XML §2.5), or a character that a comment cannot hold as itself.
+    InvalidComment,
+    /// The target `xml` (XML §2.6).
+    ReservedTarget,
+    /// `?>` in the data of a processing instruction (XML §2.6), white space at its start, or a character that it cannot
+    /// hold as itself.
+    InvalidProcessingInstruction,
+    /// A public identifier with no system one, or a system identifier with both kinds of quotes. Or an identifier has a
+    /// character or a space that a parser would not give back (XML §2.3, §4.2.2).
+    InvalidDeclaration,
+    /// More elements are open than `EncoderLimits.depth`, or a value has more than `constants.value_depth_max` structs
+    /// and lists inside each other.
+    TooDeep,
+    /// A tag has more than `EncoderLimits.attributes` attributes.
+    TooManyAttributes,
+    /// More than `EncoderLimits.namespaces` namespace declarations are in scope.
+    TooManyNamespaces,
+    /// The names and the namespaces in use are longer than `EncoderLimits.names_len`.
+    NamesTooLong,
+};
+
+/// Why `ValueEncoder` refuses a value (decision 111).
+pub const ValueEncodeError = EncodeError || error{
+    /// A value of an enum that has no name.
+    UnknownEnumName,
+};
+
 /// The message of an error. It reads well after the position: "line 3, column 9: the tag has two attributes with the
 /// same name".
-pub fn explain(reason: ValueDecodeError) []const u8 {
+pub fn explain(reason: (ValueDecodeError || ValueEncodeError)) []const u8 {
     return switch (reason) {
         error.Truncated => "the document ends too early",
         error.InvalidUtf8 => "the text is not valid UTF-8",
@@ -129,7 +175,8 @@ pub fn explain(reason: ValueDecodeError) []const u8 {
         error.ContentOutsideRoot => "this is not allowed outside the root element",
         error.InvalidMarkup => "invalid markup after '<!'",
         error.MisplacedCdataEnd => "']]>' is not allowed in text",
-        error.InvalidComment => "'--' is not allowed in a comment",
+        error.InvalidComment => "the comment holds '--', ends with '-', or has a character that is not allowed there",
+        error.InvalidProcessingInstruction => "the data of a processing instruction holds '?>', starts with white space, or has a character that is not allowed there",
         error.ReservedTarget => "'xml' is a reserved name, and an XML declaration is only allowed at the start of the document",
         error.InvalidTag => "invalid syntax in a tag",
         error.MismatchedEndTag => "the end tag does not match the element's start tag",
@@ -165,7 +212,7 @@ pub fn explain(reason: ValueDecodeError) []const u8 {
         error.NumberOutOfRange => "the number is out of range",
         error.UnknownEnumName => "the value is not one of those allowed",
         error.SkippedEntity => "the value holds an entity that the parser did not read",
-        error.NoSpaceLeft => "the memory for the value is too small",
+        error.NoSpaceLeft => "the memory for the result is too small",
     };
 }
 
@@ -205,7 +252,7 @@ test "a position counts lines and columns from 1, in one step or in several" {
 }
 
 test "each error has a message of its own" {
-    const errors = @typeInfo(ValueDecodeError).error_set.?;
+    const errors = @typeInfo(ValueDecodeError || ValueEncodeError).error_set.?;
     @setEvalBranchQuota(100_000);
     inline for (errors, 0..) |one, index| {
         const message = explain(@errorCast(@field(anyerror, one.name)));

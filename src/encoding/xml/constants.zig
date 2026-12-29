@@ -49,6 +49,12 @@ pub const code_point_max = utf8.constants.code_point_max;
 pub const noncharacter_min = 0xFFFE;
 pub const noncharacter_max = 0xFFFF;
 
+/// The control characters after ASCII's first ones, from U+007F to U+009F, and LINE SEPARATOR. XML 1.1 restricts these
+/// control characters except U+0085. It reads U+0085 and LINE SEPARATOR as a line feed (XML 1.1 §2.2, §2.11).
+pub const delete = 0x7F;
+pub const c1_last = 0x9F;
+pub const line_separator = 0x2028;
+
 /// A range of characters.
 pub const CodePointRange = struct { first: u21, last: u21 };
 
@@ -95,11 +101,20 @@ pub const content_model_depth_max = 256;
 /// otherwise. A document of a kilobyte can name entities that expand to gigabytes.
 pub const entity_bytes_max_default = 8 * 1024 * 1024;
 
-/// The most fields of a struct that `ValueDecoder` fills: a bit for each says whether the document gave it.
+/// The most fields of a struct that `ValueDecoder` fills or `ValueEncoder` writes. Each one keeps a bit for each field.
 pub const value_fields_max = 128;
 
-/// The branches that the compiler may take to make the table of a struct. It compares each pair of names.
+/// The branches that the compiler may take to make the table of a type. It compares each pair of names,
+/// and checks each character of them.
 pub const value_type_branch_quota = 1_000_000;
+
+/// The structs and the lists that `ValueEncoder` can be inside at once.
+pub const value_depth_max = 64;
+
+/// The most bits of an integer in a value.
+pub const value_integer_bits_max = 128;
+/// The most bytes of the text of such an integer: the digits of the least `i128`, and its sign.
+pub const value_integer_len_max = std.fmt.count("{d}", .{std.math.minInt(i128)});
 
 /// The namespace of the prefix `xml`, and that of `xmlns` (XML Names §3).
 pub const xml_namespace = "http://www.w3.org/XML/1998/namespace";

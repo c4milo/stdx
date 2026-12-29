@@ -1,5 +1,5 @@
-//! How a text becomes a boolean, an integer or an enum (decision 110). The forms of the first two are those of XML
-//! Schema's `xs:boolean` and `xs:integer`, which most formats of XML use.
+//! How a text becomes a boolean, an integer or an enum, and back (decisions 110 and 111). The forms of the first two are those
+//! of XML Schema's `xs:boolean` and `xs:integer`, which most formats of XML use.
 
 const std = @import("std");
 const constants = @import("../constants.zig");
@@ -19,7 +19,20 @@ pub fn read(comptime T: type, text: []const u8) Error!T {
     };
 }
 
-fn trim(text: []const u8) []const u8 {
+/// Holds the text of each integer that a value may have.
+pub const IntegerBuffer = [constants.value_integer_len_max]u8;
+
+/// The text of a boolean, an integer or an enum.
+pub fn write(comptime T: type, value: T, buffer: *IntegerBuffer) error{UnknownEnumName}![]const u8 {
+    return switch (@typeInfo(T)) {
+        .bool => if (value) "true" else "false",
+        .int => buffer[0..std.fmt.printInt(buffer, value, constants.decimal, .lower, .{})],
+        .@"enum" => std.enums.tagName(T, value) orelse error.UnknownEnumName,
+        else => comptime unreachable,
+    };
+}
+
+pub fn trim(text: []const u8) []const u8 {
     const start = scan.space_end(text, 0);
     var end = text.len;
     while (end > start and scan.is_space(text[end - 1])) end -= 1;
