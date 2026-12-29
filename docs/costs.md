@@ -89,8 +89,8 @@ The library is never built this way (decision 17); this program is a measuring d
 ## The package cache
 
 The workflows keep `zig-pkg`, the directory where Zig 0.16 keeps this project's packages, as an
-entry in GitHub's cache, and each job restores the entry before it builds: two jobs a push to
-main, two a benchmark, and two a fuzzed module each night. A job pays for the entry's size in that restore, and in the save when it keeps a new
+entry in GitHub's cache, and each job restores the entry before it builds: eleven jobs a push
+to main, nine a push to a pull request, two a benchmark, and two a fuzzed module each night. A job pays for the entry's size in that restore, and in the save when it keeps a new
 entry. Each time below is one restore or one save in one job, from the runs named, so the times set
 orders of magnitude and are not medians.
 
@@ -113,7 +113,9 @@ What the table says:
   can use. On macOS, `tools/ci.sh` took 882 to 1,351 s in the seven runs that restored them
   (36548236900, 36555993436, 36561133973, 36565285273, 36567702696, 36571176757 and 36572588991),
   and 900 to 1,234 s in the five that did not (36524746680, 36542471492, 36580895157, 36584556859
-  and 36584933603).
+  and 36584933603). Each run also gave the tests a new seed, so Zig ran every test again. Since
+  2026-12-29, a pull request restores compiled outputs from a cache of its own (decision 19 as
+  amended).
 - When the entry holds every package, the fetch step, `tools/ci.sh`'s fetch check and its package
   prune check each take a second or less.
 

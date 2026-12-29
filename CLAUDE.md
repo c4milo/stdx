@@ -210,7 +210,7 @@ body or in the step's entry in design §8. A `NOT CAUGHT` means a test is missin
   `bench/log/log_count.zig` and `bench/template/template_count.zig` are the programs that `zig build
   instructions` counts, and
   `bench/log/log.zig` is `bench-log`.
-- `.github/workflows/` runs `tools/ci.sh` on each push (decision 19), the costs on request
+- `.github/workflows/` runs `tools/ci.sh` on each push to main and on each pull request (decision 19), the costs on request
   (decision 20), and every benchmark on each release tag (decision 85). A new check joins
   `tools/ci.sh`, never a workflow file.
 - `README.md` is an index, and the `README.md` of each module's folder holds its details: its
@@ -306,7 +306,9 @@ Change this section when a step adds or renames a command.
 - Build: `zig build`. `-Drelease` builds ReleaseSafe; ReleaseFast and ReleaseSmall are not
   offered, because assertions stay on in production. `-Dcrypto`, on by default in this build and
   off for a dependent, fetches chapulin and gives `stdx.crypto`; `-Dcrypto_keylog` builds chapulin
-  with `KEYLOG=on`, for tests that read a capture (`build/crypto.zig`, decision 87).
+  with `KEYLOG=on`, for tests that read a capture (`build/crypto.zig`, decision 87). The environment
+  variable `STDX_CPU` names the CPU to build for, as `-Dcpu` does, and also covers the tools that run
+  during the build. Only stdx's own build reads it.
 - Lint: `zig build lint`: cognitive complexity over `build.zig`, `bench`, `build`, `src` and `tools`, then
   the `tools/lint` rules: heap, io, cpu-probe (outside `platform`, only a test under `src/` calls
   `CpuFeatures.detect` or sets a thread's timing), determinism, unbounded-loop, relative-import,
@@ -525,6 +527,8 @@ Change this section when a step adds or renames a command.
   JSON. It builds ReleaseSafe: Zig 0.16.0's test runner does not compile in fuzz mode in Debug.
   Zig 0.16.0's `zig build --fuzz` exits 0 when a test fails while it is fuzzed, so a module fails
   when its log holds a line that begins `error: `, and the report writes the saved input in hex.
+  With no module named, it fuzzes one module on each core at once, each with a cache directory of its
+  own in `.zig-cache/fuzz/`.
   `tools/fuzz_check.sh`, which `tools/ci.sh` runs, checks that verdict with a stand-in `zig`.
   `tools/ci.sh` runs a short pass on every push, and the `fuzz` workflow a long one every night
   on Linux, one job per module on each runner, keeping each job's corpus
@@ -668,9 +672,15 @@ Change this section when a step adds or renames a command.
 - XML benchmark: `zig build bench-xml -Doracles` times the parse of seven documents (`bench/xml/xml.zig`,
   decision 109) beside six parsers in C, C++ and Rust. It then times the encoder beside the writers of quick-xml and
   libxml2 (`bench/xml/xml_writer.zig`, decision 111). It needs cargo on the path. The `bench` workflow offers it.
-- CI: `tools/ci.sh [report.md]` runs every check above that needs no fixed machine, builds every
-  program with `zig build -Doracles`, and writes the report; `.github/workflows/main.yml` runs it
-  on each push to main, on Linux on x86-64 and aarch64 (decisions 19 and 26). No job runs on
+- CI: `tools/ci.sh [report.md [part]]` runs every check above that needs no fixed machine, builds
+  every program with `zig build -Doracles`, and writes the report. With a part, it runs that part's
+  checks alone, and `tools/ci.sh --parts` lists the parts. `.github/workflows/main.yml` runs each part
+  in a job of its own on each push to main and on each pull request, on Linux on x86-64 and aarch64
+  (decisions 19 and 26). The part `native` runs the unit tests and
+  the short fuzz pass, built for the runner's own CPU, and a pull request does not run it. The other parts
+  build for the CPU that `STDX_CPU` names, which `tools/ci.sh` sets on Linux. There are two exceptions: a
+  program that states a CPU of its own, and `differential-checksum`, which needs the CPU that Zig finds. A
+  pull request starts from the newest Zig cache of main. Decision 19 as amended says what it skips. The lint refuses `std.testing.random_seed` in `src/`, because `tools/ci.sh` fixes that seed. No job runs on
   macOS, so a person runs `tools/ci.sh` on a Mac before each release. `tools/install_zig.sh` installs Zig 0.16.0 there, checked against a pinned SHA-256, and
   `tools/install_lean.sh` Lean 4.34.0 on the x86-64 Linux runner, where the Lean proofs run.
 - Charts: each release draws them (decision 85 as amended on 2026-11-26). On each release tag,
@@ -753,7 +763,7 @@ Change this section when a step adds or renames a command.
   growing pauses; `tools/ci.sh` and `bench/run.sh` run it first, because the corpus hosts drop
   connections and answer 500 now and then. `tools/prune_packages.sh <build.zig.zon>...` deletes
   from `zig-pkg` every entry that is not a package those files name, directly or through a named
-  package. The workflows run it before they keep a new cache entry, which holds packages alone,
+  package. The workflows run it before they keep a new entry of `zig-pkg`, which holds packages alone,
   since Zig's global cache stays outside `zig-pkg`; `tools/ci.sh` runs
   `tools/prune_packages_check.sh`, its check.
 - Tooling: the first build on a machine fetches pepegrillo. A bump is `zig fetch

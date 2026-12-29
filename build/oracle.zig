@@ -135,6 +135,9 @@ pub fn add(b: *std.Build, options: Options) void {
     selftest_module.addImport("corpus", corpus_names);
     const selftest = b.addExecutable(.{ .name = "oracle_selftest", .root_module = selftest_module });
     const run = b.addRunArtifact(selftest);
+    // Zig runs a program every time unless its step has an output or a check. This check lets Zig keep
+    // the result until the program or its input changes.
+    run.expectExitCode(0);
     oracle_corpus.add_args(b, run, corpus);
     selftest_step.dependOn(&run.step);
 
@@ -426,8 +429,10 @@ fn x86_64_v3_host(b: *std.Build) bool {
     });
 }
 
-/// The SIMD features Zig's own detection finds on the build host, which runs the checks: the
-/// oracle for `platform.CpuFeatures.detect()`, which the checks require to find at least as many.
+/// The SIMD features of the build host, which runs the checks: those that Zig's own detection finds, or
+/// those of the CPU that `STDX_CPU` names. They are the oracle for `platform.CpuFeatures.detect()`, which
+/// the checks require to find at least as many. So tools/ci.sh unsets the variable for
+/// `differential-checksum`.
 fn host_features(b: *std.Build) *std.Build.Step.Options {
     const cpu = b.graph.host.result.cpu;
     const x86 = std.Target.x86;

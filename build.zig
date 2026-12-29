@@ -72,6 +72,10 @@ const plain_tool_test_roots = [_][]const u8{
 /// The git revision range `zig build lint-commits` checks.
 const commit_lint_range = "origin/main..HEAD";
 
+/// The environment variable that names the CPU to build for, as `-Dcpu` does. It also covers the
+/// tools that run during the build.
+const cpu_variable = "STDX_CPU";
+
 /// The directory `zig build hooks` points this clone's core.hooksPath at.
 const hooks_directory = ".githooks";
 
@@ -79,7 +83,8 @@ const hooks_directory = ".githooks";
 const pre_push_hook = hooks_directory ++ "/pre-push";
 
 pub fn build(b: *std.Build) void {
-    const target = b.standardTargetOptions(.{});
+    if (b.pkg_hash.len == 0) use_named_cpu(b);
+    const target = b.standardTargetOptions(.{ .default_target = b.graph.host.query });
     // Assertions stay on in production (CLAUDE.md, Non-negotiables), so the build offers Debug and
     // ReleaseSafe only: `-Drelease` selects ReleaseSafe, and the `-Doptimize` option that would
     // admit ReleaseFast or ReleaseSmall is never declared.
@@ -385,4 +390,13 @@ fn add_hooks_step(b: *std.Build) void {
     const run = b.addSystemCommand(&.{ "git", "config", "core.hooksPath", hooks_directory });
     const step = b.step("hooks", "Point this clone's core.hooksPath at " ++ hooks_directory);
     step.dependOn(&run.step);
+}
+
+/// Sets the CPU of the build's host to the one that `cpu_variable` names. tools/ci.sh sets the variable
+/// (decision 19 as amended on 2026-12-29).
+fn use_named_cpu(b: *std.Build) void {
+    const cpu = b.graph.environ_map.get(cpu_variable) orelse return;
+    const query = std.Build.parseTargetQuery(.{ .arch_os_abi = "native", .cpu_features = cpu }) catch
+        std.debug.panic("{s} names no CPU of this architecture: {s}", .{ cpu_variable, cpu });
+    b.graph.host = b.resolveTargetQuery(query);
 }

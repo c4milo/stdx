@@ -1,6 +1,11 @@
-# Decision 19: every check that needs no fixed machine runs on each push to main, through
-# tools/ci.sh, on the hosted runners of decision 26: Linux on x86-64 and aarch64. On a Mac, a person
-# runs tools/ci.sh. A new check joins tools/ci.sh, never this file.
+# Decision 19: every check that needs no fixed machine runs on each push to main and on each
+# pull request, through tools/ci.sh, on the hosted runners of decision 26: Linux on x86-64 and aarch64.
+# On a Mac, a person runs tools/ci.sh. A new check joins tools/ci.sh, never this file.
+#
+# Each part of tools/ci.sh has a job of its own on each runner. On main, each job starts with no
+# compiled output and runs every check of its part. When they pass, each job except "native" keeps
+# Zig's cache. A pull request runs each part except "native", and starts from the newest cache of main
+# (decision 19 as amended on 2026-12-29).
 name: ci
 
 on:
@@ -19,18 +24,35 @@ permissions:
   contents: read
 
 jobs:
+  parts:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      parts: ${{ steps.list.outputs.parts }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: List the parts of tools/ci.sh
+        id: list
+        run: |
+          set -euo pipefail
+          parts="$(tools/ci.sh --parts)"
+          # A pull request does not run the part "native".
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then parts="$(jq -c '. - ["native"]' <<< "$parts")"; fi
+          echo "parts=$parts" >> "$GITHUB_OUTPUT"
+
   check:
+    needs: parts
     strategy:
       fail-fast: false
       matrix:
         runner: [ubuntu-26.04, ubuntu-26.04-arm]
+        part: ${{ fromJSON(needs.parts.outputs.parts) }}
     runs-on: ${{ matrix.runner }}
-    # The Linux jobs took 43 to 60 minutes on 2026-12-23, and a slow runner passed the old limit of 60.
-    timeout-minutes: 90
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # zig-pkg holds this project's packages and nothing else: Zig's global cache stays in its
-      # default place, so no entry holds an archive or a compiled output. GitHub's cache never
+      # default place, so no entry of zig-pkg holds an archive or a compiled output. GitHub's cache never
       # replaces an entry, so each run's key holds the run's ID. The step restores the newest entry
       # a run kept for this build.zig.zon, or else the newest of any, so that a changed
       # build.zig.zon downloads only the packages it adds. The dash keeps the first restore key
@@ -70,21 +92,36 @@ jobs:
         with:
           path: zig-pkg
           key: ${{ steps.packages.outputs.cache-primary-key }}
+      # The runner comes before the part in the key. If it came last, the restore key that ends in
+      # "ubuntu-26.04-" would also match the entries of ubuntu-26.04-arm.
+      - name: Restore Zig's cache from main
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: &zig-cache |
+            .zig-cache
+            ~/.cache/zig/b
+            ~/.cache/zig/h
+            ~/.cache/zig/o
+            ~/.cache/zig/z
+          key: zig-cache-${{ matrix.runner }}-${{ matrix.part }}-${{ github.run_id }}
+          restore-keys: |
+            zig-cache-${{ matrix.runner }}-${{ matrix.part }}-
       # The Lean release for the proofs of decision 28, which tools/ci.sh builds where lake is on
       # the path: on the x86-64 runner alone, as the proofs need one machine.
       - name: Restore Lean
-        if: matrix.runner == 'ubuntu-26.04'
+        if: matrix.part == 'proofs' && matrix.runner == 'ubuntu-26.04'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/lean
           key: lean-${{ hashFiles('spec/lean/lean-toolchain', 'tools/install_lean.sh') }}
       - name: Install Lean
-        if: matrix.runner == 'ubuntu-26.04'
+        if: matrix.part == 'proofs' && matrix.runner == 'ubuntu-26.04'
         run: tools/install_lean.sh "$HOME/lean" >> "$GITHUB_PATH"
       # valgrind, the counter of the instruction check of decision 91, which tools/ci.sh runs on
       # the aarch64 runner alone: bench/instructions.zon names that target.
       - name: Install valgrind
-        if: matrix.runner == 'ubuntu-26.04-arm'
+        if: matrix.part == 'tests' && matrix.runner == 'ubuntu-26.04-arm'
         run: |
           set -euo pipefail
           sudo apt-get update -qq
@@ -92,13 +129,19 @@ jobs:
       # nft loads the rules of decision 106, which tools/ci.sh checks with real connections. Without
       # it, the script skips that check.
       - name: Install nftables
-        if: runner.os == 'Linux'
+        if: matrix.part == 'tests'
         run: |
           set -euo pipefail
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends nftables
       - name: Run tools/ci.sh
-        run: tools/ci.sh ci-report.md
+        run: tools/ci.sh ci-report.md "${{ matrix.part }}"
+      - name: Keep Zig's cache for pull requests
+        if: github.ref == 'refs/heads/main' && matrix.part != 'native'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: *zig-cache
+          key: zig-cache-${{ matrix.runner }}-${{ matrix.part }}-${{ github.run_id }}
       - name: Summarize
         if: always()
         run: cat ci-report.md >> "$GITHUB_STEP_SUMMARY"
@@ -106,13 +149,39 @@ jobs:
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: ci-report-${{ matrix.runner }}
+          name: ci-report-${{ matrix.part }}-${{ matrix.runner }}
           path: ci-report.md
+
+  # One run on main keeps about 3 GB of Zig's cache, and GitHub holds 10 GB for a repository. A pull
+  # request reads only the newest entry of each part on each runner, so this job deletes the older ones.
+  # Without it, they would push out the packages and the corpus of the nightly fuzz runs. It runs after a
+  # failed check too, because the jobs that passed kept an entry.
+  trim-cache:
+    needs: check
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Delete the older entries of Zig's cache
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh cache list --ref refs/heads/main --key zig-cache- --limit 100 --sort created_at --order desc --json id,key |
+            jq -r 'group_by(.key | sub("-[0-9]+$"; "")) | .[][1:][].id' |
+            while read -r id; do
+              # GitHub or the job of another run may have deleted the entry since.
+              gh cache delete "$id" || echo "::warning::could not delete the cache entry $id"
+            done
 
   # The line coverage of decision 84: every module's tests under kcov, through pepegrillo's engine
   # (`zig build coverage`). It is a report, not a check, so it stays out of tools/ci.sh. On main,
   # the total goes to the orphan `badges` branch as a shields.io endpoint, which the README's badge
-  # reads. This job alone may write to the repository, and only its badge step holds the token.
+  # reads. This job alone may write to the repository's contents, and only its badge step holds that
+  # token.
   coverage:
     runs-on: ubuntu-26.04
     timeout-minutes: 60
