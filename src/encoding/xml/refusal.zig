@@ -124,7 +124,7 @@ pub fn explain(reason: Error) []const u8 {
         error.InvalidQualifiedName => "the name has a colon in the wrong place",
         error.UndeclaredPrefix => "the namespace prefix is not declared",
         error.InvalidNamespace => "invalid namespace declaration or reserved prefix",
-        error.SkippedEntityInNamespace => "the name of a namespace holds an entity that the document does not declare",
+        error.SkippedEntityInNamespace => "the name of a namespace holds an entity that the parser does not know",
         error.DoctypeNotAllowed => "a document type declaration is not allowed",
         error.EntityLimitExceeded => "the entities and default attributes add too much text",
         error.EntitiesTooDeep => "too many entities are nested",

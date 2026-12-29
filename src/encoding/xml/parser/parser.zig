@@ -129,7 +129,7 @@ pub const Parser = struct {
     /// The bytes of earlier events are gone after the call. `Limits.token_len` must not be zero.
     /// After an error, the parser takes all of a piece and reads none of it.
     pub fn feed(self: *Parser, bytes: []const u8) usize {
-        assert(self.memory.input.len > 0);
+        assert(self.memory.input.len > 0 and !self.input.is_whole);
         if (self.refused != null) return bytes.len;
         const cursor = self.document_cursor();
         const before = cursor.at;
@@ -140,9 +140,9 @@ pub const Parser = struct {
         return taken;
     }
 
-    /// Says that the last piece of the document came. Do not call `feed` after it.
+    /// Says that the last piece of the document came. Do not call `feed` after it. After `set_input` it does nothing.
     pub fn end_input(self: *Parser) void {
-        if (self.refused == null) self.input.end(self.document_cursor());
+        if (!self.input.is_whole) self.input.end(self.document_cursor());
     }
 
     /// The next event, or null after the end of the document. After an error, each later call gives the same

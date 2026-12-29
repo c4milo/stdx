@@ -47,6 +47,8 @@ pub const Input = struct {
     carry_len: usize = 0,
     /// The part of a whole document that the parser did not take yet.
     document: []const u8 = "",
+    /// Whether the program gave the document whole.
+    is_whole: bool = false,
     /// Whether the parser reads `document` where it stands.
     is_direct: bool = false,
     /// Whether `document` is all that will come, or the program called `Parser.end_input`.
@@ -69,6 +71,7 @@ pub const Input = struct {
         const encoding, const mark_len = Encoding.of(document);
         // A document of one or two bytes is no document in any encoding, so its bytes are read as UTF-8.
         self.encoding = if (encoding == .unknown) .utf8 else encoding;
+        self.is_whole = true;
         self.document = document[mark_len..];
         self.is_direct = self.encoding == .utf8;
         self.has_ended = !self.is_direct and self.document.len == 0;

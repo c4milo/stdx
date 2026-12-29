@@ -81,11 +81,12 @@ fn read_entity(scanner: *Scanner) TokenError!void {
         entity.value = out.buffer[0..out.len];
     }
     if (!takes_declarations(self)) return;
+    const text_start = self.declarations.text_len;
     _ = keep_output(self, &out);
     entity.name = try keep(self, entity.name);
     if (entity.notation) |name| entity.notation = try keep(self, name);
     if (entity.external_id.system_id) |system| entity.external_id.system_id = try keep(self, system);
-    try self.declarations.add(entity);
+    try self.declarations.add(entity, text_start);
 }
 
 /// The notation of an unparsed entity, when the declaration names one (XML §4.2.2, production 76).
@@ -190,9 +191,10 @@ fn read_notation(scanner: *Scanner) TokenError!void {
     try scanner.require_spaces();
     var out = output(self);
     var external = try external_id(scanner, .public_is_enough, &out) orelse return scanner.refuse();
+    const text_start = self.declarations.text_len;
     _ = keep_output(self, &out);
     if (external.system_id) |system| external.system_id = try keep(self, system);
-    try self.declarations.add(.{ .kind = .notation, .name = try keep(self, name), .external_id = external });
+    try self.declarations.add(.{ .kind = .notation, .name = try keep(self, name), .external_id = external }, text_start);
 }
 
 /// XML §3.2, production 45.
@@ -206,6 +208,8 @@ fn read_element(scanner: *Scanner) TokenError!void {
 fn read_attributes(scanner: *Scanner) TokenError!void {
     const self = scanner.parser;
     const element = try scanner.qualified_name();
+    const text_start = self.declarations.text_len;
+    const count = self.declarations.count;
     const kept_element = if (takes_declarations(self)) try keep(self, element) else element;
     var has_space = scanner.skip_spaces();
     while (try scanner.byte() != '>') : (has_space = scanner.skip_spaces()) {
@@ -213,6 +217,8 @@ fn read_attributes(scanner: *Scanner) TokenError!void {
         if (!has_space) return scanner.refuse();
         try read_attribute(scanner, kept_element);
     }
+    // No declaration holds the element's name when an earlier one declared each attribute.
+    if (self.declarations.count == count) self.declarations.text_len = text_start;
 }
 
 fn read_attribute(scanner: *Scanner, element: []const u8) TokenError!void {
@@ -225,6 +231,7 @@ fn read_attribute(scanner: *Scanner, element: []const u8) TokenError!void {
     const has_default = try read_default_value(scanner, &out);
     if (!takes_declarations(self)) return;
     if (is_tokenized) out.len = parser_value.collapse_spaces(out.buffer[0..out.len]);
+    const text_start = self.declarations.text_len;
     const value = keep_output(self, &out);
     try self.declarations.add(.{
         .kind = .attribute,
@@ -232,7 +239,7 @@ fn read_attribute(scanner: *Scanner, element: []const u8) TokenError!void {
         .name = try keep(self, name),
         .value = if (has_default) value else null,
         .is_tokenized = is_tokenized,
-    });
+    }, text_start);
 }
 
 /// Reads the type of an attribute (XML §3.3.1). Whether it is another one than CDATA.

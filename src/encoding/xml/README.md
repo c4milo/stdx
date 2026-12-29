@@ -180,8 +180,9 @@ build test` builds against this tree and runs.
 - It reads UTF-8 and UTF-16. UTF-16 needs its byte order mark. Any other encoding, such as ISO-8859-1, gives
   `error.UnsupportedEncoding`.
 - It does not read the external part of a document type. When a document has one, an attribute may miss its
-  default, and nothing says so. `Attribute.has_skipped_entity` tells when a value leaves an entity out.
-  In the name of a namespace, such an entity gives `error.SkippedEntityInNamespace`.
+  default, and nothing says so. A default can declare a namespace, so the namespace of a name can then be wrong.
+  `Attribute.has_skipped_entity` tells when a value leaves an entity out. In the name of a namespace, such an
+  entity gives `error.SkippedEntityInNamespace`.
 - It does not write XML.
 
 `zig build xml-suite -Doracles` runs the
