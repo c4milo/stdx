@@ -1220,15 +1220,21 @@ last part lists what still waits on a ruling.
         one seed.
       - A run on main starts with no compiled output, runs every check, and keeps Zig's cache. A pull
         request starts from the newest cache of main, so it skips a test or a model check that passed on
-        main with the same bytes. The fuzz runs, the Lean proofs and the differential checks run every
-        time. A run on main never reads the cache, so its verdict is the one that counts.
-      - The hosted runners of one architecture have different CPU models, and Zig's cache holds nothing
-        for another model. In run 52617697905, five of eight jobs got a cache from another model. So
+        main with the same bytes. Any other program runs every time, such as the fuzz runs, the
+        Lean proofs and the differential checks against the oracles. A run on main never reads the cache,
+        so a wrong entry cannot hide a failure there.
+      - The hosted runners of one architecture have different CPU models, and a program
+        that Zig builds for the CPU of one runner is of no use on another model. In run 52617697905, five of eight jobs got a cache from another model. So
         `tools/ci.sh` names one model for each architecture in `STDX_CPU`, which `build.zig` reads. The
-        part native runs the unit tests and the short fuzz pass built for the CPU of the runner. It runs
-        on main alone. The programs of the benchmarks build for the named model.
+        part native runs the unit tests and the short fuzz pass built for the CPU of the runner, and a
+        pull request does not run it. `differential-checksum` builds without the variable too, because it
+        compares stdx's detection of the CPU with Zig's. The programs of the benchmarks still build for
+        the baseline CPU of the architecture (decision 75).
       - Each run on main keeps about 3 GB, and GitHub holds 10 GB of caches for a repository. So a job on
         main deletes the older entries.
+      - The longest job of a pull request that changes no source of the library took 7.4 minutes, in run
+        52625500798. With no cache, as on main, the longest job took 22.5 minutes, in run 52621215453,
+        which had no part native. Both are the fuzz part on x86-64.
 
     The alternative refused: every check run by hand, with each step's entry recording what was run.
     A check nobody runs between steps drifts, and the owner asked for CI.

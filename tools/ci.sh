@@ -25,7 +25,7 @@ if [[ "${1:-}" == "--parts" ]]; then
   exit 0
 fi
 readonly report="${1:-ci-report.md}"
-if [[ $# -gt 2 || ( $# -eq 2 && "$2" == *" "* ) || ( $# -eq 2 && " ${parts[*]} " != *" $2 "* ) ]]; then
+if [[ $# -gt 2 || ( $# -eq 2 && ( "$2" == *" "* || " ${parts[*]} " != *" $2 "* ) ) ]]; then
   echo "usage: tools/ci.sh [report.md [part]] | tools/ci.sh --parts, with a part of: ${parts[*]}" >&2
   exit 2
 fi
@@ -36,9 +36,9 @@ fi
 readonly test_seed=0x5eed
 
 # The hosted runners of one architecture have different CPU models, and Zig builds for the model that it
-# finds. So a cache from one runner would hold nothing for another. With this variable, build.zig builds
-# for one model (decision 19 as amended on 2026-12-29). stdx's paths for newer CPUs still run, because the
-# tests detect the CPU when they run. The part "native" builds for the CPU of the runner.
+# finds. So most of a cache from one model is of no use to another. With this variable, build.zig builds
+# for one model (decision 19 as amended on 2026-12-29). A test that runs still takes
+# stdx's paths for newer CPUs, where the runner has their instructions, because it detects the CPU then. The part "native" builds for the CPU of the runner.
 case "$(uname -sm)" in
   "Linux x86_64") export STDX_CPU="${STDX_CPU:-x86_64_v3+aes+pclmul}" ;;
   "Linux aarch64") export STDX_CPU="${STDX_CPU:-neoverse_n1}" ;;
@@ -78,7 +78,8 @@ check_copies() {
   done
 }
 
-# The format, the tools' own tests, and the unit tests in each way that the build makes them.
+# The checks of files and tools, the unit tests in each way that the build makes them, and the checks of
+# code size, instructions and connection limits.
 check_tests() {
   run_check "format" zig fmt --check build.zig bench build src tools
   run_check "rfcs, specs and data" check_copies
@@ -146,7 +147,7 @@ check_native() {
   fi
   run_check "test, this CPU" env -u STDX_CPU zig build test --seed "$test_seed"
   run_check "self-hosted backend, this CPU" env -u STDX_CPU zig build test-self-hosted --seed "$test_seed"
-  run_check "fuzz, short, this CPU" env -u STDX_CPU tools/fuzz.sh 20K fuzz-report.md
+  run_check "fuzz, short, this CPU" env -u STDX_CPU tools/fuzz.sh 20K fuzz-report-native.md
 }
 
 # The proofs in Lean and under CBMC.
@@ -200,6 +201,14 @@ check_oracles() {
     rows+=("| differential regex | skipped: no go | 0 s |")
   fi
 }
+
+# A part with no function would pass with none of its checks run.
+for part in "${parts[@]}"; do
+  if ! declare -F "check_${part}" > /dev/null; then
+    echo "ci.sh: the part ${part} has no function check_${part}" >&2
+    exit 2
+  fi
+done
 
 # Every package, lazy ones included, is fetched before any check runs, with retries, so a host that
 # drops one connection does not fail a check that has nothing to do with the network.

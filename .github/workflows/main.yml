@@ -1,6 +1,6 @@
-# Decision 19: every check that needs no fixed machine runs on each push to main, through
-# tools/ci.sh, on the hosted runners of decision 26: Linux on x86-64 and aarch64. On a Mac, a person
-# runs tools/ci.sh. A new check joins tools/ci.sh, never this file.
+# Decision 19: every check that needs no fixed machine runs on each push to main and on each
+# pull request, through tools/ci.sh, on the hosted runners of decision 26: Linux on x86-64 and aarch64.
+# On a Mac, a person runs tools/ci.sh. A new check joins tools/ci.sh, never this file.
 #
 # Each part of tools/ci.sh has a job of its own on each runner. On main, each job starts with no
 # compiled output and runs every check of its part. When they pass, each job except "native" keeps
@@ -36,7 +36,7 @@ jobs:
         run: |
           set -euo pipefail
           parts="$(tools/ci.sh --parts)"
-          # The part "native" runs on main alone.
+          # A pull request does not run the part "native".
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then parts="$(jq -c '. - ["native"]' <<< "$parts")"; fi
           echo "parts=$parts" >> "$GITHUB_OUTPUT"
 
@@ -153,11 +153,12 @@ jobs:
           path: ci-report.md
 
   # One run on main keeps about 3 GB of Zig's cache, and GitHub holds 10 GB for a repository. A pull
-  # request reads only the newest entry of each part, so this job deletes the older ones. Without it, they
-  # would push out the packages and the corpus of the nightly fuzz runs.
+  # request reads only the newest entry of each part on each runner, so this job deletes the older ones.
+  # Without it, they would push out the packages and the corpus of the nightly fuzz runs. It runs after a
+  # failed check too, because the jobs that passed kept an entry.
   trim-cache:
     needs: check
-    if: github.ref == 'refs/heads/main'
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
@@ -171,12 +172,16 @@ jobs:
           set -euo pipefail
           gh cache list --ref refs/heads/main --key zig-cache- --limit 100 --sort created_at --order desc --json id,key |
             jq -r 'group_by(.key | sub("-[0-9]+$"; "")) | .[][1:][].id' |
-            xargs --no-run-if-empty -n 1 gh cache delete
+            while read -r id; do
+              # GitHub or the job of another run may have deleted the entry since.
+              gh cache delete "$id" || echo "::warning::could not delete the cache entry $id"
+            done
 
   # The line coverage of decision 84: every module's tests under kcov, through pepegrillo's engine
   # (`zig build coverage`). It is a report, not a check, so it stays out of tools/ci.sh. On main,
   # the total goes to the orphan `badges` branch as a shields.io endpoint, which the README's badge
-  # reads. This job alone may write to the repository, and only its badge step holds the token.
+  # reads. This job alone may write to the repository's contents, and only its badge step holds that
+  # token.
   coverage:
     runs-on: ubuntu-26.04
     timeout-minutes: 60

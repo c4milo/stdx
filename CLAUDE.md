@@ -675,12 +675,11 @@ Change this section when a step adds or renames a command.
   every program with `zig build -Doracles`, and writes the report. With a part, it runs that part's
   checks alone, and `tools/ci.sh --parts` lists the parts. `.github/workflows/main.yml` runs each part
   in a job of its own on each push to main and on each pull request, on Linux on x86-64 and aarch64
-  (decisions 19 and 26). The part `native` runs on main alone. It runs the unit tests and
-  the short fuzz pass, built for the runner's own CPU. The other parts build for the CPU that `STDX_CPU`
-  names, except the programs that state a CPU of their own. `tools/ci.sh` sets the variable on Linux. A
-  pull request starts from the newest Zig cache of main, and skips a compile, a test or a model check that
-  passed there with the same bytes. The fuzz runs, the Lean proofs and the differential checks run every
-  time. The lint refuses `std.testing.random_seed` in `src/`, because `tools/ci.sh` fixes that seed. No job runs on
+  (decisions 19 and 26). The part `native` runs the unit tests and
+  the short fuzz pass, built for the runner's own CPU, and a pull request does not run it. The other parts
+  build for the CPU that `STDX_CPU` names, which `tools/ci.sh` sets on Linux. There are two exceptions: a
+  program that states a CPU of its own, and `differential-checksum`, which needs the CPU that Zig finds. A
+  pull request starts from the newest Zig cache of main. Decision 19 as amended says what it skips. The lint refuses `std.testing.random_seed` in `src/`, because `tools/ci.sh` fixes that seed. No job runs on
   macOS, so a person runs `tools/ci.sh` on a Mac before each release. `tools/install_zig.sh` installs Zig 0.16.0 there, checked against a pinned SHA-256, and
   `tools/install_lean.sh` Lean 4.34.0 on the x86-64 Linux runner, where the Lean proofs run.
 - Charts: each release draws them (decision 85 as amended on 2026-11-26). On each release tag,
@@ -763,7 +762,7 @@ Change this section when a step adds or renames a command.
   growing pauses; `tools/ci.sh` and `bench/run.sh` run it first, because the corpus hosts drop
   connections and answer 500 now and then. `tools/prune_packages.sh <build.zig.zon>...` deletes
   from `zig-pkg` every entry that is not a package those files name, directly or through a named
-  package. The workflows run it before they keep a new cache entry, which holds packages alone,
+  package. The workflows run it before they keep a new entry of `zig-pkg`, which holds packages alone,
   since Zig's global cache stays outside `zig-pkg`; `tools/ci.sh` runs
   `tools/prune_packages_check.sh`, its check.
 - Tooling: the first build on a machine fetches pepegrillo. A bump is `zig fetch

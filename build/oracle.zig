@@ -429,8 +429,10 @@ fn x86_64_v3_host(b: *std.Build) bool {
     });
 }
 
-/// The SIMD features Zig's own detection finds on the build host, which runs the checks: the
-/// oracle for `platform.CpuFeatures.detect()`, which the checks require to find at least as many.
+/// The SIMD features of the build host, which runs the checks: those that Zig's own detection finds, or
+/// those of the CPU that `STDX_CPU` names. They are the oracle for `platform.CpuFeatures.detect()`, which
+/// the checks require to find at least as many. So tools/ci.sh unsets the variable for
+/// `differential-checksum`.
 fn host_features(b: *std.Build) *std.Build.Step.Options {
     const cpu = b.graph.host.result.cpu;
     const x86 = std.Target.x86;

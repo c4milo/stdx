@@ -108,14 +108,14 @@ What the table says:
   entry that run [36577144676](https://github.com/c4milo/stdx/actions/runs/36577144676) kept
   without them. The compiled outputs took 21,017,868, in the entry that run
   [36580899149](https://github.com/c4milo/stdx/actions/runs/36580899149) kept without either.
-- Zig's compiled outputs saved no time in these runs. Each run gave the tests a new seed, so Zig ran
-  every test again. Since 2026-12-29, pull requests restore compiled outputs from a cache of their own
-  (decision 19 as amended). The old entry held those of the macOS job of
+- Zig's compiled outputs saved no time the runs show. The old entry held those of the macOS job of
   run [36542471492](https://github.com/c4milo/stdx/actions/runs/36542471492), which no Linux job
   can use. On macOS, `tools/ci.sh` took 882 to 1,351 s in the seven runs that restored them
   (36548236900, 36555993436, 36561133973, 36565285273, 36567702696, 36571176757 and 36572588991),
   and 900 to 1,234 s in the five that did not (36524746680, 36542471492, 36580895157, 36584556859
-  and 36584933603).
+  and 36584933603). Each run also gave the tests a new seed, so Zig ran every test again. Since
+  2026-12-29, a pull request restores compiled outputs from a cache of its own (decision 19 as
+  amended).
 - When the entry holds every package, the fetch step, `tools/ci.sh`'s fetch check and its package
   prune check each take a second or less.
 
