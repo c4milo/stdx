@@ -91,9 +91,32 @@ pub const Error = error{
     TooManyDeclarations,
 };
 
+/// Why `ValueDecoder` gives no value, when the parser finds no error in the document (decision 110).
+pub const ValueError = error{
+    /// The root element has another name than the one that the program expects.
+    UnexpectedRootElement,
+    /// The document leaves out a field that has no default value and is no optional and no list.
+    MissingField,
+    /// Two elements for a field that takes one: a field that is no list, or the element around the items of a list.
+    DuplicateField,
+    /// The text is no integer, or no `true`, `false`, `1` or `0`. Or an element holds another one where its field takes
+    /// text alone.
+    TypeMismatch,
+    /// An integer that the type of its field cannot hold.
+    NumberOutOfRange,
+    /// A text that is the name of no tag of the enum.
+    UnknownEnumName,
+    /// The text or the child elements of a value may lack a part, because the parser did not read an entity.
+    SkippedEntity,
+    /// The value needs more memory than the program gave.
+    NoSpaceLeft,
+};
+
+pub const ValueDecodeError = Error || ValueError;
+
 /// The message of an error. It reads well after the position: "line 3, column 9: the tag has two attributes with the
 /// same name".
-pub fn explain(reason: Error) []const u8 {
+pub fn explain(reason: ValueDecodeError) []const u8 {
     return switch (reason) {
         error.Truncated => "the document ends too early",
         error.InvalidUtf8 => "the text is not valid UTF-8",
@@ -135,6 +158,14 @@ pub fn explain(reason: Error) []const u8 {
         error.TooManyAttributes => "the tag has too many attributes",
         error.TooManyNamespaces => "too many namespaces are declared",
         error.TooManyDeclarations => "the declarations of the document type are too many, too large or too deeply nested",
+        error.UnexpectedRootElement => "the root element has an unexpected name",
+        error.MissingField => "a required element or attribute is missing",
+        error.DuplicateField => "the element is repeated",
+        error.TypeMismatch => "the value has the wrong type",
+        error.NumberOutOfRange => "the number is out of range",
+        error.UnknownEnumName => "the value is not one of those allowed",
+        error.SkippedEntity => "the value holds an entity that the parser did not read",
+        error.NoSpaceLeft => "the memory for the value is too small",
     };
 }
 
@@ -174,13 +205,13 @@ test "a position counts lines and columns from 1, in one step or in several" {
 }
 
 test "each error has a message of its own" {
-    const errors = @typeInfo(Error).error_set.?;
+    const errors = @typeInfo(ValueDecodeError).error_set.?;
     @setEvalBranchQuota(100_000);
     inline for (errors, 0..) |one, index| {
-        const message = explain(@field(Error, one.name));
+        const message = explain(@errorCast(@field(anyerror, one.name)));
         try testing.expect(message.len > 0);
         inline for (errors[0..index]) |other| {
-            try testing.expect(!std.mem.eql(u8, message, explain(@field(Error, other.name))));
+            try testing.expect(!std.mem.eql(u8, message, explain(@errorCast(@field(anyerror, other.name)))));
         }
     }
 }

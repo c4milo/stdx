@@ -1,7 +1,8 @@
 # stdx.encoding.xml
 
 `stdx.encoding.xml` reads [XML](https://www.w3.org/TR/xml/). It gives a document as a sequence of events. An
-event is the start of an element with its attributes, some text, the end of an element, and so on.
+event is the start of an element with its attributes, some text, the end of an element, and so on. It also reads a
+document into your Zig structs.
 
 The parser takes XML 1.0 and XML 1.1, with [namespaces](https://www.w3.org/TR/xml-names/). It takes a document
 whole or in pieces. It allocates nothing, opens no file, and says at which line and column a document is wrong.
@@ -74,6 +75,103 @@ order 8
 coffee
 ```
 
+## Read a document into structs
+
+A struct says what the document holds. Each field takes the child element with its name, unless
+`xml_fields` says otherwise:
+
+```zig
+const Order = struct {
+    id: u32,
+    items: []const []const u8,
+    note: ?[]const u8,
+
+    pub const xml_fields: xml.Fields(Order) = .{ .id = .{ .kind = .attribute }, .items = .{ .name = "item" } };
+};
+
+const Orders = struct {
+    orders: []const Order,
+
+    pub const xml_fields: xml.Fields(Orders) = .{ .orders = .{ .name = "order" } };
+};
+```
+
+```zig
+    var value_bytes: [4096]u8 = undefined;
+    var orders_parser: xml.Parser = .init(storage.memory(), .{ .features = features, .allow_doctype = false });
+    orders_parser.set_input(document);
+    const orders = try xml.decode_value(Orders, "orders", &orders_parser, &value_bytes);
+```
+
+`"orders"` is the local name of the root element, in any namespace. Another name gives
+`error.UnexpectedRootElement`. `orders.orders[0].items[0]` is now `bread & butter`. The value keeps its strings and
+its lists in `value_bytes`, and points to nothing in the document or in the parser. Memory that is too small gives
+`error.NoSpaceLeft`.
+
+A field has one of these types:
+
+| Type of the field | What the document has |
+| --- | --- |
+| `[]const u8` | Text, with each reference such as `&amp;` replaced |
+| `bool` | `true`, `false`, `1` or `0` |
+| An integer | Decimal digits, with or without a sign |
+| An enum | The name of one of its tags |
+| A struct | An element with child elements, attributes or text of its own |
+| `[]const T` | An element for each item |
+| `?T`, where `T` is no list | The same as `T` |
+
+A string keeps its white space. White space around a boolean, an integer or an enum is ignored.
+
+When the document leaves a field out, the field gets its default value. With no default value, an optional is null, a
+list is empty, and any other field gives `error.MissingField`. Two elements for a field that
+is no list give `error.DuplicateField`.
+
+An empty element is not left out. It gives an empty string, or `error.TypeMismatch` for a boolean or a number. The text
+of the struct's own element is different: an element with no text leaves it out. With no default value, a
+`[]const u8` is then empty, and a boolean or a number gives `error.TypeMismatch`.
+
+The decoder passes over the elements and the attributes that the struct does not name, so a service can add some.
+Anywhere else, an entity that the parser did not read gives `error.SkippedEntity`.
+
+`xml_fields` has a `FieldOptions` for each field that needs more than its own name:
+
+| Member of `FieldOptions` | What it says |
+| --- | --- |
+| `kind` | Where the value is: `.element`, `.attribute`, or `.text` for the text of the struct's own element. A struct with a `.text` field has no field for a child element |
+| `name` | The local name in the document |
+| `namespace` | The namespace. Without it, an element has the namespace of its parent, and an attribute has none |
+| `item_name` | The name of each item, for a list whose items are inside an element of their own, as in `<tagSet><item>` |
+
+For a format that writes `vpcId` or `VpcId` where the field is `vpc_id`, declare `pub const xml_name_style:
+xml.NameStyle = .camel_case;` or `.pascal_case` in the struct. Each struct has its own `xml_name_style`.
+
+To read a long list with little memory, decode one element at a time. `init_element` takes the `start_element`
+that the parser gave last:
+
+```zig
+/// Writes one order after another, and keeps one of them in memory at a time.
+fn write_orders(parser: *xml.Parser, output: *std.Io.Writer) !void {
+    var bytes: [4096]u8 = undefined;
+    while (try parser.next()) |event| {
+        if (event != .start_element or !event.start_element.name.is(orders_namespace, "order")) continue;
+        var decoder: xml.ValueDecoder(Order) = .init_element(event.start_element, &bytes);
+        // The value is null only when the document arrives in pieces, and the parser needs the next one.
+        const order = (try decoder.decode(parser)).?;
+        try output.print("order {d}: {d} items\n", .{ order.id, order.items.len });
+    }
+}
+```
+
+For a document in pieces, start with `ValueDecoder.init`. Call `decode` with the same parser after each `feed` and after
+`end_input`, until it gives the value.
+
+After an error, `failed_field` gives the name of the struct's field, or null when the error is about no field.
+`Parser.position` gives the place where the decoder found the error. For a wrong text or a missing field, that is the
+end tag. For a wrong attribute, it is the start tag.
+
+The compiler refuses a field of any other type, such as a float, an array or a union. For a decimal number, or for an
+enum that can get new names, use `[]const u8` and convert the text yourself.
+
 ## Read a document in pieces
 
 A document from the network arrives in pieces. `next` gives `needs_input` when it needs the next piece. `feed`
@@ -132,12 +230,16 @@ build test` builds against this tree and runs.
   `feed` and `end_input` take one in pieces. `next` gives the next event.
 - `Parser.skip`: passes over the rest of the element that is open.
 - `Parser.depth` and `Parser.position`: how many elements are open, and where the last event starts.
+- `Parser.parent_namespace`: the namespace of the parent of the innermost open element.
 - `Parser.notation` and `Parser.unparsed_entity`: what the document type declares under a name.
+- `decode_value` and `ValueDecoder`: read a whole document, or one element, into a struct. `Fields`, `FieldOptions`
+  and `NameStyle` map the fields of a struct to names in the document.
 - `Event`: a union of the parts of a document. `Name` has a prefix, a local name and a namespace, and
   `Name.is` compares the last two.
 - `Storage(limits)`: the memory for the limits that you choose. With the default limits it takes 140 KiB, and
   98 KiB with no memory for a document type.
-- `Error` and `explain`: why a document is refused, and the message for it.
+- `Error` and `explain`: why a document is refused, and the message for it. `ValueDecodeError` adds the errors of a
+  document that does not fit the struct.
 
 ## Its rules
 
@@ -167,6 +269,8 @@ build test` builds against this tree and runs.
 
 Two limits are fixed. At most 32 entities may be open inside each other, or the document gives `EntitiesTooDeep`. A
 content model may have at most 256 parentheses inside each other, or the document gives `TooManyDeclarations`.
+
+A struct for `ValueDecoder` may have at most 128 fields, or the program does not compile.
 
 ## Untrusted documents
 

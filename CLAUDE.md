@@ -9,7 +9,7 @@ Lines (decision 107), and
 `platform`, which a program calls once when it starts to learn what its CPU offers (decision 40). It
 holds RFC 4648's base 64 too, in its own module (decision 68), and `regex`, regular expressions
 matched in time linear in the text (decision 86). `log` writes the records of a structured log in
-logfmt, and no value changes the shape of its record (decision 91). Its masks write a mark or a keyed hash in place of a field that holds personal data (decision 92). `trace` records OpenTelemetry spans and encodes them as OTLP requests (decision 100). `uuid` makes the UUIDs of version 7 of RFC 9562 (decision 99). `template` compiles pages of HTML from template files (decision 102). `bytes` holds two checks of bytes in memory (decision 103). `toml` reads whole TOML documents (decision 105). `xml` reads XML documents, whole or in pieces (decision 109). `rate_limit` limits how often each network may ask a server (decision 106). `json` and `regex` read RFC 3629's UTF-8 through
+logfmt, and no value changes the shape of its record (decision 91). Its masks write a mark or a keyed hash in place of a field that holds personal data (decision 92). `trace` records OpenTelemetry spans and encodes them as OTLP requests (decision 100). `uuid` makes the UUIDs of version 7 of RFC 9562 (decision 99). `template` compiles pages of HTML from template files (decision 102). `bytes` holds two checks of bytes in memory (decision 103). `toml` reads whole TOML documents (decision 105). `xml` reads XML documents, whole or in pieces (decision 109), as events or into Zig structs (decision 110). `rate_limit` limits how often each network may ask a server (decision 106). `json` and `regex` read RFC 3629's UTF-8 through
 one module, `utf8`, and `unicode` holds Unicode 17.0.0's general categories, scripts and case
 folding, with `utf8` as `unicode.utf8` (decision 86 as amended). `stdx.crypto` is chapulin's
 cryptography, which stdx writes none of: a dependent that passes `.crypto = true` gets chapulin's
@@ -317,7 +317,7 @@ Change this section when a step adds or renames a command.
   `build/lint.zig` proves it.
 - Test: `zig build test`: the lint, then every module's unit tests, the tools' own tests,
   `graph-check`, `platform-check`, `hook-check`, `readme-check`, `brotli-tables-check`,
-  `brotli-table-budget-check`, `unicode-tables-check`, `log-refusals-check`, `log-ring-check`, `trace-refusals-check`,
+  `brotli-table-budget-check`, `unicode-tables-check`, `log-refusals-check`, `log-ring-check`, `trace-refusals-check`, `xml-refusals-check`,
   `trace-ring-check` and `template-refusals-check`.
   `zig build test-<module>` runs one module's tests with nothing else in the graph, which is what
   a mutation is measured against. `test-log` runs `log`'s tests twice: in a graph with `crypto`,
@@ -410,6 +410,10 @@ Change this section when a step adds or renames a command.
   which gives `trace` an attribute or a name that decision 100 refuses. Each compile must fail with
   the whole text of its refusal, which `build/trace_refusals.zig` names. The control, `allowed.zig`,
   passes an attribute of each type that the decision allows, and must compile.
+- XML refusals: `zig build xml-refusals-check` compiles each fixture of `tools/fixtures/xml/`, which asks `xml` for a
+  value of a type that decision 110 refuses. Each compile must fail with the whole text of its refusal, which
+  `build/xml_refusals.zig` names. The control, `allowed.zig`, asks for a type with a field of each kind that the
+  decision allows, and must compile.
 - Trace ring: `zig build trace-ring-check` runs `tools/trace_ring_check.zig` over 64 rounds, each
   drawn from a seed: a producer thread ends spans, and a consumer thread takes them into batches and
   reads each request. The consumer must read each span that the ring took, in order, and

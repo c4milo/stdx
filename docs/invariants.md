@@ -417,3 +417,16 @@ check lands with its step.
   its events, and reads that. It leaves out a document whose events cannot be written. The tests of
   `src/encoding/xml/parser/` read each short document cut at each byte. `zig build xml-suite -Doracles` holds the verdicts to the W3C's suite. Step 81.
 - **Violation.** A character of UTF-16 that two pieces cut, and whose first half the parser drops.
+
+### INV-26: a value of `xml` does not depend on how its document arrives
+
+- **Claim.** With the same storage and limits, `ValueDecoder.decode` gives the same value for a document whole and in
+  pieces. A refusal is the same too, with the same field and place. The pieces change only whether a limit of `Limits` applies,
+  as in INV-25, and which part of a long text gives the place of `NoSpaceLeft`. The value points only into the storage
+  and to default values.
+- **Mechanism.** The decoder copies each text into its storage, and can stop after each event (decision 110).
+- **Check.** Seeded check: `src/encoding/xml/value/value_fuzz_test.zig` reads the documents of the fuzzer, and 2,000
+  drawn ones, whole and in pieces, into storage with other old bytes. `value_decoder_test.zig` cuts each document that
+  must give a value into pieces of each length. It also gives the whole document storage of each length up to 4 KiB, at
+  eight alignments. Step 82.
+- **Violation.** A string that is a slice of an event, which the next piece overwrites.
