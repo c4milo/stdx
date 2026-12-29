@@ -6,10 +6,14 @@
 # Usage: tools/fuzz.sh <runs> [report.md [module]]
 #        tools/fuzz.sh --list
 #
-# <runs> takes Zig's suffixes: 10K, 2M. Without a module it fuzzes every module in turn, as
-# tools/ci.sh does for a short pass on every push; the fuzz workflow runs a long pass on a schedule,
-# one job per module. `--list` prints the fuzzed modules as a JSON array, which that workflow's
-# matrix reads, so the matrix and this list cannot drift apart.
+# <runs> takes Zig's suffixes: 10K, 2M. Without a module it fuzzes every module, as tools/ci.sh does
+# for a short pass on every push; the fuzz workflow runs a long pass on a schedule, one job per
+# module. `--list` prints the fuzzed modules as a JSON array, which that workflow's matrix reads, so
+# the matrix and this list cannot drift apart.
+#
+# Zig 0.16.0 fuzzes on one thread when the runs have a limit. So without a module, the script
+# fuzzes one module on each CPU at once. Each module gets a cache directory of its own there,
+# because Zig saves the input of a failed test to the one path f/crash in the cache directory.
 #
 # Zig 0.16.0's test runner does not compile in fuzz mode in Debug: it hands a builtin.StackTrace to
 # std.debug.writeStackTrace, which takes a debug.StackTrace, on the error-return-trace path. That
@@ -79,33 +83,23 @@ if [[ "$1" == "--list" ]]; then
 fi
 readonly runs="$1"
 readonly report="${2:-fuzz-report.md}"
-modules=("${fuzzed_modules[@]}")
-if [[ $# -eq 3 ]]; then
-  if [[ " ${fuzzed_modules[*]} " != *" $3 "* ]]; then
-    echo "fuzz.sh: $3 is not a fuzzed module; the list names [${listed}]" >&2
-    exit 2
-  fi
-  modules=("$3")
-fi
 
-log="$(mktemp)"
-trap 'rm -f "$log"' EXIT
-{
+# Writes the title of a report.
+print_title() {
   echo "# Fuzz report"
   echo
   echo "Runs per module: ${runs}. Host: $(uname -srm). Zig: $(zig version)."
   echo
-} > "$report"
+}
 
-status=0
-for module in "${modules[@]}"; do
-  echo "== fuzz ${module}: ${runs} runs"
-  if zig build "test-${module}" --fuzz="$runs" -Drelease >"$log" 2>&1 && ! grep -q '^error: ' "$log"; then
-    verdict="no failure"
-  else
+# Fuzzes the module $1 and writes its section of the report to $2. Fails when the module fails.
+fuzz_module() {
+  local module="$1" section="$2" log verdict="no failure"
+  log="$(mktemp)"
+  if ! zig build "test-${module}" --fuzz="$runs" -Drelease >"$log" 2>&1 || grep -q '^error: ' "$log"; then
     verdict="FAILED"
-    status=1
   fi
+  echo "== fuzz ${module}: ${runs} runs"
   cat "$log"
   {
     echo "## ${module}: ${verdict}"
@@ -119,7 +113,36 @@ for module in "${modules[@]}"; do
     sed -n '/FUZZING REPORT/,/^====/p' "$log"
     echo '```'
     echo
-  } >> "$report"
-done
+  } > "$section"
+  rm -f "$log"
+  [[ "$verdict" != "FAILED" ]]
+}
+
+sections="$(mktemp -d)"
+trap 'rm -rf "$sections"' EXIT
+status=0
+if [[ $# -eq 3 ]]; then
+  if [[ " ${fuzzed_modules[*]} " != *" $3 "* ]]; then
+    echo "fuzz.sh: $3 is not a fuzzed module; the list names [${listed}]" >&2
+    exit 2
+  fi
+  modules=("$3")
+  fuzz_module "$3" "${sections}/$3" || status=1
+else
+  modules=("${fuzzed_modules[@]}")
+  export runs sections
+  export cache="${ZIG_LOCAL_CACHE_DIR:-.zig-cache}/fuzz"
+  export -f fuzz_module print_saved_input
+  export saved_input_len_max
+  # shellcheck disable=SC2016 # The inner bash expands the text.
+  printf '%s\n' "${modules[@]}" | xargs -P "$(getconf _NPROCESSORS_ONLN)" -I '{}' \
+    bash -c 'ZIG_LOCAL_CACHE_DIR="${cache}/$1" fuzz_module "$1" "${sections}/$1"' _ '{}' || status=1
+fi
+{
+  print_title
+  for module in "${modules[@]}"; do
+    cat "${sections}/${module}"
+  done
+} > "$report"
 cat "$report"
 exit "$status"

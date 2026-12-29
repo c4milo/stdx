@@ -4,7 +4,8 @@
 # with a stand-in `zig` first on the path, which prints what Zig 0.16.0 prints and exits as it
 # does. A test that fails while it is fuzzed prints an `error: ` line, and `zig build --fuzz` still
 # exits 0. The script must fail that run and a run that exits 1, pass a clean run, and write the
-# input the fuzzer saved into its report. tools/ci.sh runs it.
+# input the fuzzer saved into its report. A run of every module must report each one in the order of
+# the list, with the input of each one that failed. tools/ci.sh runs it.
 
 set -euo pipefail
 
@@ -12,7 +13,7 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 script="$(cd "$(dirname "$0")" && pwd)/fuzz.sh"
 readonly script
-readonly module="base64"
+module="base64"
 failures=0
 
 # The stand-in prints the lines of a case that STUB_CASE names, as Zig 0.16.0 printed them for the
@@ -49,6 +50,17 @@ case "$STUB_CASE" in
     echo
     report
     ;;
+  every)
+    # zlib and toml fail at the same time, each with its own name as the input that Zig saved.
+    module="${2#test-}"
+    if [[ "$module" == "zlib" || "$module" == "toml" ]]; then
+      mkdir -p "${ZIG_LOCAL_CACHE_DIR}/f"
+      printf '%s' "$module" > "${ZIG_LOCAL_CACHE_DIR}/f/crash"
+      sleep 1
+      echo "error: test '${module}' exited with code 1; input saved to '${ZIG_LOCAL_CACHE_DIR}/f/crash'"
+    fi
+    report
+    ;;
   build)
     echo "src/encoding/base64/base64.zig:1:1: error: a compile error"
     exit 1
@@ -58,12 +70,13 @@ STUB
 chmod +x "${work}/bin/zig"
 
 # Runs the script under the stand-in. $1 is the case, $2 the status the script must exit with,
-# and each later argument a line the report must hold, or, after a leading !, must not hold.
+# and each later argument a line the report must hold, or, after a leading !, must not hold. An
+# empty `module` runs every module.
 run_case() {
   local name="$1" expected_status="$2" status=0 line
   shift 2
   STUB_CASE="$name" STUB_INPUT="${work}/crash" PATH="${work}/bin:${PATH}" \
-    bash "$script" 1 "${work}/report.md" "$module" > "${work}/out.txt" 2>&1 || status=$?
+    ZIG_LOCAL_CACHE_DIR="${work}/cache" bash "$script" 1 "${work}/report.md" ${module:+"$module"} > "${work}/out.txt" 2>&1 || status=$?
   if [[ "$status" -ne "$expected_status" ]]; then
     echo "FAIL ${name}: fuzz.sh exited ${status}, expected ${expected_status}" >&2
     failures=$((failures + 1))
@@ -104,8 +117,19 @@ run_case error 1 "## ${module}: FAILED" "holds 4097 octets, in hex:" \
 
 run_case build 1 "## ${module}: FAILED"
 
+module=""
+run_case pass 0 "## codec: no failure" "## xml: no failure" "!FAILED"
+run_case every 1 "## codec: no failure" "## zlib: FAILED" " 7a 6c 69 62" "## toml: FAILED" \
+  " 74 6f 6d 6c" "## xml: no failure"
+expected="$(bash "$script" --list | tr -d '[]"' | tr ',' '\n')"
+reported="$(sed -n 's/^## \(.*\): .*/\1/p' "${work}/report.md")"
+if [[ "$reported" != "$expected" ]]; then
+  echo "FAIL every: the report names the modules ${reported//$'\n'/ }" >&2
+  failures=$((failures + 1))
+fi
+
 if [[ "$failures" -ne 0 ]]; then
   echo "fuzz_check.sh: ${failures} failures" >&2
   exit 1
 fi
-echo "fuzz_check.sh: the verdict of fuzz.sh holds in 6 cases"
+echo "fuzz_check.sh: the verdict of fuzz.sh holds in 8 cases"
