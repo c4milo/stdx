@@ -80,6 +80,7 @@ threads, and formats that are not the four HTTP codings, but for JSON (decision 
 | `unicode` | Unicode 17.0.0's general categories, scripts and simple case folding, from tables a tool writes from the Unicode Character Database, and `utf8` as `unicode.utf8` (decision 86 as amended) | `utf8` | none |
 | `json` | JSON's encoder and decoder, its text sequences (decision 27) and JSON Lines (decision 107); its string walk judges UTF-8 with `utf8`'s block check | `codec`, `base64`, `utf8`, `platform`, `fuzz_input` | 8259, 7464 |
 | `toml` | A parser of TOML 1.1.0 documents (decision 105) | `utf8`, `platform`, `fuzz_input`, and `codec` for the generator of its tests | none; TOML's specification, docs/specs/toml |
+| `xml` | A parser of XML 1.0 and 1.1 documents with namespaces, which gives a document as events (decision 109) | `utf8`, `platform`, `fuzz_input`, and `codec` for the generator of its tests | 2781, 3629; the W3C's specifications, docs/specs/xml |
 | `base64` | Base 64's encoder and decoder, in both of its alphabets (decision 68) | `codec`, `platform`, `fuzz_input` | 4648 §4, §5 |
 | `platform` | What the CPU a program runs on offers, read once when the program starts: `probe`'s answers, the one call that may make a syscall (decision 40), and `CpuFeatures`, the CPU features each codec's `init` takes (decision 21 as amended); the vector `memset` a program exports on Linux under Zig 0.16 (decision 41 as amended); the kernel's clock with no syscall, for the program (decision 101) | nothing | none |
 | `fuzz_input` | The entries of a fuzz property's corpus, in the form `std.testing.Smith` reads; only tests call it, and its folder is `src/testing/fuzz_input/` (decision 90 as amended) | nothing | none |
@@ -91,13 +92,14 @@ threads, and formats that are not the four HTTP codings, but for JSON (decision 
 | `rate_limit` | How often each network may ask a server for something: a stock of permits for each IPv4 address, IPv6 network and IPv6 site, in a table of a fixed size (decision 106) | nothing | 791, 1122, 4291, 6177 |
 | `bytes` | Two checks of bytes in memory: whether each is zero, and whether a type has padding (decision 103) | nothing | none |
 | `crypto` | chapulin's Zig module under stdx's names: TLS 1.3 over TCP and QUIC, JSON Web Signatures, DNSSEC, SCRAM's calls, the hashes, HMAC and HKDF of chapulin's key schedule, XChaCha20-Poly1305, P-256 keys with their certificate requests, the certificates that answer them, stored secrets in COSE, and `init`, the value of the CPU and the random source each call takes, for a dependent that passes `.crypto = true` (decision 87) | the package chapulin, `platform` | 8949, 9052 and 9053, for `cose` |
-| `stdx` | The root a program imports: every module above under its category, `compress`, `hash`, `unicode`, `json`, `base64`, `toml`, `regex`, `log`, `trace`, `uuid`, `template`, `bytes`, `rate_limit`, `platform`, `codec`, `testing` and `crypto`, as `std` groups its own (decision 6 as amended) | every module above, and the build's options | none |
+| `stdx` | The root a program imports: every module above under its category, `compress`, `hash`, `unicode`, `json`, `base64`, `toml`, `xml`, `regex`, `log`, `trace`, `uuid`, `template`, `bytes`, `rate_limit`, `platform`, `codec`, `testing` and `crypto`, as `std` groups its own (decision 6 as amended) | every module above, and the build's options | none |
 
 The wrappers build on `deflate`, and `deflate` never reaches them. No codec reaches another codec,
 and none reaches `json`. `json` reaches `base64` for the letters of `TextWriter.base64` (decision
 73). `json` and `regex` reach `utf8`, which holds RFC 3629 once for both (decision 86), and no codec
 reaches it. `toml` reaches `utf8` too, for its check of a whole document, and no module but `stdx`
-reaches `toml` (decision 105). `utf8` reaches `platform` for the features its `is_valid` takes (decision 86 as
+reaches `toml` (decision 105). `xml` reaches `utf8` for the same check, a part of a document at a time, and
+no module but `stdx` reaches `xml` (decision 109). `utf8` reaches `platform` for the features its `is_valid` takes (decision 86 as
 amended on 2026-12-01). `unicode` reaches `utf8` to name it as `unicode.utf8`, and no codec reaches `unicode`.
 Each module whose calls take the CPU features a caller detected reaches `platform`, for the type
 `platform.CpuFeatures` alone (decisions 21 and 40 as amended on 2026-11-24). `crypto` reaches
@@ -15855,6 +15857,29 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
   **Check:** `zig build test-uuid`, and two proofs of `zig build verify`.
   Mutations: 3 of 3 `CAUGHT`: `parse_lowercase` without its check of the case, and each of the two others with
   the bytes in the other order.
+
+- **Step 81: a parser of XML (decision 109).** From XML 1.0 and 1.1 and their namespaces, whose texts are in
+  `docs/specs/xml/`. The module `xml` holds `Parser`, `Storage` and `Event`.
+  **Check:**
+  - `zig build test-xml` reads each document of its tests whole, in pieces, and in UTF-16 of both orders. It cuts
+    each document of up to 256 bytes at each byte. 1,000 drawn documents hold INV-25.
+  - `zig build xml-suite -Doracles` runs the W3C's suite of 20130923. The parser refuses 1,091 documents that
+    are not well-formed, and takes 1,028 that are. 278 of those have the output that the suite names.
+    The step judges no verdict of the other tests, and pins the count of each reason. It reads each of them but
+    the 313 of older editions:
+    - 88 documents are wrong only in an external entity, which the parser never reads.
+    - 33 are in an encoding other than UTF-8 and UTF-16.
+    - 32 have an error that a parser may ignore.
+    - 313 follow the rules of an edition before the fifth.
+  - `tools/fuzz.sh 1M report.md xml` found no failure. An earlier run found a character of UTF-16 that two
+    pieces cut, which the parser lost.
+  - `zig build verify` proves 13 facts of the scans and the conversion of UTF-16
+    (`src/encoding/xml/scan_proofs.zig`). The rewrite of line ends was too large for CBMC, so a test tries each
+    text of up to 5 of the bytes that its rules name.
+  - 106 mutations of the module, measured with `zig build test-xml`. The first runs found 16 gaps, and each got
+    a test. Of the 106, 102 are CAUGHT and one does not compile, because a comptime assert refuses it. Three are
+    NOT CAUGHT, and none of the three changes an answer: a scan that also stops at a tab, a value that also
+    stops at a quote inside an entity, and a weaker hash of attribute names. Each costs time alone.
 
 ## 9. Performance
 

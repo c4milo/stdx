@@ -19,6 +19,7 @@ const excerpted_files = [_][]const u8{
     "README.md",
     "src/encoding/base64/README.md",
     "src/encoding/toml/README.md",
+    "src/encoding/xml/README.md",
     "src/compress/brotli/README.md",
     "src/hash/README.md",
     "src/codec/README.md",
@@ -47,6 +48,7 @@ const excerpted_files = [_][]const u8{
     "tools/consumer/trace.zig",
     "tools/consumer/template.zig",
     "tools/consumer/toml.zig",
+    "tools/consumer/xml.zig",
     "src/log/examples/server.zig",
     "src/rate_limit/examples/server.zig",
     "src/encoding/json/examples/orders.zig",
@@ -101,10 +103,14 @@ fn add_consumer(b: *std.Build) *std.Build.Step {
     run_toml.addFileArg(prefix.path(b, "bin/consumer-toml"));
     run_toml.has_side_effects = true;
     run_toml.step.dependOn(&run_template.step);
+    const run_xml = std.Build.Step.Run.create(b, "run stdx.encoding.xml's example");
+    run_xml.addFileArg(prefix.path(b, "bin/consumer-xml"));
+    run_xml.has_side_effects = true;
+    run_xml.step.dependOn(&run_toml.step);
     const run_rate_limit = std.Build.Step.Run.create(b, "run stdx.rate_limit's examples");
     run_rate_limit.addFileArg(prefix.path(b, "bin/rate-limit-examples"));
     run_rate_limit.has_side_effects = true;
-    run_rate_limit.step.dependOn(&run_toml.step);
+    run_rate_limit.step.dependOn(&run_xml.step);
     const run_json = std.Build.Step.Run.create(b, "run stdx.encoding.json's example of a document");
     run_json.addFileArg(prefix.path(b, "bin/json-examples"));
     run_json.has_side_effects = true;

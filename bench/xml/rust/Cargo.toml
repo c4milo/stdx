@@ -1,0 +1,22 @@
+# bench-xml's Rust baselines (decision 109), at their latest releases, behind a C ABI that the benchmark links.
+# Built only with -Doracles.
+[package]
+name = "stdx-bench-xml-rust"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["staticlib"]
+path = "src/lib.rs"
+
+[dependencies]
+quick-xml = "=0.43.0"
+roxmltree = "=0.21.3"
+simdxml = "=0.2.1"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"

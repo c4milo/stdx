@@ -402,3 +402,19 @@ check lands with its step.
   and the values to toml-test. Step 70.
 - **Violation.** A member of an open table whose hash the parser does not keep, so a second definition
   of its key passes in some documents and not in others.
+
+### INV-25: what `xml` says of a document comes from the document alone
+
+- **Claim.** `Parser.next` gives the same events, the same refusal and the same places for a document, whatever
+  the CPU's features and the bytes that the memory held before. The pieces that the document came in change only
+  where a text is cut, and whether a limit of `Limits` applies: a whole document of XML 1.0 in UTF-8 needs less
+  memory. No document makes the parser give more than `Options.entity_bytes_max` bytes that its entities and
+  defaults added.
+- **Mechanism.** The parser reads a token whole or starts it again, so no other event depends on where a piece ends
+  (decision 109). A document that the parser copies has the same limit for a token, however its pieces are cut.
+  Each expansion of an entity and each default attribute passes `count_expansion`.
+- **Check.** Seeded check: the fuzzer and 1,000 drawn documents read each document with other features, old bytes
+  and pieces, and then read what a writer of the tests made from the events
+  (`src/encoding/xml/properties_test.zig`). The tests of `src/encoding/xml/parser/` read each short document
+  cut at each byte. `zig build xml-suite -Doracles` holds the verdicts to the W3C's suite. Step 81.
+- **Violation.** A character of UTF-16 that two pieces cut, and whose first half the parser drops.

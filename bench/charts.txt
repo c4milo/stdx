@@ -31,6 +31,8 @@ template aarch64 template 5
 template x86_64 template 5
 toml aarch64 toml 1
 toml x86_64 toml 1
+xml aarch64 xml 1
+xml x86_64 xml 1
 regex aarch64 regex 18
 regex x86_64 regex 18
 regex-rebar aarch64 regex 18

@@ -147,6 +147,14 @@ baselines() {
       echo "| BurntSushi | $(go_module bench/toml/go github.com/BurntSushi/toml) |"
       echo "| z-toml | $(pinned z_toml) |"
       ;;
+    bench-xml)
+      echo "| pugixml | $(pinned pugixml) |"
+      echo "| simdxml | $(crate bench/xml/rust simdxml) |"
+      echo "| quick-xml | $(crate bench/xml/rust quick-xml) |"
+      echo "| expat | $(pinned expat) |"
+      echo "| libxml2 | $(pinned libxml2) |"
+      echo "| roxmltree | $(crate bench/xml/rust roxmltree) |"
+      ;;
   esac
 }
 

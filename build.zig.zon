@@ -190,6 +190,30 @@
             .hash = "N-V-__8AAPoNHABizRJE2gYy55NvvljJhapbZu9Jg8zJgYMh",
             .lazy = true,
         },
+        // The XML Conformance Test Suite of the W3C, version 20130923, as version 1.2.0 of the npm package
+        // xml-conformance-suite holds it (decision 109, design §8 step 81). The package's index repeats the
+        // W3C's with the errors in it fixed.
+        .xml_conformance_suite = .{
+            .url = "https://registry.npmjs.org/xml-conformance-suite/-/xml-conformance-suite-1.2.0.tgz",
+            .hash = "N-V-__8AAJ8wNQAq-O8bO1190KPywOY7Rdm052Syjr0TmsLi",
+            .lazy = true,
+        },
+        // bench-xml's baselines in C and C++, each at its latest release on 2026-12-29 (decision 109).
+        .pugixml = .{
+            .url = "https://github.com/zeux/pugixml/releases/download/v1.16/pugixml-1.16.tar.gz",
+            .hash = "N-V-__8AANaPGQB_Vv4VIvz3Y_t6RmUYcvckgBLX6ZkWW-Os",
+            .lazy = true,
+        },
+        .expat = .{
+            .url = "https://github.com/libexpat/libexpat/releases/download/R_2_11_0/expat-2.11.0.tar.gz",
+            .hash = "N-V-__8AAFFnQAAtQ6KX4MklmR8zXHtL6xZT7uKV1rP8W_hc",
+            .lazy = true,
+        },
+        .libxml2 = .{
+            .url = "https://github.com/GNOME/libxml2/archive/refs/tags/v2.15.4.tar.gz",
+            .hash = "N-V-__8AACAYMwGtg1f69P0CeVXr9RwlGWIZlD9ZmBoFX0mJ",
+            .lazy = true,
+        },
     },
     .paths = .{
         "build.zig",

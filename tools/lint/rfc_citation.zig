@@ -4,9 +4,10 @@
 //!
 //! Over every `.zig` file under `src/`, the rule reads every `return error.Name` outside a `test`
 //! block as a validation branch. The branch is cited when a comment holds `RFC <number> §<section>`
-//! or `RFC <number> Appendix <letter>`, or `Trace Context §<section>` for the W3C specification that
-//! `trace` reads, or `TOML §<section>` for the specification of TOML that `toml` reads (docs/specs/),
-//! in either of two places:
+//! or `RFC <number> Appendix <letter>`, `Trace Context §<section>` for the W3C specification that
+//! `trace` reads, `TOML §<section>` for the specification of TOML that `toml` reads, or `XML §<section>`,
+//! `XML 1.1 §<section>` or `XML Names §<section>` for those of the W3C that `xml` reads (docs/specs/), in either
+//! of two places:
 //!
 //! 1. on a line from the first token of the statement holding the `return` to the `return` itself,
 //!    so a trailing comment on a multi-line `if` counts;
@@ -24,6 +25,8 @@
 //!   left, which a whole-buffer helper reports and which no RFC states (decision 11). The three
 //!   errors of `std.Io` that `codec.IoReader` and `codec.IoWriter` pass on are the same two cases:
 //!   a source with no octets yet or at its end, and a destination with no space (decision 56).
+//!   `xml` adds the errors of its limits, which no rule of XML states. It also adds `NeedsMore`, which
+//!   says that a token goes on in the next piece (decision 109).
 //! - a name starting `Test`, which a fuzz property function returns to fail its test.
 //!
 //! What the rule cannot see. It reads `return error.Name` only, so a validation that returns
@@ -50,15 +53,20 @@ pub const scope: Scope = .{
 
 /// Errors that report input that ended before the stream did, or an output buffer with no space
 /// left. CLAUDE.md calls these operational: no RFC states them, so they need no citation.
-const operational_errors = [_][]const u8{ "Truncated", "NoSpaceLeft", "ReadFailed", "EndOfStream", "WriteFailed" };
+const operational_errors = [_][]const u8{ "Truncated", "NoSpaceLeft", "ReadFailed", "EndOfStream", "WriteFailed" } ++ xml_operational_errors;
+
+const xml_operational_errors = [_][]const u8{
+    "NeedsMore",         "TokenTooLong",        "DecodedTextTooLong",  "NamesTooLong",    "TooDeep", "TooManyAttributes",
+    "TooManyNamespaces", "TooManyDeclarations", "EntityLimitExceeded", "EntitiesTooDeep",
+};
 
 /// The prefix of an error a fuzz property function returns to fail its test.
 const test_error_prefix = "Test";
 
 /// The words that name an RFC, and the two ways stdx names a part of one.
 const rfc_word = "RFC ";
-const trace_context_words = "Trace Context";
 const toml_word = "TOML";
+const numbered_specifications = [_][]const u8{ "Trace Context", "XML", "XML 1.1", "XML Names" };
 const section_mark = " §";
 const appendix_word = " Appendix ";
 
@@ -165,11 +173,11 @@ fn is_run_above_cited(source: []const u8, first_line: usize) bool {
     return run_cited;
 }
 
-/// True when `text` holds `RFC <digits> §<digit>`, `RFC <digits> Appendix <letter>` or
-/// `Trace Context §<digit>`.
+/// True when `text` holds `RFC <digits> §<digit>`, `RFC <digits> Appendix <letter>`, or the name of another
+/// specification and a section of it.
 fn has_citation(text: []const u8) bool {
-    if (std.mem.indexOf(u8, text, trace_context_words)) |found| {
-        if (names_a_part(text[found + trace_context_words.len ..])) return true;
+    for (numbered_specifications) |specification| {
+        if (names_section_of(text, specification)) return true;
     }
     // The specification of TOML names its sections and gives them no numbers.
     if (std.mem.indexOf(u8, text, toml_word)) |found| {
@@ -183,6 +191,16 @@ fn has_citation(text: []const u8) bool {
         // With no digits, `after` starts with neither part's leading space.
         if (names_a_part(after[digits..])) return true;
         rest = after;
+    }
+    return false;
+}
+
+/// True when `specification` stands anywhere in `text` with a section mark and a digit after it.
+fn names_section_of(text: []const u8, specification: []const u8) bool {
+    var rest = text;
+    while (std.mem.indexOf(u8, rest, specification)) |found| {
+        rest = rest[found + specification.len ..];
+        if (names_a_part(rest)) return true;
     }
     return false;
 }
