@@ -62,7 +62,7 @@ pub const Modules = struct {
     base64: *std.Build.Module,
     /// TOML 1.1.0 documents, as a tree of values (decision 105).
     toml: *std.Build.Module,
-    /// XML 1.0 and 1.1 documents, as a run of events (decision 109).
+    /// XML 1.0 and 1.1 documents, as a sequence of events (decision 109).
     xml: *std.Build.Module,
     /// What the CPU a program runs on offers, read once when the program starts, and the type
     /// `CpuFeatures` the codecs take: the one module that may make a syscall (decision 40).

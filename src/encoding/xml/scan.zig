@@ -28,7 +28,7 @@ pub inline fn load(source: []const u8, at: usize) Block {
 
 /// The block that starts at `at`, of which each byte stands in the text.
 inline fn whole(source: []const u8, at: usize) Block {
-    // One load: the compiler splits a copy of the bytes where the parser also reads the first one alone.
+    // One load, so that the compiler does not split a copy of the bytes into smaller ones.
     return @as(*align(1) const Block, @ptrCast(source[at..][0..block_len])).*;
 }
 

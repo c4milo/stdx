@@ -11,13 +11,13 @@ const event = @import("event.zig");
 pub const Limits = struct {
     /// The bytes of a tag, a comment, a processing instruction or a declaration that always fit. The limit applies
     /// to a document that the parser copies: one in pieces, in UTF-16 or of XML 1.1. A document of XML 1.0 in UTF-8
-    /// that `Parser.set_input` takes whole has no such limit, and may set 0 here. Text has no limit: it comes in as
-    /// many events as it needs.
+    /// that `Parser.set_input` takes whole has no such limit. A program that reads only such documents may set 0 here.
+    /// Text has no limit: it comes in as many events as it needs.
     token_len: usize = constants.token_len_default,
     /// The elements that may be open at once.
     depth: usize = constants.depth_default,
-    /// The attributes of one tag. The check for two of one name compares each pair in a tag with many, so
-    /// a tag's time can grow with the square of this number.
+    /// The attributes of one tag. In a tag with many attributes, the check for duplicates compares each pair. So the
+    /// time for a tag can grow with the square of this number.
     attributes: usize = constants.attributes_default,
     /// The namespace declarations that may be in scope at once.
     namespaces: usize = constants.namespaces_default,
@@ -26,7 +26,8 @@ pub const Limits = struct {
     names_len: usize = constants.names_len_default,
     /// The bytes that the parser may write for one tag, comment, processing instruction or `<!DOCTYPE`. It writes a
     /// value that holds a reference, a tab or a line break, and one whose declared type is not CDATA. It writes a
-    /// comment or a processing instruction that holds a carriage return, and the identifiers of a `<!DOCTYPE`.
+    /// comment, a processing instruction or a system identifier that holds a carriage return, and the public
+    /// identifier of a `<!DOCTYPE`.
     decoded_text_len: usize = constants.decoded_text_len_default,
     /// The declarations of a document type, each attribute one, and the bytes of their names and values. The
     /// parser also needs space for a declaration that it does not take, while it reads that one. Both may be 0 for

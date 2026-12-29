@@ -1,6 +1,6 @@
-//! xml: XML 1.0 and 1.1 documents as a run of events, with no heap and no I/O (decision 109).
+//! xml: XML 1.0 and 1.1 documents as a sequence of events, with no heap and no I/O (decision 109).
 //!
-//! - `Parser` reads a document, whole or in pieces, into memory that the caller owns. `Storage` is that
+//! - `Parser` reads a document, whole or in pieces, with memory that the caller owns. `Storage` is that
 //!   memory for the limits of `Limits`.
 //! - `Event` is a part of the document: a tag with its attributes, some text, a comment and so on.
 //! - `Parser.position` gives the line and the column of an event or of a refusal, and `explain` its message.

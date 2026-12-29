@@ -22,8 +22,8 @@ pub const Event = union(enum) {
     comment: []const u8,
     /// A processing instruction (XML §2.6).
     processing_instruction: ProcessingInstruction,
-    /// An entity in the text that the parser did not read: an external one, or one that a part of the
-    /// document type which the parser did not read may declare.
+    /// An entity in the text that the parser did not read. It is an external entity, or the document type may declare
+    /// it in a part that the parser did not read.
     skipped_entity: SkippedEntity,
     /// The parser needs the next piece of the document. Call `Parser.feed`, or `Parser.end_input` after the
     /// last piece. It never comes for a document that `Parser.set_input` took whole.

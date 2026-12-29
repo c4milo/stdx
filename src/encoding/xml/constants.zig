@@ -16,13 +16,14 @@ pub const lowercase_bit = 0x20;
 /// The first byte that is not ASCII.
 pub const non_ascii_min = utf8.constants.non_ascii_min;
 
-/// The bytes that the check of a document's characters takes at a time. They fit in the first cache of
-/// each CPU, so the check of the control characters finds the bytes that the check of UTF-8 loaded.
+/// The bytes that the check of a document's characters takes at a time. They fit in the L1 data
+/// cache of the CPUs that stdx measures. So the check of the control characters finds the bytes that the check of
+/// UTF-8 loaded.
 pub const checked_len = 16 * 1024;
 
 /// The bytes of `Memory.input` for each byte of the longest token that it always holds. The parser moves
-/// the bytes that it did not read to the front when at least as many read bytes come before them, or when the
-/// buffer is full.
+/// its unread bytes to the front of the buffer in two cases. The buffer is full, or at least as many read bytes come
+/// before them.
 pub const input_len_per_token_byte = 2;
 
 /// The fewest bytes of `Memory.input` for a document that the parser copies.
@@ -90,8 +91,8 @@ pub const entity_depth_max = 32;
 /// The most parentheses that may be open in a content model (XML §3.2.1).
 pub const content_model_depth_max = 256;
 
-/// The bytes that the entities of one document may expand to, unless the caller chooses otherwise. A
-/// document of a kilobyte can name entities that expand to gigabytes.
+/// The bytes that the entities and the default attributes of one document may add to it, unless the caller chooses
+/// otherwise. A document of a kilobyte can name entities that expand to gigabytes.
 pub const entity_bytes_max_default = 8 * 1024 * 1024;
 
 /// The namespace of the prefix `xml`, and that of `xmlns` (XML Names §3).

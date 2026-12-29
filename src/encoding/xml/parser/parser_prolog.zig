@@ -31,7 +31,7 @@ pub fn start(self: *Parser) TokenError!?Event {
 pub fn next(self: *Parser) TokenError!?Event {
     self.follow_version();
     self.cursor.at = scan.space_end(self.cursor.source, self.cursor.at);
-    self.start_token();
+    self.note_token(self.cursor.at);
     const source = self.view();
     const at = self.cursor.at;
     // XML §2.8, production 22: white space, comments and instructions alone stand around the root element.

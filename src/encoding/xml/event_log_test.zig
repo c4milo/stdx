@@ -95,7 +95,7 @@ pub const InputMode = struct {
     } = .whole,
 };
 
-/// The input_modes for each document. Each test adds those that cut it in two.
+/// The modes that each document is read in. `for_each_mode` adds those that cut it in two.
 const input_modes = [_]InputMode{
     .{},
     .{ .pieces = .{ .each = 1 } },
@@ -110,7 +110,7 @@ const document_len_max = 4096;
 /// The longest document that the tests cut in two at each byte. A longer one takes a test too much time.
 const cut_len_max = 256;
 
-/// A parser of a document, and what the input_modes need beside it.
+/// A parser of a document, and the part of the document that it did not get yet.
 const Reading = struct {
     parser: xml.Parser,
     mode: InputMode,
@@ -194,6 +194,21 @@ fn expect_events(memory: xml.Memory, chosen: xml.Options, mode: InputMode, docum
     while (try reading.next()) |event| try log.add(event);
     try testing.expectEqualStrings(expected, log.text());
     try testing.expectEqual(0, reading.parser.depth());
+}
+
+/// Requires the place of the first text, however the document arrives.
+pub fn expect_text_offset(document: []const u8, offset: usize) !void {
+    return for_each_mode(expect_text, options, document, .{offset});
+}
+
+fn expect_text(memory: xml.Memory, chosen: xml.Options, mode: InputMode, document: []const u8, offset: usize) !void {
+    var buffer: [document_len_max]u8 = undefined;
+    var reading: Reading = undefined;
+    try reading.start(memory, chosen, mode, document, &buffer);
+    while (try reading.next()) |event| {
+        if (event == .text) break;
+    } else return error.TestUnexpectedResult;
+    try testing.expectEqual(offset, reading.parser.position().offset);
 }
 
 /// Requires a refusal, and the byte that it names, however the document arrives.

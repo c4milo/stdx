@@ -15881,10 +15881,12 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     There, the document "a feed: escaped HTML" gave the highest speed, and its five runs have a spread of 77%. By
     the medians, stdx was faster than quick-xml, expat, libxml2 and roxmltree on each document, and slower than
     pugixml and simdxml on each one.
-  - 109 mutations of the module, measured with `zig build test-xml`. The first runs found 16 gaps, and each got
-    a test. Of the 109, 105 are CAUGHT and one does not compile, because a comptime assert refuses it. Three are
-    NOT CAUGHT, and none of the three changes an answer: a scan that also stops at a tab, a value that also
-    stops at a quote inside an entity, and a weaker hash of attribute names. Each costs time alone.
+  - 112 mutations of the module, measured with `zig build test-xml`. The count leaves out one of a test, and one of
+    a check that is gone. The first runs found 16 gaps, and each got a test. Of the 112, 108 are CAUGHT, and one does not compile, because a comptime assert refuses it. Three are
+    NOT CAUGHT. They change no answer, and each costs time alone:
+    - a scan that also stops at a tab
+    - a value that also stops at a quote inside an entity
+    - a weaker hash of attribute names
 
 ## 9. Performance
 

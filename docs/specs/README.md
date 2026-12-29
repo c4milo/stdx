@@ -1,9 +1,9 @@
 # Specifications
 
 These are the specifications stdx is written from that are not RFCs. They are unmodified, except for the links
-in two files of `xml/`. Decision 100 reads
-W3C Trace Context and the protobuf definitions of OpenTelemetry for `trace`. Decision 105 reads the
-specification of TOML for `toml`. Decision 109 reads the W3C's specifications of XML for `xml`. Decision 18 rules
+in two files of `xml/`. Decision 100 reads W3C Trace Context and the protobuf definitions of
+OpenTelemetry for `trace`. Decision 105 reads the specification of TOML for `toml`. Decision 109 reads
+the W3C's specifications of XML for `xml`. Decision 18 rules
 that XXH64 is read from xxHash's own specification document, because RFC 8878 §3.1.1 cites xxHash
 by a URL and gives no algorithm. The copy here is what that decision points at, so every reader
 works from the same octets.

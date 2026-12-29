@@ -50,7 +50,7 @@ pub const Stage = enum {
     epilog,
 };
 
-/// Reads a document as a run of events. Its fields are the parser's own: a program calls its methods.
+/// Reads a document as a sequence of events. Its fields are the parser's own: a program calls its methods.
 pub const Parser = struct {
     memory: memory_module.Memory,
     options: Options,
@@ -89,15 +89,12 @@ pub const Parser = struct {
     /// The bytes that entities and default attributes gave to the document.
     entity_bytes: u64 = 0,
 
-    /// Where the last token of the document starts, in the document's source.
-    token_at: usize = 0,
     /// Whether the text ends inside the token at the cursor, and the bytes of it that the parser saw.
     is_waiting: bool = false,
     seen_len: usize = 0,
     pending: Pending = .{},
-    /// Whether the next token is content, and the parser did not refuse the document, does not wait and does not
-    /// skip. `next` then calls
-    /// parser_content.zig at once.
+    /// Whether `parser_content.next` may read the next token itself. When false, it calls `next_slow`. It is
+    /// false when the next token is not content, and when the parser refused the document, waits or skips.
     can_use_fast_path: bool = false,
     /// The depth at which `skip` ends.
     skip_depth: ?usize = null,
@@ -131,13 +128,7 @@ pub const Parser = struct {
     pub fn feed(self: *Parser, bytes: []const u8) usize {
         assert(self.memory.input.len > 0 and !self.input.is_whole);
         if (self.refused != null) return bytes.len;
-        const cursor = self.document_cursor();
-        const before = cursor.at;
-        self.can_use_fast_path = false;
-        const taken = self.input.feed(cursor, bytes);
-        // The bytes before the cursor may be gone, and the last event with them.
-        if (cursor.at != before) self.token_at = 0;
-        return taken;
+        return self.input.feed(self.document_cursor(), bytes);
     }
 
     /// Says that the last piece of the document came. Do not call `feed` after it. After `set_input` it does nothing.
@@ -183,10 +174,10 @@ pub const Parser = struct {
     }
 
     /// Where the last event starts, or where the document ends. After an error, it is the place of the mistake, or
-    /// the start of the tag or of the document that holds it. For an event inside an entity, it is the place of the
-    /// reference. Call it before the next `feed`.
+    /// the start of the tag, comment, processing instruction or declaration that holds it. For
+    /// `error.UnsupportedEncoding` and `error.EncodingMismatch`, it is the start of the document. For an event inside an entity, it is the place of the reference.
     pub fn position(self: *Parser) refusal.Position {
-        return self.input.position(self.document_cursor().source, self.token_at);
+        return self.input.token_position(self.document_cursor().source);
     }
 
     /// The identifiers of a notation that the document type declares (XML §4.7), or null.
@@ -229,7 +220,7 @@ pub const Parser = struct {
         const left = self.cursor.source.len - self.cursor.at;
         // XML §4.3.2: a part of the grammar that starts in an entity ends in it.
         if (self.open_entity_count > 0) return self.keep_refusal(if (left > self.token_len_max) error.TokenTooLong else error.EntityNotNested);
-        self.start_token();
+        self.note_token(self.cursor.at);
         self.is_waiting = true;
         self.seen_len = @min(left, self.token_len_max);
         self.pending = .{ .kind = if (self.is_in_cdata) .text else .any, .is_in_subset = self.stage == .subset };
@@ -261,7 +252,7 @@ pub const Parser = struct {
 
     /// The refusal of a token that never ends.
     fn refuse_cut_token(self: *Parser, is_too_long: bool) Error {
-        self.token_at = if (is_too_long) self.cursor.at else self.cursor.source.len;
+        self.input.token_at = if (is_too_long) self.cursor.at else self.cursor.source.len;
         // XML §2.1: a document holds one whole root element.
         return if (is_too_long) error.TokenTooLong else self.input.refused orelse error.Truncated;
     }
@@ -291,7 +282,7 @@ pub const Parser = struct {
             };
             if (event) |found| return found;
         }
-        self.token_at = self.cursor.at;
+        self.input.token_at = self.cursor.at;
         return null;
     }
 
@@ -299,13 +290,14 @@ pub const Parser = struct {
 
     /// Gives `reason` back, after it notes the place. An entity is wrong where the document names it.
     pub fn refuse(self: *Parser, at: usize, reason: Error) Error {
-        if (self.open_entity_count == 0) self.token_at = at;
+        self.note_token(at);
         return reason;
     }
 
-    /// Notes that a token starts at the cursor.
-    pub inline fn start_token(self: *Parser) void {
-        if (self.open_entity_count == 0) self.token_at = self.cursor.at;
+    /// Notes the place that `position` gives: the start of a token, or a mistake. Inside an entity, the place stays
+    /// that of the reference.
+    pub inline fn note_token(self: *Parser, at: usize) void {
+        if (self.open_entity_count == 0) self.input.token_at = at;
     }
 
     /// Counts bytes that the document did not hold itself.
@@ -357,7 +349,6 @@ pub const Parser = struct {
         assert(self.open_entity_count == 0);
         self.input.set_version_1_1(&self.cursor);
         self.token_len_max = self.memory.input.len / constants.input_len_per_token_byte;
-        self.token_at = 0;
     }
 
     /// Whether the slices of the document move when the parser reads more of it.

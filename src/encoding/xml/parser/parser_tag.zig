@@ -123,7 +123,7 @@ inline fn read_attribute(self: *Parser, source: []const u8, start: usize, tag: *
 
 /// Writes a value that holds more than its characters, and gives the place of its last quote.
 fn decode_value(self: *Parser, source: []const u8, start: usize, quote: u8, tag: *Tag, attribute: *event_module.Attribute) TokenError!usize {
-    var out: parser_value.Output = .{ .buffer = self.memory.decoded_text[tag.text_len..], .full_error = error.DecodedTextTooLong };
+    var out = parser_value.decoded_text(self, tag.text_len);
     const end = try parser_value.decode(self, source, start, quote, &out);
     attribute.value = out.buffer[0..out.len];
     attribute.has_skipped_entity = out.has_skipped_entity;
@@ -210,7 +210,7 @@ fn declared_name(self: *const Parser, declaration: *const Declaration) event_mod
 }
 
 fn tokenize(self: *Parser, attribute: *event_module.Attribute, tag: *Tag) TokenError!void {
-    var out: parser_value.Output = .{ .buffer = self.memory.decoded_text[tag.text_len..], .full_error = error.DecodedTextTooLong };
+    var out = parser_value.decoded_text(self, tag.text_len);
     try out.append(attribute.value);
     const len = parser_value.collapse_spaces(out.buffer[0..out.len]);
     attribute.value = out.buffer[0..len];

@@ -3,7 +3,8 @@
 //! - The events, the refusal and their places come from the document's bytes alone. The CPU's features and what
 //!   the memory held before change nothing. The pieces that the document arrives in change only where a text is cut.
 //! - Each byte that an event gives is UTF-8, and the start tags and the end tags are pairs.
-//! - A document that the parser takes, written again from its events, gives the same events.
+//! - A document that the parser takes, written again from its events, gives the same events. Two kinds of
+//!   document are left out (`expect_round_trip`).
 
 const std = @import("std");
 const testing = std.testing;
@@ -84,6 +85,8 @@ fn read_whole(memory: xml.Memory, features: platform.CpuFeatures, source: []cons
 
 /// The most bytes of the pieces of one document.
 const piece_len_limit = 64;
+/// A program may feed before the parser asks for it. It does so after one event in this many.
+const early_feed_every = 4;
 
 fn read_pieces(memory: xml.Memory, source: []const u8, seed: u64) !Outcome {
     var parser: xml.Parser = .init(memory, options(platform.CpuFeatures.detect(), source));
@@ -95,10 +98,12 @@ fn read_pieces(memory: xml.Memory, source: []const u8, seed: u64) !Outcome {
         const event = found orelse return outcome(&parser, digest, null);
         if (event != .needs_input) {
             try digest.add(event, parser.position().offset);
-        } else if (left.len == 0) {
-            parser.end_input();
-        } else {
+            if (generator.below(early_feed_every) != 0) continue;
+        }
+        if (left.len > 0) {
             left = left[parser.feed(left[0..@min(left.len, 1 + generator.below(piece_len_max))])..];
+        } else if (event == .needs_input) {
+            parser.end_input();
         }
     } else |reason| return outcome(&parser, digest, reason);
 }
@@ -131,15 +136,18 @@ fn expect_properties(source: []const u8, seed: u64) !void {
     if (first.refusal == null) try expect_round_trip(&storage, source, first);
 }
 
-/// Writes a document again from its events, and reads that. A document that names an entity which the parser
-/// did not read has no other form.
+/// Writes a document again from its events, and reads that. It leaves out a document with
+/// a `.skipped_entity` event. It also leaves out one with an event for which `can_write` is false.
 fn expect_round_trip(storage: *Storage, source: []const u8, expected: Outcome) !void {
     if (expected.has_skipped_entities) return;
     var bytes: [written_len_max]u8 = undefined;
     var writer: std.Io.Writer = .fixed(&bytes);
     var parser: xml.Parser = .init(storage.memory(), options(.none(), source));
     parser.set_input(source);
-    while (try parser.next()) |event| try document_writer.write(&writer, event);
+    while (try parser.next()) |event| {
+        if (!document_writer.can_write(event)) return;
+        try document_writer.write(&writer, event);
+    }
     const again = try read_whole(storage.memory(), .none(), writer.buffered());
     try testing.expectEqual(null, again.refusal);
     try testing.expectEqual(expected.events, again.events);
@@ -169,6 +177,8 @@ const prologs = [_][]const u8{
     "<!DOCTYPE a [<!ENTITY e '1&#13;'><!ENTITY g SYSTEM 's'>]>",
     "<?xml version='1.1'?><!DOCTYPE a [<!ENTITY e '&#38;#1;'>]>",
     "<!DOCTYPE a [<!ENTITY e 'a text longer than the document after it, and then a reference with no name: &#38; '>]>",
+    "<!DOCTYPE a [<!ENTITY e '<!--&#13;--><?p &#13;?>'>]>",
+    "<?xml version='1.1'?><!DOCTYPE a [<!ENTITY e '<!--&#1;-->'>]>",
     "<!DOCTYPE a SYSTEM 's'>",
 };
 

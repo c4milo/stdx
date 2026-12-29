@@ -23,7 +23,7 @@ pub fn start(self: *Parser, source: []const u8, at: usize) TokenError!Event {
     try scanner.require_spaces();
     const name = try scanner.qualified_name();
     const has_space = scanner.skip_spaces();
-    var out: parser_value.Output = .{ .buffer = self.memory.decoded_text, .full_error = error.DecodedTextTooLong };
+    var out = parser_value.decoded_text(self, 0);
     const external = try parser_declaration.external_id(&scanner, .system_required, &out);
     if (external != null and !has_space) return scanner.refuse();
     _ = scanner.skip_spaces();
@@ -41,7 +41,7 @@ pub fn start(self: *Parser, source: []const u8, at: usize) TokenError!Event {
 /// The next comment or instruction between the brackets, or null after a declaration.
 pub fn next(self: *Parser) TokenError!?Event {
     self.cursor.at = scan.space_end(self.cursor.source, self.cursor.at);
-    self.start_token();
+    self.note_token(self.cursor.at);
     const source = self.view();
     const at = self.cursor.at;
     if (at == source.len and self.open_entity_count > 0) {
@@ -68,7 +68,7 @@ pub fn next(self: *Parser) TokenError!?Event {
 pub fn end(self: *Parser) TokenError!?Event {
     assert(self.open_entity_count == 0);
     self.cursor.at = scan.space_end(self.cursor.source, self.cursor.at);
-    self.start_token();
+    self.note_token(self.cursor.at);
     const at = self.cursor.at;
     // XML §2.8, production 28.
     if (try parser_name.require_byte(self.cursor.source, at) != '>') return self.refuse(at, error.InvalidDeclaration);
