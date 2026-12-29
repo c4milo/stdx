@@ -175,7 +175,8 @@ pub const Parser = struct {
 
     /// Where the last event starts, or where the document ends. After an error, it is the place of the mistake, or
     /// the start of the tag, comment, processing instruction or declaration that holds it. For
-    /// `error.UnsupportedEncoding` and `error.EncodingMismatch`, it is the start of the document. For an event inside an entity, it is the place of the reference.
+    /// `error.UnsupportedEncoding` and `error.EncodingMismatch`, it is the start of the document. For an event inside
+    /// an entity, it is the place of the reference.
     pub fn position(self: *Parser) refusal.Position {
         return self.input.token_position(self.document_cursor().source);
     }
@@ -191,6 +192,12 @@ pub const Parser = struct {
     pub fn unparsed_entity(self: *const Parser, name: []const u8) ?event_module.UnparsedEntity {
         const found = self.declarations.find(.entity, name) orelse return null;
         return .{ .external_id = found.external_id, .notation = found.notation orelse return null };
+    }
+
+    /// The namespace of the parent of the innermost open element, or no bytes when it has none.
+    pub fn parent_namespace(self: *const Parser) []const u8 {
+        const parent_count = self.element_count -| 1;
+        return if (parent_count > 0) self.memory.elements[parent_count - 1].name.namespace else "";
     }
 
     fn document_cursor(self: *Parser) *Cursor {

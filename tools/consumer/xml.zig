@@ -1,4 +1,4 @@
-//! The examples of src/encoding/xml/README.md: a program that reads an XML document, whole and in pieces.
+//! The examples of src/encoding/xml/README.md: a program that reads an XML document as events, into structs, and in pieces.
 //! `zig build readme-check` runs it.
 
 const std = @import("std");
@@ -48,6 +48,32 @@ fn write_items(parser: *xml.Parser, output: *std.Io.Writer) !void {
     };
 }
 
+const Order = struct {
+    id: u32,
+    items: []const []const u8,
+    note: ?[]const u8,
+
+    pub const xml_fields: xml.Fields(Order) = .{ .id = .{ .kind = .attribute }, .items = .{ .name = "item" } };
+};
+
+const Orders = struct {
+    orders: []const Order,
+
+    pub const xml_fields: xml.Fields(Orders) = .{ .orders = .{ .name = "order" } };
+};
+
+/// Writes one order after another, and keeps one of them in memory at a time.
+fn write_orders(parser: *xml.Parser, output: *std.Io.Writer) !void {
+    var bytes: [4096]u8 = undefined;
+    while (try parser.next()) |event| {
+        if (event != .start_element or !event.start_element.name.is(orders_namespace, "order")) continue;
+        var decoder: xml.ValueDecoder(Order) = .init_element(event.start_element, &bytes);
+        // The value is null only when the document arrives in pieces, and the parser needs the next one.
+        const order = (try decoder.decode(parser)).?;
+        try output.print("order {d}: {d} items\n", .{ order.id, order.items.len });
+    }
+}
+
 /// Counts the elements of a document that arrives in pieces.
 fn count_elements(parser: *xml.Parser, input: *std.Io.Reader) !usize {
     var count: usize = 0;
@@ -95,6 +121,19 @@ pub fn main() !void {
     parser.set_input(document);
     try write_items(&parser, &output);
     if (!std.mem.eql(u8, output.buffered(), expected_items)) return error.ItemsDiffer;
+
+    var value_bytes: [4096]u8 = undefined;
+    var orders_parser: xml.Parser = .init(storage.memory(), .{ .features = features, .allow_doctype = false });
+    orders_parser.set_input(document);
+    const orders = try xml.decode_value(Orders, "orders", &orders_parser, &value_bytes);
+    if (orders.orders.len != 2 or orders.orders[0].id != 7 or orders.orders[1].note != null) return error.OrdersDiffer;
+    if (!std.mem.eql(u8, orders.orders[0].items[0], "bread & butter")) return error.OrdersDiffer;
+
+    output.end = 0;
+    orders_parser = .init(storage.memory(), .{ .features = features, .allow_doctype = false });
+    orders_parser.set_input(document);
+    try write_orders(&orders_parser, &output);
+    if (!std.mem.eql(u8, output.buffered(), "order 7: 1 items\norder 8: 1 items\n")) return error.OrdersDiffer;
 
     var pieces: xml.Parser = .init(storage.memory(), .{ .features = features, .allow_doctype = false });
     var input: std.Io.Reader = .fixed(document);

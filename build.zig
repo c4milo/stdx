@@ -36,6 +36,7 @@ const readme = @import("build/readme.zig");
 const log_refusals = @import("build/log_refusals.zig");
 const log_ring_check = @import("build/log_ring_check.zig");
 const trace_refusals = @import("build/trace_refusals.zig");
+const xml_refusals = @import("build/xml_refusals.zig");
 const template_refusals = @import("build/template_refusals.zig");
 const trace_ring_check = @import("build/trace_ring_check.zig");
 const instructions = @import("build/instructions.zig");
@@ -212,6 +213,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(log_ring_steps.tests);
     tool_test_step.dependOn(log_ring_steps.tests);
     test_step.dependOn(trace_refusals.add(b, host_graph.trace));
+    test_step.dependOn(xml_refusals.add(b, host_graph.xml));
     test_step.dependOn(trace_ring_check.add(b, target));
     test_step.dependOn(template_refusals.add(b, host_graph.template));
     const instructions_tests = instructions.add(b, target, pepegrillo, test_step);

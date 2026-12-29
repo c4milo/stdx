@@ -95,6 +95,12 @@ pub const content_model_depth_max = 256;
 /// otherwise. A document of a kilobyte can name entities that expand to gigabytes.
 pub const entity_bytes_max_default = 8 * 1024 * 1024;
 
+/// The most fields of a struct that `ValueDecoder` fills: a bit for each says whether the document gave it.
+pub const value_fields_max = 128;
+
+/// The branches that the compiler may take to make the table of a struct. It compares each pair of names.
+pub const value_type_branch_quota = 1_000_000;
+
 /// The namespace of the prefix `xml`, and that of `xmlns` (XML Names §3).
 pub const xml_namespace = "http://www.w3.org/XML/1998/namespace";
 pub const xmlns_namespace = "http://www.w3.org/2000/xmlns/";

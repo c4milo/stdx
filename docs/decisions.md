@@ -10089,3 +10089,52 @@ last part lists what still waits on a ruling.
      - A first pass that lists each `<`, as simdxml has. It needs the whole document and memory for the list.
      - Validation against the document type. No program needs it yet.
      - Tables for the encodings of single bytes, such as ISO-8859-1. No program needs one yet.
+
+110. **`xml.ValueDecoder`: an element into a Zig struct.** The owner asked on 2026-12-29 to go on with the parser. This
+     is the next part. The choices below are the writer's, for the owner's review.
+
+     **Why.** A program that calls a web service wants the values of an answer. With events alone, it writes a loop with
+     a state for each element, and joins each text by hand.
+
+     **What it is.** `ValueDecoder(T)` follows the events of a `Parser` and fills a `T`, as `json.ValueDecoder` does
+     (decision 61). It takes a whole document, or one element of a document that the program reads itself. It takes a
+     document in pieces, and stops where the parser needs the next one.
+     - XML has no types, so the Zig type says how to read each text. The forms are those of XML Schema.
+     - XML has two usual forms of a list: elements that repeat, and an element around the items. `FieldOptions.item_name` says which.
+     - `Fields(T)` has a `FieldOptions` for each field of `T`, so a wrong name in `xml_fields` does not compile.
+     - A child element has the namespace of its parent unless its field names one. A document can then change its
+       namespace with its version, as the answers of some services do.
+
+     **What differs from `json`.** The decoder passes over an element or an attribute that the type does not name, where
+     `json` refuses a member. Formats of XML grow by such additions. A list has no length in its type, because the
+     caller gives the memory. A list that is missing gets its default value, or is empty, because a list that repeats an
+     element cannot say that it is empty. An entity that the parser did not read gives an error, since the value could
+     lack an item with no other sign of it.
+
+     **What a type may be.** A field is a `[]const u8`, a `bool`, an integer, an enum, a struct, an optional of one of
+     these, or a list `[]const T`. A type with one of these does not compile, and the error names the field:
+     - a float, a union, an array, a tuple or a packed struct
+     - an optional list, a list of optionals, a list of lists, or a list that is not `[]const`
+     - a comptime field, a field with a smaller alignment than its type, or more than 128 fields
+     - an attribute or a text that is a list or a struct
+     - a text beside a child element, two fields for the text, or a name or a namespace for the text
+     - an `item_name` for a field that is no list
+     - two fields that one element or attribute could fill
+
+     **How it uses memory.** The caller gives one slice. Its front keeps the strings and the finished lists. Its back is
+     a stack. It holds the value itself, the open elements, and the items of each list that is not finished. The value has no pointer into
+     the parser's memory, so each string is a copy. The decoder does not recurse, and a document cannot make it use more
+     than the slice.
+
+     **Why there is one decoder for all types.** A type becomes a table when the program compiles, and one function reads
+     the tables of all types. A client of a large service has hundreds of types, and code for each would be large. The
+     tables also let a type hold a list of itself. The cost is a comparison of names while the program runs. The search
+     starts near the field that it found last, since most documents keep one order.
+
+     The alternatives refused:
+     - A tree with a search by name, as `json.parse_document` is. It takes memory for the parts that no one reads, and
+       each program converts each text itself.
+     - An error for each element that the type does not name, as an option. No program needs it yet.
+     - Floats. `json` takes none either (decision 61). A field of text gives the program the digits.
+     - `xsi:nil`, a list of values in one text, and a struct whose text stands beside child elements. No program needs
+       them yet.
