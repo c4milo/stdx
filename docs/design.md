@@ -15506,6 +15506,29 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     the gain by function.
   - `bench/instructions.zon` holds the four counts that the run's `instructions-rewrite`
     printed. The other 17 lines stay as they were.
+  - **Amended on 2026-12-29: `Escapes.non_ascii` (decision 98 as amended).** `Escapes` gains
+    `.non_ascii`, and `json.ValueEncoderOptions` gains `escapes`, so each caller of the value encoder
+    changes. `encoder_content.zig` decodes the held character and holds its escape, or the two of its
+    surrogate pair. Its scan of a run reads 256 bytes at a time where a DEL ends the run.
+    **Check:** on x86-64 Linux, 2026-12-29, with Zig 0.16.0.
+    - `zig build test-json` passed. `encoder_escapes_test.zig` encodes each character outside ASCII,
+      and compares its escape with the UTF-16 that `std.unicode` gives. It writes the first
+      and the last character of each length of UTF-8 past one byte under six sets of claims, one call
+      a token and in one batch, and then under 300 splits. Six inputs that are not UTF-8 are refused.
+      The round-trip property requires a text of ASCII alone that decodes to the same tokens.
+      `value_encoder_test.zig` holds names, strings and enum tags with each option.
+    - `zig build test-differential-json` passed. It gained two sets of options with `.non_ascii`, on one
+      line and indented, held to `std.json` with `.escape_unicode = true`.
+    - Mutations, 19, each `CAUGHT` by `zig build test-json`:
+      - Four break the scan of a run: a DEL does not end it, `.non_ascii` takes the scan of
+        `.required`, a whole window ends it, and a window is as long as the input.
+      - Seven break the choice of a character: `.non_ascii` takes the raw path or escapes nothing it
+        adds, `.controls_and_separators` escapes the wrong characters, and DEL, U+009F, U+2028 or
+        U+2029 goes out raw.
+      - Six break the surrogate pair: its first code point, its offset, its mask, its shift, the mark
+        of its low half, and a low half that is missing.
+      - Two break the option: the fast paths take `.non_ascii`, and `ValueEncoder` keeps `.required`.
+    - `tools/fuzz.sh 20K` over `json`: 359,873 runs, and no failure.
 
 - **Step 64: UUIDs of version 7 (decision 99).** From RFC 9562 §4 and §5.7. The owner asked for it
   on 2026-12-23. The module `uuid` holds `Uuid` with `version_7`, `parse`, `write_text`,

@@ -13,11 +13,11 @@ const Options = value_encoder.ValueEncoderOptions;
 
 /// The options every text took before decision 98: no whitespace, and `null` for a member with
 /// no value.
-const compact: Options = .{ .framing = .text, .whitespace = .minified, .null_members = .written };
+const compact: Options = .{ .framing = .text, .escapes = .required, .whitespace = .minified, .null_members = .written };
 /// Each other pair of the two options.
-const indented: Options = .{ .framing = .text, .whitespace = .indent_2, .null_members = .written };
-const indented_omitted: Options = .{ .framing = .text, .whitespace = .indent_2, .null_members = .omitted };
-const compact_omitted: Options = .{ .framing = .text, .whitespace = .minified, .null_members = .omitted };
+const indented: Options = .{ .framing = .text, .escapes = .required, .whitespace = .indent_2, .null_members = .written };
+const indented_omitted: Options = .{ .framing = .text, .escapes = .required, .whitespace = .indent_2, .null_members = .omitted };
+const compact_omitted: Options = .{ .framing = .text, .escapes = .required, .whitespace = .minified, .null_members = .omitted };
 
 /// The space of the longest text a test writes.
 const output_len = 1024;
@@ -147,7 +147,7 @@ test "a scalar and an array encode at the top" {
 }
 
 test "a value of JSON Lines ends in a line feed, which the space counts" {
-    const lines: Options = .{ .framing = .lines, .whitespace = .minified, .null_members = .written };
+    const lines: Options = .{ .framing = .lines, .escapes = .required, .whitespace = .minified, .null_members = .written };
     try expect_text(Point, &.{ .x = 1, .y = -2 }, lines, "{\"x\":1,\"y\":-2}\n");
     try expect_text([]const u8, &"a\nb", lines, "\"a\\nb\"\n");
     var output: [output_len]u8 = undefined;
@@ -221,13 +221,25 @@ test "a string that is not UTF-8 is refused" {
 
 test "a sequence's text has its record separator and line feed" {
     const point: Point = .{ .x = 1, .y = 2 };
-    try expect_text(Point, &point, .{ .framing = .sequence, .whitespace = .minified, .null_members = .written }, "\x1e{\"x\":1,\"y\":2}\n");
-    try expect_text(Point, &point, .{ .framing = .sequence, .whitespace = .indent_2, .null_members = .written }, "\x1e{\n  \"x\": 1,\n  \"y\": 2\n}\n");
+    try expect_text(Point, &point, .{ .framing = .sequence, .escapes = .required, .whitespace = .minified, .null_members = .written }, "\x1e{\"x\":1,\"y\":2}\n");
+    try expect_text(Point, &point, .{ .framing = .sequence, .escapes = .required, .whitespace = .indent_2, .null_members = .written }, "\x1e{\n  \"x\": 1,\n  \"y\": 2\n}\n");
 }
 
-test "a string takes the escapes RFC 8259 §7 requires alone" {
+test "with required, a string takes the escapes RFC 8259 §7 requires alone" {
     const Named = struct { name: []const u8 };
     const name = "\x1f\x7f\u{85}\u{2028}";
     try expect_text(Named, &.{ .name = name }, compact, "{\"name\":\"\\u001f\x7f\u{85}\u{2028}\"}");
     try expect_text(Named, &.{ .name = name }, indented, "{\n  \"name\": \"\\u001f\x7f\u{85}\u{2028}\"\n}");
+}
+
+test "each option of escapes applies to the names and the strings of a value" {
+    const Named = struct { @"\u{f1}": []const u8, tag: enum { @"caf\u{e9}" } };
+    const named: Named = .{ .@"\u{f1}" = "\x7f\u{e9}\u{2028}\u{1f600}", .tag = .@"caf\u{e9}" };
+    var options = compact;
+    options.escapes = .controls_and_separators;
+    try expect_text(Named, &named, options, "{\"\u{f1}\":\"\\u007f\u{e9}\\u2028\u{1f600}\",\"tag\":\"caf\u{e9}\"}");
+    options.escapes = .non_ascii;
+    try expect_text(Named, &named, options, "{\"\\u00f1\":\"\\u007f\\u00e9\\u2028\\ud83d\\ude00\",\"tag\":\"caf\\u00e9\"}");
+    options.whitespace = .indent_2;
+    try expect_text(Named, &named, options, "{\n  \"\\u00f1\": \"\\u007f\\u00e9\\u2028\\ud83d\\ude00\",\n  \"tag\": \"caf\\u00e9\"\n}");
 }

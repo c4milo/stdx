@@ -511,10 +511,11 @@ Change this section when a step adds or renames a command.
   check's own parts, with no oracle; `zig build test-differential-regex` runs them alone.
   `zig build test-differential-json` holds the `json` module's value encoder to Zig's `std.json`,
   byte for byte, with no oracle (`tools/differential/json_value.zig`, decision 98). For each pair
-  of `Whitespace` and `NullMembers`, it compares a value of every shape, values at the top of a
-  text, and 400 values that a seed draws. It also compares a value of 40 arrays inside each
-  other, and a text of more than 8 pieces of 4 KiB. stdx writes each text whole, in pieces of
-  4 KiB, and under seeded splits of the output. `zig build test` runs it.
+  of `Whitespace` and `NullMembers` with `Escapes.required`, and for two of them with `.non_ascii`,
+  it compares a value of every shape, values at the top of a text, and 400 values that a seed draws.
+  It also compares a value of 40 arrays inside each other, and a text of more than 8 pieces of
+  4 KiB. stdx writes each text whole, in pieces of 4 KiB, and under seeded splits of the output.
+  `zig build test` runs it.
 - Corpora: `zig build corpus -Doracles` cuts the HTTP payloads into 1 KiB, 16 KiB and 1 MiB,
   shuffles dickens's first MiB into `shuffled/dickens-1m`, and installs every corpus file under
   `zig-out/corpus/`.

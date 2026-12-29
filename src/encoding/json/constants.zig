@@ -207,26 +207,25 @@ pub const record_separator: u8 = 0x1e;
 pub const control_escape_prefix = "\\u00";
 pub const control_escape_len = control_escape_prefix.len + 2;
 
-/// The escapes that `Escapes.controls_and_separators` adds (decision 94): `\u` and four lowercase
-/// digits for DEL, for each C1 control, and for U+2028 and U+2029.
+/// The escape that each `Escapes` but `.required` adds (decisions 94 and 98): `\u` and four
+/// lowercase digits. A character past U+FFFF takes two, a surrogate pair.
 pub const unicode_escape_prefix = "\\u";
 pub const unicode_escape_digits = 4;
 pub const unicode_escape_len = unicode_escape_prefix.len + unicode_escape_digits;
+pub const surrogate_pair_escape_len = 2 * unicode_escape_len;
 /// DEL, the one ASCII control past the C0 controls.
 pub const delete: u8 = 0x7f;
-/// The octets of each C1 control in UTF-8, U+0080 to U+009F, its first octet, and the most its
-/// second octet takes. The second octet of such a control is its code point (RFC 3629 §3).
-pub const c1_len = 2;
-pub const c1_lead: u8 = 0xc2;
-pub const c1_second_max: u8 = 0x9f;
-/// U+2028 LINE SEPARATOR and U+2029 PARAGRAPH SEPARATOR, and their code points.
-pub const line_separator = "\u{2028}";
-pub const paragraph_separator = "\u{2029}";
-pub const line_separator_code_point: u16 = 0x2028;
-pub const paragraph_separator_code_point: u16 = 0x2029;
+/// The most bytes that one scan of a run reads where a DEL ends the run. It bounds the bytes that
+/// the encoder reads again after each DEL (non-negotiable 3).
+pub const delete_scan_len = 256;
+/// The last of the C1 controls, which start at U+0080, right after DEL.
+pub const c1_max: u8 = 0x9f;
+/// U+2028 LINE SEPARATOR and U+2029 PARAGRAPH SEPARATOR.
+pub const line_separator: u16 = 0x2028;
+pub const paragraph_separator: u16 = 0x2029;
 
 /// The longest escape the encoder writes for one character of a string.
-pub const escape_len_max = @max(control_escape_len, unicode_escape_len);
+pub const escape_len_max = @max(control_escape_len, surrogate_pair_escape_len);
 
 /// A number is represented in base 10 (RFC 8259 §6).
 pub const decimal_base = 10;
@@ -314,7 +313,7 @@ comptime {
     assert(indent_pieces_max * indent_piece_len == indent_len_max);
     // A character of `Encoder.character` goes into `pending` whole, as one of its escapes does.
     assert(utf8_len_max <= pending_len_max);
-    assert(c1_second_max - non_ascii_min + 1 == 32);
+    assert(c1_max - non_ascii_min + 1 == 32);
     assert(std.math.maxInt(u64) / std.math.pow(u64, 10, unsigned_digits_max - 1) < 10);
     assert(std.math.pow(u64, 10, fraction_digits_max) - 1 <= std.math.maxInt(u64));
     assert(lead_marks.len == utf8_len_max + 1);

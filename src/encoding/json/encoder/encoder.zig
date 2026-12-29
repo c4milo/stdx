@@ -68,6 +68,10 @@ pub const Escapes = enum(u8) {
     /// digits (decision 94). A terminal that shows the text then gets no control character from
     /// a string. Each token then takes the checked path, which writes these escapes alone.
     controls_and_separators,
+    /// Also DEL and each character outside ASCII, so a string goes out in printable ASCII alone
+    /// (decision 98 as amended). A character past U+FFFF goes out as a surrogate pair, two such
+    /// escapes. Each token takes the checked path here too.
+    non_ascii,
 };
 
 /// The insignificant whitespace the encoder writes between tokens (decision 98).
@@ -129,8 +133,8 @@ pub const Encoder = struct {
     pending_written: u8,
     /// Where the validation of a name's or a string's octets stands (RFC 3629 §4).
     utf8: Validator,
-    /// The octets of the character in progress, `character[0..character_len]`, which
-    /// `Escapes.controls_and_separators` holds until the character is whole.
+    /// The octets of the character in progress, `character[0..character_len]`, which each
+    /// `Escapes` but `.required` holds until the character is whole.
     character: [constants.utf8_len_max]u8,
     character_len: u8,
     /// Where a number's text stands in RFC 8259 §6's grammar.
@@ -187,8 +191,7 @@ pub const Encoder = struct {
         // A call after `done` or after an error, without `init`, is a programmer error.
         assert(self.part != .done and self.part != .refused);
         assert(input.len == 0 or takes_input(token));
-        // The token loop writes none of the escapes that `controls_and_separators` adds, and no
-        // whitespace.
+        // The token loop writes the escapes of `Escapes.required` alone, and no whitespace.
         if (claims.encoder_token_entry and self.part == .between_tokens and self.plain) {
             if (whole(self, claims, token, input, output)) |progress| return progress;
         }
@@ -223,8 +226,7 @@ pub const Encoder = struct {
             assert(self.kind == std.meta.activeTag(token));
             return null;
         }
-        // Claim J9 writes none of the escapes that `controls_and_separators` adds, and no
-        // whitespace.
+        // Claim J9 writes the escapes of `Escapes.required` alone, and no whitespace.
         if (claims.encoder_fast_path and self.plain) {
             if (fast.token(self, claims, token, reader, writer)) |status| return status;
         }

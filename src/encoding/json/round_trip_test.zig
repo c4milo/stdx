@@ -2,11 +2,11 @@
 //! grammar-valid at every depth, with strings of every escape and of characters of one to four
 //! octets, hex strings, number texts, integers, decimals and literal names. It must encode to the
 //! same octets under every split (invariant 5), be a text the reference parser accepts, and decode
-//! to the same tokens, whole and under every split (decision 15). With the escapes of decision 94,
-//! it must encode to one text under every split, with no DEL, C1 control, U+2028 or U+2029 in it,
-//! and decode to the same tokens. With the whitespace of decision 98, it must encode under every
-//! split to the text that `indent_by_rule` makes of its shortest text, and decode to the same
-//! tokens.
+//! to the same tokens, whole and under every split (decision 15). With each `Escapes`
+//! but `.required`, it must encode to one text under every split. That text must hold none of the
+//! characters that the option escapes, and decode to the same tokens. With the whitespace of decision 98, it
+//! must encode under every split to the text that `indent_by_rule` makes of its shortest text, and
+//! decode to the same tokens.
 
 const std = @import("std");
 const testing = std.testing;
@@ -18,6 +18,7 @@ const format = @import("format.zig");
 const scan = @import("scan.zig");
 const Framing = @import("framing.zig").Framing;
 const Kind = @import("decoder/decoder.zig").Kind;
+const Escapes = @import("encoder/encoder.zig").Escapes;
 const encoder_test = @import("encoder/encoder_test.zig");
 const whitespace_test = @import("encoder/encoder_whitespace_test.zig");
 const Item = encoder_test.Item;
@@ -110,7 +111,8 @@ fn check(framing: Framing, program: *const Program, seed: u64) !void {
     try testing.expectEqualStrings(program.expected.slice(), transcript.slice());
     try testing.expectEqual(decoder_test.Verdict.done, try decoder_test.expect_consistent(framing, text[0..text_len], case_seeds));
     for (feature_sets) |features_of| try expect_alike_under(features_of(), framing, program, text[0..text_len]);
-    try expect_escaped_round_trip(framing, program, seed);
+    try expect_escaped_round_trip(framing, .controls_and_separators, program, seed);
+    try expect_escaped_round_trip(framing, .non_ascii, program, seed);
     // An indented text takes more than one line.
     if (framing != .lines) try expect_indented_round_trip(framing, program, text[0..text_len], seed);
 }
@@ -137,18 +139,19 @@ fn expect_indented_round_trip(framing: Framing, program: *const Program, minifie
     try testing.expectEqualStrings(program.expected.slice(), transcript.slice());
 }
 
-/// Requires `program` to encode with `controls_and_separators` to one text under every split, with
-/// none of the characters it escapes raw, and that text to decode to the program's tokens.
-fn expect_escaped_round_trip(framing: Framing, program: *const Program, seed: u64) !void {
+/// Requires `program` to encode with `escapes` to one text under every split, with none of the
+/// characters it escapes raw, and that text to decode to the program's tokens.
+fn expect_escaped_round_trip(framing: Framing, escapes: Escapes, program: *const Program, seed: u64) !void {
     const items = program.items[0..program.count];
     var text: [text_len_max]u8 = undefined;
-    const text_len = try encoder_test.encode_whole_escaped(.{}, platform.CpuFeatures.detect(), framing, .controls_and_separators, items, &text);
+    const text_len = try encoder_test.encode_whole_escaped(.{}, platform.CpuFeatures.detect(), framing, escapes, items, &text);
     for (0..case_seeds) |index| {
         var split_text: [text_len_max]u8 = undefined;
-        const split_len = try encoder_test.encode_split_escaped(framing, .controls_and_separators, items, split_text[0..text_len], seed +% index);
+        const split_len = try encoder_test.encode_split_escaped(framing, escapes, items, split_text[0..text_len], seed +% index);
         try testing.expectEqualStrings(text[0..text_len], split_text[0..split_len]);
     }
     try expect_no_raw_controls(text[0..text_len]);
+    if (escapes == .non_ascii) for (text[0..text_len]) |byte| try testing.expect(std.ascii.isAscii(byte));
     var transcript: decoder_test.Transcript = .{};
     try testing.expectEqual(decoder_test.Verdict.done, decoder_test.decode_whole(.{}, framing, text[0..text_len], &transcript));
     try testing.expectEqualStrings(program.expected.slice(), transcript.slice());
@@ -300,9 +303,9 @@ pub const Draw = struct {
             .four_octets => @intCast(constants.supplementary_min + source.below(constants.code_point_max + 1 - constants.supplementary_min)),
             .escaped_by_option => switch (pick(EscapedByOption, source)) {
                 .delete => constants.delete,
-                .c1 => @intCast(constants.non_ascii_min + source.below(constants.c1_second_max + 1 - constants.non_ascii_min)),
-                .line_separator => constants.line_separator_code_point,
-                .paragraph_separator => constants.paragraph_separator_code_point,
+                .c1 => @intCast(constants.non_ascii_min + source.below(constants.c1_max + 1 - constants.non_ascii_min)),
+                .line_separator => constants.line_separator,
+                .paragraph_separator => constants.paragraph_separator,
             },
         };
     }
