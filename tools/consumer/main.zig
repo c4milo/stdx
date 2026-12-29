@@ -211,7 +211,7 @@ const report_chunk_len = 4096;
 /// leaves out a member whose value is null.
 fn write_report(features: stdx.platform.CpuFeatures, report: *const Report, writer: *std.Io.Writer) !void {
     var encoder: stdx.encoding.json.ValueEncoder(Report) = undefined;
-    encoder.init(.{ .framing = .text, .whitespace = .indent_2, .null_members = .omitted }, features);
+    encoder.init(.{ .framing = .text, .escapes = .required, .whitespace = .indent_2, .null_members = .omitted }, features);
     var chunk: [report_chunk_len]u8 = undefined;
     while (true) {
         const progress = try encoder.encode(report, &chunk);
@@ -222,7 +222,7 @@ fn write_report(features: stdx.platform.CpuFeatures, report: *const Report, writ
 
 /// Writes `step` to `space` as one line of JSON Lines, and returns the line, its line feed included.
 fn write_step(features: stdx.platform.CpuFeatures, step: *const Step, space: []u8) ![]const u8 {
-    return stdx.encoding.json.encode_value(Step, step, space, .{ .framing = .lines, .whitespace = .minified, .null_members = .omitted }, features);
+    return stdx.encoding.json.encode_value(Step, step, space, .{ .framing = .lines, .escapes = .required, .whitespace = .minified, .null_members = .omitted }, features);
 }
 
 /// The seconds of all the steps that `lines` holds, one on each line. `storage` takes the strings

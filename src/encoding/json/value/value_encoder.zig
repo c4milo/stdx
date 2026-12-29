@@ -20,6 +20,7 @@ const Framing = @import("../framing.zig").Framing;
 
 const Encoder = encoder_file.Encoder;
 const Token = encoder_file.Token;
+const Escapes = encoder_file.Escapes;
 const Whitespace = encoder_file.Whitespace;
 pub const Error = encoder_file.Error;
 
@@ -37,6 +38,8 @@ pub const NullMembers = enum(u8) {
 /// changes a text that a program stores.
 pub const ValueEncoderOptions = struct {
     framing: Framing,
+    /// The characters of each name and each string that go out as escapes.
+    escapes: Escapes,
     whitespace: Whitespace,
     null_members: NullMembers,
 };
@@ -60,7 +63,7 @@ pub fn ValueEncoder(comptime T: type) type {
         null_members: NullMembers,
 
         pub fn init(self: *Self, options: ValueEncoderOptions, features: platform.CpuFeatures) void {
-            self.encoder.init(options.framing, .required, options.whitespace, features);
+            self.encoder.init(options.framing, options.escapes, options.whitespace, features);
             self.positions = @splat(0);
             self.taken = 0;
             self.root = null;

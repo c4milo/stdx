@@ -1,7 +1,8 @@
 //! The differential check of the `json` module's value encoder against Zig's `std.json` (decision
 //! 98). For a value of each shape that both write alike, the text of `ValueEncoder` must be the
-//! bytes `std.json` writes: with `.indent_2` what `.whitespace = .indent_2` gives, and with
-//! `.omitted` what `.emit_null_optional_fields = false` gives. A program that stores the output
+//! bytes `std.json` writes: with `.indent_2` what `.whitespace = .indent_2` gives, with `.omitted`
+//! what `.emit_null_optional_fields = false` gives, and with `.non_ascii` what
+//! `.escape_unicode = true` gives. A program that stores the output
 //! of `std.json.fmt(value, .{ .whitespace = .indent_2 })` then keeps its bytes.
 //!
 //! Each text is written whole, in spaces of 4 KiB, and under seeded splits of the output, and
@@ -36,24 +37,33 @@ const split_seeds = 4;
 /// The most bytes of space one call of a seeded split gets.
 const split_space_max = 40;
 
-/// The four pairs of the two options, each with the options `std.json` takes for the same text.
+/// Options of `ValueEncoder`, each beside the options that `std.json` takes for the same text: every
+/// choice of whitespace and null members with `.required`, and two of them with `.non_ascii`.
 const Pair = struct { stdx: json.ValueEncoderOptions, std: std.json.Stringify.Options };
 const pairs = [_]Pair{
     .{
-        .stdx = .{ .framing = .text, .whitespace = .minified, .null_members = .written },
+        .stdx = .{ .framing = .text, .escapes = .required, .whitespace = .minified, .null_members = .written },
         .std = .{ .whitespace = .minified, .emit_null_optional_fields = true },
     },
     .{
-        .stdx = .{ .framing = .text, .whitespace = .indent_2, .null_members = .written },
+        .stdx = .{ .framing = .text, .escapes = .required, .whitespace = .indent_2, .null_members = .written },
         .std = .{ .whitespace = .indent_2, .emit_null_optional_fields = true },
     },
     .{
-        .stdx = .{ .framing = .text, .whitespace = .minified, .null_members = .omitted },
+        .stdx = .{ .framing = .text, .escapes = .required, .whitespace = .minified, .null_members = .omitted },
         .std = .{ .whitespace = .minified, .emit_null_optional_fields = false },
     },
     .{
-        .stdx = .{ .framing = .text, .whitespace = .indent_2, .null_members = .omitted },
+        .stdx = .{ .framing = .text, .escapes = .required, .whitespace = .indent_2, .null_members = .omitted },
         .std = .{ .whitespace = .indent_2, .emit_null_optional_fields = false },
+    },
+    .{
+        .stdx = .{ .framing = .text, .escapes = .non_ascii, .whitespace = .minified, .null_members = .written },
+        .std = .{ .whitespace = .minified, .emit_null_optional_fields = true, .escape_unicode = true },
+    },
+    .{
+        .stdx = .{ .framing = .text, .escapes = .non_ascii, .whitespace = .indent_2, .null_members = .omitted },
+        .std = .{ .whitespace = .indent_2, .emit_null_optional_fields = false, .escape_unicode = true },
     },
 };
 
@@ -295,7 +305,7 @@ test "the indented text is what std.json.fmt prints" {
     var writer: std.Io.Writer = .fixed(&buffer);
     try writer.print("{f}", .{std.json.fmt(point, .{ .whitespace = .indent_2 })});
     var output: [text_len_max]u8 = undefined;
-    const options: json.ValueEncoderOptions = .{ .framing = .text, .whitespace = .indent_2, .null_members = .written };
+    const options: json.ValueEncoderOptions = .{ .framing = .text, .escapes = .required, .whitespace = .indent_2, .null_members = .written };
     try testing.expectEqualStrings(writer.buffered(), try json.encode_value(Point, &point, &output, options, platform.CpuFeatures.detect()));
     try testing.expectEqualStrings("{\n  \"x\": -1,\n  \"y\": 2\n}", writer.buffered());
 }

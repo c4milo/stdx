@@ -68,8 +68,7 @@ inline fn pass(
     consumed: *usize,
     writer: *codec.Writer,
 ) Error!?codec.Status {
-    // The token loop writes none of the escapes that `controls_and_separators` adds, and no
-    // whitespace.
+    // The token loop writes the escapes of `Escapes.required` alone, and no whitespace.
     if (claims.encoder_token_loop and encoder.part == .between_tokens and encoder.plain) {
         var written = writer.position;
         // Inline, as it was before a member's values took a path of their own: out of line, the

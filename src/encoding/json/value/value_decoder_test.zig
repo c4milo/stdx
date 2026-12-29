@@ -13,7 +13,7 @@ const value_encoder = @import("value_encoder.zig");
 
 /// The options every text took before decision 98: no whitespace, and `null` for a member with
 /// no value.
-const compact: value_encoder.ValueEncoderOptions = .{ .framing = .text, .whitespace = .minified, .null_members = .written };
+const compact: value_encoder.ValueEncoderOptions = .{ .framing = .text, .escapes = .required, .whitespace = .minified, .null_members = .written };
 
 test "a text decodes into a value of every shape, whole and under any split of the input" {
     const Color = enum { red, green };

@@ -9648,6 +9648,30 @@ last part lists what still waits on a ruling.
     - Every null left out, elements included. An array would then change its length, and
       `std.json` keeps them.
 
+    **Amended on 2026-12-29: an option that escapes every character outside ASCII.** The owner asked
+    for the gaps between the module and `std.json` to be closed in stdx. The choices below are the
+    writer's, for the owner's review.
+    - **Why.** Some readers of JSON do not take all of UTF-8. A policy document of AWS IAM takes no
+      character past U+00FF. RFC 8259 §7 lets a text write any character as an escape, so a text in
+      ASCII alone can still hold every string.
+    - `Escapes.non_ascii` escapes what `.controls_and_separators` escapes, and every other character
+      outside ASCII. DEL and each character outside ASCII go out as `\u` and four lowercase digits,
+      and a character past U+FFFF as a surrogate pair. These are the bytes that Zig 0.16.0's
+      `std.json` writes for `.escape_unicode = true`, which escapes DEL too.
+    - `ValueEncoderOptions` gains `escapes`, with no default, as its other fields. Each caller adds
+      `.escapes = .required` to keep its bytes. This is a MINOR change before 1.0 (entry 65).
+    - The option takes the checked path of entry 94's escapes. No run measured its speed.
+    - Both options that escape DEL now scan a run 256 bytes at a time, and so does the JSON of
+      `log`. The scan does not stop at a DEL. Before this change it read the whole rest of the run
+      again after each DEL, so a string of many DELs took quadratic time.
+    - `TextWriter` keeps `.required`, as no caller asked for the option there.
+
+    The alternatives refused:
+    - A default of `.required`. It would save each caller an edit, but the rule above holds: the
+      call site shows each choice that sets the bytes of a text.
+    - An option that escapes only past U+00FF, as IAM needs. It serves one service, and the text
+      that `.non_ascii` writes is valid there too.
+
 99. **A module `uuid`: a UUID of version 7, and the text of any UUID.** Ruled by the owner on
     2026-12-23, who asked for version 7 in place of version 4 for each globally unique
     identifier, and for the code to be in stdx. The choices below are the writer's, for the

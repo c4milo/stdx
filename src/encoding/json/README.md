@@ -108,7 +108,7 @@ A value of a Zig type becomes a text with `ValueEncoder`, in as many calls as th
 /// leaves out a member whose value is null.
 fn write_report(features: stdx.platform.CpuFeatures, report: *const Report, writer: *std.Io.Writer) !void {
     var encoder: stdx.encoding.json.ValueEncoder(Report) = undefined;
-    encoder.init(.{ .framing = .text, .whitespace = .indent_2, .null_members = .omitted }, features);
+    encoder.init(.{ .framing = .text, .escapes = .required, .whitespace = .indent_2, .null_members = .omitted }, features);
     var chunk: [report_chunk_len]u8 = undefined;
     while (true) {
         const progress = try encoder.encode(report, &chunk);
@@ -147,7 +147,7 @@ writes a line, and `decode_line` reads one:
 ```zig
 /// Writes `step` to `space` as one line of JSON Lines, and returns the line, its line feed included.
 fn write_step(features: stdx.platform.CpuFeatures, step: *const Step, space: []u8) ![]const u8 {
-    return stdx.encoding.json.encode_value(Step, step, space, .{ .framing = .lines, .whitespace = .minified, .null_members = .omitted }, features);
+    return stdx.encoding.json.encode_value(Step, step, space, .{ .framing = .lines, .escapes = .required, .whitespace = .minified, .null_members = .omitted }, features);
 }
 ```
 
@@ -205,10 +205,15 @@ Each example is an excerpt of [`tools/consumer/main.zig`](../../../tools/consume
   arrives or leaves in pieces.
 - `Framing`: one text (`.text`), a text of a sequence (`.sequence`), or a line of JSON Lines
   (`.lines`, [decision 107](../../../docs/decisions.md)).
-- `Escapes`: the characters of a string that the `Encoder` escapes. `.required` escapes what RFC
-  8259 §7 requires. `.controls_and_separators` also escapes DEL, the C1 controls, U+2028 and
-  U+2029, so a terminal that shows the text gets no control character from it
-  ([decision 94](../../../docs/decisions.md)). `TextWriter` and `encode_value` use `.required`.
+- `Escapes`: the characters that `Encoder` and `ValueEncoder` escape in names and strings.
+  `TextWriter` uses `.required`.
+  - `.required` escapes what RFC 8259 §7 requires.
+  - `.controls_and_separators` also escapes DEL, the C1 controls, U+2028 and U+2029, so a terminal
+    that shows the text gets no control character from a string
+    ([decision 94](../../../docs/decisions.md)).
+  - `.non_ascii` also escapes DEL and every character outside ASCII, for a reader that does not
+    take all of UTF-8 ([decision 98](../../../docs/decisions.md)). `é` goes out as `\u00e9`, and a
+    character past U+FFFF as a surrogate pair, such as `\ud83d\ude00`.
 - `Whitespace`: the whitespace that the `Encoder` writes between tokens
   ([decision 98](../../../docs/decisions.md)). `.minified` writes none. `.indent_2` writes each
   member and each element on a line of its own, with two spaces for each level and a space after
@@ -218,18 +223,19 @@ Each example is an excerpt of [`tools/consumer/main.zig`](../../../tools/consume
   streaming calls.
 - `decode_line`: a Zig value from one line of JSON Lines. It returns a
   `DecodedLine`: the `value`, and in `consumed` the number of bytes that the line took.
-- `ValueEncoderOptions`: the `framing`, the `whitespace` and the `null_members` of a value's
-  text. A caller names all three, and none has a default.
+- `ValueEncoderOptions`: the `framing`, the `escapes`, the `whitespace` and the `null_members` of a
+  value's text. A caller names all four, and none has a default.
 - `NullMembers`: what a text holds for a field that is an optional with no value. `.written`
   writes the member with `null`. `.omitted` leaves the member out, and `decode_value` reads a
   member that is not there as null.
 
 ## Texts that a program stores
 
-With `.minified` and `.written`, each encoder writes the bytes that it wrote before these options
-existed. With `.indent_2`, `ValueEncoder` writes the bytes that Zig's `std.json` writes with
-`.whitespace = .indent_2`. With `.omitted`, it leaves out the members that `std.json` leaves out
-with `.emit_null_optional_fields = false`. `zig build test-differential-json` compares the two
+With `.required`, `.minified` and `.written`, each encoder writes the bytes that it wrote before
+these options existed. With `.indent_2`, `ValueEncoder` writes the bytes that Zig's `std.json`
+writes with `.whitespace = .indent_2`. With `.omitted`, it leaves out the members that `std.json`
+leaves out with `.emit_null_optional_fields = false`. With `.non_ascii`, it writes the escapes that
+`std.json` writes with `.escape_unicode = true`. `zig build test-differential-json` compares the two
 for each shape of value, whole and under seeded splits of the output.
 
 stdx and `std.json` differ on these shapes:
