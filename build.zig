@@ -130,6 +130,7 @@ pub fn build(b: *std.Build) void {
         .{ .name = "json", .module = graph.json },
         .{ .name = "base64", .module = graph.base64 },
         .{ .name = "toml", .module = graph.toml },
+        .{ .name = "xml", .module = graph.xml },
         .{ .name = "platform", .module = graph.platform },
         .{ .name = "fuzz_input", .module = graph.fuzz_input },
         .{ .name = "regex", .module = graph.regex },

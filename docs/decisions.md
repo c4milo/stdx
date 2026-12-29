@@ -10037,3 +10037,54 @@ last part lists what still waits on a ruling.
      - `std.json.Value`. It needs an allocator, which non-negotiable 2 refuses.
      - An option of `decode_value` that passes over unknown members. It still needs a Zig type for each
        answer, and a list with a length that the type states.
+
+109. **A module `xml`: a pull parser of XML 1.0 and 1.1.** The owner asked for it on 2026-12-28: "just
+     implement the spec", "make it super fast", "vectorized if we can", with the standards of `json`. The owner
+     also asked for XML 1.1. The other choices below are the writer's, for the owner's review.
+
+     **Why.** Many web services still answer in XML, and Zig's `std` reads none.
+
+     **What it is.** `stdx.encoding.xml.Parser` is a non-validating processor (XML §5.1) with Namespaces in XML.
+     `docs/specs/xml/` holds the four specifications.
+     - It gives a document as events, one for each call of `next`. A program that wants a tree can build one.
+     - It takes a document in pieces of any size, or whole. The events are the same, except where a text is cut.
+     - The caller gives all the memory. `Limits` says how long a tag may be, how deep the elements may be,
+       and so on. A document that passes a limit gives an error that names it.
+     - The document type gives the entities, the defaults of the attributes and their types. The parser
+       reads the part of it inside the document alone.
+     - A document of XML 1.1 names that version in its XML declaration. Its characters and its line ends differ,
+       so the parser rewrites its bytes before it reads them. It rewrites no document of XML 1.0.
+
+     **How it stays safe.** An untrusted document can name files and addresses, and can expand to
+     gigabytes.
+     - The parser never opens an external entity. In text, it gives an event with the entity's name and
+       identifiers. In the value of an attribute, it refuses one, as XML §3.1 asks.
+     - The entities and the defaults of a document may add 8 MiB to it, or what the caller chooses.
+     - An option refuses each document type, for a format that has none.
+     - The parser is a loop, and each element takes a place in the caller's memory.
+
+     **How a token works.** A tag, a comment or a declaration is a token. The parser reads a token whole or
+     not at all: when the text ends inside it, the parser waits for more and starts the token again. A
+     state for each byte of the grammar would be a second reader beside the one for whole documents, and was not
+     measured. A scan that goes on where it stopped says whether the token may be whole. So a long token in many
+     pieces does not take the square of its length.
+
+     **How its speed is held.** The parser looks for the end of a name, a value or a text 16 bytes at a time.
+     `zig build bench-xml -Doracles` times seven documents beside parsers in C, C++ and Rust, and `zig build
+     xml-suite -Doracles` runs the W3C's conformance suite. The parsers and the suite are packages pinned by
+     hash, which only `-Doracles` fetches. The index in the W3C's own archive of the suite has errors. The npm
+     package `xml-conformance-suite` holds the suite with a corrected index, so the build pins that.
+
+     **What the caller must know.** The text of an element can come as several events. The parser reads UTF-8,
+     and UTF-16 with a byte order mark. It refuses other encodings, as XML §4.3.3 allows. The parser reads its
+     text as a slice, in place of `codec`'s reader, since a token starts again. Zig's checks of each index
+     stay on.
+
+     The alternatives refused:
+     - A binding to expat or to libxml2. Every module here is Zig with no libc.
+     - A tree. It takes memory for the whole document, and a program that reads one list needs none.
+     - The tree of pugixml's kind, which writes into the document and leaves out checks for its speed. It takes
+       documents that are no XML.
+     - A first pass that lists each `<`, as simdxml has. It needs the whole document and memory for the list.
+     - Validation against the document type. No program needs it yet.
+     - Tables for the encodings of single bytes, such as ISO-8859-1. No program needs one yet.

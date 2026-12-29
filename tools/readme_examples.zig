@@ -30,6 +30,7 @@ const readme: Document = .{ .name = "README.md", .text = @embedFile("README.md")
 const module_readmes = [_]Document{
     embedded("src/encoding/base64/README.md"),
     embedded("src/encoding/toml/README.md"),
+    embedded("src/encoding/xml/README.md"),
     embedded("src/compress/brotli/README.md"),
     embedded("src/hash/README.md"),
     embedded("src/codec/README.md"),
@@ -68,6 +69,7 @@ const programs = [_]Document{
     .{ .name = "tools/consumer/trace.zig", .text = @embedFile("tools/consumer/trace.zig") },
     .{ .name = "tools/consumer/template.zig", .text = @embedFile("tools/consumer/template.zig") },
     .{ .name = "tools/consumer/toml.zig", .text = @embedFile("tools/consumer/toml.zig") },
+    .{ .name = "tools/consumer/xml.zig", .text = @embedFile("tools/consumer/xml.zig") },
     .{ .name = "src/log/examples/server.zig", .text = @embedFile("src/log/examples/server.zig") },
     .{ .name = "src/rate_limit/examples/server.zig", .text = @embedFile("src/rate_limit/examples/server.zig") },
     .{ .name = "src/encoding/json/examples/orders.zig", .text = @embedFile("src/encoding/json/examples/orders.zig") },

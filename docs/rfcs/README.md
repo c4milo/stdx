@@ -149,6 +149,16 @@ RFC 9110 §8.4 defines the HTTP content codings these formats serve. stdx makes 
 |---|---|---|
 | [9485](rfc9485.txt) | I-Regexp: An Interoperable Regular Expression Format | `regex`: the grammar every pattern is held to (§3), with the forms decision 86 adds, and the limits an implementation may set on range quantifiers (§8). RFC 3629 above is the UTF-8 of a pattern and of a text |
 
+## XML
+
+The W3C's specifications of XML are in [`docs/specs/xml/`](../specs/README.md). `rfc2781.txt` was copied on
+2026-12-29 from version 20230121-1 of Debian's package `doc-rfc-informational`. The copies of RFC 3629, RFC 1951
+and RFC 1952 in Debian's packages have the SHA-256 sums that `SHA256SUMS` records.
+
+| RFC | Title | What stdx uses it for |
+|---|---|---|
+| [2781](rfc2781.txt) | UTF-16, an encoding of ISO 10646 | `xml`: the byte order mark (§3.2) and the pairs of surrogates (§2.1, §2.2) of a document in UTF-16 |
+
 ## Identifiers
 
 | RFC | Title | What stdx uses it for |

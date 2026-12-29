@@ -79,6 +79,21 @@ test "rfc-citation takes a section of TOML's specification, and not its name alo
     , &.{ message("InvalidString"), message("InvalidByte") });
 }
 
+test "rfc-citation takes a section of XML's specifications, and not their names alone" {
+    try expect_findings("src/encoding/xml/parser.zig",
+        \\pub fn check(byte: u8) !void {
+        \\    // XML alone cites nothing. XML §2.4: text holds no less-than sign.
+        \\    if (byte == '<') return error.InvalidMarkup;
+        \\    // XML 1.1 §2.2: a control character stands as a reference alone.
+        \\    if (byte == 1) return error.InvalidCharacter;
+        \\    // XML Names §3: a prefix has a namespace.
+        \\    if (byte == ':') return error.InvalidNamespace;
+        \\    // XML § 2.3 and XML Names say so.
+        \\    if (byte == 0) return error.InvalidByte;
+        \\}
+    , &.{message("InvalidByte")});
+}
+
 test "rfc-citation flags a branch with no comment" {
     try expect_findings("src/compress/deflate/block.zig", uncited_fixture, &.{message("ReservedBlockType")});
 }
@@ -135,6 +150,7 @@ test "rfc-citation reads neither operational errors, test errors nor test blocks
         \\pub fn take(self: *Reader, len: usize) ![]const u8 {
         \\    if (len > self.remaining_len()) return error.Truncated;
         \\    if (len > self.buffer.len) return error.NoSpaceLeft;
+        \\    if (len > self.token_len_max) return error.TokenTooLong;
         \\    return error.TestUnexpectedResult;
         \\}
         \\test "a refusal" {

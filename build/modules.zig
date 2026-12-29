@@ -62,6 +62,8 @@ pub const Modules = struct {
     base64: *std.Build.Module,
     /// TOML 1.1.0 documents, as a tree of values (decision 105).
     toml: *std.Build.Module,
+    /// XML 1.0 and 1.1 documents, as a run of events (decision 109).
+    xml: *std.Build.Module,
     /// What the CPU a program runs on offers, read once when the program starts, and the type
     /// `CpuFeatures` the codecs take: the one module that may make a syscall (decision 40).
     /// Imports nothing.
@@ -188,6 +190,15 @@ pub fn add(b: *std.Build, settings: Settings) Modules {
     // The generator that its tests draw documents with.
     toml.addImport("codec", codec);
 
+    const xml = library(b, "xml", "encoding/xml", settings);
+    // The check of the document's UTF-8, and the bytes of a character that a reference names (decision 109).
+    xml.addImport("utf8", utf8);
+    // The type `CpuFeatures`, which that check takes.
+    xml.addImport("platform", platform);
+    xml.addImport("fuzz_input", fuzz_input);
+    // The generator that its tests draw documents with.
+    xml.addImport("codec", codec);
+
     const regex = library(b, "regex", "regex", settings);
     // The checked reader a pattern is read through, and the classes of a refusal (decision 11).
     regex.addImport("codec", codec);
@@ -253,6 +264,7 @@ pub fn add(b: *std.Build, settings: Settings) Modules {
     stdx.addImport("json", json);
     stdx.addImport("base64", base64);
     stdx.addImport("toml", toml);
+    stdx.addImport("xml", xml);
     stdx.addImport("platform", platform);
     stdx.addImport("regex", regex);
     stdx.addImport("log", log);
@@ -277,6 +289,7 @@ pub fn add(b: *std.Build, settings: Settings) Modules {
         .json = json,
         .base64 = base64,
         .toml = toml,
+        .xml = xml,
         .platform = platform,
         .fuzz_input = fuzz_input,
         .regex = regex,

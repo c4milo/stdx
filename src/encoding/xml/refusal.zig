@@ -1,0 +1,186 @@
+//! Why a parser refuses a document, and where.
+
+const std = @import("std");
+const scan = @import("scan.zig");
+
+/// Why a parser refuses a document. `explain` gives the message of each one.
+pub const Error = error{
+    /// The document ended before its root element did, or inside a token.
+    Truncated,
+    /// Bytes that are not UTF-8 (XML §4.3.3).
+    InvalidUtf8,
+    /// Bytes that are not UTF-16 (XML §4.3.3).
+    InvalidUtf16,
+    /// The document names an encoding that is not UTF-8 or UTF-16 (XML §4.3.3).
+    UnsupportedEncoding,
+    /// The document names another encoding than the one that it has (XML §4.3.3).
+    EncodingMismatch,
+    /// A character that no document may hold (XML §2.2).
+    InvalidCharacter,
+    /// No name where XML asks for one, or a character that a name may not hold (XML §2.3).
+    InvalidName,
+    /// An XML declaration that breaks its grammar (XML §2.8).
+    InvalidXmlDeclaration,
+    /// Text, a second root element, or a second or late document type declaration outside the root element
+    /// (XML §2.8).
+    ContentOutsideRoot,
+    /// A `<` with no valid markup after it (XML §2.4).
+    InvalidMarkup,
+    /// `]]>` in text (XML §2.4).
+    MisplacedCdataEnd,
+    /// `--` in a comment (XML §2.5).
+    InvalidComment,
+    /// A processing instruction with the target `xml` (XML §2.6), or an XML declaration that is not at the start.
+    ReservedTarget,
+    /// A tag that breaks its grammar: a missing space, `=` or quote, or another character (XML §3.1).
+    InvalidTag,
+    /// An end tag with another name than the element that it must end (XML §3).
+    MismatchedEndTag,
+    /// Two attributes of one name in a tag (XML §3.1, XML Names §6.3).
+    DuplicateAttribute,
+    /// A `<` in the value of an attribute (XML §3.1).
+    LessThanInAttribute,
+    /// A `&`, or a `%` in the document type, with no valid reference after it (XML §4.1).
+    InvalidReference,
+    /// A reference to a character that no document may hold (XML §4.1).
+    InvalidCharacterReference,
+    /// An entity that no declaration names (XML §4.1).
+    UndeclaredEntity,
+    /// An entity that refers to itself (XML §4.1).
+    RecursiveEntity,
+    /// A reference to an unparsed entity, whose content is not XML (XML §4.1).
+    UnparsedEntityReference,
+    /// An external entity in the value of an attribute (XML §3.1).
+    ExternalEntityInAttribute,
+    /// An element, a tag or a reference that starts in one entity and ends in another (XML §4.3.2).
+    EntityNotNested,
+    /// A document type declaration, or one inside it, that breaks its grammar (XML §2.8, §3.2, §3.3, §4.2).
+    InvalidDeclaration,
+    /// A parameter entity inside a declaration (XML §2.8).
+    ParameterEntityInDeclaration,
+    /// A name with a colon that does not separate a prefix from a local name (XML Names §4).
+    InvalidQualifiedName,
+    /// A prefix that no namespace declaration names (XML Names §5).
+    UndeclaredPrefix,
+    /// A declaration of a reserved prefix or namespace, a prefix with an empty namespace, or an element with the
+    /// prefix `xmlns` (XML Names §3, §5).
+    InvalidNamespace,
+    /// The name of a namespace holds an entity that the document may declare in a part that the parser does not
+    /// read. The document can be right, but the parser does not know the namespace.
+    SkippedEntityInNamespace,
+    /// The document has a document type declaration, and `Options.allow_doctype` is false.
+    DoctypeNotAllowed,
+    /// The entities and the default attributes add more than `Options.entity_bytes_max` bytes to the document.
+    EntityLimitExceeded,
+    /// More than `constants.entity_depth_max` entities are open.
+    EntitiesTooDeep,
+    /// A token is longer than `Limits.token_len`.
+    TokenTooLong,
+    /// The text that the parser rewrites is longer than `Limits.decoded_text_len`.
+    DecodedTextTooLong,
+    /// The names and the namespaces in use are longer than `Limits.names_len`.
+    NamesTooLong,
+    /// More than `Limits.depth` elements are open.
+    TooDeep,
+    /// A tag has more than `Limits.attributes` attributes.
+    TooManyAttributes,
+    /// More than `Limits.namespaces` namespace declarations are in scope.
+    TooManyNamespaces,
+    /// The document type passes `Limits.declarations` or `Limits.declarations_len`, or a content model has more than
+    /// `constants.content_model_depth_max` parentheses inside each other.
+    TooManyDeclarations,
+};
+
+/// The message of an error. It reads well after the position: "line 3, column 9: the tag has two attributes with the
+/// same name".
+pub fn explain(reason: Error) []const u8 {
+    return switch (reason) {
+        error.Truncated => "the document ends too early",
+        error.InvalidUtf8 => "the text is not valid UTF-8",
+        error.InvalidUtf16 => "the text is not valid UTF-16",
+        error.UnsupportedEncoding => "only UTF-8 and UTF-16 are supported",
+        error.EncodingMismatch => "the document is not in the encoding that it declares",
+        error.InvalidCharacter => "XML does not allow this character",
+        error.InvalidName => "invalid or missing name",
+        error.InvalidXmlDeclaration => "invalid XML declaration",
+        error.ContentOutsideRoot => "this is not allowed outside the root element",
+        error.InvalidMarkup => "invalid markup after '<'",
+        error.MisplacedCdataEnd => "']]>' is not allowed in text",
+        error.InvalidComment => "'--' is not allowed in a comment",
+        error.ReservedTarget => "'<?xml' is only allowed at the start of the document",
+        error.InvalidTag => "invalid syntax in a tag",
+        error.MismatchedEndTag => "the end tag does not match the element's start tag",
+        error.DuplicateAttribute => "the tag has two attributes with the same name",
+        error.LessThanInAttribute => "'<' is not allowed in the value of an attribute",
+        error.InvalidReference => "expected a character or entity reference",
+        error.InvalidCharacterReference => "the reference names a character that XML does not allow",
+        error.UndeclaredEntity => "the entity is not declared",
+        error.RecursiveEntity => "the entity refers to itself",
+        error.UnparsedEntityReference => "an unparsed entity is not allowed here",
+        error.ExternalEntityInAttribute => "an external entity is not allowed in the value of an attribute",
+        error.EntityNotNested => "an element, a tag or a reference must start and end in the same entity",
+        error.InvalidDeclaration => "invalid document type declaration",
+        error.ParameterEntityInDeclaration => "a parameter entity is not allowed inside a declaration",
+        error.InvalidQualifiedName => "the name has a colon in the wrong place",
+        error.UndeclaredPrefix => "the namespace prefix is not declared",
+        error.InvalidNamespace => "invalid namespace declaration or reserved prefix",
+        error.SkippedEntityInNamespace => "the name of a namespace holds an entity that the document does not declare",
+        error.DoctypeNotAllowed => "a document type declaration is not allowed",
+        error.EntityLimitExceeded => "the entities and default attributes add too much text",
+        error.EntitiesTooDeep => "too many entities are nested",
+        error.TokenTooLong => "the tag, comment or declaration is too long",
+        error.DecodedTextTooLong => "the attribute values, comment or processing instruction are too long",
+        error.NamesTooLong => "the names and namespaces in use are too long",
+        error.TooDeep => "too many elements are nested",
+        error.TooManyAttributes => "the tag has too many attributes",
+        error.TooManyNamespaces => "too many namespaces are declared",
+        error.TooManyDeclarations => "the document type has too many declarations",
+    };
+}
+
+/// A place in a document. The line and the column are counted from 1, and a column counts bytes of UTF-8. A line
+/// ends at a line feed, so a carriage return alone starts no new line. In XML 1.1, the line ends U+0085 and U+2028
+/// count as one byte.
+pub const Position = struct {
+    /// The bytes before the place, once the document is in UTF-8 and without a byte order mark.
+    offset: u64 = 0,
+    line: u64 = 1,
+    column: u64 = 1,
+
+    /// The place after `bytes`, which start at `self`.
+    pub fn after(self: Position, bytes: []const u8) Position {
+        const line_feeds = scan.line_feeds(bytes);
+        return .{
+            .offset = self.offset + bytes.len,
+            .line = self.line + line_feeds.count,
+            .column = if (line_feeds.count > 0) 1 + bytes.len - line_feeds.last_end else self.column + bytes.len,
+        };
+    }
+};
+
+const testing = std.testing;
+
+test "a position counts lines and columns from 1, in one step or in several" {
+    const source = "a\nbc\n";
+    const expected = [_]Position{
+        .{ .offset = 0, .line = 1, .column = 1 }, .{ .offset = 1, .line = 1, .column = 2 }, .{ .offset = 2, .line = 2, .column = 1 },
+        .{ .offset = 3, .line = 2, .column = 2 }, .{ .offset = 4, .line = 2, .column = 3 }, .{ .offset = 5, .line = 3, .column = 1 },
+    };
+    const start: Position = .{};
+    for (expected, 0..) |position, at| {
+        try testing.expectEqual(position, start.after(source[0..at]));
+        for (0..at) |cut| try testing.expectEqual(position, start.after(source[0..cut]).after(source[cut..at]));
+    }
+}
+
+test "each error has a message of its own" {
+    const errors = @typeInfo(Error).error_set.?;
+    @setEvalBranchQuota(100_000);
+    inline for (errors, 0..) |one, index| {
+        const message = explain(@field(Error, one.name));
+        try testing.expect(message.len > 0);
+        inline for (errors[0..index]) |other| {
+            try testing.expect(!std.mem.eql(u8, message, explain(@field(Error, other.name))));
+        }
+    }
+}

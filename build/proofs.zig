@@ -53,14 +53,33 @@ pub fn add(b: *std.Build, comptime asking_build_zig: type, graph: Modules) void 
         step.dependOn(&run.step);
     }
     add_json(b, step, sapo_build, sapo_dependency, graph);
+    add_xml(b, step, sapo_build, sapo_dependency, graph);
+}
+
+/// A module of its own for the proofs, with the root file and the imports of a module of the library.
+fn copy_of(b: *std.Build, library_module: *std.Build.Module) *std.Build.Module {
+    const copy = b.createModule(.{ .root_source_file = library_module.root_source_file });
+    for (library_module.import_table.keys(), library_module.import_table.values()) |name, module| copy.addImport(name, module);
+    return copy;
+}
+
+/// The proofs of the loops of `xml`, which stand beside its root file and read its private functions.
+fn add_xml(b: *std.Build, step: *std.Build.Step, comptime sapo_build: type, sapo_dependency: *std.Build.Dependency, graph: Modules) void {
+    const xml = copy_of(b, graph.xml);
+    const run = sapo_build.add_proofs(b, sapo_dependency, .{
+        .root_source_file = b.path("src/encoding/xml/scan_proofs.zig"),
+        .imports = &.{.{ .name = "xml", .module = xml }},
+        .private_imports = &.{"xml"},
+        .memory_mib = memory_mib,
+    });
+    step.dependOn(&run.step);
 }
 
 /// The proofs of the readers of `json`, which stand beside its root file and read its private functions.
 const json_proofs = [_][]const u8{ "number", "string", "escape", "scan" };
 
 fn add_json(b: *std.Build, step: *std.Build.Step, comptime sapo_build: type, sapo_dependency: *std.Build.Dependency, graph: Modules) void {
-    const json = b.createModule(.{ .root_source_file = graph.json.root_source_file });
-    for (graph.json.import_table.keys(), graph.json.import_table.values()) |name, module| json.addImport(name, module);
+    const json = copy_of(b, graph.json);
     for (json_proofs) |name| {
         const run = sapo_build.add_proofs(b, sapo_dependency, .{
             .root_source_file = b.path(b.fmt("src/encoding/json/{s}_proofs.zig", .{name})),

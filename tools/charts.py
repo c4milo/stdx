@@ -359,6 +359,10 @@ SPECS = {
         Files("Parsing, MB/s", "stdx", "teptris", ["toml-spanner", "Rust toml", "go-toml"],
               "TOML parsing by document, in multiples of teptris's speed"),
     ]),
+    "xml": ("XML", [
+        Files("Parsing, MB/s", "stdx", "expat", ["pugixml", "quick-xml", "libxml2"],
+              "XML parsing by document, in multiples of expat's speed"),
+    ]),
     "checksum": ("checksums", [
         Files("CRC-32, GB/s", "stdx*", "libdeflate", ["zlib-ng", "Wuffs", "zlib"],
               "CRC-32 by octets a call, the path the CPU runs, in multiples of libdeflate's speed"),

@@ -61,6 +61,14 @@ pub fn build(b: *std.Build) void {
     toml_exe.root_module.addImport("stdx", stdx.module("stdx"));
     b.installArtifact(toml_exe);
 
+    // `stdx.encoding.xml` (src/encoding/xml/README.md): a program of its own, with its document.
+    const xml_exe = b.addExecutable(.{
+        .name = "consumer-xml",
+        .root_module = b.createModule(.{ .root_source_file = b.path("xml.zig"), .target = target }),
+    });
+    xml_exe.root_module.addImport("stdx", stdx.module("stdx"));
+    b.installArtifact(xml_exe);
+
     // The records of the picture of `std.log`'s messages (src/log/README.md), which
     // `tools/log_picture.py` draws: a program of its own, since its root sets a `logFn` too.
     const std_log_picture_exe = b.addExecutable(.{

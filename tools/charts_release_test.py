@@ -34,6 +34,7 @@ def jobs():
             yield benchmark, arch, 1, f"2026-11-20-{benchmark}-{arch}.md"
         yield "log", arch, 1, f"2026-12-07-log-{arch}.md"
         yield "toml", arch, 1, f"2026-12-24-toml-{arch}.md"
+        yield "xml", arch, 1, f"2026-12-29-xml-{arch}.md"
         for job, ordinal in enumerate(ORDINALS[:5], 1):
             yield "trace", arch, job, f"2026-12-23-trace-libc-{ordinal}{arch}.md"
             yield "template", arch, job, f"2026-12-23-template-{ordinal}{arch}.md"

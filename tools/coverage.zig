@@ -24,6 +24,7 @@ const directories = [_][]const u8{
     "src/encoding/json",
     "src/encoding/base64",
     "src/encoding/toml",
+    "src/encoding/xml",
     "src/platform",
     "src/regex",
     "src/log",

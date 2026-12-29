@@ -231,6 +231,40 @@ gives it memory once.
 ![stdx's TOML against parsers in C, Rust and Go, at the latest release, on GitHub's x86-64 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/toml-x86_64.svg)
 
 
+## XML
+
+`zig build bench-xml -Doracles` times the parse of seven documents, from 207 KB to 543 KB. Beside stdx stand these
+parsers:
+
+- C and C++: expat, libxml2 and pugixml.
+- Rust: quick-xml, roxmltree and simdxml.
+
+They do different amounts of work:
+
+- stdx, expat and libxml2 check that a document follows XML, and find its namespaces. stdx and expat give
+  events, and libxml2 builds a tree.
+- quick-xml gives events with namespaces, and leaves out many of XML's checks.
+- roxmltree builds a tree with namespaces.
+- pugixml builds a tree in a copy of the document. It does not check the document's UTF-8, its characters, its
+  namespaces or whether a tag names an attribute twice.
+- simdxml lists the places of the tags and of the text. It decodes no text.
+
+The report writes `refused` for a parser that does not take a document. The time holds what the parser allocates
+and frees, and for the Rust crates a check of the document's UTF-8. stdx allocates nothing, because its caller
+gives it memory once.
+
+- Five documents were made for this benchmark. The others are the source of the XML specification and a
+  Japanese translation of its draft of 1997. stdx was tuned on all seven, so they can favor it.
+- The report also times stdx with the document in pieces of 16 KiB.
+- A chart draws four parsers beside stdx at most. This one leaves out simdxml and roxmltree. The report
+  has both.
+
+![stdx's XML against parsers in C, C++ and Rust, at the latest release, on GitHub's Arm runner](https://raw.githubusercontent.com/c4milo/stdx/charts/xml-aarch64.svg)
+
+
+![stdx's XML against parsers in C, C++ and Rust, at the latest release, on GitHub's x86-64 runner](https://raw.githubusercontent.com/c4milo/stdx/charts/xml-x86_64.svg)
+
+
 ## Regular expressions
 
 `zig build bench-regex -Doracles` times the `regex` module beside Rust's regex crate, Go's
@@ -300,7 +334,8 @@ the owner's ruling of 2026-11-23 (decisions 85 and 88).
 
 1. Run `zig build bench-<name> -Doracles` on a Linux host. The first build with `-Doracles`
    fetches about 265 MB of other libraries and corpora. `bench-json`, `bench-base64`,
-   `bench-regex`, `bench-template` and `bench-toml` need cargo and go on the path too.
+   `bench-regex`, `bench-template` and `bench-toml` need cargo and go on the path too, and `bench-xml`
+   needs cargo.
 2. Or start the `bench` workflow on GitHub, which runs on both hosted runners. Its `base` input
    names a commit to time first in the same job, for an A/B on one CPU. Its `release` input names
    a release tag, and runs every job of that release, as the tag's push does. With `release`,

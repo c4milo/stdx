@@ -31,6 +31,8 @@
 //!   (`bench/template/template.zig`, build/oracle_template.zig).
 //! - `zig build toml-suite -Doracles` holds the `toml` module to toml-test, and `zig build bench-toml
 //!   -Doracles` times it beside nine other parsers (build/oracle_toml.zig).
+//! - `zig build xml-suite -Doracles` holds the `xml` module to the W3C's conformance suite, and `zig build
+//!   bench-xml -Doracles` times it beside six other parsers (build/oracle_xml.zig).
 //! - `zig build differential-deflate -Doracles` requires the DEFLATE, zlib and gzip decoders to
 //!   agree with zlib and Wuffs over the corpora, and on seeded corruptions
 //!   (`tools/differential/deflate.zig`).
@@ -57,6 +59,7 @@ const oracle_log = @import("oracle_log.zig");
 const oracle_trace = @import("oracle_trace.zig");
 const oracle_template = @import("oracle_template.zig");
 const oracle_toml = @import("oracle_toml.zig");
+const oracle_xml = @import("oracle_xml.zig");
 const oracle_regex = @import("oracle_regex.zig");
 const oracle_bindings = @import("oracle_bindings.zig");
 
@@ -95,7 +98,8 @@ pub fn add(b: *std.Build, options: Options) void {
     const bench_template_step = b.step("bench-template", "Time what a page takes to write (-Doracles)");
     const regex_steps = oracle_regex.steps(b);
     const toml_steps = oracle_toml.steps(b);
-    const steps = .{ selftest_step, corpus_step, test_step, bench_step, checksum_step, bench_checksum_step, deflate_step, encode_step, zstd_step, zstd_encode_step, brotli_step, brotli_encode_step, bench_zstd_step, bench_brotli_step, profile_step, bench_json_step, bench_base64_step, bench_log_step, bench_trace_step, bench_template_step, regex_steps.check, regex_steps.bench, toml_steps.suite, toml_steps.bench };
+    const xml_steps = oracle_xml.steps(b);
+    const steps = .{ selftest_step, corpus_step, test_step, bench_step, checksum_step, bench_checksum_step, deflate_step, encode_step, zstd_step, zstd_encode_step, brotli_step, brotli_encode_step, bench_zstd_step, bench_brotli_step, profile_step, bench_json_step, bench_base64_step, bench_log_step, bench_trace_step, bench_template_step, regex_steps.check, regex_steps.bench, toml_steps.suite, toml_steps.bench, xml_steps.suite, xml_steps.bench };
     if (!options.enabled) {
         const fail = b.addFail(disabled_message);
         inline for (steps) |step| step.dependOn(&fail.step);
@@ -109,6 +113,7 @@ pub fn add(b: *std.Build, options: Options) void {
     const graph = modules.add(b, .{ .target = baseline, .optimize = .ReleaseSafe, .visibility = .private });
     const timing = timing_module(b, graph);
     oracle_toml.add(b, toml_steps, timing, graph, baseline);
+    oracle_xml.add(b, xml_steps, timing, graph, baseline);
     const oracle = oracle_bindings.add(b) orelse return;
     const corpus_names = host_module(b, "tools/corpus/corpus.zig");
     // The shuffle draws its order from the codec module's generator, so it is built as the checks are.

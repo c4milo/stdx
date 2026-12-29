@@ -1,7 +1,7 @@
 //! stdx: Zig's standard library, extended. It groups its modules by what they do, as `std`
 //! groups its own: `std.compress` and `stdx.compress`, `std.hash` and `stdx.hash`,
 //! `std.unicode` and `stdx.unicode` (decision 6 as amended on 2026-11-22). `stdx.encoding` holds
-//! JSON and base 64, as Go's `encoding` does (decision 6 as amended on 2026-11-25). `stdx.crypto`
+//! JSON, base 64, TOML and XML, as Go's `encoding` does (decision 6 as amended on 2026-11-25). `stdx.crypto`
 //! is chapulin's cryptography, for a dependent that passes `.crypto = true` (decision 87).
 //!
 //! ```zig
@@ -32,13 +32,14 @@ pub const hash = @import("hash");
 /// (RFC 3629) as `stdx.unicode.utf8`, which `json` and `regex` read through.
 pub const unicode = @import("unicode");
 
-/// Encodings of data as text: JSON (RFC 8259) with JSON text sequences (RFC 7464), and base 64
-/// (RFC 4648 §4 and §5). Go groups its own the same way, in `encoding/` (decision 6 as amended on
-/// 2026-11-25).
+/// Encodings of data as text: JSON (RFC 8259) with JSON text sequences (RFC 7464), base 64 (RFC
+/// 4648 §4 and §5), TOML and XML. Go groups its own the same way, in `encoding/` (decision 6 as
+/// amended on 2026-11-25).
 pub const encoding = struct {
     pub const json = @import("json");
     pub const base64 = @import("base64");
     pub const toml = @import("toml");
+    pub const xml = @import("xml");
 };
 
 /// Regular expressions matched in time linear in the text: RFC 9485's grammar and RE2's forms
@@ -111,6 +112,7 @@ test "each category names its modules" {
     try std.testing.expect(@hasDecl(encoding.json, "TextReader"));
     try std.testing.expect(@hasDecl(encoding.base64, "Encoder"));
     try std.testing.expect(@hasDecl(encoding.toml, "Parser"));
+    try std.testing.expect(@hasDecl(encoding.xml, "Parser"));
     try std.testing.expect(@hasDecl(hash, "crc32"));
     try std.testing.expect(@hasDecl(unicode.utf8, "Validator"));
     try std.testing.expect(@hasDecl(unicode, "property"));
