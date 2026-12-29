@@ -109,6 +109,8 @@ test "a standalone document uses no entity that a parameter entity declares" {
     try refused(declaration ++ doctype ++ "<a>&e;</a>", error.UndeclaredEntity, declaration.len + doctype.len + 3);
     const inner = "<!DOCTYPE a [<!ENTITY f '&e;'><!ENTITY % p '<!ENTITY e \"1\">'>%p;]>";
     try refused(declaration ++ inner ++ "<a>&f;</a>", error.UndeclaredEntity, declaration.len + inner.len + 3);
+    const twice = "<!DOCTYPE a [<!ENTITY % p '<!ENTITY e \"1\">'>%p;<!ENTITY e '2'>]>";
+    try expect(declaration ++ twice ++ "<a>&e;</a>", "xml=1.0,null,true doctype=a (a \"1\" a)");
     // The parameter entity itself may use what it declares (XML §4.1, Entity Declared).
     const own_use = "<!DOCTYPE a [<!ENTITY % p '<!ENTITY e \"1\"><!ATTLIST a b CDATA \"&#38;e;\">'>%p;]>";
     try expect(declaration ++ own_use ++ "<a/>", "xml=1.0,null,true doctype=a (a b=\"1\" a)");

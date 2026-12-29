@@ -10076,9 +10076,10 @@ last part lists what still waits on a ruling.
      package `xml-conformance-suite` holds the suite with a corrected index, so the build pins that.
 
      **What the caller must know.** The text of an element can come as several events. The parser reads UTF-8,
-     and UTF-16 with a byte order mark. It refuses other encodings, as XML §4.3.3 allows. The parser reads its
-     text as a slice, in place of `codec`'s reader, since a token starts again. Zig's checks of each index
-     stay on.
+     and UTF-16 with a byte order mark. It refuses other encodings, as XML §4.3.3 allows.
+     It refuses a namespace that names an entity it does not know, because a wrong namespace would give no
+     error. The parser reads its text as a slice, in place of `codec`'s reader, since a token starts again.
+     Zig's checks of each index stay on.
 
      The alternatives refused:
      - A binding to expat or to libxml2. Every module here is Zig with no libc.

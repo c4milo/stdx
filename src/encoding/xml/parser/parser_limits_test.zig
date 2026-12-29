@@ -132,11 +132,28 @@ test "a refused document takes no more bytes" {
     try testing.expectError(error.MismatchedEndTag, parser.next());
 }
 
-test "the end of the input changes nothing after a refusal of a whole document" {
-    var storage: xml.Storage(.{}) = undefined;
-    var parser: xml.Parser = .init(storage.memory(), log.options);
-    parser.set_input("</a>");
-    try testing.expectError(error.InvalidName, parser.next());
-    parser.end_input();
-    try testing.expectError(error.InvalidName, parser.next());
+test "end_input does nothing for a whole document" {
+    for ([_][]const u8{ "<a>x</a>", "\xFF\xFE<\x00a\x00/\x00>\x00", "<?xml version='1.1'?><a/>" }) |document| {
+        var storage: xml.Storage(.{}) = undefined;
+        var parser: xml.Parser = .init(storage.memory(), log.options);
+        parser.set_input(document);
+        parser.end_input();
+        while (try parser.next()) |_| parser.end_input();
+        parser.end_input();
+        try testing.expectEqual(null, try parser.next());
+    }
+}
+
+test "a second declaration of a name takes no memory" {
+    var storage: xml.Storage(.{ .declarations_len = 28 }) = undefined;
+    const again = "<!ENTITY e '0123456789'><!NOTATION n SYSTEM 's'><!ATTLIST a b CDATA '12'>";
+    const document = "<!DOCTYPE a [" ++ again ** 8 ++ "]><a>&e;</a>";
+    for ([_]bool{ false, true }) |is_whole| {
+        var parser: xml.Parser = .init(storage.memory(), log.options);
+        if (is_whole) parser.set_input(document) else {
+            try testing.expectEqual(document.len, parser.feed(document));
+            parser.end_input();
+        }
+        while (try parser.next()) |_| {}
+    }
 }

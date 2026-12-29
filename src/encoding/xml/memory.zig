@@ -28,8 +28,9 @@ pub const Limits = struct {
     /// value that holds a reference, a tab or a line break, and one whose declared type is not CDATA. It writes a
     /// comment or a processing instruction that holds a carriage return, and the identifiers of a `<!DOCTYPE`.
     decoded_text_len: usize = constants.decoded_text_len_default,
-    /// The declarations of a document type, each attribute one, and the bytes of their names and values. Both
-    /// may be 0 for a program that refuses document types.
+    /// The declarations of a document type, each attribute one, and the bytes of their names and values. The
+    /// parser also needs space for a declaration that it does not take, while it reads that one. Both may be 0 for
+    /// a program that refuses document types.
     declarations: usize = constants.declarations_default,
     declarations_len: usize = constants.declarations_len_default,
 };
