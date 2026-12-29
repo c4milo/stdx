@@ -2,11 +2,11 @@
 //! grammar-valid at every depth, with strings of every escape and of characters of one to four
 //! octets, hex strings, number texts, integers, decimals and literal names. It must encode to the
 //! same octets under every split (invariant 5), be a text the reference parser accepts, and decode
-//! to the same tokens, whole and under every split (decision 15). With each `Escapes`
-//! but `.required`, it must encode to one text under every split. That text must hold none of the
-//! characters that the option escapes, and decode to the same tokens. With the whitespace of decision 98, it
-//! must encode under every split to the text that `indent_by_rule` makes of its shortest text, and
-//! decode to the same tokens.
+//! to the same tokens, whole and under every split (decision 15). With each `Escapes` but
+//! `.required`, it must encode to one text under every split. That text must hold none of the
+//! characters for which the option adds an escape, and decode to the same tokens. With the
+//! whitespace of decision 98, it must encode under every split to the text that `indent_by_rule`
+//! makes of its shortest text, and decode to the same tokens.
 
 const std = @import("std");
 const testing = std.testing;
@@ -140,7 +140,7 @@ fn expect_indented_round_trip(framing: Framing, program: *const Program, minifie
 }
 
 /// Requires `program` to encode with `escapes` to one text under every split, with none of the
-/// characters it escapes raw, and that text to decode to the program's tokens.
+/// characters for which `escapes` adds an escape, and that text to decode to the program's tokens.
 fn expect_escaped_round_trip(framing: Framing, escapes: Escapes, program: *const Program, seed: u64) !void {
     const items = program.items[0..program.count];
     var text: [text_len_max]u8 = undefined;

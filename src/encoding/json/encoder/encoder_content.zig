@@ -45,7 +45,7 @@ fn string(comptime claims: Claims, encoder: *Encoder, piece: Piece, reader: *cod
 }
 
 /// Copies the run of plain ASCII octets, as far as the output has space (claim J1), `level`'s vector
-/// at a time (claim J7). With `Escapes` other than `.required`, a DEL ends the run: `held_octet`
+/// at a time (claim J7). With `Escapes` other than `.required`, a DEL ends the run: `accept_octet`
 /// takes it.
 fn copy_run(level: wide.Level, escapes: Escapes, reader: *codec.Reader, writer: *codec.Writer) void {
     if (escapes != .required) return copy_run_before_delete(level, reader, writer);
@@ -83,10 +83,10 @@ fn string_octet(comptime claims: Claims, encoder: *Encoder, reader: *codec.Reade
     const octet = reader.take_octet() catch unreachable;
     const between_characters = encoder.utf8.between_characters();
     if (between_characters and octet < constants.non_ascii_min and !scan.is_plain_ascii(octet)) {
-        hold_escape(encoder, octet);
+        append_escape(encoder, octet);
         return true;
     }
-    if (encoder.escapes != .required) return held_octet(encoder, octet);
+    if (encoder.escapes != .required) return accept_octet(encoder, octet);
     if (writer.space_len() == 0) {
         reader.unread(1);
         return false;
@@ -115,23 +115,23 @@ fn copy_characters(reader: *codec.Reader, writer: *codec.Writer) usize {
     return run.len;
 }
 
-/// Holds the escape of a quotation mark, a reverse solidus or a control character (RFC 8259 §7):
-/// its two-character form where it has one, and `\u00` and two lowercase digits where it has none.
-fn hold_escape(encoder: *Encoder, octet: u8) void {
+/// Appends to `pending` the escape of a quotation mark, a reverse solidus or a control
+/// character (RFC 8259 §7): its two-character form where it has one, and `\u00` and two lowercase
+/// digits where it has none.
+fn append_escape(encoder: *Encoder, octet: u8) void {
     assert(octet < constants.unescaped_min or octet == constants.quotation_mark or octet == constants.reverse_solidus);
     if (std.mem.indexOfScalar(u8, constants.escaped_characters, octet)) |index| {
-        encoder_file.hold(encoder, &.{ constants.reverse_solidus, constants.escape_letters[index] });
+        encoder_file.append_pending(encoder, &.{ constants.reverse_solidus, constants.escape_letters[index] });
         return;
     }
-    encoder_file.hold(encoder, constants.control_escape_prefix);
-    encoder_file.hold(encoder, &hex_pair(octet));
+    encoder_file.append_pending(encoder, constants.control_escape_prefix);
+    encoder_file.append_pending(encoder, &hex_pair(octet));
 }
 
-/// Takes an octet of a string with `Escapes` other than `.required` (decisions 94 and 98), and
-/// holds what it writes. The octets of a character collect in `encoder.character` until it is
-/// whole. Then a character that `escaped_code_point` names goes out as its escape, and any other
-/// character as it is.
-fn held_octet(encoder: *Encoder, octet: u8) Error!bool {
+/// Accepts an octet of a string with `Escapes` other than `.required` (decisions 94 and 98). The
+/// octets of a character collect in `encoder.character` until it is whole. Then `pending` takes
+/// the escape of a character that `escaped_code_point` names, and any other character as it is.
+fn accept_octet(encoder: *Encoder, octet: u8) Error!bool {
     assert(encoder.escapes != .required);
     assert(encoder.character_len < constants.utf8_len_max);
     // RFC 8259 §8.1 and RFC 3629 §4: a string's octets are UTF-8.
@@ -142,9 +142,9 @@ fn held_octet(encoder: *Encoder, octet: u8) Error!bool {
     const character = encoder.character[0..encoder.character_len];
     encoder.character_len = 0;
     if (escaped_code_point(encoder.escapes, character)) |code_point| {
-        hold_unicode_escape(encoder, code_point);
+        append_unicode_escape(encoder, code_point);
     } else {
-        encoder_file.hold(encoder, character);
+        encoder_file.append_pending(encoder, character);
     }
     return true;
 }
@@ -162,21 +162,22 @@ fn escaped_code_point(escapes: Escapes, character: []const u8) ?u21 {
     return if (escaped) code_point else null;
 }
 
-/// Holds the escape of `code_point` (RFC 8259 §7): one `\u` escape, or for a code point past
-/// U+FFFF the two of its surrogate pair, the high one first.
-fn hold_unicode_escape(encoder: *Encoder, code_point: u21) void {
-    if (code_point < constants.supplementary_min) return hold_code_unit(encoder, @intCast(code_point));
+/// Appends to `pending` the escape of `code_point` (RFC 8259 §7): one `\u` escape, or for a code
+/// point past U+FFFF the two of its surrogate pair, the high one first.
+fn append_unicode_escape(encoder: *Encoder, code_point: u21) void {
+    if (code_point < constants.supplementary_min) return append_code_unit_escape(encoder, @intCast(code_point));
     const bits = code_point - constants.supplementary_min;
     const low_bits = bits & ((1 << constants.surrogate_bits) - 1);
-    hold_code_unit(encoder, @intCast(constants.high_surrogate_min + (bits >> constants.surrogate_bits)));
-    hold_code_unit(encoder, @intCast(constants.low_surrogate_min + low_bits));
+    append_code_unit_escape(encoder, @intCast(constants.high_surrogate_min + (bits >> constants.surrogate_bits)));
+    append_code_unit_escape(encoder, @intCast(constants.low_surrogate_min + low_bits));
 }
 
-/// Holds `\u` and the four lowercase digits of a UTF-16 code unit (RFC 8259 §7).
-fn hold_code_unit(encoder: *Encoder, unit: u16) void {
-    encoder_file.hold(encoder, constants.unicode_escape_prefix);
-    encoder_file.hold(encoder, &hex_pair(@intCast(unit >> @bitSizeOf(u8))));
-    encoder_file.hold(encoder, &hex_pair(@truncate(unit)));
+/// Appends to `pending` the escape of a UTF-16 code unit: `\u` and its four lowercase digits (RFC
+/// 8259 §7).
+fn append_code_unit_escape(encoder: *Encoder, unit: u16) void {
+    encoder_file.append_pending(encoder, constants.unicode_escape_prefix);
+    encoder_file.append_pending(encoder, &hex_pair(@intCast(unit >> @bitSizeOf(u8))));
+    encoder_file.append_pending(encoder, &hex_pair(@truncate(unit)));
 }
 
 fn hex_pair(octet: u8) [constants.hex_digits_per_octet]u8 {
@@ -197,7 +198,7 @@ fn hex(comptime claims: Claims, encoder: *Encoder, piece: Piece, reader: *codec.
         if (reader.remaining_len() == 0) return end_of_hex(piece);
         if (writer.space_len() == 0) return .needs_space;
         // With space for one digit, the next octet's two wait in `pending`.
-        if (hex_run(claims, encoder.level, reader, writer) == 0) encoder_file.hold(encoder, &hex_pair(reader.take_octet() catch unreachable));
+        if (hex_run(claims, encoder.level, reader, writer) == 0) encoder_file.append_pending(encoder, &hex_pair(reader.take_octet() catch unreachable));
     }
     // Each pass that does not return takes at least one octet.
     unreachable;

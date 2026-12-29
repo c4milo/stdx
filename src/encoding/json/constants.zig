@@ -248,7 +248,7 @@ pub const value_decode_calls_per_octet = 2;
 /// The longest number the encoder formats: a minus sign, 20 digits, a decimal point and 19 more.
 pub const number_text_len_max = 1 + unsigned_digits_max + 1 + fraction_digits_max;
 
-/// The most octets the encoder holds back when the output has no space for them: a record
+/// The most octets that `pending` holds at once: a record
 /// separator, a value separator, and the longest number or literal name.
 pub const pending_len_max = 1 + 1 + number_text_len_max;
 

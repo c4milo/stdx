@@ -140,7 +140,7 @@ fn escape_letter(decoder: *Decoder, octet: u8) Error!void {
         return error.InvalidEscape;
     };
     decoder.escape = .none;
-    hold(decoder, &.{constants.escaped_characters[index]});
+    set_pending(decoder, &.{constants.escaped_characters[index]});
 }
 
 fn start_unicode(decoder: *Decoder) void {
@@ -167,9 +167,9 @@ pub fn hex_value(octet: u8) ?u8 {
     };
 }
 
-/// Ends a `\u` escape: holds the UTF-8 of the character it names, or waits for the low surrogate
-/// after a high one (RFC 8259 §7). UTF-8 cannot hold a surrogate (RFC 3629 §3), so a lone one is
-/// refused (decision 15).
+/// Ends a `\u` escape: puts the UTF-8 of the character it names in `pending`, or waits for the low
+/// surrogate after a high one (RFC 8259 §7). UTF-8 cannot hold a surrogate (RFC 3629 §3), so a lone
+/// one is refused (decision 15).
 fn end_unicode(decoder: *Decoder) Error!void {
     const unit = decoder.code_unit;
     decoder.escape = .none;
@@ -180,7 +180,7 @@ fn end_unicode(decoder: *Decoder) Error!void {
         const high_bits: u21 = decoder.high_surrogate - constants.high_surrogate_min;
         const low_bits: u21 = unit - constants.low_surrogate_min;
         decoder.high_surrogate = 0;
-        return hold_code_point(decoder, constants.supplementary_min + ((high_bits << constants.surrogate_bits) | low_bits));
+        return set_pending_code_point(decoder, constants.supplementary_min + ((high_bits << constants.surrogate_bits) | low_bits));
     }
     if (unit >= constants.high_surrogate_min and unit < constants.low_surrogate_min) {
         decoder.high_surrogate = unit;
@@ -189,30 +189,30 @@ fn end_unicode(decoder: *Decoder) Error!void {
     }
     // RFC 8259 §8.2: a low surrogate with no high one before it names no character.
     if (is_low) return error.LoneSurrogate;
-    hold_code_point(decoder, unit);
+    set_pending_code_point(decoder, unit);
 }
 
-/// Holds the UTF-8 of `code_point`, which is no surrogate and at most U+10FFFF: the callers check
-/// both, as `utf8.encode` asks (RFC 3629 §3). The escape's digits are then cleared, so between
-/// tokens they are always zero, whichever path took the string.
-fn hold_code_point(decoder: *Decoder, code_point: u21) void {
+/// Puts the UTF-8 of `code_point` in `pending`. The code point is no surrogate and at most
+/// U+10FFFF: the callers check both, as `utf8.encode` asks (RFC 3629 §3). The escape's digits are
+/// then cleared, so between tokens they are always zero, whichever path took the string.
+fn set_pending_code_point(decoder: *Decoder, code_point: u21) void {
     var octets: [constants.utf8_len_max]u8 = undefined;
     const len = utf8.encoded_len(code_point);
     utf8.encode(code_point, octets[0..len]);
-    hold(decoder, octets[0..len]);
+    set_pending(decoder, octets[0..len]);
     decoder.escape_digits = 0;
     decoder.code_unit = 0;
 }
 
-/// Adds `octets` to what the call writes before anything else.
-fn hold(decoder: *Decoder, octets: []const u8) void {
+/// Puts `octets` in `pending`, which must be empty. The call writes them before anything else.
+fn set_pending(decoder: *Decoder, octets: []const u8) void {
     assert(decoder.pending_len == 0 and octets.len <= decoder.pending.len);
     @memcpy(decoder.pending[0..octets.len], octets);
     decoder.pending_len = @intCast(octets.len);
     decoder.pending_written = 0;
 }
 
-/// Writes what `output` takes of the held octets. Returns whether all of them are written.
+/// Writes what `output` takes of the pending octets. Returns whether all of them are written.
 fn write_pending(decoder: *Decoder, writer: *codec.Writer) bool {
     assert(decoder.pending_written <= decoder.pending_len);
     decoder.pending_written += @intCast(writer.write_partial_short(decoder.pending[decoder.pending_written..decoder.pending_len]));

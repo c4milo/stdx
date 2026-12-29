@@ -14,7 +14,7 @@ const Options = value_encoder.ValueEncoderOptions;
 /// The options every text took before decision 98: no whitespace, and `null` for a member with
 /// no value.
 const compact: Options = .{ .framing = .text, .escapes = .required, .whitespace = .minified, .null_members = .written };
-/// Each other pair of the two options.
+/// Each other pair of whitespace and null members.
 const indented: Options = .{ .framing = .text, .escapes = .required, .whitespace = .indent_2, .null_members = .written };
 const indented_omitted: Options = .{ .framing = .text, .escapes = .required, .whitespace = .indent_2, .null_members = .omitted };
 const compact_omitted: Options = .{ .framing = .text, .escapes = .required, .whitespace = .minified, .null_members = .omitted };
