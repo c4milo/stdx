@@ -15876,6 +15876,10 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
   - `zig build verify` proves 13 facts of the scans and the conversion of UTF-16
     (`src/encoding/xml/scan_proofs.zig`). The rewrite of line ends was too large for CBMC, so a test tries each
     text of up to 5 of the bytes that its rules name.
+  - `zig build bench-xml -Doracles` on the hosted runners (run 52482713000, one job on each) timed seven
+    documents. stdx parsed 452 to 1,513 MB/s on an Intel Xeon 6975P-C and 318 to 965 MB/s on a Neoverse N2. It was
+    faster than quick-xml, expat, libxml2 and roxmltree on each document, and slower than pugixml and simdxml on
+    each one.
   - 106 mutations of the module, measured with `zig build test-xml`. The first runs found 16 gaps, and each got
     a test. Of the 106, 102 are CAUGHT and one does not compile, because a comptime assert refuses it. Three are
     NOT CAUGHT, and none of the three changes an answer: a scan that also stops at a tab, a value that also

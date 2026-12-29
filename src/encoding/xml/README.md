@@ -195,9 +195,11 @@ tests of editions before the fifth.
 The parser compares 16 bytes at a time with SSE2 or NEON to find the end of a text, a value or a name.
 
 `zig build bench-xml -Doracles` times it beside six others, in C, C++ and Rust. The charts show stdx,
-pugixml, quick-xml and libxml2 as multiples of the speed of expat, a parser in C that many programs use. pugixml
-and simdxml leave out checks that XML asks for. [`docs/benchmarks.md`](../../../docs/benchmarks.md#xml) says what
-the benchmark times.
+pugixml, quick-xml and libxml2 as multiples of the speed of expat, a parser in C that many programs use. In the
+first run ([x86-64](../../../bench/results/2026-12-29-xml-x86_64.md),
+[Arm](../../../bench/results/2026-12-29-xml-aarch64.md)), stdx was faster than quick-xml, expat, libxml2 and
+roxmltree on each document. pugixml and simdxml were faster than stdx, and leave out checks that XML asks for.
+[`docs/benchmarks.md`](../../../docs/benchmarks.md#xml) says what the benchmark times.
 
 ![stdx's XML against parsers in C, C++ and Rust, at the latest release, on GitHub's Arm runner](https://raw.githubusercontent.com/c4milo/stdx/charts/xml-aarch64.svg)
 
