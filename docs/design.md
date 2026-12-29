@@ -15508,11 +15508,13 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     printed. The other 17 lines stay as they were.
   - **Amended on 2026-12-29: `Escapes.non_ascii` (decision 98 as amended).** `Escapes` gains
     `.non_ascii`, and `json.ValueEncoderOptions` gains `escapes`, so each caller of the value encoder
-    changes. `encoder_content.zig` decodes each whole character and appends its escape, or the two of
-    its surrogate pair, to `pending`. Its scan of a run reads 256 bytes at a time where a DEL ends
-    the run. In the encoder, `hold` and the functions named after it became `append_pending` and
-    `append_...`, and `held_octet` became `accept_octet`. In the
-    decoder, they are `set_pending` and `set_pending_code_point`.
+    changes. The scan copies the runs of plain ASCII. With each option but `.required`, it reads 256
+    bytes at a time, and a DEL ends the run. With these options, `accept_octet` collects and decodes
+    each other character, except those that RFC 8259 §7 requires to be escaped. It then appends to
+    `pending` the character's escape, two for a surrogate pair, or the character as it is.
+    In the encoder, `hold` and the functions named after it became `append_pending` and
+    `append_...`, and `held_octet` became `accept_octet`. In the decoder, they are `set_pending` and
+    `set_pending_code_point`.
     **Check:** on x86-64 Linux, 2026-12-29, with Zig 0.16.0.
     - `zig build test-json` passed. `encoder_escapes_test.zig` encodes each character outside ASCII,
       and compares its escape with the UTF-16 that `std.unicode` gives. It writes the first
@@ -15532,6 +15534,12 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
         of its low half, and a low half that is missing.
       - Two break the option: the fast paths take `.non_ascii`, and `ValueEncoder` keeps `.required`.
     - `tools/fuzz.sh 20K` over `json`: 359,873 runs, and no failure.
+    - `zig build instructions` failed in
+      [run 52585044660](https://github.com/c4milo/stdx/actions/runs/52585044660) on aarch64.
+      `log`'s JSON uses the changed scan, and it decodes a character before it decides on an escape.
+      `json-long-l4-off` does not use the scan. `bench/instructions.zon` holds the four JSON counts
+      that the run printed. `json-8` takes 2.1% more instructions, `json-8-l1-off` 1.7% more and `json-long`
+      0.9% more. `json-long-l4-off` takes 11.3% fewer. The other lines stay as they were.
 
 - **Step 64: UUIDs of version 7 (decision 99).** From RFC 9562 §4 and §5.7. The owner asked for it
   on 2026-12-23. The module `uuid` holds `Uuid` with `version_7`, `parse`, `write_text`,
