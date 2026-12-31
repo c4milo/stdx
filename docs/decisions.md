@@ -7698,6 +7698,32 @@ last part lists what still waits on a ruling.
         the benchmarks measure would not be the one that counts.
       - A limit in `Options`. The search would need one more status, and a test in the loop over the bytes.
 
+    **Amended on 2026-12-30: a limit on the work of `compile`.** The owner asked for the work of a compile or for a limit on
+    it. Neither the length of a pattern nor its program says how long `compile` takes. `(?:\pL\pL\pL){0}` 250 times is
+    4,000 bytes. Its forward program has 253 instructions, and `compile` writes over a million for it. Built (design §8 step 86):
+    - `Options.work_max` is the most work of a call, with no limit by default. `compile` checks it as it works, and
+      stops with `error.WorkTooLarge`.
+    - `Diagnostics.work` gives the work of a call, also of one that failed. So a caller can limit a compile and charge
+      its user for it too. The limit alone would leave a caller with the bound to charge, as invariant 18 did for a search.
+    - The unit is one byte read, one instruction written, or one range that a class goes through. The comment of
+      `Diagnostics.work` has the list.
+    - The limit holds inside a class too. `(?i)[\p{Any}\p{Any}...]` folds thousands of characters for each item and keeps one
+      range, so `class_ranges_max` does not bound it.
+    - `WorkTooLarge` is an operational error, as `NoSpaceLeft` is: the pattern is right, and a caller that allows more can
+      compile it. It is an error of its own, since a caller that got `NoSpaceLeft` would try again with more storage.
+    - The set of errors grows, so a program whose `switch` names each error of `regex.Error` must add one. Entry 65 makes that
+      a MINOR release while stdx is before 1.0.
+    - The count costs time, with a limit or without one. In three paired runs of `bench-regex`, a compile of the benchmark's
+      23 patterns took from 5.4% to 6.6% more time at the median on x86-64, and no more on aarch64. Step 86 has the table.
+    - The alternatives refused:
+      - The work alone, given after the call. It does not stop a slow compile.
+      - A limit on the length of a pattern. In a forward program, `\pL` is 3 bytes and 5,624 units, and a literal of 3 bytes is 9
+        units.
+      - A limit on instructions written, with no other unit. A class of 100 items of `\p{Any}` under `(?i)` takes over
+        60,000 units and writes under 100 instructions.
+      - A named limit in `constants.zig`. No value fits a program that compiles its own patterns and one that compiles
+        its users'.
+
     **What waits on the owner.**
     - `cache_words_default`: 2^19 words, 4 MiB, by the owner's ruling of 2026-11-22. Rust's
       regex crate lets each of a pattern's two lazy DFAs take 2 MiB. At the 512 kB of 2^16 words,

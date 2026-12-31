@@ -138,6 +138,7 @@ pub const Parser = struct {
             error.GroupsTooMany,
             error.UnsupportedLookaround,
             error.NoSpaceLeft,
+            error.WorkTooLarge,
             => parser.part_start,
         };
     }
@@ -154,8 +155,8 @@ pub const Parser = struct {
             '|' => try parser.close_alternative(),
             '*', '+', '?', '{' => try parser.quantifier(scalar),
             '[' => {
-                try class.take(&parser.reader, &parser.item_start, parser.flags, parser.encoding, &parser.set);
-                parser.push(try atom.class(parser.builder, parser.encoding, &parser.set));
+                try class.take(parser.builder, &parser.reader, &parser.item_start, parser.flags, parser.encoding, &parser.set);
+                try parser.push_class();
             },
             '.' => parser.push(try atom.dot(parser.builder, parser.flags, parser.encoding)),
             '^' => parser.push(try parser.builder.look(if (parser.flags.multi_line) .behind_line else .behind_text)),
@@ -178,9 +179,15 @@ pub const Parser = struct {
                 parser.set.len = 0;
                 try parser.set.add_named(named, parser.flags.case_insensitive);
                 parser.set.normalize();
-                parser.push(try atom.class(parser.builder, parser.encoding, &parser.set));
+                try parser.push_class();
             },
         }
+    }
+
+    /// The atom of the class that the parser's set holds.
+    fn push_class(parser: *Parser) Error!void {
+        try parser.builder.charge(parser.set.take_work());
+        parser.push(try atom.class(parser.builder, parser.encoding, &parser.set));
     }
 
     /// The atom of a value an escape names: in bytes the one byte it is, which `escape.take`
@@ -286,7 +293,11 @@ pub const Parser = struct {
     fn open_named(parser: *Parser) Error!void {
         parser.item_start = parser.reader.consumed();
         const span = try name.take(&parser.reader);
-        if (parser.names) |names| try names.add(parser.reader.octets, parser.group_count, span);
+        if (parser.names) |names| {
+            // The name is compared with each name before it.
+            try parser.builder.charge(names.len);
+            try names.add(parser.reader.octets, parser.group_count, span);
+        }
         try parser.open_capture();
     }
 

@@ -15971,6 +15971,27 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     7.7% to a set of short texts (run [52897080787](https://github.com/c4milo/stdx/actions/runs/52897080787)).
     The count now adds once for each position.
   - Twelve mutations of the count, measured with `zig build test-regex`, are all CAUGHT.
+- **Step 86: a limit on the work of `compile` (decision 86 as amended on 2026-12-30).** `Options.work_max` stops a compile, and
+  `Diagnostics.work` counts it.
+  - `src/regex/compile_work_test.zig` counts the work of seven patterns by hand, and of `\p{Greek}` by its ranges. It
+    holds invariant 28 on 300 generated patterns and on nine written ones, on a pattern that writes much and keeps little,
+    on a class of many items under `(?i)`, and on an alternation of literals.
+  - It also stops a reverse compile of `\p{Greek}` at each of its steps, and requires the work to be that step's.
+  - The `bench` workflow ran `bench-regex` three times on each runner, with the commit before this one as `base`. The table
+    has the time that the count adds to a compile with no limit: the median of the rows and, in parentheses, the slowest row.
+
+    | CPU | 23 patterns | 10 of rebar's curated set | 15 of rebar's others | Run |
+    | --- | --- | --- | --- | --- |
+    | Xeon 8573C | +6.6% (+9.9%) | +2.7% (+7.6%) | +5.6% (+11.7%) | [52899762960](https://github.com/c4milo/stdx/actions/runs/52899762960) |
+    | Xeon 8573C | +5.7% (+13.1%) | +2.3% (+6.9%) | +2.0% (+8.6%) | [52969307917](https://github.com/c4milo/stdx/actions/runs/52969307917) |
+    | EPYC 9V45 | +5.4% (+8.0%) | +2.1% (+5.9%) | +1.4% (+7.0%) | [52969311337](https://github.com/c4milo/stdx/actions/runs/52969311337) |
+    | Neoverse N2 | -0.7% (+0.8%) | 0.0% (+4.8%) | -0.3% (+4.3%) | [52899762960](https://github.com/c4milo/stdx/actions/runs/52899762960) |
+    | Neoverse N2 | -0.4% (+1.4%) | 0.0% (+3.7%) | -0.3% (+12.8%) | [52969307917](https://github.com/c4milo/stdx/actions/runs/52969307917) |
+    | Neoverse N2 | -0.3% (+1.3%) | 0.0% (+4.2%) | -0.4% (+1.9%) | [52969311337](https://github.com/c4milo/stdx/actions/runs/52969311337) |
+
+    So a compile is slower on x86-64, by about 6% for the 23 patterns, and as fast as before on aarch64. The reports are
+    `bench/results/2026-12-31-regex-compile-work-*`.
+  - 29 mutations of the count and of the limit, measured with `zig build test-regex`, are all CAUGHT.
 
 ## 9. Performance
 

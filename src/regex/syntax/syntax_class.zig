@@ -19,6 +19,7 @@ const NamedClass = scalar_set.NamedClass;
 const ScalarSet = scalar_set.ScalarSet;
 const posix = @import("syntax_posix.zig");
 const unicode = @import("unicode");
+const Builder = @import("../fragment.zig").Builder;
 const Encoding = @import("../program.zig").Encoding;
 
 const Item = union(enum) {
@@ -124,14 +125,18 @@ const Class = struct {
 /// for itself, as in RE2, so a class holds at least one item. An item may hold no scalar value,
 /// as `\P{Any}` holds none, and so may the class. `item_start` takes the offset where each item
 /// starts, so that after an error it holds the start of the item, or of the range, at fault.
-pub fn take(reader: *codec.Reader, item_start: *usize, flags: atom.Flags, encoding: Encoding, set: *ScalarSet) errors.Error!void {
+pub fn take(builder: *Builder, reader: *codec.Reader, item_start: *usize, flags: atom.Flags, encoding: Encoding, set: *ScalarSet) errors.Error!void {
     set.len = 0;
     var class: Class = .{ .set = set, .item_start = item_start, .fold = flags.case_insensitive and encoding == .utf8, .encoding = encoding };
     const negated = escape.take_if(reader, '^');
     item_start.* = reader.consumed();
     if (escape.take_if(reader, ']')) try class.add_from(reader, ']');
     var item = try class.next_item(reader);
-    while (item != .end) : (item = try class.next_item(reader)) try class.add_item(reader, item);
+    while (item != .end) : (item = try class.next_item(reader)) {
+        try class.add_item(reader, item);
+        // Folding can go through thousands of ranges and leave one, so no limit of the set bounds it.
+        try builder.charge(set.take_work());
+    }
     set.normalize();
     if (flags.case_insensitive and encoding == .bytes) try set.fold_ascii();
     if (negated) try set.negate();
@@ -144,7 +149,8 @@ const ScalarRange = utf8_ranges.ScalarRange;
 fn take_into(set: *ScalarSet, text: []const u8, flags: atom.Flags) errors.Error!void {
     var reader = codec.Reader.init(text);
     var item_start: usize = 0;
-    try take(&reader, &item_start, flags, .utf8, set);
+    var builder: Builder = .{ .instructions = &.{}, .direction = .forward };
+    try take(&builder, &reader, &item_start, flags, .utf8, set);
     std.debug.assert(reader.remaining_len() == 0);
 }
 

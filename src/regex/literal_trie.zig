@@ -63,6 +63,7 @@ fn build(builder: *Builder, pattern: []const u8, shape: Shape) errors.Error!?Fra
     const free = std.mem.sliceAsBytes(builder.instructions[builder.len..]);
     const layout: Layout = .of(shape);
     if (layout.len > free.len) return null;
+    try builder.charge(fragment.sort_work(shape.octets_len, shape.count));
     // The area's octets come first, so that the lists after them end on the storage's end and
     // keep its alignment.
     const area = free[free.len - layout.len ..];
@@ -72,11 +73,8 @@ fn build(builder: *Builder, pattern: []const u8, shape: Shape) errors.Error!?Fra
     const reverse = builder.direction == .reverse;
     scan_file.write_literals(pattern, octets, entries, reverse);
     std.sort.pdq(Entry, entries, Order{ .octets = octets, .reverse = reverse }, Order.less);
-    var below: Builder = .{
-        .instructions = builder.instructions[0 .. builder.len + (free.len - layout.len) / @sizeOf(Instruction)],
-        .len = builder.len,
-        .direction = builder.direction,
-    };
+    var below = builder.below(builder.len + (free.len - layout.len) / @sizeOf(Instruction));
+    defer builder.adopt(below);
     var compiler: Compiler = .{
         .builder = &below,
         .begin = builder.len,
@@ -92,7 +90,6 @@ fn build(builder: *Builder, pattern: []const u8, shape: Shape) errors.Error!?Fra
         else => return err,
     };
     if (built == null) below.truncate(compiler.begin);
-    builder.len = below.len;
     return built;
 }
 
