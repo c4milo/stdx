@@ -147,6 +147,8 @@ pub const Matcher = struct {
     /// between two reads is the work of the calls between them. It depends on the program, the
     /// options and the text alone, and not on how the text is split into pieces.
     ///
+    /// It leaves out `init`, which clears `8 * Program.forward_len` bytes.
+    ///
     /// A search of `len` bytes adds at most `(len + 1) * (4 * Program.forward_nodes + 1)`, and under
     /// `Captures.groups` `(len + 1) * (Program.forward_nodes + 1) * (slots_len / slots_per_unit)` more.
     work: u64,

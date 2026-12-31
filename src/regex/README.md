@@ -110,7 +110,7 @@ fn compile_limited(pattern: []const u8, storage: []regex.Instruction, diagnostic
 ```
 
 - `regex` is `stdx.regex`. `.reverse = false` leaves out the reverse program, which only a `Searcher` reads.
-- `compile_work_max` is 100,000 here. In a forward program, `\pL` takes 5,624 units and `abc` takes 9.
+- `compile_work_max` is 100,000 here. In a forward program, `\pL` takes 6,308 units and `abc` takes 9.
 - `Diagnostics.work` is the work of the call, also where it gave an error. A program can charge it to its user.
 - The unit: one for each byte of the pattern that `compile` reads, one for each instruction that it writes, and one for
   each range that it goes through to build a class. The comment of `Diagnostics.work` has the whole list.
@@ -146,6 +146,8 @@ fn is_match(matcher: *regex.Matcher, text: []const u8, limit: u64) !bool {
 - A thread is one way to match that the matcher still follows.
 - The unit: one for each byte taken, one for each thread that a byte is given to, and one for each instruction
   that a thread tries.
+- `Matcher.init` is not in the count. It clears `8 * Program.forward_len` bytes. For many short texts, call `init` once
+  and `start` for each text.
 - The work depends on the program, the options and the text. It is the same on every CPU and in every
   build mode, and however the text is split into pieces.
 - The bound: a search of `len` bytes does at most `(len + 1) * (4 * Program.forward_nodes + 1)` units.

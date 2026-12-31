@@ -7683,6 +7683,7 @@ last part lists what still waits on a ruling.
       is split. A clock gives a new number on each run.
     - `start` does not reset it. A caller reads it before and after the calls that it charges, and takes the
       difference. A reset would lose the work of a search that ended before the caller read it.
+    - The count leaves out `init`, which clears `8 * Program.forward_len` bytes. A caller can call `init` once for many texts.
     - The caller stops the search. It chooses how many bytes to give to one call, and reads the work after it. So the
       matcher takes no limit and has no new status. The work of one call is at most the bound for its bytes.
     - It does not cover `Searcher`. The DFAs, the literal searches, the one-pass table and the backtracker each do work of
@@ -7717,7 +7718,7 @@ last part lists what still waits on a ruling.
       23 patterns took from 5.4% to 6.6% more time at the median on x86-64, and no more on aarch64. Step 86 has the table.
     - The alternatives refused:
       - The work alone, given after the call. It does not stop a slow compile.
-      - A limit on the length of a pattern. In a forward program, `\pL` is 3 bytes and 5,624 units, and a literal of 3 bytes is 9
+      - A limit on the length of a pattern. In a forward program, `\pL` is 3 bytes and 6,308 units, and a literal of 3 bytes is 9
         units.
       - A limit on instructions written, with no other unit. A class of 100 items of `\p{Any}` under `(?i)` takes over
         60,000 units and writes under 100 instructions.
