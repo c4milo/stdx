@@ -37,6 +37,10 @@ const Slot = struct { hash: u32 = 0, entry: u32 = 0, ranges: u32 = 0, count: u32
 
 const Error = fragment.Error;
 
+/// The units of work to clear a `Compiler`'s tables, once for each class. It takes about the time to
+/// write as many instructions.
+const tables_work = 64;
+
 comptime {
     // Forward, the open nodes never fill: the root holds one transition for each octet at most,
     // and each node under it one for each continuation octet.
@@ -52,17 +56,21 @@ comptime {
 pub noinline fn class(builder: *Builder, scalars: []const ScalarRange) fragment.Error!?Fragment {
     assert(scalars.len > 0);
     const begin = builder.len;
+    try builder.charge(tables_work);
     var compiler: Compiler = .{ .builder = builder, .begin = begin };
     const built = switch (builder.direction) {
         .forward => compiler.forward(scalars),
         .reverse => compiler.reverse(scalars),
     };
-    return built catch |err| {
-        // Forward, only the storage can be full. In reverse, the sorted sequences took space that
-        // the alternatives may fit in.
-        if (builder.direction == .forward) return err;
-        builder.truncate(begin);
-        return null;
+    return built catch |err| switch (err) {
+        error.WorkTooLarge => return err,
+        // Forward, the storage is full, which is final. In reverse, the sorted sequences took space
+        // that the alternatives may fit in.
+        error.NoSpaceLeft => {
+            if (builder.direction == .forward) return err;
+            builder.truncate(begin);
+            return null;
+        },
     };
 }
 
@@ -106,12 +114,13 @@ const Compiler = struct {
                 space[capacity - 1 - count] = reversed_key(sequence);
             }
         }
+        try builder.charge(fragment.sort_work(count, count));
         const keys = space[capacity - count ..];
         std.sort.pdq(Key, keys, {}, key_less);
         const sort_begin = builder.len + (capacity - count) * @sizeOf(Key) / @sizeOf(Instruction);
-        var below: Builder = .{ .instructions = builder.instructions[0..sort_begin], .len = builder.len, .direction = builder.direction, .held = builder.held };
+        var below = builder.below(sort_begin);
+        defer builder.adopt(below);
         compiler.builder = &below;
-        defer builder.* = .{ .instructions = builder.instructions, .len = below.len, .direction = builder.direction, .held = below.held };
         for (keys) |key| {
             const sequence = sequence_of_key(key);
             try compiler.add(sequence.ranges[0..sequence.len]);
@@ -121,6 +130,7 @@ const Compiler = struct {
 
     fn add(compiler: *Compiler, ranges: []const OctetRange) Error!void {
         assert(ranges.len > 0 and ranges.len <= constants.utf8_len_max);
+        try compiler.builder.charge(ranges.len);
         var shared: u32 = 0;
         for (ranges[0..@min(ranges.len, compiler.depth)]) |range| {
             const last = compiler.lasts[shared] orelse break;

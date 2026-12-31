@@ -47,7 +47,13 @@ pub const Fragment = struct {
 /// Whether a quantifier takes its operand first, or the text after it.
 pub const Greed = enum { greedy, lazy };
 
-pub const Error = error{NoSpaceLeft};
+pub const Error = error{ NoSpaceLeft, WorkTooLarge };
+
+/// The units of work to sort `count` items. The sort takes log2(`count`) turns, and each turn reads
+/// `len` bytes or keys.
+pub fn sort_work(len: u64, count: u64) u64 {
+    return len * std.math.log2_int_ceil(u64, @max(count, 1));
+}
 
 pub const Builder = struct {
     instructions: []Instruction,
@@ -58,14 +64,48 @@ pub const Builder = struct {
     held: u32 = 0,
     /// Where the pattern stopped the pass that failed (`compile.Diagnostics`).
     error_offset: usize = 0,
+    /// The work done so far, and the most that `charge` lets it reach (`compile.Options.work_max`).
+    work: u64 = 0,
+    work_max: u64 = std.math.maxInt(u64),
 
     pub fn emit(builder: *Builder, instruction: Instruction) Error!u32 {
         if (builder.len == builder.instructions.len) return error.NoSpaceLeft;
-        assert(builder.len < constants.instructions_max);
+        try builder.charge(1);
+        return builder.append(instruction);
+    }
+
+    /// Writes an instruction that the storage has space for and whose work is charged.
+    fn append(builder: *Builder, instruction: Instruction) u32 {
+        assert(builder.len < @min(builder.instructions.len, constants.instructions_max));
         builder.instructions[builder.len] = instruction;
         if (instruction.kind == .ranges) builder.held += instruction.arg;
         builder.len += 1;
         return builder.len - 1;
+    }
+
+    /// Adds `units` of work, which the caller is about to do or has just done.
+    pub fn charge(builder: *Builder, units: u64) error{WorkTooLarge}!void {
+        builder.work += units;
+        // RFC 9485 §8: an implementation that takes a regexp from an untrusted source bounds what it
+        // costs. The caller of `compile` chooses this bound.
+        if (builder.work > builder.work_max) return error.WorkTooLarge;
+    }
+
+    /// The same builder over the first `end` instructions of its storage, for a construction that
+    /// keeps its lists after them. `adopt` takes back what it wrote.
+    pub fn below(builder: *const Builder, end: usize) Builder {
+        assert(builder.len <= end and end <= builder.instructions.len);
+        var narrow = builder.*;
+        narrow.instructions = builder.instructions[0..end];
+        return narrow;
+    }
+
+    /// Takes the program and the work of a builder that `below` gave, and keeps the whole storage.
+    pub fn adopt(builder: *Builder, narrow: Builder) void {
+        assert(narrow.instructions.ptr == builder.instructions.ptr and narrow.work >= builder.work);
+        const instructions = builder.instructions;
+        builder.* = narrow;
+        builder.instructions = instructions;
     }
 
     fn target(builder: *Builder, hole: u32) *u32 {
@@ -251,12 +291,14 @@ pub const Builder = struct {
         assert(fragment.begin < end and end <= builder.len);
         const shift = builder.len - fragment.begin;
         if (end - fragment.begin > builder.instructions.len - builder.len) return error.NoSpaceLeft;
+        // One charge for the block, before the loop: a charge for each instruction slows the loop.
+        try builder.charge(end - fragment.begin);
         for (fragment.begin..end) |index| {
             var instruction = builder.instructions[index];
             const block: Block = .{ .begin = fragment.begin, .end = end, .shift = shift };
             if (has_out(instruction.kind)) instruction.out = block.moved(instruction.out);
             if (instruction.kind == .split) instruction.arg = block.moved(instruction.arg);
-            _ = try builder.emit(instruction);
+            _ = builder.append(instruction);
         }
         return .{
             .begin = fragment.begin + shift,

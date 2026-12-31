@@ -92,7 +92,32 @@ pattern's length.
 | `UnsupportedBackreference` | The `\`, or the `(` of `(?P=name)` |
 | `UnmatchedParenthesis`, `UnescapedCharacter` | The character |
 | `UnsupportedUnicode` | The character or the escape, also inside a class |
+| `WorkTooLarge` | The part where `compile` stopped. The offset is the pattern's length when only the end of the program passes the limit. It is 0 for an alternation of more than 64 literals, and when the limit does not allow the next reading of the pattern |
 | `NoSpaceLeft` | The part whose instructions do not fit `storage`, or the first name that does not fit `Options.names`. The offset is the pattern's length when only the end of the program does not fit |
+
+## Limit the work of a compile
+
+A short pattern can take long to compile: `(?:\pL\pL\pL){0}` 250 times is 4,000 bytes. `compile` writes
+more than a million instructions for it, and drops almost all of them. A program that takes patterns from
+its users gives `compile` a limit:
+
+```zig
+/// Compiles a pattern that a user wrote. One that takes more than `compile_work_max` gives
+/// `error.WorkTooLarge`.
+fn compile_limited(pattern: []const u8, storage: []regex.Instruction, diagnostics: *regex.Diagnostics) !regex.Program {
+    return regex.compile(pattern, .{ .reverse = false, .work_max = compile_work_max, .diagnostics = diagnostics }, storage);
+}
+```
+
+- `regex` is `stdx.regex`. `.reverse = false` leaves out the reverse program, which only a `Searcher` reads.
+- `compile_work_max` is 100,000 here. In a forward program, `\pL` takes 5,624 units and `abc` takes 9.
+- `Diagnostics.work` is the work of the call, also where it gave an error. A program can charge it to its user.
+- The unit: one for each byte of the pattern that `compile` reads, one for each instruction that it writes, and one for
+  each range that it goes through to build a class. The comment of `Diagnostics.work` has the whole list.
+- An instruction that `{0}` drops counts, and so does each copy that a repeat makes.
+- `compile` checks the limit at each instruction and at each item of a class, so it stops soon after the limit.
+- The work depends on the pattern, the options and the length of `storage`. It is the same on every CPU and in every build mode.
+- The work leaves out the tables that each call prepares. A short pattern takes more time than its work shows.
 
 ## Limit the work of a search
 
@@ -130,13 +155,13 @@ fn is_match(matcher: *regex.Matcher, text: []const u8, limit: u64) !bool {
   `(len + 1) * (Program.forward_nodes + 1)` times that number.
 - `Searcher` has no such count. Its faster paths do other work, and most of them never call the matcher.
 
-This example is an excerpt of [`tools/consumer/regex.zig`](../../tools/consumer/regex.zig).
+Both examples are excerpts of [`tools/consumer/regex.zig`](../../tools/consumer/regex.zig).
 
 ## What it holds
 
 - `compile`: a `Program` from a pattern, in storage that the program owns. `compile_comptime`
   compiles a pattern of 4,096 instructions at most at compile time.
-- `Diagnostics`: where the pattern is wrong, for `Options.diagnostics`.
+- `Diagnostics`: where the pattern is wrong and the work of the call, for `Options.diagnostics`.
 - `Searcher`: `find`, `is_match`, and `captures`, over a text that one buffer holds. `Matches`
   gives each match in turn, and counts them.
 - `Matcher`: the same answers for a text that arrives in pieces. Its memory depends on the
@@ -152,6 +177,7 @@ This example is an excerpt of [`tools/consumer/regex.zig`](../../tools/consumer/
 | Capture groups, the whole match included | 4,096 |
 | Named groups | 128, each name 64 bytes at most |
 | Instructions of one program | 2^24 |
+| Work of one `compile` | `Options.work_max`, with no limit by default |
 
 A pattern past a limit returns an error value. The limits bound what a pattern from a source
 that the program does not trust can cost (RFC 9485 §8).

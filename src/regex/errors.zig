@@ -64,9 +64,14 @@ pub const Unsupported = error{
     UnsupportedUnicode,
 };
 
-/// Every error `compile` returns. `NoSpaceLeft` says the program does not fit the storage the
-/// caller gave: an operational error, and no refusal of the pattern.
-pub const Error = Corrupt || Unsupported || error{NoSpaceLeft};
+/// Every error `compile` returns. The last two are operational errors, and no refusal of the
+/// pattern: a caller that gives more can compile it.
+pub const Error = Corrupt || Unsupported || error{
+    /// The program does not fit the storage that the caller gave.
+    NoSpaceLeft,
+    /// The pattern takes more work than `Options.work_max`.
+    WorkTooLarge,
+};
 
 /// Every refusal of a pattern.
 pub const Refused = Corrupt || Unsupported;

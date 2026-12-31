@@ -20,7 +20,7 @@ const Program = program_file.Program;
 const GroupName = program_file.GroupName;
 const ScalarRange = @import("utf8_ranges.zig").ScalarRange;
 
-/// Where a pattern stopped `compile`, for a message that points at the place.
+/// What `compile` gives beside its program or its error: the place of the error, and the work of the call.
 pub const Diagnostics = struct {
     /// The offset of an error, in bytes from the pattern's start, and at most the pattern's length.
     /// It is where the part of the pattern that is wrong starts:
@@ -30,8 +30,23 @@ pub const Diagnostics = struct {
     /// `error.MissingParenthesis` gives the innermost `(` still open. `error.InvalidUtf8` gives the
     /// first byte that starts no whole character. `error.NoSpaceLeft` gives the part that did not
     /// fit, which is the pattern's length where only the program's end did not fit, or the first
-    /// name that did not fit `Options.names`. After a `compile` with no error, it is 0.
+    /// name that did not fit `Options.names`. `error.WorkTooLarge` gives the
+    /// part where `compile` stopped. It gives 0 in an alternation of literals, and where the limit does
+    /// not allow the next reading of the pattern. After a `compile` with no
+    /// error, it is 0.
     offset: usize = 0,
+    /// The work of the call up to its end or its error. It counts one unit for each:
+    /// - byte of the pattern, for each direction of the program, and twice for each where a class
+    ///   needs more than `class_ranges_small` ranges;
+    /// - instruction written, also one that a `{0}` drops or that a repeat copies;
+    /// - range of a named class, and range that a class reads to fold, order or negate itself;
+    /// - byte range of the UTF-8 of a class of many ranges;
+    /// - item of a sort, for each turn of the sort: a sequence of UTF-8, or a byte of the literals of
+    ///   an alternation.
+    /// A class of many ranges also adds 64 units for its tables, and a group's name adds one unit for
+    /// each name before it. The count depends on the pattern, the options and the storage's length
+    /// alone. It leaves out the work that is the same for every pattern.
+    work: u64 = 0,
 };
 
 pub const Options = struct {
@@ -46,6 +61,10 @@ pub const Options = struct {
     /// Storage the caller owns for the names of the named groups, which `Program.names` then
     /// holds a slice of. With none, the names are checked and not kept.
     names: []GroupName = &.{},
+    /// The most work of the call, in the units of `Diagnostics.work`. `compile` stops with
+    /// `error.WorkTooLarge` at the first step past it, and `Diagnostics.work` then holds that step too.
+    /// The default is no limit.
+    work_max: u64 = std.math.maxInt(u64),
     /// Where `compile` writes what its error does not say. With null, it writes nothing.
     diagnostics: ?*Diagnostics = null,
 };
@@ -64,12 +83,20 @@ const Pass = struct {
 /// forward pass checks the names. The reverse pass reads the same pattern and checks none, and a
 /// pattern with no `(?` holds no name, so neither pays for the parser's table of names.
 fn pass(builder: *Builder, pattern: []const u8, start: syntax.Start, direction: fragment.Direction, names: []GroupName, classes: bool) errors.Error!Pass {
+    try charge_pattern(builder, pattern);
     if (try trie_pass(builder, pattern, start.flags, direction)) |done| return done;
     if (direction == .forward and may_name(pattern)) {
         var read: syntax_name.Names = .{};
         return pass_with(builder, pattern, start, direction, .{ .read = &read, .kept = names }, classes);
     }
     return pass_with(builder, pattern, start, direction, .{ .read = null, .kept = &.{} }, classes);
+}
+
+/// Charges a reading of the pattern before it starts. An error here is at no part of the pattern, so
+/// its offset is 0, and not what an earlier pass left.
+fn charge_pattern(builder: *Builder, pattern: []const u8) errors.Error!void {
+    builder.error_offset = 0;
+    try builder.charge(pattern.len);
 }
 
 /// The pass of a pattern that is an alternation of literals and nothing else, as a trie
@@ -109,6 +136,7 @@ fn pass_with(builder: *Builder, pattern: []const u8, start: syntax.Start, direct
     if (pass_small(builder, pattern, start, direction, keep)) |done| return done else |err| if (err != error.ClassTooLarge) return err;
     builder.truncate(begin);
     if (keep.read) |read| read.len = 0;
+    try charge_pattern(builder, pattern);
     return pass_large(builder, pattern, start, direction, keep);
 }
 
@@ -137,7 +165,11 @@ fn pass_in(builder: *Builder, pattern: []const u8, start: syntax.Start, directio
     var parser = syntax.Parser.init(pattern, start, builder, ranges);
     parser.names = keep.read;
     const whole = read: {
-        errdefer |err| builder.error_offset = parser.error_offset(err);
+        errdefer |err| {
+            builder.error_offset = parser.error_offset(err);
+            // What a class did before its error, which no charge took.
+            builder.work += parser.set.take_work();
+        }
         break :read try whole_match(builder, try parser.parse());
     };
     const read = keep.read orelse return .{ .entry = whole.entry, .group_count = parser.group_count, .names = &.{}, .least = whole.least };
@@ -205,11 +237,16 @@ fn number_nodes(half: []Instruction, looks: anytype) u32 {
 }
 
 /// Compiles `pattern` into `storage` and gives the program, which holds a slice of `storage`.
-/// `error.NoSpaceLeft` says the storage is too small for the pattern.
+/// `error.NoSpaceLeft` says the storage is too small for the pattern, and `error.WorkTooLarge` that
+/// the pattern takes more work than `options.work_max`.
 pub fn compile(pattern: []const u8, options: Options, storage: []Instruction) errors.Error!Program {
     var builder: Builder = .{
         .instructions = storage[0..@min(storage.len, constants.instructions_max)],
         .direction = .forward,
+        .work_max = options.work_max,
+    };
+    defer if (options.diagnostics) |diagnostics| {
+        diagnostics.work = builder.work;
     };
     if (options.diagnostics) |diagnostics| diagnostics.* = .{};
     errdefer if (options.diagnostics) |diagnostics| {
@@ -336,4 +373,5 @@ test "a class past the small set reads the pattern again, as a pass in the large
 test {
     _ = @import("compile_test.zig");
     _ = @import("compile_offset_test.zig");
+    _ = @import("compile_work_test.zig");
 }

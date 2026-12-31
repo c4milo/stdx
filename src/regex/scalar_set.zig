@@ -27,6 +27,9 @@ pub const ScalarSet = struct {
     /// at most, and fewer where the caller reads the pattern again in a larger set.
     ranges: []ScalarRange,
     len: u32 = 0,
+    /// The ranges that the set went through since `take_work`: those of each named class, and those
+    /// that folding, ordering and negation read.
+    work: u64 = 0,
 
     pub fn init(ranges: []ScalarRange) ScalarSet {
         assert(ranges.len <= constants.class_ranges_max);
@@ -43,6 +46,12 @@ pub const ScalarSet = struct {
         set.len += 1;
     }
 
+    /// The work since the last call.
+    pub fn take_work(set: *ScalarSet) u64 {
+        defer set.work = 0;
+        return set.work;
+    }
+
     pub fn slice(set: *const ScalarSet) []const ScalarRange {
         return set.ranges[0..set.len];
     }
@@ -50,6 +59,7 @@ pub const ScalarSet = struct {
     /// Adds ranges that are in order and apart, or with `negated` every scalar value they do not
     /// hold.
     pub fn add_ranges(set: *ScalarSet, ranges: []const ScalarRange, negated: bool) Error!void {
+        set.work += ranges.len;
         if (!negated) {
             for (ranges) |range| try set.add(range.lo, range.hi);
             return;
@@ -92,6 +102,7 @@ pub const ScalarSet = struct {
     pub fn normalize_from(set: *ScalarSet, start: u32) void {
         assert(start <= set.len);
         if (set.len - start <= 1) return;
+        set.work += set.len - start;
         const part = set.ranges[start..set.len];
         std.mem.sort(ScalarRange, part, {}, lower_first);
         var last: u32 = 0;
@@ -115,6 +126,7 @@ pub const ScalarSet = struct {
     pub fn negate_from(set: *ScalarSet, start: u32) Error!void {
         assert(start <= set.len);
         const count = set.len - start;
+        set.work += count;
         if (count == 0) return set.add(0, constants.scalar_max);
         const before = set.ranges[start].lo > 0;
         const after = set.ranges[set.len - 1].hi < constants.scalar_max;
@@ -174,9 +186,11 @@ pub const ScalarSet = struct {
         assert(start <= set.len);
         for (1..unicode.constants.orbit_len_max) |_| {
             const end = set.len;
+            set.work += end - start;
             for (start..end) |index| {
                 var images = unicode.images(set.ranges[index].lo, set.ranges[index].hi);
                 while (images.next()) |image| {
+                    set.work += 1;
                     if (!holds(set.ranges[start..end], image)) try set.add(image.lo, image.hi);
                 }
             }

@@ -446,3 +446,19 @@ check lands with its step.
 - **Check.** Fuzz property and seeded check: `src/encoding/xml/encoder/encoder_fuzz_test.zig` draws tokens, writes them
   whole and in pieces, and compares what the parser gives. Step 83.
 - **Violation.** A carriage return that stands in the document as itself, which the parser reads as a line feed.
+
+### INV-28: a `compile` stops at the work that its caller allows
+
+- **Claim.** `regex.compile` counts its work as it does it, and gives `error.WorkTooLarge` past
+  `Options.work_max`. It does one step past the limit at most. The longest step adds one item to a
+  class under `(?i)`.
+- **Mechanism.** `Builder.charge` adds to the count and compares it with the limit. `Builder.emit`
+  calls it for each instruction, and `Builder.copy` for a block before it copies the block. The loops
+  that write no instruction call it too: the items of a class, the ranges of its UTF-8, and each sort
+  (decision 86).
+- **Check.** Seeded check: each of 300 generated patterns compiles at a limit of its own work, to the
+  same program. It stops at three smaller limits, one of them its work less one.
+  `compile_work_test.zig` also stops a pattern that writes
+  much and keeps little, and a class of many items under `(?i)`. Step 86.
+- **Violation.** A loop over ranges or bytes that no unit counts, or a pass that starts its count
+  again.

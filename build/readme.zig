@@ -108,7 +108,7 @@ fn add_consumer(b: *std.Build) *std.Build.Step {
     run_xml.addFileArg(prefix.path(b, "bin/consumer-xml"));
     run_xml.has_side_effects = true;
     run_xml.step.dependOn(&run_toml.step);
-    const run_regex = std.Build.Step.Run.create(b, "run stdx.regex's example of a search with a limit");
+    const run_regex = std.Build.Step.Run.create(b, "run stdx.regex's examples of a limit on the work");
     run_regex.addFileArg(prefix.path(b, "bin/consumer-regex"));
     run_regex.has_side_effects = true;
     run_regex.step.dependOn(&run_xml.step);
