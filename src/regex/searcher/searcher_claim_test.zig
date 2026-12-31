@@ -143,7 +143,7 @@ test "a search that the DFAs answer with no match runs no matcher, with a claim 
         try testing.expectEqual(@as(?Span, null), searcher.find(no_match[0 .. chunk_len / 2], 0));
         try testing.expect(searcher.captures(no_match[0 .. chunk_len / 2], 0) == null);
         try testing.expect(!searcher.is_match(no_match[0 .. chunk_len / 2]));
-        try testing.expectEqual(@as(@TypeOf(searcher.matcher.work), 0), searcher.matcher.work);
+        try testing.expectEqual(0, searcher.matcher.work);
     }
 }
 

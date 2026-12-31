@@ -294,9 +294,12 @@ check lands with its step.
   state as the matcher builds a position. A cache that fills again within
   `dfa_octets_per_state_min` octets a state gives up, and the search runs on the matcher.
   `repeat_max` and the caller's storage bound the program.
-- **Check.** Seeded check: a test build counts the instructions the matcher visits, and
-  `zig build test` bounds the count at four times the program's instructions for each octet, on
-  the patterns that make a backtracking matcher exponential. The cache's and the searcher's tests
+- **Check.** Seeded check: `Matcher.work` counts each byte, each thread that a byte is given to and
+  each instruction that a thread tries. `zig build test` bounds the count, for each byte and
+  for the text's end, at four times the program's nodes plus one unit, and under
+  `Captures.groups` adds the copies of the slots. It does so on the patterns that make a backtracking
+  matcher exponential, and on generated patterns, where the count must also be the same however
+  the text is split. The cache's and the searcher's tests
   hold the rule that gives up. The DFA's own work is not counted. Step 22.
 - **Violation.** A matcher that follows a loop over the empty string again and again at one
   position, or a searcher that tries the next start one octet later after a failed match.
