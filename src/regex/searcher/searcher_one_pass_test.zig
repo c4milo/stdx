@@ -19,14 +19,14 @@ test "a searcher gives the groups of a one-pass pattern by one thread, and of ot
     fixture.searcher.matcher.work = 0;
     try fixture.expect_agree("2026-11-22T03:04:05Z", 0);
     try fixture.expect_agree("2026-11-22T03:04:05", 0);
-    try testing.expectEqual(@as(@TypeOf(fixture.searcher.matcher.work), 0), fixture.searcher.matcher.work);
+    try testing.expectEqual(0, fixture.searcher.matcher.work);
     // A one-pass pattern that may start anywhere: the DFAs find the start, one thread the groups.
     try fixture.init("([0-9]{2}):([0-9]{2})", words);
     try fixture.expect_agree("at 03:04 and 05:06", 0);
     try testing.expectEqual(.yes, fixture.searcher.one_pass);
     fixture.searcher.matcher.work = 0;
     try fixture.expect_agree("at 03:04 and 05:06", 0);
-    try testing.expectEqual(@as(@TypeOf(fixture.searcher.matcher.work), 0), fixture.searcher.matcher.work);
+    try testing.expectEqual(0, fixture.searcher.matcher.work);
     // Two threads may take one octet, so the matcher finds the groups.
     try fixture.init("(a|ab)(c)", words);
     try fixture.expect_agree("xabc", 0);

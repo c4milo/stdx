@@ -69,6 +69,14 @@ pub fn build(b: *std.Build) void {
     xml_exe.root_module.addImport("stdx", stdx.module("stdx"));
     b.installArtifact(xml_exe);
 
+    // `stdx.regex` (src/regex/README.md): a program of its own, for a pattern that it does not trust.
+    const regex_exe = b.addExecutable(.{
+        .name = "consumer-regex",
+        .root_module = b.createModule(.{ .root_source_file = b.path("regex.zig"), .target = target }),
+    });
+    regex_exe.root_module.addImport("stdx", stdx.module("stdx"));
+    b.installArtifact(regex_exe);
+
     // The records of the picture of `std.log`'s messages (src/log/README.md), which
     // `tools/log_picture.py` draws: a program of its own, since its root sets a `logFn` too.
     const std_log_picture_exe = b.addExecutable(.{

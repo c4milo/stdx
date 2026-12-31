@@ -22,7 +22,6 @@ const program_file = @import("program.zig");
 const Program = program_file.Program;
 const Context = program_file.Context;
 const SparseSet = @import("sparse_set.zig").SparseSet;
-const work_file = @import("work.zig");
 
 /// What the caller says about the input of one call.
 pub const Piece = enum {
@@ -107,6 +106,10 @@ const indexes_per_word = @sizeOf(u64) / @sizeOf(u32);
 /// ever, where the program's table does not fit them.
 pub const OnePassTable = enum { none, held, absent };
 
+/// The slots that a thread copies in about the time of one unit of `Matcher.work`. It is more than
+/// `group_slots`, so a search for a span counts no copy.
+const slots_per_unit = 8;
+
 pub const Matcher = struct {
     program: Program,
     options: Options,
@@ -137,8 +140,16 @@ pub const Matcher = struct {
     /// How far the position's threads are built.
     closed: Closed,
     finished: bool,
-    /// Invariant 18's count, which a test build keeps.
-    work: work_file.Work,
+    /// The work of every search since `init` (invariant 18): one unit for each byte taken, one for
+    /// each thread that a byte is given to, and one for each instruction that a thread tries. Under
+    /// `Captures.groups`, each position also adds `slots_len / slots_per_unit` for each of its
+    /// threads and for one more, since a thread copies the slots of every group. The difference
+    /// between two reads is the work of the calls between them. It depends on the program, the
+    /// options and the text alone, and not on how the text is split into pieces.
+    ///
+    /// A search of `len` bytes adds at most `(len + 1) * (4 * Program.forward_nodes + 1)`, and under
+    /// `Captures.groups` `(len + 1) * (Program.forward_nodes + 1) * (slots_len / slots_per_unit)` more.
+    work: u64,
     /// Whether the two tables of slots hold claim R6's table (one_pass_table.zig). The matcher's
     /// own search and the backtracker write them, and set it back to `none`.
     one_pass_table: OnePassTable,
@@ -195,7 +206,7 @@ pub const Matcher = struct {
             .matched = false,
             .closed = .none,
             .finished = false,
-            .work = work_file.zero,
+            .work = 0,
             .one_pass_table = .none,
         };
     }
@@ -304,17 +315,27 @@ pub const Matcher = struct {
     /// Builds the position's threads: from each seed in order, then from the program's start
     /// while a match may still start here. False when the build must wait for the next octet.
     fn close(matcher: *Matcher, input: []const u8, index: usize, piece: Piece) bool {
+        // `visited` counts the first try of each instruction, and `visit` the others. A call that had
+        // to wait for the next octet has counted the seeds' already.
+        const counted: usize = if (matcher.closed == .none) 0 else matcher.visited.len;
         if (matcher.closed == .none) {
             const context = matcher.ahead(input, index, piece) orelse return false;
             matcher.close_seeds(context);
         }
         if (matcher.restart) {
-            if (index == input.len and piece == .more) return false;
+            if (index == input.len and piece == .more) {
+                matcher.work += matcher.visited.len - counted;
+                return false;
+            }
             const context: Context = if (index < input.len) Context.of(input[index]) else .edge;
             if (index == input.len or matcher.program.encoding.may_start_at(input[index])) matcher.close_start(context);
             matcher.restart = matcher.restart and !matcher.options.anchored;
         }
         matcher.closed = .all;
+        // Each thread copies its slots a few times for a position, and a start clears a row of them.
+        const slot_copies = (@as(u64, matcher.threads_len) + 1) * (matcher.slots_len / slots_per_unit);
+        // One addition for a position: on x86-64, one for each seed made a search slower.
+        matcher.work += matcher.visited.len - counted + slot_copies;
         return true;
     }
 
@@ -388,8 +409,10 @@ pub const Matcher = struct {
     /// path ends: at an instruction that waits for an octet, at `match`, at an assertion that
     /// does not hold, or at an instruction another path of the position reached first.
     fn visit(matcher: *Matcher, index: u32, ahead_context: Context) ?u32 {
-        work_file.add(&matcher.work, 1);
-        if (!matcher.visited.insert(index)) return null;
+        if (!matcher.visited.insert(index)) {
+            matcher.work += 1;
+            return null;
+        }
         const instruction = matcher.program.instructions[index];
         switch (instruction.kind) {
             .jump => return instruction.out,
@@ -419,7 +442,7 @@ pub const Matcher = struct {
     /// position's seeds.
     fn step(matcher: *Matcher, octet: u8) void {
         assert(matcher.closed == .all);
-        work_file.add(&matcher.work, matcher.threads_len);
+        matcher.work += matcher.threads_len + 1;
         matcher.seeds.clear();
         for (matcher.threads[0..matcher.threads_len]) |index| {
             const next = program_file.step(matcher.program.instructions, index, octet) orelse continue;

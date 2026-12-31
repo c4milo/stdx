@@ -7669,6 +7669,35 @@ last part lists what still waits on a ruling.
       - A second function that finds the place of an error. It parses again, and it could disagree with `compile`.
       - An offset in `Program`. A pattern that `compile` refuses has no program.
 
+    **Amended on 2026-12-30: the work of a matcher, in every build.** The owner asked for it. A program that runs
+    patterns that it does not trust must limit what a search costs. The bound of invariant 18 is known before the
+    search, but `\p{L}` has 300 nodes and most texts reach few of them. For a text of digits, its bound is
+    about 300 times the work. Built (design §8 step 85):
+    - `Matcher.work` counts one unit for each byte taken, one for each thread that a byte is given to, and one for each
+      instruction that a thread tries. It is the count of invariant 18, which a test build kept, with the bytes added. A byte
+      that no thread waits for still costs a step, and a count without it would charge nothing for such a text.
+    - Under `Captures.groups`, each position also adds one unit for each 8 slots that a thread keeps, for each thread and
+      for one more. A thread copies the slots of every group. With 1,000 groups and no such count, one unit took over 100
+      times as long as with none. A search for the span or for no slot adds nothing.
+    - The count depends on the program, the options and the text alone (non-negotiable 4). It is the same however the text
+      is split. A clock gives a new number on each run.
+    - `start` does not reset it. A caller reads it before and after the calls that it charges, and takes the
+      difference. A reset would lose the work of a search that ended before the caller read it.
+    - The caller stops the search. It chooses how many bytes to give to one call, and reads the work after it. So the
+      matcher takes no limit and has no new status. The work of one call is at most the bound for its bytes.
+    - It does not cover `Searcher`. The DFAs, the literal searches, the one-pass table and the backtracker each do work of
+      another kind, and a count in each of their loops would make them slower. A caller that must charge exact work uses `Matcher`.
+    - The count costs time. In three paired runs of `bench-regex`, the matcher alone took at the median from 4.3% less to
+      5.5% more time for a search of 1 MiB on x86-64, and from 1.3% less to 1.4% more on aarch64. The slowest row took
+      7.9% more. The faster paths of a `Searcher` do not count, and a search that falls back to the matcher does.
+      Step 85 has the table. The owner asked for the count in every build. Without it, a program can charge only the bound.
+    - The alternatives refused:
+      - A count of the distinct instructions of each position, which `SparseSet` holds at no cost. It would not show a
+        matcher that tries one instruction again and again, which is what invariant 18 forbids.
+      - A comptime option that turns the count on. Each caller would then compile a matcher of its own, and the build that
+        the benchmarks measure would not be the one that counts.
+      - A limit in `Options`. The search would need one more status, and a test in the loop over the bytes.
+
     **What waits on the owner.**
     - `cache_words_default`: 2^19 words, 4 MiB, by the owner's ruling of 2026-11-22. Rust's
       regex crate lets each of a pattern's two lazy DFAs take 2 MiB. At the 512 kB of 2^16 words,

@@ -70,6 +70,7 @@ const programs = [_]Document{
     .{ .name = "tools/consumer/template.zig", .text = @embedFile("tools/consumer/template.zig") },
     .{ .name = "tools/consumer/toml.zig", .text = @embedFile("tools/consumer/toml.zig") },
     .{ .name = "tools/consumer/xml.zig", .text = @embedFile("tools/consumer/xml.zig") },
+    .{ .name = "tools/consumer/regex.zig", .text = @embedFile("tools/consumer/regex.zig") },
     .{ .name = "src/log/examples/server.zig", .text = @embedFile("src/log/examples/server.zig") },
     .{ .name = "src/rate_limit/examples/server.zig", .text = @embedFile("src/rate_limit/examples/server.zig") },
     .{ .name = "src/encoding/json/examples/orders.zig", .text = @embedFile("src/encoding/json/examples/orders.zig") },

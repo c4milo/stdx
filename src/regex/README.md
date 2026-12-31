@@ -58,7 +58,7 @@ fn pattern_mistake(pattern: []const u8, buffer: []u8) !?[]const u8 {
 - The program reads `storage`, and the searcher reads `memory`. Keep both while the searcher runs.
 - A cache smaller than the default 8 MiB costs speed, and never an answer.
 
-Each example is an excerpt of [`tools/consumer/main.zig`](../../tools/consumer/main.zig), a program
+Each example above is an excerpt of [`tools/consumer/main.zig`](../../tools/consumer/main.zig), a program
 that `zig build test` builds against this tree and runs.
 
 ## Syntax
@@ -94,6 +94,44 @@ pattern's length.
 | `UnsupportedUnicode` | The character or the escape, also inside a class |
 | `NoSpaceLeft` | The part whose instructions do not fit `storage`, or the first name that does not fit `Options.names`. The offset is the pattern's length when only the end of the program does not fit |
 
+## Limit the work of a search
+
+A matcher reads a text once, but a pattern of many instructions makes each byte cost more. `Matcher.work`
+counts what the searches did, so a program can stop one that costs too much:
+
+```zig
+/// Whether `text` holds a match. Reads the work after each piece of `piece_len` bytes but the last,
+/// and gives `error.TooMuchWork` where it is past `limit`.
+fn is_match(matcher: *regex.Matcher, text: []const u8, limit: u64) !bool {
+    const before = matcher.work;
+    matcher.start(null, 0);
+    var rest = text;
+    while (rest.len > piece_len) {
+        const step = matcher.search(rest[0..piece_len], .more);
+        if (step.status != .needs_input) return step.status == .match;
+        if (matcher.work - before > limit) return error.TooMuchWork;
+        rest = rest[piece_len..];
+    }
+    return matcher.search(rest, .last).status == .match;
+}
+```
+
+- The function `matches` in the same file makes the matcher and gives it its memory. `regex` is `stdx.regex`.
+- `piece_len` is 256 bytes. With a smaller piece, a search stops sooner after its limit.
+- A thread is one way to match that the matcher still follows.
+- The unit: one for each byte taken, one for each thread that a byte is given to, and one for each instruction
+  that a thread tries.
+- The work depends on the program, the options and the text. It is the same on every CPU and in every
+  build mode, and however the text is split into pieces.
+- The bound: a search of `len` bytes does at most `(len + 1) * (4 * Program.forward_nodes + 1)` units.
+- `start` does not reset the count. To get the work of one search, read `Matcher.work` before and after it.
+- Under `Captures.groups`, a thread copies the offsets of every group. Each byte then adds
+  `2 * Program.group_count / 8` units, rounded down, for each thread and once more. The bound grows by
+  `(len + 1) * (Program.forward_nodes + 1)` times that number.
+- `Searcher` has no such count. Its faster paths do other work, and most of them never call the matcher.
+
+This example is an excerpt of [`tools/consumer/regex.zig`](../../tools/consumer/regex.zig).
+
 ## What it holds
 
 - `compile`: a `Program` from a pattern, in storage that the program owns. `compile_comptime`
@@ -102,7 +140,7 @@ pattern's length.
 - `Searcher`: `find`, `is_match`, and `captures`, over a text that one buffer holds. `Matches`
   gives each match in turn, and counts them.
 - `Matcher`: the same answers for a text that arrives in pieces. Its memory depends on the
-  program alone, and not on the text.
+  program alone, and not on the text. `Matcher.work` counts what its searches did.
 - `Searcher.memory_len`: the memory that a searcher takes for a program and a cache.
 
 ## Limits

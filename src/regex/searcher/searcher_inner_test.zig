@@ -391,7 +391,7 @@ test "a search that finds no place pays nothing for its start, gains the text it
     balance += 1;
     try testing.expectEqual(balance, searcher.account.balance);
     try testing.expect(searcher.captures(&text, 0) == null);
-    try testing.expectEqual(@as(@TypeOf(searcher.matcher.work), 0), searcher.matcher.work);
+    try testing.expectEqual(0, searcher.matcher.work);
 }
 
 test "a search of a text with no place pays for each candidate of the literal that held none" {
@@ -416,7 +416,7 @@ test "an is_match of a text with no place pays nothing for its start, and runs n
     searcher.matcher.work = 0;
     try testing.expect(!searcher.is_match(&text));
     try testing.expectEqual(@as(usize, constants.account_credit_bytes + far_gap), searcher.account.balance);
-    try testing.expectEqual(@as(@TypeOf(searcher.matcher.work), 0), searcher.matcher.work);
+    try testing.expectEqual(0, searcher.matcher.work);
     try testing.expect(searcher.is_match("abxab"));
     // While the claim rests, the plain search answers, and the text counts toward the rest.
     searcher.account.rest = far_gap + 1;

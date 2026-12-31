@@ -15946,6 +15946,31 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
   - A seeded check compiles 20,000 random patterns. No offset is past its pattern, and the bytes before an
     `error.InvalidUtf8` are UTF-8.
   - 14 mutations of what sets an offset, measured with `zig build test-regex`. All 14 are CAUGHT.
+- **Step 85: the work of a matcher (decision 86 as amended on 2026-12-30).** `Matcher.work` counts the work of its searches in
+  every build, and the step removes `src/regex/work.zig`.
+  - `src/regex/matcher_work_test.zig` counts ten searches by hand. It holds invariant 18's bound on nine patterns and on
+    600 generated ones, whose work must also be the same under seeded splits.
+  - `tools/consumer/regex.zig` stops a search by its work. It is no test build, so it also shows that the count is there.
+  - The `bench` workflow ran `bench-regex` three times on each runner, with the commit before this one as `base`. The table
+    has the time that the count adds to `stdx, matcher alone`: the median of the rows and, in parentheses, the slowest row.
+    The groups have one row.
+
+    | CPU | 18 searches of 1 MiB | 5 sets of short texts | Six groups | Run |
+    | --- | --- | --- | --- | --- |
+    | EPYC 9V74 | +4.4% (+7.1%) | +2.7% (+3.4%) | +1.5% | [52969244507](https://github.com/c4milo/stdx/actions/runs/52969244507) |
+    | EPYC 7763 | -4.3% (+4.3%) | -1.5% (+2.1%) | -1.0% | [52969248127](https://github.com/c4milo/stdx/actions/runs/52969248127) |
+    | Xeon 8573C | +5.5% (+7.9%) | -1.1% (+2.1%) | +4.3% | [52969251503](https://github.com/c4milo/stdx/actions/runs/52969251503) |
+    | Neoverse V3 | +1.2% (+4.3%) | +3.1% (+3.7%) | -0.5% | [52969244507](https://github.com/c4milo/stdx/actions/runs/52969244507) |
+    | Neoverse V3 | +1.4% (+5.5%) | +1.4% (+2.3%) | +1.2% | [52969248127](https://github.com/c4milo/stdx/actions/runs/52969248127) |
+    | Neoverse N2 | -1.3% (+5.6%) | +2.7% (+3.8%) | +2.0% | [52969251503](https://github.com/c4milo/stdx/actions/runs/52969251503) |
+
+    On the EPYC 7763, the searcher, whose faster paths this step does not change, was also 2.4% faster than `base`, so part
+    of that row is noise. In the other five jobs the median of the searcher's searches moved by 0.8% at most. The reports are
+    `bench/results/2026-12-31-regex-work-*`.
+  - The first form of the count added to `Matcher.work` once for each seed. On the Xeon 8573C it added 10.0% to a search and
+    7.7% to a set of short texts (run [52897080787](https://github.com/c4milo/stdx/actions/runs/52897080787)).
+    The count now adds once for each position.
+  - Twelve mutations of the count, measured with `zig build test-regex`, are all CAUGHT.
 
 ## 9. Performance
 
