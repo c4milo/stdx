@@ -39,6 +39,15 @@ pub fn take_scalar(reader: *codec.Reader) DecodeError!?u32 {
     return utf8.decode(character);
 }
 
+/// The bytes of whole characters that `pattern` starts with: where `take_scalar` finds its error, in
+/// a pattern that is not UTF-8.
+pub fn valid_len(pattern: []const u8) usize {
+    var len: usize = 0;
+    // Each turn passes one character.
+    while (len < pattern.len) len += utf8.character_len(pattern[len..]) orelse break;
+    return len;
+}
+
 /// True for 10xxxxxx, an octet that continues a sequence (RFC 3629 §3).
 pub fn is_continuation(octet: u8) bool {
     return octet >= constants.continuation_min and octet <= constants.continuation_max;

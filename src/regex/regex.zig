@@ -20,6 +20,7 @@ const compiler = @import("compile.zig");
 pub const compile = compiler.compile;
 pub const compile_comptime = compiler.compile_comptime;
 pub const Options = compiler.Options;
+pub const Diagnostics = compiler.Diagnostics;
 pub const Flags = @import("syntax/syntax_atom.zig").Flags;
 
 const matcher = @import("matcher.zig");

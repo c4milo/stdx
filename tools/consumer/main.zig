@@ -291,6 +291,17 @@ fn first_group(gpa: std.mem.Allocator, features: stdx.platform.CpuFeatures, patt
     return haystack[@intCast(span.start)..@intCast(span.end)];
 }
 
+/// Writes into `buffer` why `compile` refuses `pattern`, and where. Gives null for a pattern that
+/// compiles.
+fn pattern_mistake(pattern: []const u8, buffer: []u8) !?[]const u8 {
+    var storage: [instructions_len]stdx.regex.Instruction = undefined;
+    var diagnostics: stdx.regex.Diagnostics = .{};
+    _ = stdx.regex.compile(pattern, .{ .diagnostics = &diagnostics }, &storage) catch |err| {
+        return try std.fmt.bufPrint(buffer, "{t} at byte {d}", .{ err, diagnostics.offset });
+    };
+    return null;
+}
+
 /// The corpus of a fuzz property whose first read is a slice. Each text is written in the form
 /// `std.testing.Smith` reads, so the property reads "Wikipedia" and not "pedia".
 const fuzz_corpus = stdx.testing.fuzz_input.slices(&.{ "Wikipedia", "Zg==" });
@@ -455,6 +466,9 @@ fn check_text(gpa: std.mem.Allocator, features: stdx.platform.CpuFeatures) !void
     if (codes != log_codes) return error.CountDiffers;
     const code = try first_group(gpa, features, "E([0-9]{4})", log) orelse return error.NoGroup;
     if (!std.mem.eql(u8, code, "1001")) return error.GroupDiffers;
+    var buffer: [small_space_len]u8 = undefined;
+    const mistake = try pattern_mistake("ab[c", &buffer) orelse return error.NoMistake;
+    if (!std.mem.eql(u8, mistake, "MissingBracket at byte 2")) return error.MistakeDiffers;
 }
 
 fn check_fuzz_corpus() !void {
