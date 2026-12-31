@@ -91,7 +91,7 @@ threads, and formats that are not the four HTTP codings, but for JSON (decision 
 | `template` | Pages of HTML from template files, which the compiler turns into the code that writes them (decision 102) | nothing | none; WHATWG HTML §13 and Mustache |
 | `rate_limit` | How often each network may ask a server for something: a stock of permits for each IPv4 address, IPv6 network and IPv6 site, in a table of a fixed size (decision 106) | nothing | 791, 1122, 4291, 6177 |
 | `bytes` | Two checks of bytes in memory: whether each is zero, and whether a type has padding (decision 103) | nothing | none |
-| `crypto` | chapulin's Zig module under stdx's names: TLS 1.3 over TCP and QUIC, JSON Web Signatures, DNSSEC, SCRAM's calls, the hashes, HMAC and HKDF of chapulin's key schedule, XChaCha20-Poly1305, P-256 keys with their certificate requests, the certificates that answer them, stored secrets in COSE, and `init`, the value of the CPU and the random source each call takes, for a dependent that passes `.crypto = true` (decision 87) | the package chapulin, `platform` | 8949, 9052 and 9053, for `cose` |
+| `crypto` | chapulin's Zig module under stdx's names: TLS 1.3 over TCP and QUIC, JSON Web Signatures, DNSSEC, SCRAM's calls, the hashes, HMAC and HKDF of chapulin's key schedule, XChaCha20-Poly1305, AES-256-GCM and ChaCha20-Poly1305 for file formats, the X-Wing key encapsulation mechanism, P-256 keys with their certificate requests, the certificates that answer them, stored secrets in COSE, and `init`, the value of the CPU and the random source each call takes, for a dependent that passes `.crypto = true` (decision 87) | the package chapulin, `platform` | 8949, 9052 and 9053, for `cose` |
 | `stdx` | The root a program imports: every module above under its category, `compress`, `hash`, `unicode`, `json`, `base64`, `toml`, `xml`, `regex`, `log`, `trace`, `uuid`, `template`, `bytes`, `rate_limit`, `platform`, `codec`, `testing` and `crypto`, as `std` groups its own (decision 6 as amended) | every module above, and the build's options | none |
 
 The wrappers build on `deflate`, and `deflate` never reaches them. No codec reaches another codec,
@@ -15779,7 +15779,8 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
   - `zig build readme-check` runs both in a program that depends on stdx.
   - Mutations, for this step and step 72, against `zig build test-crypto`: 11 of 11 `CAUGHT`. Among them: a
     nonce of zeros, a seal without its `aad`, a constant noise, one name of a request left out, half of a
-    DNSSEC hash's bytes, a token's two times swapped, and each of the two settings of the build left out.
+    DNSSEC hash's bytes, a token's two times swapped, each of the two settings of the build left out,
+    a cipher that may write over any input, and slices that touch taken for an overlap.
 
 - **Step 74: stored secrets in COSE (decision 87 as amended an eighteenth time).** New public name:
   `stdx.crypto.cose`, with a field in the value. It asks chapulin for ChaCha20-Poly1305, which chapulin's
@@ -15992,6 +15993,19 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     So a compile is slower on x86-64, by about 6% for the 23 patterns, and as fast as before on aarch64. The reports are
     `bench/results/2026-12-31-regex-compile-work-*`.
   - 29 mutations of the count and of the limit, measured with `zig build test-regex`, are all CAUGHT.
+
+- **Step 87: the parts of an encrypted file (decision 87 as amended a twenty-third time).** New public
+  names: `stdx.crypto.xwing`, `stdx.crypto.aes256_gcm` and `stdx.crypto.chacha20_poly1305`, with a field
+  of each in the value. `build/crypto.zig` asks for `XWING=on` and `AES256_GCM=on` on a host target.
+  **Check:**
+  - `zig build test-crypto` holds `xwing`'s public key and shared secret, and `chacha20_poly1305`'s bytes,
+    to std's. It opens what `aes256_gcm` seals and Wycheproof's one message with a nonce of 32 bytes. It
+    refuses another `aad`, nonce, tag or length, and a CPU with no AES instructions.
+  - `zig build readme-check` runs `xwing` in a program that depends on stdx.
+  - Mutations, against `zig build test-crypto`: 11 of 11 `CAUGHT`. They are constant bytes for a key, an
+    encapsulation and a nonce, a public key of zeros, a seal without its `aad`, `supported` true on every
+    CPU, an `open` without that check, each of the two settings of the build left out,
+    a cipher that may write over any input, and slices that touch taken for an overlap.
 
 ## 9. Performance
 

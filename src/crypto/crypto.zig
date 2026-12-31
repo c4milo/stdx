@@ -8,9 +8,9 @@
 //! `tls` holds the TCP object's sessions and types, and `quic` the QUIC object's, each in one flat
 //! namespace. chapulin's docs/zig.md describes each name, under the object `tcp` or `quic` and its
 //! sessions `tcp.tcp` or `quic.quic`. The calls of the TCP object that are not TLS stand beside
-//! them: `jws`, `dnssec`, `scram`, `hash`, `xchacha20` and `certificate_request`. chapulin builds
-//! those for an arm64 target with NEON or an x86-64 target with SSE2 alone, and on any other target
-//! each names that in a compile error.
+//! them: `jws`, `dnssec`, `scram`, `hash`, `xchacha20`, `xwing`, `aes256_gcm`,
+//! `chacha20_poly1305` and `certificate_request`. chapulin builds those for an arm64 target with NEON
+//! or an x86-64 target with SSE2 alone, and on any other target each names that in a compile error.
 //!
 //! chapulin's module defines `ch_assert_fail`, the hook its C calls on a failed assertion. A
 //! program that reports one its own way declares `pub fn chapulinAssertFail(condition:
@@ -210,6 +210,15 @@ pub const xchacha20 = @import("crypto_xchacha20.zig");
 /// key and the algorithms, so both can change later. The type is also the value's field `cose`: a program
 /// calls `crypto.cose.seal(...)`.
 pub const cose = @import("crypto_cose.zig");
+/// X-Wing, the key encapsulation mechanism of ML-KEM-768 and X25519 (draft-connolly-cfrg-xwing-kem-10).
+/// The type is also the value's field `xwing`: a program calls `crypto.xwing.encapsulate(...)`.
+pub const xwing = @import("crypto_xwing.zig");
+/// AES-256-GCM under a nonce of 32 bytes that each seal draws, for a file format that names it. The type
+/// is also the value's field `aes256_gcm`: a program calls `crypto.aes256_gcm.seal(...)`.
+pub const aes256_gcm = @import("crypto_aes256_gcm.zig");
+/// ChaCha20-Poly1305 (RFC 8439) under a nonce that the caller gives, for a format that states how to
+/// make each nonce. The type is also the value's field `chacha20_poly1305`.
+pub const chacha20_poly1305 = @import("crypto_chacha20_poly1305.zig");
 /// What a program needs to ask an authority for a P-256 certificate: a new key pair, its PEM file
 /// and a PKCS #10 request (RFC 2986). A program that is an authority itself signs the certificate that
 /// answers one, and writes its PEM file. The type is also the value's field `certificate_request`.
@@ -240,9 +249,9 @@ const platform = @import("platform");
 
 /// The names of chapulin's object roots that `tls`, `quic`, `jws` and `hash` do not repeat: the
 /// two session modules, which each namespace flattens, the calls `stdx.crypto` names once, the
-/// API's own test helper, chapulin's description of the CPU, which stdx maps from `CpuFeatures` and no
-/// program names, and ChaCha20-Poly1305, whose key seals one message, so `cose` alone calls it.
-const left_out = [_][]const u8{ "tcp", "quic", "jws", "dnssec", "scram", "hash", "xchacha20", "chacha20_poly1305", "certificate_request", "testing", "Cpu", "cpu_bits", "SignOptions" };
+/// API's own test helper, and chapulin's description of the CPU, which stdx maps from `CpuFeatures` and no
+/// program names.
+const left_out = [_][]const u8{ "tcp", "quic", "jws", "dnssec", "scram", "hash", "xchacha20", "chacha20_poly1305", "xwing", "aes256_gcm", "certificate_request", "testing", "Cpu", "cpu_bits", "SignOptions" };
 
 fn left_out_name(name: []const u8) bool {
     for (left_out) |out| {
@@ -277,6 +286,10 @@ test "tls and quic name every public name of chapulin's two objects" {
     try std.testing.expectEqualStrings("", first_missing(scram, chapulin.tcp.scram));
     try std.testing.expectEqualStrings("", first_missing(dnssec, chapulin.tcp.dnssec));
     try std.testing.expectEqualStrings("", first_missing(xchacha20, chapulin.tcp.xchacha20));
+    try std.testing.expectEqualStrings("", first_missing(aes256_gcm, chapulin.tcp.aes256_gcm));
+    try std.testing.expectEqualStrings("", first_missing(chacha20_poly1305, chapulin.tcp.chacha20_poly1305));
+    // `xwing` draws the random bytes of an encapsulation itself, so it does not name their length.
+    try std.testing.expectEqualStrings("random_len", first_missing(xwing, chapulin.tcp.xwing));
     // `certificate_request` names `CertificateOrder` as
     // `SignCertificateOptions`, and draws the three lengths of random bytes itself. It names the call
     // for an authority's certificate and its lengths once for a root and once for an intermediate.
@@ -329,6 +342,10 @@ test {
     _ = dnssec;
     _ = xchacha20;
     _ = cose;
+    _ = @import("crypto_overlap.zig");
+    _ = xwing;
+    _ = aes256_gcm;
+    _ = chacha20_poly1305;
     _ = certificate_request;
     _ = @import("crypto_session_test.zig");
     _ = @import("crypto_session_client_auth_test.zig");

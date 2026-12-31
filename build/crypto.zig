@@ -37,8 +37,8 @@ const Setting = enum { on, off };
 /// - `ROLE=both TRUST=webpki`: a client and a server, and the one client trust mode that compiles
 ///   ALPN in, which HTTP/2 over TLS needs (RFC 9113 §3.1).
 /// - `EXPORTER=on` and `TX_RECORD=16384`, a record of TLS's largest plaintext (RFC 9846 §5.1), and
-///   `DNSSEC`, `JWS`, `SCRAM`, `HASH`, `XCHACHA20`, `CERTIFICATE_REQUEST` and `X509_FIELDS` on a host
-///   target, reach the TCP object alone.
+///   `DNSSEC`, `JWS`, `SCRAM`, `HASH`, `XCHACHA20`, `XWING`, `AES256_GCM`,
+///   `CERTIFICATE_REQUEST` and `X509_FIELDS` on a host target, reach the TCP object alone.
 /// - `SUITE=aesgcm` on a host target, which adds RFC 9846 §9.1's mandatory
 ///   TLS_AES_128_GCM_SHA256. chapulin refuses it over its software AES, so another target takes
 ///   `SUITE=chacha`.
@@ -60,6 +60,8 @@ pub fn chapulin(b: *std.Build, target: std.Build.ResolvedTarget, wanted: Options
         .SCRAM = on_host,
         .HASH = on_host,
         .XCHACHA20 = on_host,
+        .XWING = on_host,
+        .AES256_GCM = on_host,
         .CERTIFICATE_REQUEST = on_host,
         .X509_FIELDS = on_host,
     }) orelse return null;

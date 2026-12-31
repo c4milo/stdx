@@ -8095,6 +8095,7 @@ last part lists what still waits on a ruling.
       - `crypto` does not import `codec`, and `codec`'s reader would add an edge for these few places.
       - chapulin's `chacha20_poly1305` gets no name of its own in stdx. Its nonce has 12 bytes, so a
         program could repeat one. `xchacha20` stays, for a program whose form is not its own to choose.
+        The twenty-third amendment reverses this.
       - The alternatives refused:
         - XChaCha20-Poly1305 in COSE. COSE's registry has no number for it (read on 2026-12-26).
         - AES-256-GCM in COSE. It needs AES instructions, and chapulin gives programs no such call. NIST
@@ -8141,6 +8142,24 @@ last part lists what still waits on a ruling.
       - The root's options take no request. Its own key signs, so there is no other key to prove.
       - The program chooses each validity period. `sign_intermediate` refuses a `not_after` past the root's,
         because a path fails once the root ends.
+    - Amended a twenty-third time on 2026-12-31: `xwing`, `aes256_gcm` and `chacha20_poly1305` (design §8
+      step 87). The owner ruled that day that a program which encrypts a file to several readers uses
+      post-quantum keys alone, and takes each part from stdx. The two common formats for such a file are
+      SOPS's and age's, and stdx gave neither the ciphers nor the key encapsulation that they name.
+      - `xwing` is ML-KEM-768 with X25519 (draft-connolly-cfrg-xwing-kem-10), which HPKE uses in age's
+        post-quantum recipients. `generate_key` and `encapsulate` draw their random bytes, and
+        `encapsulate` wipes them, so no program can use them twice.
+      - `aes256_gcm` draws its nonce of 32 bytes, as `xchacha20` does. It runs on AES instructions alone.
+        So `supported` tells whether the CPU and the thread have them, and a call without them is
+        `error.Unsupported`, which a program can tell from a wrong input.
+      - `chacha20_poly1305` takes a nonce from the caller. This reverses the eighteenth amendment, which
+        gave it no name because a program could repeat a nonce. age and HPKE state how to make each
+        nonce, so a nonce that stdx drew would give a file that no reader opens.
+      - The alternatives refused:
+        - age's and SOPS's formats in stdx. Each is a file format, which the program owns.
+        - HPKE in stdx. A program writes its key schedule with a few calls of `hash`.
+        - X25519 alone as a key encapsulation. Whoever stores a file today can decrypt it once a large
+          quantum computer exists.
     - **owner** Still open (https://github.com/c4milo/stdx/issues/42): AEGIS, which stompy's
       checksum runs on through `std.crypto`, and which chapulin does not hold: chapulin adds it, or
       stompy keeps Zig's.
