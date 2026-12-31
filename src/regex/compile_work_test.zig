@@ -80,6 +80,8 @@ test "a class adds the ranges it goes through" {
     const twice = try compiled.work_of("(?i)[\\p{Any}\\p{Any}]", false);
     try testing.expect(any > 300);
     try testing.expect(twice - any > 300);
+    // The README and decision 86 state this number.
+    try testing.expectEqual(6_308, try compiled.work_of("\\pL", false));
 }
 
 test "a class of many ranges adds its tables, the bytes of its UTF-8, and the sort of a reverse program" {
