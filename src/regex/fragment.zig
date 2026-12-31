@@ -56,6 +56,8 @@ pub const Builder = struct {
     /// The ranges that the `ranges` nodes written so far hold after them: the instructions that
     /// are no node (`Program.forward_nodes`).
     held: u32 = 0,
+    /// Where the pattern stopped the pass that failed (`compile.Diagnostics`).
+    error_offset: usize = 0,
 
     pub fn emit(builder: *Builder, instruction: Instruction) Error!u32 {
         if (builder.len == builder.instructions.len) return error.NoSpaceLeft;

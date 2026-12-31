@@ -38,8 +38,23 @@ fn first_group(gpa: std.mem.Allocator, features: stdx.platform.CpuFeatures, patt
 }
 ```
 
+```zig
+/// Writes into `buffer` why `compile` refuses `pattern`, and where. Gives null for a pattern that
+/// compiles.
+fn pattern_mistake(pattern: []const u8, buffer: []u8) !?[]const u8 {
+    var storage: [instructions_len]stdx.regex.Instruction = undefined;
+    var diagnostics: stdx.regex.Diagnostics = .{};
+    _ = stdx.regex.compile(pattern, .{ .diagnostics = &diagnostics }, &storage) catch |err| {
+        return try std.fmt.bufPrint(buffer, "{t} at byte {d}", .{ err, diagnostics.offset });
+    };
+    return null;
+}
+```
+
 - `compile` writes the pattern's program into `storage`. It returns a `stdx.regex.Error` for a
   pattern that it refuses, with one value for each cause.
+- `Options.diagnostics` points to a `Diagnostics` that the program owns, where `compile` writes the place of an error.
+  For `ab[c`, `pattern_mistake` gives `MissingBracket at byte 2`.
 - The program reads `storage`, and the searcher reads `memory`. Keep both while the searcher runs.
 - A cache smaller than the default 8 MiB costs speed, and never an answer.
 
@@ -58,10 +73,32 @@ that `zig build test` builds against this tree and runs.
 - `Options.encoding` reads the text as UTF-8, or as bytes. In bytes, `.`, a class and an escape
   such as `\xE9` each take one byte, UTF-8 or not, and `(?i)` folds ASCII alone.
 
+## Where an error is
+
+`Diagnostics.offset` counts the bytes of the pattern before the part that is wrong. It is never past the
+pattern's length.
+
+| Error | What starts at the offset |
+| --- | --- |
+| `InvalidUtf8` | The first byte that is not part of a whole UTF-8 character |
+| `MissingParenthesis` | The innermost `(` that no `)` closes |
+| `MissingBracket`, `ClassTooLarge` | The `[` of the class |
+| `InvalidClass` | The `[` inside the class |
+| `InvalidClassRange` | The first character of the range |
+| `MissingOperand`, `NestedQuantifier`, `InvalidQuantifier`, `RepeatTooLarge` | The quantifier |
+| `InvalidEscape`, `InvalidScalarValue`, `InvalidProperty` | The `\` of the escape |
+| `InvalidGroup`, `UnsupportedLookaround`, `DepthTooLarge`, `GroupsTooMany` | The `(` of the group |
+| `InvalidGroupName`, `DuplicateGroupName`, `GroupNameTooLong`, `GroupNamesTooMany` | The name of the group, after the `<` |
+| `UnsupportedBackreference` | The `\`, or the `(` of `(?P=name)` |
+| `UnmatchedParenthesis`, `UnescapedCharacter` | The character |
+| `UnsupportedUnicode` | The character or the escape, also inside a class |
+| `NoSpaceLeft` | The part whose instructions do not fit `storage`, or the first name that does not fit `Options.names`. The offset is the pattern's length when only the end of the program does not fit |
+
 ## What it holds
 
 - `compile`: a `Program` from a pattern, in storage that the program owns. `compile_comptime`
   compiles a pattern of 4,096 instructions at most at compile time.
+- `Diagnostics`: where the pattern is wrong, for `Options.diagnostics`.
 - `Searcher`: `find`, `is_match`, and `captures`, over a text that one buffer holds. `Matches`
   gives each match in turn, and counts them.
 - `Matcher`: the same answers for a text that arrives in pieces. Its memory depends on the

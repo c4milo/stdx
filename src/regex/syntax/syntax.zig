@@ -54,6 +54,8 @@ const Frame = struct {
     /// The flags to restore when the frame closes.
     flags: Flags,
     group: u32,
+    /// Where the group's `(` stands in the pattern.
+    start: usize = 0,
     pending: [constants.pending_max]Fragment = undefined,
     pending_len: u32 = 0,
     /// True when the last pending fragment has its quantifier.
@@ -76,6 +78,12 @@ pub const Parser = struct {
     /// The one set each class is built in, which the next class reuses (decision 86 as amended).
     /// Its storage is the pass's, of `class_ranges_max` ranges at most.
     set: ScalarSet,
+    /// Where the part being read starts in the pattern: a character, an escape, a class, a
+    /// quantifier or the `(` of a group. Once all is read, it is the pattern's length.
+    part_start: usize = 0,
+    /// Where the item being read starts: an item of a class, or the name of a group. For any other
+    /// part, it is `part_start`.
+    item_start: usize = 0,
 
     pub fn init(pattern: []const u8, start: Start, builder: *Builder, ranges: []ScalarRange) Parser {
         return .{ .reader = codec.Reader.init(pattern), .builder = builder, .flags = start.flags, .encoding = start.encoding, .set = .init(ranges) };
@@ -84,10 +92,54 @@ pub const Parser = struct {
     /// The whole pattern as one fragment, at the end of the builder's program.
     pub fn parse(parser: *Parser) Error!Fragment {
         parser.frames[0] = .{ .flags = parser.flags, .group = no_group };
-        while (try utf8_ranges.take_scalar(&parser.reader)) |scalar| try parser.step(scalar);
-        // RFC 9485 §3: atom = "(" i-regexp ")", so each group closes before the pattern ends.
-        if (parser.depth != 0) return error.MissingParenthesis;
+        while (try parser.take_part()) |scalar| try parser.step(scalar);
+        if (parser.depth != 0) {
+            parser.part_start = parser.top().start;
+            // RFC 9485 §3: atom = "(" i-regexp ")", so each group closes before the pattern ends.
+            return error.MissingParenthesis;
+        }
         return parser.close_frame();
+    }
+
+    /// The first scalar value of the next part, or null at the pattern's end.
+    fn take_part(parser: *Parser) Error!?u32 {
+        parser.part_start = parser.reader.consumed();
+        parser.item_start = parser.part_start;
+        return utf8_ranges.take_scalar(&parser.reader);
+    }
+
+    /// The offset in the pattern of an error that `parse` returned (`compile.Diagnostics`).
+    pub fn error_offset(parser: *const Parser, err: Error) usize {
+        return switch (err) {
+            error.InvalidUtf8 => utf8_ranges.valid_len(parser.reader.octets),
+            error.InvalidClass,
+            error.InvalidClassRange,
+            error.InvalidEscape,
+            error.InvalidScalarValue,
+            error.InvalidProperty,
+            error.InvalidGroupName,
+            error.DuplicateGroupName,
+            error.GroupNameTooLong,
+            error.GroupNamesTooMany,
+            error.UnsupportedBackreference,
+            error.UnsupportedUnicode,
+            => parser.item_start,
+            error.UnmatchedParenthesis,
+            error.MissingParenthesis,
+            error.MissingBracket,
+            error.MissingOperand,
+            error.NestedQuantifier,
+            error.InvalidQuantifier,
+            error.InvalidGroup,
+            error.UnescapedCharacter,
+            error.RepeatTooLarge,
+            error.DepthTooLarge,
+            error.ClassTooLarge,
+            error.GroupsTooMany,
+            error.UnsupportedLookaround,
+            error.NoSpaceLeft,
+            => parser.part_start,
+        };
     }
 
     fn top(parser: *Parser) *Frame {
@@ -102,7 +154,7 @@ pub const Parser = struct {
             '|' => try parser.close_alternative(),
             '*', '+', '?', '{' => try parser.quantifier(scalar),
             '[' => {
-                try class.take(&parser.reader, parser.flags, parser.encoding, &parser.set);
+                try class.take(&parser.reader, &parser.item_start, parser.flags, parser.encoding, &parser.set);
                 parser.push(try atom.class(parser.builder, parser.encoding, &parser.set));
             },
             '.' => parser.push(try atom.dot(parser.builder, parser.flags, parser.encoding)),
@@ -212,7 +264,7 @@ pub const Parser = struct {
         // it costs. Groups nest to `depth_max` frames.
         if (parser.depth == constants.depth_max) return error.DepthTooLarge;
         parser.depth += 1;
-        parser.frames[parser.depth] = .{ .flags = parser.flags, .group = group };
+        parser.frames[parser.depth] = .{ .flags = parser.flags, .group = group, .start = parser.part_start };
         parser.flags = inner;
     }
 
@@ -232,6 +284,7 @@ pub const Parser = struct {
 
     /// A group with a name, after its `<`: the name, then a group as `(` opens one.
     fn open_named(parser: *Parser) Error!void {
+        parser.item_start = parser.reader.consumed();
         const span = try name.take(&parser.reader);
         if (parser.names) |names| try names.add(parser.reader.octets, parser.group_count, span);
         try parser.open_capture();

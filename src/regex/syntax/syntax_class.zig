@@ -75,10 +75,17 @@ fn take_posix(reader: *codec.Reader) errors.Error!NamedClass {
 /// The items of one class, added to the parser's set as they are read.
 const Class = struct {
     set: *ScalarSet,
+    /// Where the item being read starts in the pattern, which the parser keeps for an error.
+    item_start: *usize,
     /// `(?i)`: each item gains the scalar values that match its own without case. RFC 9485 §3
     /// gives a regexp no case-insensitive form, so this is RE2's, with UTS #18 RL1.5's folding.
     fold: bool,
     encoding: Encoding,
+
+    fn next_item(class: *Class, reader: *codec.Reader) errors.Error!Item {
+        class.item_start.* = reader.consumed();
+        return take_item(reader, class.encoding);
+    }
 
     /// One character, or a range from it when a `-` and a second character follow. A `-` that
     /// starts no range stands for itself, as in RE2: last in the class, or after a range.
@@ -88,7 +95,10 @@ const Class = struct {
             if (escape.peek_is(reader, ']')) {
                 try class.set.add_folded('-', '-', class.fold);
             } else {
-                hi = switch (try take_item(reader, class.encoding)) {
+                const range_start = class.item_start.*;
+                const last = try class.next_item(reader);
+                class.item_start.* = range_start;
+                hi = switch (last) {
                     .scalar => |scalar| scalar,
                     // RFC 9485 §3: CCE1 = CCchar "-" CCchar, and a range ends at one character.
                     else => return error.InvalidClassRange,
@@ -112,14 +122,16 @@ const Class = struct {
 
 /// Writes into `set` the class whose `[` was just read, normalized. A `]` that comes first stands
 /// for itself, as in RE2, so a class holds at least one item. An item may hold no scalar value,
-/// as `\P{Any}` holds none, and so may the class.
-pub fn take(reader: *codec.Reader, flags: atom.Flags, encoding: Encoding, set: *ScalarSet) errors.Error!void {
+/// as `\P{Any}` holds none, and so may the class. `item_start` takes the offset where each item
+/// starts, so that after an error it holds the start of the item, or of the range, at fault.
+pub fn take(reader: *codec.Reader, item_start: *usize, flags: atom.Flags, encoding: Encoding, set: *ScalarSet) errors.Error!void {
     set.len = 0;
-    var class: Class = .{ .set = set, .fold = flags.case_insensitive and encoding == .utf8, .encoding = encoding };
+    var class: Class = .{ .set = set, .item_start = item_start, .fold = flags.case_insensitive and encoding == .utf8, .encoding = encoding };
     const negated = escape.take_if(reader, '^');
+    item_start.* = reader.consumed();
     if (escape.take_if(reader, ']')) try class.add_from(reader, ']');
-    var item = try take_item(reader, encoding);
-    while (item != .end) : (item = try take_item(reader, encoding)) try class.add_item(reader, item);
+    var item = try class.next_item(reader);
+    while (item != .end) : (item = try class.next_item(reader)) try class.add_item(reader, item);
     set.normalize();
     if (flags.case_insensitive and encoding == .bytes) try set.fold_ascii();
     if (negated) try set.negate();
@@ -128,11 +140,11 @@ pub fn take(reader: *codec.Reader, flags: atom.Flags, encoding: Encoding, set: *
 const testing = std.testing;
 const ScalarRange = utf8_ranges.ScalarRange;
 
-/// The class a text holds, which must end at the text's end.
 /// The class a text holds, which must end at the text's end, written into `set`.
 fn take_into(set: *ScalarSet, text: []const u8, flags: atom.Flags) errors.Error!void {
     var reader = codec.Reader.init(text);
-    try take(&reader, flags, .utf8, set);
+    var item_start: usize = 0;
+    try take(&reader, &item_start, flags, .utf8, set);
     std.debug.assert(reader.remaining_len() == 0);
 }
 

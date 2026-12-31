@@ -20,6 +20,20 @@ const Program = program_file.Program;
 const GroupName = program_file.GroupName;
 const ScalarRange = @import("utf8_ranges.zig").ScalarRange;
 
+/// Where a pattern stopped `compile`, for a message that points at the place.
+pub const Diagnostics = struct {
+    /// The offset of an error, in bytes from the pattern's start, and at most the pattern's length.
+    /// It is where the part of the pattern that is wrong starts:
+    /// - a class, or for a mistake in one item of it, the item or the range;
+    /// - an escape, a quantifier, a character, or the `(` that opens a group;
+    /// - the name of a group, for an error of the name.
+    /// `error.MissingParenthesis` gives the innermost `(` still open. `error.InvalidUtf8` gives the
+    /// first byte that starts no whole character. `error.NoSpaceLeft` gives the part that did not
+    /// fit, which is the pattern's length where only the program's end did not fit, or the first
+    /// name that did not fit `Options.names`. After a `compile` with no error, it is 0.
+    offset: usize = 0,
+};
+
 pub const Options = struct {
     /// The flags the pattern starts under. A `(?i)` and its like change them from inside.
     flags: atom.Flags = .{},
@@ -32,6 +46,8 @@ pub const Options = struct {
     /// Storage the caller owns for the names of the named groups, which `Program.names` then
     /// holds a slice of. With none, the names are checked and not kept.
     names: []GroupName = &.{},
+    /// Where `compile` writes what its error does not say. With null, it writes nothing.
+    diagnostics: ?*Diagnostics = null,
 };
 
 /// One direction of a program: its entry, the capture groups its pattern holds, and the names
@@ -62,9 +78,8 @@ fn pass(builder: *Builder, pattern: []const u8, start: syntax.Start, direction: 
 fn trie_pass(builder: *Builder, pattern: []const u8, flags: atom.Flags, direction: fragment.Direction) errors.Error!?Pass {
     builder.direction = direction;
     const body = (try literal_trie.alternation(builder, pattern, flags.case_insensitive)) orelse return null;
-    const whole = try builder.capture(body, 0);
-    const end = try builder.emit(.{ .kind = .match });
-    builder.patch(whole.holes, end);
+    // The space that the trie's lists took is free again, and holds these instructions.
+    const whole = try whole_match(builder, body);
     return .{ .entry = whole.entry, .group_count = 1, .names = &.{}, .least = whole.least };
 }
 
@@ -121,19 +136,31 @@ fn pass_in(builder: *Builder, pattern: []const u8, start: syntax.Start, directio
     builder.direction = direction;
     var parser = syntax.Parser.init(pattern, start, builder, ranges);
     parser.names = keep.read;
-    const whole = try builder.capture(try parser.parse(), 0);
+    const whole = read: {
+        errdefer |err| builder.error_offset = parser.error_offset(err);
+        break :read try whole_match(builder, try parser.parse());
+    };
+    const read = keep.read orelse return .{ .entry = whole.entry, .group_count = parser.group_count, .names = &.{}, .least = whole.least };
+    return .{ .entry = whole.entry, .group_count = parser.group_count, .names = try keep_names(builder, keep.kept, read, pattern), .least = whole.least };
+}
+
+/// The whole pattern as group 0, and the `match` after it.
+fn whole_match(builder: *Builder, body: fragment.Fragment) fragment.Error!fragment.Fragment {
+    const whole = try builder.capture(body, 0);
     const end = try builder.emit(.{ .kind = .match });
     builder.patch(whole.holes, end);
-    const read = keep.read orelse return .{ .entry = whole.entry, .group_count = parser.group_count, .names = &.{}, .least = whole.least };
-    return .{ .entry = whole.entry, .group_count = parser.group_count, .names = try keep_names(keep.kept, read, pattern), .least = whole.least };
+    return whole;
 }
 
 /// Copies the names the parser read into `names`: none where the caller gave no storage, and
 /// `error.NoSpaceLeft` where it gave too little, as for instructions.
-fn keep_names(names: []GroupName, parsed: *const syntax_name.Names, pattern: []const u8) errors.Error![]const GroupName {
+fn keep_names(builder: *Builder, names: []GroupName, parsed: *const syntax_name.Names, pattern: []const u8) errors.Error![]const GroupName {
     if (names.len == 0) return &.{};
     const read = parsed.slice();
-    if (names.len < read.len) return error.NoSpaceLeft;
+    if (names.len < read.len) {
+        builder.error_offset = read[names.len].start;
+        return error.NoSpaceLeft;
+    }
     for (names[0..read.len], read) |*kept, named| {
         kept.* = .{ .group = named.group, .len = named.len, .octets = @splat(0) };
         @memcpy(kept.octets[0..named.len], pattern[named.start..][0..named.len]);
@@ -184,6 +211,10 @@ pub fn compile(pattern: []const u8, options: Options, storage: []Instruction) er
         .instructions = storage[0..@min(storage.len, constants.instructions_max)],
         .direction = .forward,
     };
+    if (options.diagnostics) |diagnostics| diagnostics.* = .{};
+    errdefer if (options.diagnostics) |diagnostics| {
+        diagnostics.offset = builder.error_offset;
+    };
     const holds_class = may_hold_class(pattern);
     const start: syntax.Start = .{ .flags = options.flags, .encoding = options.encoding };
     const forward = try pass(&builder, pattern, start, .forward, options.names, holds_class);
@@ -222,7 +253,7 @@ pub fn compile(pattern: []const u8, options: Options, storage: []Instruction) er
 
 /// Compiles a pattern the build knows. The program's storage is as long as the program and
 /// lives in the binary, with every name of its named groups, whatever `options.names` holds, and
-/// a pattern `compile` refuses is a compile error that names the refusal.
+/// a pattern `compile` refuses is a compile error that names the refusal and its offset.
 pub inline fn compile_comptime(comptime pattern: []const u8, comptime options: Options) Program {
     return comptime frozen: {
         @setEvalBranchQuota(constants.comptime_branch_quota);
@@ -230,8 +261,10 @@ pub inline fn compile_comptime(comptime pattern: []const u8, comptime options: O
         var names: [constants.group_names_max]GroupName = undefined;
         var with_names = options;
         with_names.names = &names;
+        var diagnostics: Diagnostics = .{};
+        with_names.diagnostics = &diagnostics;
         const draft = compile(pattern, with_names, &storage) catch |err| {
-            @compileError("regex: " ++ @errorName(err) ++ " in the pattern \"" ++ pattern ++ "\"");
+            @compileError(std.fmt.comptimePrint("regex: {t} at byte {d} of the pattern \"{s}\"", .{ err, diagnostics.offset, pattern }));
         };
         const instructions: [draft.instructions.len]Instruction = storage[0..draft.instructions.len].*;
         const kept: [draft.names.len]GroupName = names[0..draft.names.len].*;
@@ -302,4 +335,5 @@ test "a class past the small set reads the pattern again, as a pass in the large
 
 test {
     _ = @import("compile_test.zig");
+    _ = @import("compile_offset_test.zig");
 }

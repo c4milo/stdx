@@ -15939,6 +15939,13 @@ Steps 3 to 8 are stdx issue 1, the decoder colibri waits on. Steps 9 to 14 compl
     CAUGHT. Two are NOT CAUGHT, and cost time alone. In one, a text of one length takes the slow path. In the other, a
     load of four bytes goes byte by byte.
   - `tools/fuzz.sh 1M <report> xml` ran the three fuzz properties of `xml` for 3 million runs in all, and found no failure.
+- **Step 84: the place of an error in a pattern (decision 86 as amended on 2026-12-30).** `Options.diagnostics` of
+  `regex.compile` takes a `Diagnostics`, and its `offset` says where the pattern is wrong.
+  - `src/regex/compile_offset_test.zig` holds a case for each error of `errors.Refused`, and does not compile when one has
+    none. It also holds each way that a program or its names do not fit the caller's storage.
+  - A seeded check compiles 20,000 random patterns. No offset is past its pattern, and the bytes before an
+    `error.InvalidUtf8` are UTF-8.
+  - 14 mutations of what sets an offset, measured with `zig build test-regex`. All 14 are CAUGHT.
 
 ## 9. Performance
 

@@ -7649,6 +7649,26 @@ last part lists what still waits on a ruling.
       - `utf8.character_count` counts the characters of a slice that is UTF-8 whole, or gives
         null. The owner named it, as the module names one character's octets `character_len`.
 
+    **Amended on 2026-12-30: the place of an error in the pattern.** The owner asked for it. A program that takes
+    patterns from its users must show a user where a pattern is wrong, and the error alone does not say. Built
+    (design §8 step 84):
+    - `Options.diagnostics` takes a pointer to a `Diagnostics` that the caller owns. `compile` writes
+      `Diagnostics.offset` there: the bytes of the pattern before the part that is wrong. With null, the default,
+      it writes nothing, so a call written before this change compiles and gives the same answer.
+    - The offset is where a part starts, and not where the parser stopped. A class with no `]` stops the parser at the
+      pattern's end, and a user looks for the `[`. The comment of `Diagnostics` says what the part is for each error.
+    - `toml.Parser.failure` and `xml.Parser.position` give a place in the same way: the error names the cause, and
+      an object that the caller owns holds the place. `compile` is a function with no such object, so an option names one.
+    - A byte offset and no line or column. A pattern is most often one line, and a caller that shows columns must choose
+      what one column is.
+    - The parser holds the offset, and reads no part of the pattern twice to find it. The one exception is a pattern that is
+      not UTF-8, which it reads again after the error.
+    - The alternatives refused:
+      - A union of a program and a failure as the result. Each call would change, and `try` would no longer pass the
+        error on.
+      - A second function that finds the place of an error. It parses again, and it could disagree with `compile`.
+      - An offset in `Program`. A pattern that `compile` refuses has no program.
+
     **What waits on the owner.**
     - `cache_words_default`: 2^19 words, 4 MiB, by the owner's ruling of 2026-11-22. Rust's
       regex crate lets each of a pattern's two lazy DFAs take 2 MiB. At the 512 kB of 2^16 words,
