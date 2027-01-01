@@ -22,6 +22,9 @@ const scram_file = @import("crypto_scram.zig");
 const dnssec_file = @import("crypto_dnssec.zig");
 const xchacha20_file = @import("crypto_xchacha20.zig");
 const cose_file = @import("crypto_cose.zig");
+const xwing_file = @import("crypto_xwing.zig");
+const aes256_gcm_file = @import("crypto_aes256_gcm.zig");
+const chacha20_poly1305_file = @import("crypto_chacha20_poly1305.zig");
 const certificate_request_file = @import("crypto_certificate_request.zig");
 
 /// What `init` returns, which a program calls through.
@@ -38,6 +41,12 @@ pub const Context = struct {
     xchacha20: xchacha20_file,
     /// Secrets that a program stores, encrypted in COSE: `crypto.cose.seal(...)`.
     cose: cose_file,
+    /// A post-quantum key encapsulation mechanism: `crypto.xwing.encapsulate(...)`.
+    xwing: xwing_file,
+    /// AES-256-GCM for a file format that names it: `crypto.aes256_gcm.seal(...)`.
+    aes256_gcm: aes256_gcm_file,
+    /// ChaCha20-Poly1305 for a format that states its nonces: `crypto.chacha20_poly1305.seal(...)`.
+    chacha20_poly1305: chacha20_poly1305_file,
     /// New P-256 keys, requests for their certificates, and the certificates that answer them: `crypto.certificate_request.write(...)`.
     certificate_request: certificate_request_file,
     /// The program's one `stdx.platform.CpuFeatures.detect()`, which its codecs take too.
@@ -109,6 +118,9 @@ pub fn init(features: platform.CpuFeatures, random: chapulin.tcp.RandomSource) C
         .dnssec = .{ .description = tcp },
         .xchacha20 = .{ .description = tcp, .random = random },
         .cose = .{ .description = tcp, .random = random },
+        .xwing = .{ .description = tcp, .random = random },
+        .aes256_gcm = .{ .description = tcp, .random = random },
+        .chacha20_poly1305 = .{ .description = tcp },
         .certificate_request = .{ .description = tcp, .random = random },
         .features = features,
         .random = random,

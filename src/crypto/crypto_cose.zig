@@ -30,6 +30,7 @@ const chapulin = @import("chapulin");
 const chacha20_poly1305 = chapulin.tcp.chacha20_poly1305;
 const hash_file = @import("crypto_hash.zig");
 const init_file = @import("crypto_init.zig");
+const overlaps = @import("crypto_overlap.zig").overlaps;
 const Cose = @This();
 
 /// chapulin's descriptions of the CPU for the TCP object's calls, which `init` made. stdx's own: a
@@ -329,22 +330,6 @@ fn write_enc_structure(out: *EncStructure, aad: []const u8) []const u8 {
     return out[0 .. aad_start + aad.len];
 }
 
-/// What `codec`'s `status.overlap` says, which this module does not import (decision 87).
-fn overlaps(one: []const u8, other: []const u8) bool {
-    if (one.len == 0 or other.len == 0) return false;
-    const one_start = @intFromPtr(one.ptr);
-    const other_start = @intFromPtr(other.ptr);
-    return one_start < other_start + other.len and other_start < one_start + one.len;
-}
-
 test {
     _ = @import("crypto_cose_test.zig");
-}
-
-test "two slices overlap when they share a byte, and not when they touch" {
-    const bytes: [6]u8 = @splat(0);
-    try std.testing.expect(overlaps(bytes[0..4], bytes[3..6]) and overlaps(bytes[3..6], bytes[0..4]));
-    try std.testing.expect(overlaps(&bytes, bytes[2..3]) and overlaps(bytes[2..3], &bytes));
-    try std.testing.expect(!overlaps(bytes[0..3], bytes[3..6]) and !overlaps(bytes[3..6], bytes[0..3]));
-    try std.testing.expect(!overlaps(bytes[2..2], &bytes));
 }

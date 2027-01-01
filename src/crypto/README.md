@@ -2,8 +2,8 @@
 
 `stdx.crypto` is [chapulin](https://github.com/c4milo/chapulin)'s cryptography: TLS 1.3 over TCP
 and under QUIC, JSON Web Signatures, DNSSEC, SCRAM's calls, the hashes, HMAC and HKDF of
-chapulin's key schedule, encryption for stored data, and P-256 keys with the requests for their
-certificates. stdx writes no cryptography of its own ([decision 87](../../docs/decisions.md)). chapulin holds every cipher, signature, hash and
+chapulin's key schedule, encryption for stored data and for file formats, the X-Wing key encapsulation
+mechanism, and P-256 keys with the requests for their certificates. stdx writes no cryptography of its own ([decision 87](../../docs/decisions.md)). chapulin holds every cipher, signature, hash and
 MAC, and its proofs and constant-time checks cover them.
 
 ## Use
@@ -186,6 +186,35 @@ A secret has 65,519 bytes or fewer, and an `aad` 1,024 or fewer. `open` reads th
 alone, which `src/crypto/crypto_cose.zig` states. It refuses a message whose parts another library wrote in
 another order.
 
+A program that encrypts a file for the holder of a key makes a shared secret with `xwing`. X-Wing is
+made to resist a quantum computer. The writer needs the reader's public key alone:
+
+```zig
+// The reader keeps `reader_key`, and gives `reader_public` to whoever writes the file.
+var reader_key: [xwing.decapsulation_key_len]u8 = undefined;
+defer std.crypto.secureZero(u8, &reader_key);
+var reader_public: [xwing.encapsulation_key_len]u8 = undefined;
+crypto.xwing.generate_key(&reader_key, &reader_public);
+
+// The writer makes a shared secret, and stores the ciphertext that gives it to the reader.
+var ciphertext: [xwing.ciphertext_len]u8 = undefined;
+var shared_secret: [xwing.shared_secret_len]u8 = undefined;
+defer std.crypto.secureZero(u8, &shared_secret);
+try crypto.xwing.encapsulate(&ciphertext, &shared_secret, &reader_public);
+
+// The reader gets the same secret from the ciphertext.
+var opened_secret: [xwing.shared_secret_len]u8 = undefined;
+defer std.crypto.secureZero(u8, &opened_secret);
+try crypto.xwing.decapsulate(&opened_secret, &ciphertext, &reader_key);
+```
+
+Derive a key from the secret with `crypto.hash.hkdf_expand`, and encrypt the file with `xchacha20`. For
+several readers, encrypt the file once under a random key, and encrypt that key for each reader under the
+key from their secret. Take `aes256_gcm` or `chacha20_poly1305` only when a file format names it.
+
+`decapsulate` refuses few changed ciphertexts. For the others it gives another secret and no error, and the
+cipher then refuses the file. X-Wing does not tell the reader who wrote the file.
+
 `init` computes chapulin's descriptions of the CPU once, so a call of `hash` does no mapping:
 a hash of "abc" spends 22 instructions outside chapulin's own code, where stdx spent 57 when it mapped
 the features at each call (design §8 step 33). Each other call maps them again, about 38 instructions.
@@ -273,6 +302,9 @@ the object it comes from.
 | `hash` | SHA-256, SHA-384, SHA-512 and SHA-512/256 as a stream and over a whole input, SHA3-256 and SHA3-512, SHAKE128 and SHAKE256, HMAC over the three SHA-2 hashes, and HKDF's Extract and Expand ([RFC 5869](https://www.rfc-editor.org/rfc/rfc5869)). The value's field `hash` calls them, as `crypto.hash.sha256`, and a stream's `init` takes the value | `tcp.hash` |
 | `xchacha20` | XChaCha20-Poly1305 for data a program stores ([draft-irtf-cfrg-xchacha](https://datatracker.ietf.org/doc/html/draft-irtf-cfrg-xchacha-03)). The value's field `xchacha20` seals, under a nonce that it draws, and opens | `tcp.xchacha20` |
 | `cose` | Each secret a program stores, encrypted in COSE ([RFC 9052](https://www.rfc-editor.org/rfc/rfc9052), [RFC 9053](https://www.rfc-editor.org/rfc/rfc9053)): ChaCha20-Poly1305 under a new key for each secret. The value's field `cose` makes the key, seals and opens | `tcp.chacha20_poly1305`, and `hash` |
+| `xwing` | X-Wing, a post-quantum key encapsulation mechanism of ML-KEM-768 and X25519 ([draft-connolly-cfrg-xwing-kem](https://datatracker.ietf.org/doc/html/draft-connolly-cfrg-xwing-kem-10)). The value's field `xwing` makes a key pair, and encapsulates and decapsulates a shared secret | `tcp.xwing` |
+| `aes256_gcm` | AES-256-GCM under a nonce of 32 bytes, for a file format that names it ([SP 800-38D](https://csrc.nist.gov/pubs/sp/800/38/d/final)). The value's field `aes256_gcm` seals, under a nonce that it draws, and opens | `tcp.aes256_gcm` |
+| `chacha20_poly1305` | ChaCha20-Poly1305 under a nonce that the program gives, for a format that states how to make each nonce ([RFC 8439](https://www.rfc-editor.org/rfc/rfc8439)). The value's field `chacha20_poly1305` seals and opens | `tcp.chacha20_poly1305` |
 | `certificate_request` | A new P-256 key, its PEM file, and a request for its certificate ([RFC 2986](https://www.rfc-editor.org/rfc/rfc2986)). For a private authority, the certificate, for a server or a client, that answers a request, and its PEM file ([RFC 5280](https://www.rfc-editor.org/rfc/rfc5280), [RFC 7468](https://www.rfc-editor.org/rfc/rfc7468)). The value's field `certificate_request` calls them | `tcp.certificate_request` |
 | `init` and `Context` | The value a program makes once from its CPU features, [`stdx.platform.CpuFeatures`](../platform/README.md), and its random source | none: stdx's own |
 
@@ -289,9 +321,15 @@ A QUIC session takes the QUIC object's types: `quic.ClientOptions`, never `tls.C
 
 ## Limits
 
-- chapulin builds `jws`, `dnssec`, `scram`, `hash`, `xchacha20` and `certificate_request` for an
-  arm64 target with NEON or an x86-64 target with SSE2 alone. On any other target each names that in a compile error, and TLS runs
+- chapulin builds `jws`, `dnssec`, `scram`, `hash`, `xchacha20`, `xwing`, `aes256_gcm`,
+  `chacha20_poly1305` and `certificate_request` for an arm64 target with NEON or an x86-64 target with
+  SSE2 alone. On any other target each names that in a compile error, and TLS runs
   TLS_CHACHA20_POLY1305_SHA256 alone. `cose` has the same limit, because it calls `hash` and ChaCha20-Poly1305.
+- `aes256_gcm` needs AES instructions whose time does not depend on their data. Where
+  `crypto.aes256_gcm.supported()` is false, `seal` and `open` give `error.Unsupported`. On arm64 the CPU
+  also needs FEAT_DIT, and the thread first calls `stdx.platform.set_data_independent_timing`. An arm64 CPU
+  without FEAT_DIT never runs `aes256_gcm`.
+- One key of `aes256_gcm` seals 2^32 messages at most (SP 800-38D section 8.3). stdx does not count them.
 - chapulin's module defines `ch_assert_fail`, the hook its C calls on a failed assertion. The root
   `stdx` references the module in a build with `.crypto = true`. So every program over that build
   keeps the hook, and a program that names no `stdx.crypto` keeps it too. A program must not

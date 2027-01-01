@@ -39,6 +39,29 @@ pub fn main(init: std.process.Init) !void {
     if (!std.mem.eql(u8, &hex, abc_digest)) return error.WrongDigest;
 
     try ask_for_certificate(crypto);
+    try share_secret(crypto);
+}
+
+/// Gives a secret to the holder of a post-quantum key.
+fn share_secret(crypto: stdx.crypto.Context) !void {
+    const xwing = stdx.crypto.xwing;
+    // The reader keeps `reader_key`, and gives `reader_public` to whoever writes the file.
+    var reader_key: [xwing.decapsulation_key_len]u8 = undefined;
+    defer std.crypto.secureZero(u8, &reader_key);
+    var reader_public: [xwing.encapsulation_key_len]u8 = undefined;
+    crypto.xwing.generate_key(&reader_key, &reader_public);
+
+    // The writer makes a shared secret, and stores the ciphertext that gives it to the reader.
+    var ciphertext: [xwing.ciphertext_len]u8 = undefined;
+    var shared_secret: [xwing.shared_secret_len]u8 = undefined;
+    defer std.crypto.secureZero(u8, &shared_secret);
+    try crypto.xwing.encapsulate(&ciphertext, &shared_secret, &reader_public);
+
+    // The reader gets the same secret from the ciphertext.
+    var opened_secret: [xwing.shared_secret_len]u8 = undefined;
+    defer std.crypto.secureZero(u8, &opened_secret);
+    try crypto.xwing.decapsulate(&opened_secret, &ciphertext, &reader_key);
+    if (!std.mem.eql(u8, &shared_secret, &opened_secret)) return error.WrongSecret;
 }
 
 /// Makes a key, writes the request for its certificate, keeps the key's file encrypted, and signs the
